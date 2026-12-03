@@ -625,7 +625,7 @@ async function writeRule(system, user, complete) {
  return { error: last?.error || 'no rule', rule: last?.rule || null };
 }
 
-const LANGUAGES = { en: 'English', ru: 'Russian', fr: 'French', it: 'Italian' };
+const LANGUAGES = { en: 'English', ru: 'Russian', fr: 'French', it: 'Italian', pt: 'Portuguese', zh: 'Chinese' };
 const said = lang => `The user's language: ${LANGUAGES[lang] || 'English'}; write the name and every text in it.`;
 // The user's real folders (Windows keeps the desktop in OneDrive under a name in its language), so a rule on «the DS
 // folder on the desktop» names the folder that is there.
@@ -651,6 +651,7 @@ function past(rule, chats, place = (cwd, p) => p) {
  const out = [];
  const toolEvents = new Set(['PreToolUse', 'PermissionRequest', 'PostToolUse', 'PostToolUseFailure']);
  for (const chat of chats) {
+  if (chat.kind === 'chat') continue;
   for (const entry of chat.messages || []) {
    if (rule.event === 'UserPromptSubmit' && entry.role === 'user' && applies(rule, 'UserPromptSubmit', { prompt: entry.text || '' })) out.push({ at: entry.at || chat.at, chat: chat.title, what: String(entry.text || '').slice(0, 120) });
    if (entry.role !== 'assistant') continue;

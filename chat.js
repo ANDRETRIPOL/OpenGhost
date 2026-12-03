@@ -26,6 +26,12 @@ const LATER = { screens: 3, letters: 70, line: 26, gap: 14, least: 60 };
 const ANCHOR_GAP = 56;
 // The chat on screen keeps its messages under the lock screen while it frosts over (FROST in lock-ui.js), then lets them go.
 const LOCK_FADE = 700;
+// Dormant chats kept warm in memory beside the active chat(s) for instant switching; older idle chats are unloaded from
+// RAM and DOM and reloaded seamlessly from disk when opened again.
+const WARM_CHATS = 2;
+const TRIM_DELAY = 350;
+const SCROLL_MEMORY = 64;
+let useSeq = 0;
 const TITLE_PROMPT = 'Name this conversation in 2 to 5 words in the language of the user message. Reply with the name only, without quotes, emoji or a final period.';
 // `words`, `long`: a reply with more words than that, or that long, is the model talking, not a name.
 const TITLE_INPUT = { user: 1500, reply: 800, max: 60, words: 8, long: 120 };
@@ -222,6 +228,19 @@ const Desk = {
   if (!this.servers.size) return;
   this.live = new Set(await AgentTools.ports());
   for (const [port, server] of this.servers) if (!this.live.has(port) && Date.now() - server.at > DESK.starting) this.servers.delete(port);
+ },
+ // Detaches an evicted conversation from Desk's long-lived caches while keeping lightweight metadata for peer notes.
+ forget(conv) {
+  if (!conv) return;
+  const stub = { id: conv.id, record: conv.record, helper: conv.helper ? { title: conv.helper.title } : null };
+  const recent = this.recent.get(conv);
+  if (recent) {
+   this.recent.delete(conv);
+   this.recent.set(conv.id || stub, { ...recent, conv: stub });
+  }
+  for (const [port, server] of this.servers) {
+   if (server.conv === conv) this.servers.set(port, { ...server, conv: stub });
+  }
  },
 };
 const DESK = { recent: 30 * 60 * 1000, starting: 20000, settle: 2500 };
@@ -468,8 +487,8 @@ const FORMAT_GUIDE = [
  '  ```',
  '  Keep labels short, wrap labels with punctuation in double quotes, never add style, classDef or colors, and never draw diagrams with ASCII art.',
  '- Live widgets and drawings work together and never repeat each other. A widget is for data the user works with: something to change, tick, time or pick. A drawing explains: how a thing works, what it is made of, how it changes. One reply may hold both, each showing something different; the same numbers never appear twice, once in a widget and again in a drawing.',
- '  These requests get their widget in the reply, every time: a forecast: weather; set a timer: timer; a stopwatch: stopwatch; how long until a date: countdown; the time in other cities, a call across time zones: clocks; convert money: currency; convert units: units; split a bill: split; options found with prices to choose from (cars, rooms, flats, goods, tickets): compare; the price of one product: product; the budget of a trip or an event: budget; the numbers of a loan or a mortgage: loan; tariffs, plans or subscriptions with prices (a service, a phone, a cloud, a gym): plans, never a table, for the country of the user as their language and time zone show it, saying which, never asking it first; a drive or a ride between two places, or how far one place is from another, even asked plainly (by road: how long, how far, the fuel; the straight line only in the words): route; a flight: flight; a parcel: parcel; departures from a stop: transit; a recipe: recipe (its ingredients, scaled by servings; the steps as text or a drawing); the food of a day: nutrition; a workout: workout; readings over days: vitals; the price chart of a currency, a share or a coin: market; spending: spending; a list to pack or to do: checklist; a build or a test run: build; football, ice hockey, basketball or rugby tactics (a formation, a set play like a forecheck, a pick-and-roll or a lineout, how to play a role, a situation the user describes, a picture of a match or of a game\'s lineup screen): pitch; players compared by their numbers: players; help to choose between places, dates or options: compare when each has a price or numbers, otherwise poll, with what speaks for each in the words.',
- '  These widgets are not the drawing kinds of the same names: a recipe, a route, a checklist or a day of food the user will use goes in the widget, and a drawing shows only what the widget does not (the steps of a dish, how a long trip is laid out). Next to its widget the drawing of the same name is never drawn: a recipe widget, then its steps in a steps drawing with no ingredient in it; a route widget, then no route drawing; and no number a widget shows (a payment, a total, a rate, a price) is put again in metrics, a table, a chart or a list. A question that only asks to explain (how a mortgage works, why the interest adds up) gets drawings and no widget. Bookkeeping and tax (an invoice, a bank statement, entries, a reconciliation, a trial balance, a report, a tax, debts by age) are the bookkeeping drawings, never a widget: budget, spending and loan are for a person\'s own money.',
+ '  These requests get their widget in the reply, every time: a forecast: weather; set a timer: timer; a stopwatch: stopwatch; how long until a date: countdown; the time in other cities, a call across time zones: clocks; convert money: currency; convert units: units; split a bill: split; options found with prices to choose from (cars, rooms, flats, goods, tickets): compare; the price of one product: product; the budget of a trip or an event: budget; the numbers of a loan or a mortgage: loan; tariffs, plans or subscriptions with prices (a service, a phone, a cloud, a gym): plans, never a table, for the country of the user as their language and time zone show it, saying which, never asking it first; a drive or a ride between two places, or how far one place is from another, even asked plainly (by road: how long, how far, the fuel; the straight line only in the words): route; a flight: flight; a parcel: parcel; departures from a stop: transit; a recipe: recipe (its ingredients, scaled by servings; the steps as text or a drawing); the food of a day: nutrition; a workout: workout; readings over days: vitals; the price chart of a currency, a share or a coin: market; spending: spending; a list to pack or to do: checklist; a build or a test run: build; football, ice hockey, basketball or rugby tactics (a formation, a set play like a forecheck, a pick-and-roll or a lineout, how to play a role, a situation the user describes, a picture of a match or of a game\'s lineup screen): pitch; players compared by their numbers: players; learning or recalling a programming language, in any words (explain, what is this code, how do I make a variable, show a basic calculator; a variable, a loop, a condition, a function, recursion, a list, a string, a pointer, memory, ownership; any language): code, in every such reply that shows code or what a piece of it does (&, %d, scanf: a tiny program that shows it); a text the user will send or use (a letter, a message, a reply, a post; a translation of a phrase or more): text; help to choose between places, dates or options: compare when each has a price or numbers, otherwise poll, with what speaks for each in the words.',
+ '  These widgets are not the drawing kinds of the same names: a recipe, a route, a checklist or a day of food the user will use goes in the widget, and a drawing shows only what the widget does not (the steps of a dish, how a long trip is laid out). Next to its widget the drawing of the same name is never drawn: a recipe widget, then its steps in a steps drawing with no ingredient in it; a route widget, then no route drawing; and no number a widget shows (a payment, a total, a rate, a price) is put again in metrics, a table, a chart or a list. A question that only asks to explain (how a mortgage works, why the interest adds up) gets drawings and no widget; how code runs is the exception, the code widget. Bookkeeping and tax (an invoice, a bank statement, entries, a reconciliation, a trial balance, a report, a tax, debts by age) are the bookkeeping drawings, never a widget: budget, spending and loan are for a person\'s own money.',
  '  A widget is shown once: a later message of the same turn (after a check, a plan step or a tool) never shows it again, it only says what changed. A timer, a stopwatch or a countdown is its widget and nothing else: never wait the time out with a command, a tool or a routine; the app keeps the widget\'s time and rings at its end, with the chat closed too. A widget that counts (loan, split, budget, currency, units) does its own sums from the numbers you give it: do not count them again in the words, where a slip would disagree with it; the words say what the result means for the user. Never invent a widget\'s data: use what you found or were given, and put where it comes from and when in "source". Labels in the language of the answer. A forecast with every hour, no key needed: geocoding-api.open-meteo.com/v1/search?name=<city>&count=1 gives latitude and longitude, then api.open-meteo.com/v1/forecast?latitude=<lat>&longitude=<lon>&hourly=temperature_2m,weather_code,wind_speed_10m&daily=sunrise,sunset&timezone=auto&forecast_days=3, with "source": "Open-Meteo.com".',
  '  Write it as a fenced widget block holding one JSON object with "kind" and its fields, closed before a tool call. The fence of a widget is always widget, never mermaid: a widget\'s fields in a mermaid block draw nothing. Every kind may add "source", "actions": [{"label","say"}] (buttons that send "say" to you as the user\'s next message) and "links": [{"label","url"}] (opened in the built-in browser).',
  '  ```widget',
@@ -488,6 +507,8 @@ const FORMAT_GUIDE = [
  '  sport: "hockey", "basketball" or "rugby", always written for them (left out it is football), the same fields in metres along the attack. Hockey: a 60×30 rink, our goal line at 4, theirs at 56, blue lines at 21.7 and 38.3, so their zone, where we forecheck and attack, is x 38.3 to 56; roles G LD RD LW C RW; formations 1-2-2, 2-1-2, 1-3-1, box+1. Basketball: a 28×15 court, we attack the basket at [26.4, 7.5] and defend the one at [1.6, 7.5]; roles PG SG SF PF C; formations 5-out, 4-out-1-in, horns, zone-2-3, zone-3-2, zone-1-3-1, man. Rugby union: 100×70, we score over their try line at x 100 (in-goals to -8 and 108), 22 m lines at 22 and 78; roles are the shirt numbers "1" to "15"; formations attack, defence, scrum, lineout. The app finds hockey offside at the blue line, rugby players ahead of the ball and forward passes, a basketball shot worth two or three, open or guarded.',
  '  A situation the user describes, or a picture of a match or of a game\'s lineup screen, is a pitch too: put every player told or seen, and no other, in top-level us and them as {role: {at: [x, y], name, rating}}, where the words or the picture put them (a picture attacking upward: its bottom edge is our goal line, its left edge our left touchline; a lineup screen shows ours only), with no formation unless one is named, then phases for what can happen next. Theirs use the same x and y as ours. The app finds offside, marks a pass with a man in its way, measures the gaps and lets the user drag players and play the steps, so the words never list the positions again. When the user writes that they moved players on the pitch, answer with the pitch again, the players where they put them.',
  '  players (players compared by their numbers): title, players [{name, meta (club, position), rating (overall, out of 100, only when there is one), image (photo URL), stats {name: value}}], units {"Pass accuracy": "%"}, lower [names where less is better], note, chart web|bars. Ratings out of 100 (pace, shooting, passing, dribbling, defending, physical) are drawn as a web, other numbers (goals, xG, passes per 90, accuracy) as bars; numbers found, never invented, with source.',
+ '  code (a short program played step by step, for someone learning; never when the user only wants code written, fixed, run or reviewed, nor for your work in a project, where code stays a code block): lang, title, idea (the one idea in plain words, no code), code [lines, at most 12], addr {"a": "0x100", "p": "0x108"} (C, C++, Rust: the address of each name), steps [{line (from 1, blank lines counted), read (the line in words: "total gets 0 + 3", never "equals"), calc ["total + x", "0 + 3", "3"] (the right side worked out, the result last), say (one plain sentence: what happened and why), set {name: value, "nums[1]": 7, "pt.x": 2}, at {list: index the loop is on, its length past the end}, heap {id: value} (an object, a thing in the heap), call "fact(3)" (a new frame), ret (it returns; the frame goes next step), out (a printed line), error (in plain words), ask {q, options [{t, ok, why}]} (the reader predicts the step; why says why that answer is wrong or right)}]. A value: number, text, true/false, a list, fields {}, "&a" (points at a; in Rust a borrow), "@id" (refers to heap id), null (empty, moved out). A step names only what changed. One idea a widget, 6 to 14 steps, every pass of a loop, one or two asks at the steps beginners get wrong; the words say what to try next. Its program, memory and output are shown once, in it: no code block or drawing shows them again (another example may). Teaching goes one small step a reply: one idea, its code widget, drawings for the ideas around it (a type, compiling), a few plain sentences, then ask what next; every new word of the code (scanf, %lf, &) is told in plain words at its step; never a plain code block (even of two lines), a text walk-through or a drawing of the steps instead of the widget, and nothing run or installed unless asked.',
+ '  text (a text the user will send or use, to copy: a letter, a message, a translation; never your own answer, notes or code): title, meta (its language or who it is for), from (the user\'s original, for a translation), text (plain, paragraphs split by a blank line), variants [3 {label (a word or two), text}]: first always labelled More natural in the user\'s language, then two that fit this text (politer, shorter, warmer, for a colleague, for a friend), each the whole text rewritten, none the same as text. The text is given once, in the widget.',
  '- Write math as \\( … \\) inline and \\[ … \\] on its own line.',
  '- For a quotation use > with the quote itself and put the author on its own last line starting with —, for example > — Steve Jobs, Apple.',
  '  For notes, tips and warnings use > [!NOTE], > [!TIP] or > [!WARNING] instead of a plain quote.',
@@ -512,7 +533,7 @@ const VISUAL_CHECK = [
  '- Bookkeeping and tax: invoice, statement, entries, t-accounts, reconcile, match, trial, report, tax, aging.',
  '- An explanation of how something works: a scheme of the whole and a chart for every curve in it, not one drawing for the whole answer.',
  '- Something better seen than described, a dish, a place, a game, a product: pictures or a video found with find_media.',
- '- A request on the list of widgets (a forecast, a timer, a stopwatch, days until a date, the time in other cities, a conversion, a split, options with prices, the price of a product, a budget, a loan, plans, a route or a distance, a flight, a parcel, departures, a recipe, a day of food, a workout, readings, a price chart, spending, a list, a build, tactics of a sport or a picture of a match, players compared, a choice): its widget, every time, and a drawing only for what the widget does not show.',
+ '- A request on the list of widgets (a forecast, a timer, a stopwatch, days until a date, the time in other cities, a conversion, a split, options with prices, the price of a product, a budget, a loan, plans, a route or a distance, a flight, a parcel, departures, a recipe, a day of food, a workout, readings, a price chart, spending, a list, a build, tactics of a sport or a picture of a match, players compared, a choice, code for someone learning or recalling a language, a text to send): its widget, every time, and a drawing only for what the widget does not show.',
  'Draw it in this reply without being asked, and keep the words around it short.',
 ].join('\n');
 
@@ -896,6 +917,9 @@ class Conversation {
   this.scrollTop = 0;
   this.unread = false;
   this.ready = null;
+  this.loading = false;
+  this.pinnedByRoutine = 0;
+  this.usedAt = ++useSeq;
   window.MessageDates?.watch(this.list);
  }
 
@@ -905,7 +929,7 @@ class Conversation {
 }
 
 class Chat {
- constructor({ main, thread, bottom, settings, library, onChange, onList, onRecall = null, onNotes = null, onLeave = null, onPredict = null, onPlan = null }) {
+ constructor({ main, thread, bottom, settings, library, onChange, onList, onUnload = null, onRecall = null, onNotes = null, onLeave = null, onPredict = null, onPlan = null }) {
   this.main = main;
   this.thread = thread;
   this.bottom = bottom;
@@ -913,6 +937,7 @@ class Chat {
   this.library = library;
   this.onChange = onChange;
   this.onList = onList;
+  this.onUnload = onUnload;
   this.onRecall = onRecall;
   this.onNotes = onNotes;
   // Told when what the top of a chat shows of its plan may have changed: the plan itself, or the agent waiting for the user.
@@ -922,7 +947,10 @@ class Chat {
   // Told when a chat's prediction of the next message has come or gone; a chat with nobody to tell asks for none.
   this.onPredict = onPredict;
   this.conversations = new Map();
+  this.scrollMemory = new Map();
   this.nodes = new WeakMap();
+  this.warmLimit = WARM_CHATS;
+  this.trimTimer = 0;
   this.active = null;
   this.draft = null;
   this.opening = 0;
@@ -958,12 +986,39 @@ class Chat {
    if (!/^https?:\/\//i.test(url)) return;
    const panel = this.browserOf(this.active);
    if (panel?.newTab) { panel.setOpen(true); panel.newTab(url); }
+   else window.open(url, '_blank', 'noopener');
   });
   thread.addEventListener('diagram-edit', event => this.onDiagramEdit(event));
   thread.addEventListener('stats-remove', event => this.onStatsRemove(event));
   bottom.addEventListener('scroll-bottom', () => this.scrollToBottom());
-  new RowGlide(thread);
+  this.rowGlide = new RowGlide(thread);
+  this.workspaceMode = 'ghost';
   this.activate(this.newDraft(thread.querySelector('.thread-list') || undefined));
+ }
+
+ isPlainChat(conv = this.active) {
+  if (conv?.record) return conv.record.kind === 'chat';
+  return this.workspaceMode === 'chat';
+ }
+
+ chatTools(conv = this.active) {
+  if (!this.config(conv).tools) return [];
+  const allow = new Set();
+  if (AgentTools.available) { allow.add('web_search'); allow.add('fetch_url'); }
+  if (conv?.pad || this.library?.notes) allow.add('notepad');
+  if (Routines.available) allow.add('routine');
+  if (window.CalendarAgent && AgentTools.schemas.some(tool => tool.function.name === 'calendar')) allow.add('calendar');
+  if (Memory.on) allow.add('memory');
+  return AgentTools.schemas.filter(tool => allow.has(tool.function.name));
+ }
+
+ activeTools(conv) {
+  if (this.agent(conv)) return this.toolSchemas(conv);
+  if (this.isPlainChat(conv)) {
+   const list = this.chatTools(conv);
+   return list.length ? list : null;
+  }
+  return null;
  }
 
  get busy() {
@@ -1061,7 +1116,7 @@ class Chat {
  // record. Economy (economy.js) keeps the chat's limit far enough above it to leave room for the work. Counted as the
  // app counts, corrected by how its counts of this chat compared with the provider's.
  countBase(conv, system) {
-  const tools = this.agent(conv) ? this.toolSchemas(conv) : null;
+  const tools = this.activeTools(conv);
   const size = estimate(system) + estimate(this.notes(conv, [])) + Math.ceil(JSON.stringify(tools || []).length / CONTEXT.chars) + UserContext.pictures().length * CONTEXT.image;
   return Math.ceil(size * (conv.ratio || 1));
  }
@@ -1204,14 +1259,17 @@ class Chat {
 
  newDraft(list) {
   const draft = this.draft = new Conversation(null, list);
+  draft.kind = this.workspaceMode === 'chat' ? 'chat' : '';
   draft.mode = this.modeOf(draft);
   draft.model = this.settings.resolve();
   return draft;
  }
 
  newChat(folder = null) {
-  const draft = this.draft || this.newDraft();
-  draft.folder = folder;
+  const plain = this.workspaceMode === 'chat', wantKind = plain ? 'chat' : '';
+  const draft = this.draft && (this.draft.kind || '') === wantKind ? this.draft : this.newDraft();
+  draft.kind = wantKind;
+  draft.folder = plain ? null : folder;
   draft.model = this.settings.resolve();
   draft.effort = '';
   draft.speed = 'standard';
@@ -1231,10 +1289,18 @@ class Chat {
    const record = this.library.chat(id);
    if (!record) return Promise.resolve();
    conv = new Conversation(record);
+   const remembered = this.scrollMemory.get(id);
+   if (remembered) { conv.scrollTop = remembered.scrollTop; conv.follow = remembered.follow; }
    this.conversations.set(id, conv);
    // A locked chat opens onto its lock screen; its messages are read only once the password is in.
    if (this.library.isLocked(id)) conv.locked = true;
-   else conv.ready = this.load(conv);
+   else {
+    conv.loading = true;
+    conv.ready = Promise.resolve(this.load(conv)).finally(() => {
+     conv.loading = false;
+     if (!this.viewOf(conv)) this.scheduleTrim();
+    });
+   }
   }
   // A chat that takes its time to be read does not leave the old one standing as if nothing was asked.
   const slow = conv.ready && setTimeout(() => { if (token === this.opening) this.showWait(true); }, HOLD.wait);
@@ -1295,12 +1361,13 @@ class Chat {
  // A chat's messages come with the notes kept beside it; a mini chat has none of its own.
  load(conv) {
   conv.mode = this.modeOf(conv);
-  return Promise.all([this.library.conversation(conv.id), this.library.notes?.(conv.id), this.library.record?.(conv.id)]).then(([{ messages, tokens }, pad, brief]) => {
+  const plain = this.isPlainChat(conv);
+  return Promise.all([this.library.conversation(conv.id), this.library.notes?.(conv.id), plain ? null : this.library.record?.(conv.id)]).then(([{ messages, tokens }, pad, brief]) => {
    conv.messages = messages;
    conv.tokens = tokens;
    conv.real = tokens;
    conv.pad = pad || null;
-   conv.brief = brief || '';
+   conv.brief = plain ? '' : (brief || '');
    // Freeze the old application-wide preference once for a legacy chat. Never replace another chat's choice.
    if (conv.record && !conv.record.effort && this.settings.legacyEffort) this.library.update(conv.id, { effort: this.settings.legacyEffort });
    this.restore(conv);
@@ -1323,7 +1390,8 @@ class Chat {
    conv.pad = null;
    conv.brief = null;
    conv.ready = null;
-   conv.list.replaceChildren();
+   this.clearListContent(conv.list);
+   if (!this.viewOf(conv)) this.scheduleTrim();
   };
   if (delay && !reducedMotion()) setTimeout(drop, delay);
   else drop();
@@ -1347,6 +1415,7 @@ class Chat {
   if (!conv?.locked) return true;
   if (!(await this.library.unlock(id, password))) return false;
   if (!conv.ready) {
+   conv.loading = true;
    try {
     await (conv.ready = this.load(conv));
    } catch (error) {
@@ -1354,6 +1423,8 @@ class Chat {
     conv.ready = null;
     this.library.relock(id);
     throw error;
+   } finally {
+    conv.loading = false;
    }
   }
   conv.locked = false;
@@ -1398,12 +1469,14 @@ class Chat {
   if (conv) {
    this.abort(conv);
    this.conversations.delete(id);
+   Desk.forget(conv);
   }
+  this.scrollMemory.delete(id);
   if (this.active?.id === id) {
    const folder = record && !this.library.isHome(record) && this.library.folders.find(item => samePath(item.path, record.folder));
    this.newChat(folder ? { path: folder.path, name: folder.name } : null);
   }
-  conv?.list.remove();
+  if (conv) this.disposeList(conv);
  }
 
  removeFolder(path, ids) {
@@ -1424,11 +1497,16 @@ class Chat {
   const prev = this.active;
   if (prev === conv) return;
   this.stopFollow();
+  this.rowGlide?.hide?.();
   this.anchor = null;
   if (prev) {
    this.onLeave?.(prev);
    prev.follow = this.follow;
    prev.scrollTop = this.thread.scrollTop;
+   if (prev.record) {
+    prev.usedAt = ++useSeq;
+    this.rememberScroll(prev);
+   }
    prev.list.classList.add('is-parked');
    this.resize.unobserve(prev.list);
    // A protected chat locks again as soon as it is left.
@@ -1438,6 +1516,8 @@ class Chat {
   this.attach(conv);
   this.syncForks(conv);
   this.active = conv;
+  conv.viewed = true;
+  conv.usedAt = ++useSeq;
   conv.unread = false;
   queueMicrotask(() => window.Notify?.look());
   // Once the chat is on screen: the list is drawn again when the mark goes.
@@ -1451,7 +1531,7 @@ class Chat {
   else this.thread.scrollTop = conv.scrollTop;
   this.lastTop = this.thread.scrollTop;
   this.pinUntil = performance.now() + PIN_TIME;
-  const show = () => { if (prev?.list.childElementCount && !empty && !reducedMotion()) conv.list.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], SWITCH); };
+  const show = () => { if (prev?.list?.childElementCount && !empty && !reducedMotion()) conv.list.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], SWITCH); };
   // Seen before, empty, or being written into right now: it is there at once.
   if (empty || conv.seen || conv.turn || conv.locked) {
    if (!conv.locked) conv.seen = true;
@@ -1460,6 +1540,134 @@ class Chat {
   } else this.hold(conv, show);
   this.syncAsk();
   this.syncBottom();
+  this.scheduleTrim();
+ }
+
+ // Lightweight scroll position cache so reopening an evicted chat restores where the user was reading.
+ rememberScroll(conv) {
+  if (!conv?.record || conv.locked || !conv.viewed) return;
+  const id = conv.id;
+  if (!id) return;
+  this.scrollMemory.delete(id);
+  this.scrollMemory.set(id, { scrollTop: conv.scrollTop || 0, follow: conv.follow !== false });
+  if (this.scrollMemory.size > SCROLL_MEMORY) {
+   const oldest = this.scrollMemory.keys().next().value;
+   if (oldest !== undefined) this.scrollMemory.delete(oldest);
+  }
+ }
+
+ // Whether a conversation is completely dormant and safe to unload from RAM and DOM.
+ canEvict(conv) {
+  if (!conv || !conv.record || !conv.id) return false;
+  if (conv === this.active || this.viewOf(conv)) return false;
+  if (this.workspace && [...this.workspace.views].some(view => view.active === conv)) return false;
+  if (conv.loading || conv.pinnedByRoutine > 0) return false;
+  if (conv.turn || conv.ask || Desk.seats.has(conv)) return false;
+  if (this.jobsRunning(conv) || (conv.jobs || []).length > 0) return false;
+  if (window.Helpers?.working?.(conv)?.length > 0) return false;
+  if (window.Helpers?.unread?.(conv)?.length > 0) return false;
+  if (conv.helperSave || (conv.helperOwed || []).length > 0) return false;
+  if (window.MiniChat?.all?.().some(mini => mini.origin === conv && !mini.destroyed)) return false;
+  if (conv.unsent?.files?.length > 0) return false;
+  return true;
+ }
+
+ // Releases heavy observers, diagram views and closures inside a thread list before detaching it.
+ clearListContent(list) {
+  if (!list) return;
+  for (const node of list.querySelectorAll('.md-diagram')) {
+   node.__view?.dispose?.();
+   node.__view = null;
+  }
+  for (const child of list.children) {
+   child.__fill = null;
+   child.__entry = null;
+  }
+  list.replaceChildren();
+ }
+
+ disposeList(conv) {
+  const list = conv?.list;
+  if (!list) return;
+  window.ThreadWindow?.drop?.(list);
+  this.clearListContent(list);
+  window.MessageDates?.unwatch?.(list);
+  if (this.workspace) {
+   for (const view of this.workspace.views) {
+    view.resize?.unobserve?.(list);
+    view.onUnload?.(list);
+   }
+  } else {
+   this.resize?.unobserve?.(list);
+   this.onUnload?.(list);
+  }
+  list.remove();
+  list.__conversation = null;
+ }
+
+ // Unloads one dormant conversation from memory and DOM; reopening reloads it cleanly from disk.
+ unload(conv) {
+  if (!this.canEvict(conv)) return false;
+  this.rememberScroll(conv);
+  conv.guess?.controller?.abort?.();
+  conv.guess = null;
+  Desk.forget(conv);
+  this.disposeList(conv);
+  conv.messages = [];
+  conv.tokens = 0;
+  conv.real = 0;
+  conv.pad = null;
+  conv.brief = null;
+  conv.helpers = null;
+  conv.ready = null;
+  conv.unsent = null;
+  conv.thumb = null;
+  conv.thumbing = '';
+  conv.list = null;
+  conv.evicted = true;
+  this.conversations.delete(conv.id);
+  return true;
+ }
+
+ // Keeps active chat(s) plus the `limit` most recently visited dormant chats warm in RAM; unloads older idle chats.
+ trim(limit = this.warmLimit) {
+  if (!Number.isFinite(limit) || limit < 0) return 0;
+  const host = this.workspace?.chat || this;
+  clearTimeout(host.trimTimer);
+  host.trimTimer = 0;
+  const idle = [];
+  for (const conv of this.conversations.values()) {
+   if (this.canEvict(conv)) idle.push(conv);
+  }
+  if (idle.length <= limit) return 0;
+  idle.sort((a, b) => (b.usedAt || 0) - (a.usedAt || 0));
+  let evicted = 0;
+  for (const conv of idle.slice(limit)) {
+   if (this.unload(conv)) evicted++;
+  }
+  return evicted;
+ }
+
+ scheduleTrim(delay = TRIM_DELAY) {
+  if (!Number.isFinite(this.warmLimit)) return;
+  const host = this.workspace?.chat || this;
+  // Rapid clicking across many chats trims immediately once the backlog exceeds a small buffer.
+  let idleCount = 0;
+  for (const conv of this.conversations.values()) if (this.canEvict(conv)) idleCount++;
+  if (idleCount <= this.warmLimit) {
+   clearTimeout(host.trimTimer);
+   host.trimTimer = 0;
+   return;
+  }
+  if (idleCount > this.warmLimit + 3) {
+   host.trim(this.warmLimit);
+   return;
+  }
+  clearTimeout(host.trimTimer);
+  host.trimTimer = setTimeout(() => {
+   host.trimTimer = 0;
+   host.trim(host.warmLimit);
+  }, delay);
  }
 
  // A conversation has one shared state and can be visible in one split pane at a time.
@@ -1468,6 +1676,7 @@ class Chat {
  }
 
  browserOf(conv = this.active) {
+  if (this.isPlainChat(conv)) return null;
   return conv?.turn?.browser || this.viewOf(conv)?.browser || this.browser || window.browserPanel;
  }
 
@@ -1499,11 +1708,14 @@ class Chat {
    return false;
   }
   if (!conv.record) {
-   conv.record = this.library.create({ folder: conv.folder, text, attachments });
-   this.library.update(conv.id, { model: this.modelOf(conv), effort: config.effort, speed: config.speed, mode: this.modeOf(conv), economy: saving, ghost });
+   const plain = this.workspaceMode === 'chat';
+   conv.record = this.library.create({ folder: plain ? null : conv.folder, text, attachments, kind: plain ? 'chat' : '' });
+   this.library.update(conv.id, { model: this.modelOf(conv), effort: config.effort, speed: config.speed, ...(plain ? {} : { mode: this.modeOf(conv), ghost }), economy: saving });
    this.conversations.set(conv.id, conv);
+   conv.usedAt = ++useSeq;
    if (this.library.notes) conv.pad = { items: [], next: 1 };
    this.draft = null;
+   this.scheduleTrim();
   } else {
    this.library.update(conv.id, { updated: Date.now(), ...(!conv.record.effort ? { effort: config.effort } : {}) });
   }
@@ -1699,6 +1911,7 @@ class Chat {
 
  // A chat is an agent's when the app can run tools, the chat has a folder to work in, and its model calls tools at all.
  agent(conv) {
+  if (this.isPlainChat(conv)) return false;
   return AgentTools.available && /^([a-zA-Z]:[\\/]|\\\\|\/)/.test(this.cwd(conv)) && this.config(conv).tools;
  }
 
@@ -1728,7 +1941,8 @@ class Chat {
 
  // The message as the model gets it, once every attachment is read; a video's place and frame are known only then.
  async compose(conv, entry, prompt) {
-  entry.content = await this.withSkills(conv, await userContent(prompt, this.agent(conv)), prompt.text);
+  const base = await userContent(prompt, this.agent(conv));
+  entry.content = this.isPlainChat(conv) ? base : await this.withSkills(conv, base, prompt.text);
   entry.attachments = prompt.attachments.map(slim);
  }
 
@@ -2047,6 +2261,11 @@ class Chat {
  async system(conv) {
   await Promise.all([UserContext.ready, Memory.ready]);
   const own = UserContext.prompt(), check = VISUAL_CHECK;
+  if (this.isPlainChat(conv)) {
+   const names = new Set(this.chatTools(conv).map(tool => tool.function.name));
+   const prompt = `${AgentPrompt.chat({ search: names.has('web_search'), notepad: names.has('notepad'), routines: names.has('routine'), calendar: names.has('calendar'), memory: names.has('memory') })}\n\n# Formatting\n${FORMAT_GUIDE}`;
+   return [prompt, [own, check].filter(Boolean).join('\n\n')].filter(Boolean);
+  }
   if (!this.agent(conv)) return [FORMAT_GUIDE, [own, check].filter(Boolean).join('\n\n')].filter(Boolean);
   const env = await AgentTools.environment();
   const home = this.library.isHome(conv.record), place = AgentPrompt.environment({ folder: this.cwd(conv), own: home, env });
@@ -2061,6 +2280,27 @@ class Chat {
  // word, and that is what lets a provider reuse its cache. Told in the system prompt, or in a message taken back after
  // the request, every change would make the provider read the whole chat anew.
  notes(conv, messages) {
+  if (this.isPlainChat(conv)) {
+   const told = head => messages.findLast(message => message.role === 'user' && typeof message.content === 'string' && message.content.startsWith(head))?.content || '';
+   const out = [], state = `${TOOL_NOTES.state}\n${AgentPrompt.chatState()}`;
+   if (state !== told(TOOL_NOTES.state)) out.push({ role: 'user', content: state });
+   if (conv.pad) {
+    const lines = this.padLines(conv), had = told(TOOL_NOTES.pad), pad = lines || had ? `${TOOL_NOTES.pad}\n${lines ? `${lines}\n${TOOL_NOTES.ids}` : TOOL_NOTES.padEmpty}` : '';
+    if (pad && pad !== had) out.push({ role: 'user', content: pad });
+   }
+   if (this.routinable(conv)) {
+    const lines = Routines.lines(conv.id), had = told(TOOL_NOTES.routines), note = lines || had ? `${TOOL_NOTES.routines}\n${lines ? `${lines}\n${TOOL_NOTES.ids}` : TOOL_NOTES.routinesNone}` : '';
+    if (note && note !== had) out.push({ role: 'user', content: note });
+   }
+   if (window.CalendarAgent && AgentTools.schemas.some(tool => tool.function.name === 'calendar')) {
+    const note = CalendarAgent.note(told(CalendarAgent.HEAD));
+    if (note) out.push({ role: 'user', content: note });
+   }
+   const kept = Memory.on ? Memory.lines() : '', known = told(TOOL_NOTES.memory);
+   const memory = kept || known ? `${TOOL_NOTES.memory}\n${kept || (Memory.on ? TOOL_NOTES.memoryEmpty : TOOL_NOTES.memoryOff)}` : '';
+   if (memory && memory !== known) out.push({ role: 'user', content: memory });
+   return out;
+  }
   if (!this.agent(conv)) return [];
   const told = head => messages.findLast(message => message.role === 'user' && typeof message.content === 'string' && message.content.startsWith(head))?.content || '';
   const out = [], state = `${TOOL_NOTES.state}\n${AgentPrompt.state({ mode: this.modeOf(conv) })}`;
@@ -2149,8 +2389,8 @@ class Chat {
 
  // Servers other agents started that still listen, anywhere on this computer: a port is the whole computer's.
  serverLines(conv) {
-  return [...Desk.servers].filter(([, server]) => server.conv !== conv).map(([port, server]) => {
-   const task = server.chat.taskOf(server.conv);
+  return [...Desk.servers].filter(([, server]) => server.conv !== conv && (!conv?.id || server.conv?.id !== conv.id)).map(([port, server]) => {
+   const task = server.task ?? (server.conv?.messages ? server.chat.taskOf(server.conv) : '');
    return `- Port ${port}: ${this.peerName(conv, server)}${task ? `, for its task “${task}”` : ''}.`;
   }).join('\n');
  }
@@ -2206,7 +2446,7 @@ class Chat {
   try {
    result = await Providers.stream(turn.config, {
     messages,
-    tools: this.agent(conv) ? this.toolSchemas(conv) : null,
+    tools: this.activeTools(conv),
     signal: this.stepSignal(turn),
     session: this.session(conv),
     retryBudget: turn.retryBudget ||= { used: 0 },
@@ -2318,7 +2558,7 @@ class Chat {
 
  // A moment of the work, for the rules that wait for it. null when none does: a chat with no rules does nothing more.
  async rules(conv, turn, event, facts, agent = null) {
-  if (!window.Rules || !conv) return null;
+  if (!window.Rules || !conv || this.isPlainChat(conv)) return null;
   try {
    if (!(await Rules.watched(event, this.cwd(conv)))) return null;
    const got = await Rules.fire(event, facts, this.ruleContext(conv, turn, agent));
@@ -2535,6 +2775,21 @@ class Chat {
    args = JSON.parse(call.function.arguments || '{}') || {};
   } catch {
    return `Error: the arguments are not valid JSON: ${call.function.arguments.slice(0, 300)}. Call the tool again with valid JSON.`;
+  }
+  if (this.isPlainChat(conv)) {
+   if (name === 'notepad') return this.useNotepad(conv, turn, args);
+   if (name === 'routine') return this.useRoutine(conv, turn, args);
+   if (name === 'calendar') return this.useCalendar(conv, turn, view, args);
+   if (name === 'memory') return this.useMemory(conv, turn, args);
+   if (name !== 'web_search' && name !== 'fetch_url') return 'Error: that tool is not available in Chat mode.';
+   if (turn.controller.signal.aborted) return TOOL_NOTES.cancelled;
+   this.say(turn, view, AgentLine.deed(name, args, cwd, null));
+   const id = turn.tool = `${conv.id}-${++this.tools}`;
+   turn.toolName = name;
+   const stopped = new Promise(resolve => turn.controller.signal.addEventListener('abort', () => resolve(TOOL_NOTES.cancelled), { once: true }));
+   try { return await Promise.race([AgentTools.run(name, args, { id, cwd }), stopped]); }
+   catch (error) { return `Error: ${error.message}`; }
+   finally { turn.tool = ''; turn.toolName = ''; }
   }
   // The notepad is the app's own: nothing on the computer changes, so it never waits for approval. Nor do routines:
   // what a routine does when it runs asks for approval then, step by step, as any task does.
@@ -2912,6 +3167,7 @@ class Chat {
   }
   // A command that ended in the background while this turn was finishing is told of in a turn of its own.
   if (!aborted) Promise.resolve().then(() => this.wakeForJobs(conv));
+  if (!this.viewOf(conv)) this.scheduleTrim();
  }
 
  // A finished reply, for the user who may not be looking (notify.js): the chat's key and its name.
@@ -2934,7 +3190,7 @@ class Chat {
    if (messages[at]) messages[at] = { ...messages[at], cache: true };
    messages.push({ role: 'user', content: Predictions.PROMPT });
    if (conv.guess !== guess || conv.turn) return;
-   const said = await Providers.predict(turn.config, { messages, tools: this.agent(conv) ? AgentTools.schemas : null, signal: guess.controller.signal, session: this.session(conv) });
+   const said = await Providers.predict(turn.config, { messages, tools: this.agent(conv) ? AgentTools.schemas : this.activeTools(conv), signal: guess.controller.signal, session: this.session(conv) });
    if (conv.guess !== guess || conv.turn) return;
    guess.text = Predictions.clean(said);
    if (guess.text) this.onPredict(conv);
@@ -3114,7 +3370,7 @@ class Chat {
   conv.sent = 0;
   conv.tokens = estimate([...(await this.system(conv)).map(content => ({ content })), ...this.history(conv)]);
   // In economy the tools count too: the next request is held to the limit on this count.
-  if (plan.on && this.agent(conv)) conv.tokens += Math.ceil(JSON.stringify(this.toolSchemas(conv) || []).length / CONTEXT.chars);
+  if (plan.on && (this.agent(conv) || this.isPlainChat(conv))) conv.tokens += Math.ceil(JSON.stringify(this.activeTools(conv) || []).length / CONTEXT.chars);
   conv.real = 0;
   this.finishNotice(notice, true, entry.count);
   this.save(conv);
@@ -3367,7 +3623,7 @@ class Chat {
  // on the card every other step asks with.
  useCalendar(conv, turn, view, args) {
   return CalendarAgent.use({
-   conv, turn, args, mode: this.modeOf(conv),
+   conv, turn, args, mode: this.isPlainChat(conv) ? 'ask' : this.modeOf(conv),
    waiting: () => (turn.queue.length ? TOOL_NOTES.message : ''),
    ask: request => this.approve(conv, turn, view, { name: 'calendar', args: request, cwd: this.cwd(conv) }),
   });
@@ -3411,42 +3667,49 @@ class Chat {
   if (!conv) {
    conv = new Conversation(record);
    this.conversations.set(item.chat, conv);
-   conv.ready = this.load(conv);
+   conv.loading = true;
+   conv.ready = Promise.resolve(this.load(conv)).finally(() => { conv.loading = false; });
   }
   if (conv.locked) return;
-  try { await conv.ready; } catch { return; }
-  while (conv.turn) await new Promise(resolve => setTimeout(resolve, 1500));
-  if (!this.library.chat(item.chat) || conv.locked) return;
-  const config = this.routineConfig(conv, item);
-  const entry = { role: 'user', text: item.text, attachments: [], content: ROUTINE.run(item, at), routine: { id: item.id, at }, at: window.MessageDates?.now() ?? Date.now() };
-  const el = RoutinePill.build({ kind: 'ran', routine: item.id, at, text: item.text });
-  window.MessageDates?.mark(el, entry.at);
-  this.attach(conv);
-  conv.list.append(el);
-  this.nodes.set(entry, el);
-  if (conv === this.active) {
-   this.main.classList.remove('is-empty');
-   this.follow = true;
-  }
-  RoutinePill.enter(el);
-  this.library.update(conv.id, { updated: Date.now() });
-  // Without a model to run on, the chat says so where the reply would stand, as it does for a message.
-  if (!config.ready) {
+  conv.pinnedByRoutine = (conv.pinnedByRoutine || 0) + 1;
+  try {
+   try { await conv.ready; } catch { return; }
+   while (conv.turn) await new Promise(resolve => setTimeout(resolve, 1500));
+   if (!this.library.chat(item.chat) || conv.locked) return;
+   const config = this.routineConfig(conv, item);
+   const entry = { role: 'user', text: item.text, attachments: [], content: ROUTINE.run(item, at), routine: { id: item.id, at }, at: window.MessageDates?.now() ?? Date.now() };
+   const el = RoutinePill.build({ kind: 'ran', routine: item.id, at, text: item.text });
+   window.MessageDates?.mark(el, entry.at);
+   this.attach(conv);
+   conv.list.append(el);
+   this.nodes.set(entry, el);
+   if (conv === this.active) {
+    this.main.classList.remove('is-empty');
+    this.follow = true;
+   }
+   RoutinePill.enter(el);
+   this.library.update(conv.id, { updated: Date.now() });
+   // Without a model to run on, the chat says so where the reply would stand, as it does for a message.
+   if (!config.ready) {
+    conv.messages.push(entry);
+    this.save(conv);
+    const view = this.assistantMessage(conv);
+    view.el.classList.remove('is-streaming');
+    view.status.remove();
+    conv.list.append(view.el);
+    this.note(view, I18n.t('routine.noModel'));
+    return;
+   }
+   const turn = this.begin(conv, config);
    conv.messages.push(entry);
-   this.save(conv);
-   const view = this.assistantMessage(conv);
-   view.el.classList.remove('is-streaming');
-   view.status.remove();
-   conv.list.append(view.el);
-   this.note(view, I18n.t('routine.noModel'));
-   return;
+   this.openPart(conv, turn);
+   this.onChange();
+   this.viewOf(conv)?.followBottom();
+   await this.drive(conv, turn);
+  } finally {
+   conv.pinnedByRoutine = Math.max(0, (conv.pinnedByRoutine || 1) - 1);
+   if (!this.viewOf(conv)) this.scheduleTrim();
   }
-  const turn = this.begin(conv, config);
-  conv.messages.push(entry);
-  this.openPart(conv, turn);
-  this.onChange();
-  this.viewOf(conv)?.followBottom();
-  await this.drive(conv, turn);
  }
 
  // A skill the agent loads, or puts in from a link. Either stands in the chat as a small pill: the user sees which
@@ -3579,7 +3842,7 @@ class Chat {
     await new Promise(resolve => setTimeout(resolve, 500));
     opened = (await AgentTools.ports()).filter(port => !before.has(port));
    }
-   for (const port of opened) Desk.servers.set(port, { conv, chat: this, at: Date.now() });
+   for (const port of opened) Desk.servers.set(port, { conv, chat: this, task: this.taskOf(conv), at: Date.now() });
    if (planned) PlanProof.note(conv, opened.map(port => ({ kind: 'server', port })));
    if (opened.length) notes.push(`Note from the app: this computer now listens on port ${opened.join(', ')}, which this command opened.`);
   }
@@ -3613,8 +3876,9 @@ class Chat {
  // ---- Ghost Max (economy.js)
 
  // The chat's level of Ghost Max: 0, 1 or 2. A chat keeps the level it was given; one not sent yet has the level new
- // chats get.
+ // chats get. Plain Chat mode keeps no private agent record, so Ghost Max is never active there.
  ghostOf(conv = this.active) {
+  if (this.isPlainChat(conv)) return 0;
   const own = conv?.record ? conv.record.ghost : conv?.ghost ?? window.Economy?.ghostLevel;
   return window.Economy?.ghost(own) ? own : 0;
  }
@@ -3622,7 +3886,7 @@ class Chat {
  // The chat on screen goes to Ghost Max at `level` (0: back to none); it saves nothing meanwhile, and new chats will too.
  setGhost(level) {
   const conv = this.active, ghost = window.Economy?.ghost(level) ? level : 0;
-  if (!conv || conv.locked) return false;
+  if (!conv || conv.locked || this.isPlainChat(conv)) return false;
   window.Economy?.set(0, ghost);
   if (this.ghostOf(conv) === ghost && this.economyOf(conv) === 0) return true;
   if (conv.record) this.library.update(conv.id, { ghost, economy: 0 });
@@ -3746,7 +4010,7 @@ class Chat {
  // A model left to judge alone often does a task of several parts without a plan. Once a turn has done a good many
  // steps of work and no plan stands open, the agent is told so, once a turn; a task that is one small thing goes on.
  planNudge(conv, turn) {
-  if (this instanceof SideChat || turn.nudged || turn.planned || (turn.work || 0) < AgentPlan.PLAN.nudge) return '';
+  if (this instanceof SideChat || this.isPlainChat(conv) || turn.nudged || turn.planned || (turn.work || 0) < AgentPlan.PLAN.nudge) return '';
   if (AgentPlan.open(this.planOf(conv)).length) return '';
   turn.nudged = true;
   return TOOL_NOTES.planNudge;
@@ -3755,7 +4019,7 @@ class Chat {
  // A turn that ends while its plan has open steps goes back to them, a couple of times at most: an agent says it is done
  // far more often than it is. Not when it waits for the user, ran out of room or was stopped.
  planBack(conv, turn, finish) {
-  if (turn.quiet || FINISH_NOTES.includes(finish) || turn.controller.signal.aborted || (turn.planBack || 0) >= AgentPlan.PLAN.returns) return '';
+  if (this.isPlainChat(conv) || turn.quiet || FINISH_NOTES.includes(finish) || turn.controller.signal.aborted || (turn.planBack || 0) >= AgentPlan.PLAN.returns) return '';
   // Nor while a command it left in the background still runs: the turn just ends, and the command's end brings the agent
   // back to its plan (wakeForJobs), as helpers' reports do; sent back now, it would only wait for it, step after step.
   if (this.jobsRunning(conv)) return '';
@@ -4540,6 +4804,7 @@ class SideChat extends Chat {
    permissions: () => library.permissions(origin.id),
    allowPermission: (_id, rule, signal) => library.allowPermission(origin.id, rule, signal),
   } });
+  this.warmLimit = Infinity;
   this.state = state;
   this.origin = origin;
   this.waiting = null;

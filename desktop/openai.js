@@ -190,8 +190,8 @@ async function* events(body, alive = () => {}) {
  }
 }
 
-async function target({ provider, key, session, model, fast, speed }, { chatgpt, version, apiUrl = API_URL, codexUrl = CODEX_URL }) {
- if (provider !== 'chatgpt') return { url: `${apiUrl}/responses`, headers: { Authorization: `Bearer ${key}` } };
+async function target({ provider, key, session, model, fast, speed }, { chatgpt, version, apiUrl = API_URL, codexUrl = CODEX_URL, extraHeaders }) {
+ if (provider !== 'chatgpt') return { url: `${apiUrl}/responses`, headers: { Authorization: `Bearer ${key}`, ...extraHeaders } };
  const headers = signed(await chatgpt(), version);
  if (session) headers['session-id'] = session;
  // The subscription backend routes before reading inference parameters. This is a routing hint, not a client identity.

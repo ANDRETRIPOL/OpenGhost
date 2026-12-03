@@ -70,6 +70,9 @@ function action(className, name, icon) {
 // Three dots, one over another: the rest of what can be done with a chat.
 const DOTS = '<svg class="glyph glyph-dots" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>';
 
+// The most chats that stand pinned at the top of the list at once.
+const PIN_LIMIT = 5;
+
 function label(el, text) {
  el.setAttribute('aria-label', text);
  el.title = text;
@@ -165,6 +168,7 @@ class ChatList {
    },
   });
   this.query = '';
+  this.workspace = 'ghost';
   this.rows = new Map();
   this.groups = new Map();
   this.glide = element('div', 'chats-glide');
@@ -176,6 +180,7 @@ class ChatList {
   this.last = 0;
   this.tick = this.tick.bind(this);
   this.pinnedHead = this.heading(I18n.t('chats.pinned'));
+  this.chatsHead = this.heading(I18n.t('chats.home'));
   this.foldersHead = this.heading(I18n.t('chats.folders'), { action: 'new-folder', label: I18n.t('folder.new'), icon: Glyphs.folderAdd });
   this.hint = element('div', 'chats-empty is-hint');
   this.draft = this.row({ id: '' });
@@ -195,13 +200,14 @@ class ChatList {
  async menuItems(id) {
   const item = this.rows.get(id);
   if (!item) return null;
+  const plain = this.workspace === 'chat' || this.library.chat?.(id)?.kind === 'chat';
   let reset = false;
-  if ((this.chat.modeOf?.({ record: this.library.chat(id) }) || this.chat.settings?.mode) === 'ask' && this.library.resetPermissions && this.library.permissions && !this.library.isLocked(id)) {
+  if (!plain && (this.chat.modeOf?.({ record: this.library.chat(id) }) || this.chat.settings?.mode) === 'ask' && this.library.resetPermissions && this.library.permissions && !this.library.isLocked(id)) {
    try { reset = (await this.library.permissions(id)).length > 0; } catch {}
   }
   // The mode, lock or row can change while the permission file is read.
   if (this.rows.get(id) !== item) return null;
-  reset = reset && (this.chat.modeOf?.({ record: this.library.chat(id) }) || this.chat.settings?.mode) === 'ask' && !this.library.isLocked(id);
+  reset = !plain && reset && (this.chat.modeOf?.({ record: this.library.chat(id) }) || this.chat.settings?.mode) === 'ask' && !this.library.isLocked(id);
   return [
    { name: 'rename', label: I18n.t('chat.rename'), icon: Glyphs.pencil, disabled: item.rename.disabled },
    ...(this.onSplit && this.chat.activeId !== id && !this.chat.workspace?.viewOfId(id) ? [{ name: 'split', label: I18n.t('split.open'), icon: Glyphs.split, disabled: this.chat.workspace && !this.chat.workspace.canFit() }] : []),
@@ -215,6 +221,16 @@ class ChatList {
  setQuery(query) {
   this.query = query;
   this.render();
+ }
+
+ setWorkspace(mode) {
+  const next = mode === 'chat' ? 'chat' : 'ghost';
+  if (next === this.workspace) return;
+  this.workspace = next;
+  this.hover(null);
+  this.switchingWorkspace = true;
+  this.render();
+  this.switchingWorkspace = false;
  }
 
  heading(text, button) {
@@ -437,12 +453,12 @@ class ChatList {
 
  // A pair is one entry for ordering and trimming, with each parent's existing fork tree kept under it.
  // This is only workspace presentation: fork creation, saved parent links and folders stay unchanged.
- pairChats(pairs, match) {
+ pairChats(pairs, match, fits = () => true) {
   this.pairItems = new Map();
-  const members = new Set(), valid = pairs.map(pair => ({ pair, chats: [this.library.chat(pair.left), this.library.chat(pair.right)] })).filter(entry => entry.chats.every(Boolean));
+  const members = new Set(), valid = pairs.map(pair => ({ pair, chats: [this.library.chat(pair.left), this.library.chat(pair.right)] })).filter(entry => entry.chats.every(chat => !!chat && fits(chat)));
   const roots = new Set(valid.flatMap(entry => entry.chats.map(chat => chat.id))), children = new Map();
   for (const chat of this.library.chats) {
-   if (chat.fork && chat.fork !== chat.id && !roots.has(chat.id)) children.set(chat.fork, [...(children.get(chat.fork) || []), chat]);
+   if (fits(chat) && chat.fork && chat.fork !== chat.id && !roots.has(chat.id)) children.set(chat.fork, [...(children.get(chat.fork) || []), chat]);
   }
   const branch = root => {
    const rows = [], visited = new Set(), pending = [root];
@@ -516,38 +532,63 @@ class ChatList {
 
  render() {
   const lib = this.library, query = this.query.trim().toLowerCase(), seen = new Set();
+  if (this.chat?.workspaceMode && (this.chat.workspaceMode === 'chat') !== (this.workspace === 'chat')) {
+   this.workspace = this.chat.workspaceMode === 'chat' ? 'chat' : 'ghost';
+  }
+  const plain = this.workspace === 'chat', fits = chat => !!chat && (plain ? chat.kind === 'chat' : chat.kind !== 'chat');
   this.depths = new Map();
   // A locked chat's title is sealed, so a search never finds it.
-  const match = chat => !query || (this.library.titleOf(chat) || '').toLowerCase().includes(query);
+  const match = chat => fits(chat) && (!query || (this.library.titleOf(chat) || '').toLowerCase().includes(query));
   const recent = (a, b) => b.updated - a.updated;
-  const pairs = this.chat.workspace?.loaded ? this.chat.workspace.pairs.prune(id => lib.chat(id)) : [];
-  const live = this.pairChats(pairs, match);
+  const allPairs = this.chat.workspace?.loaded ? this.chat.workspace.pairs.prune(id => lib.chat(id)) : [];
+  const pairs = allPairs.filter(pair => fits(lib.chat(pair.left)) && fits(lib.chat(pair.right)));
+  const live = this.pairChats(pairs, match, fits);
   const pinned = this.tree(live.filter(chat => chat.pinned));
-  // A routine's own chats stand in the routines' group, the one that runs soonest first.
-  const soon = chat => Math.min(...(window.Routines?.of(chat.id) || []).filter(item => Routines.live(item)).map(item => item.next), Infinity);
-  const routines = this.onNewRoutine ? live.filter(chat => !chat.pinned && chat.routine).sort((a, b) => soon(a) - soon(b) || recent(a, b)) : [];
-  const loose = this.tree(live.filter(chat => !chat.pinned && lib.isHome(chat) && !routines.includes(chat)));
-  const folders = lib.folders
-   .map(folder => ({ folder, chats: this.tree(live.filter(chat => !chat.pinned && lib.within(chat, folder.path))) }))
-   .filter(entry => !query || entry.chats.length || entry.folder.name.toLowerCase().includes(query))
-   .sort((a, b) => lib.activity(b.folder) - lib.activity(a.folder));
-  const primed = this.rows.size > 0, before = this.measure();
-  // The stand-in row of a new chat stands where its first message will put it: in its folder, or among the chats.
-  const draft = !query && this.chat.isDraft ? this.chat.folder || HOME : null;
+  const primed = this.rows.size > 0 && !this.switchingWorkspace, before = this.switchingWorkspace ? new Map() : this.measure();
   const order = [this.glide];
   this.pairGroups ||= new Map();
   for (const id of this.pairGroups.keys()) if (!pairs.some(pair => pair.left === id)) this.pairGroups.delete(id);
-  if (this.onSkills && !query) order.push(this.skillsRow());
-  if (this.onCalendar && !query) order.push(this.calendarRow());
-  if (this.onNewRoutine && (!query || routines.length)) order.push(this.routinesGroup(routines, !!query, seen));
-  if (pinned.length) order.push(this.pinnedHead, ...pinned.map(chat => this.item(chat, seen)));
-  if (!query || loose.length || I18n.t('chats.home').toLowerCase().includes(query)) order.push(this.home(loose, !!query, seen, draft === HOME));
-  order.push(this.foldersHead);
-  for (const { folder, chats } of folders) order.push(this.folder(folder, chats, !!query, seen, !!draft?.path && key(draft.path) === key(folder.path)));
-  for (const [path, group] of this.groups) if (!lib.folders.some(folder => key(folder.path) === path)) { clearTimeout(group.timer); this.groups.delete(path); }
-  if (!folders.length && (!query || !pinned.length && !loose.length)) {
-   this.hint.textContent = I18n.t(query ? 'chats.nothing' : 'chats.noFolders');
-   order.push(this.hint);
+  if (plain) {
+   const soon = chat => Math.min(...(window.Routines?.of(chat.id) || []).filter(item => Routines.live(item)).map(item => item.next), Infinity);
+   const routines = this.onNewRoutine ? live.filter(chat => !chat.pinned && chat.routine).sort((a, b) => soon(a) - soon(b) || recent(a, b)) : [];
+   const loose = this.tree(live.filter(chat => !chat.pinned && !routines.includes(chat)));
+   const draft = !query && this.chat.isDraft;
+   if (this.onCalendar && !query) order.push(this.calendarRow());
+   if (this.onNewRoutine && (!query || routines.length)) order.push(this.routinesGroup(routines, !!query, seen));
+   if (pinned.length) order.push(this.pinnedHead, ...pinned.map(chat => this.item(chat, seen)));
+   if ((pinned.length || this.onNewRoutine || this.onCalendar) && (loose.length || draft)) order.push(this.chatsHead);
+   if (draft) {
+    if (!this.draft.row.isConnected || this.draft.row.parentElement !== this.list) this.draft.fresh = true;
+    order.push(this.draft.row);
+   }
+   order.push(...loose.map(chat => this.item(chat, seen)));
+   if (!pinned.length && !loose.length && !draft && !routines.length) {
+    this.hint.textContent = I18n.t(query ? 'chats.nothing' : 'chats.empty');
+    order.push(this.hint);
+   }
+  } else {
+   // A routine's own chats stand in the routines' group, the one that runs soonest first.
+   const soon = chat => Math.min(...(window.Routines?.of(chat.id) || []).filter(item => Routines.live(item)).map(item => item.next), Infinity);
+   const routines = this.onNewRoutine ? live.filter(chat => !chat.pinned && chat.routine).sort((a, b) => soon(a) - soon(b) || recent(a, b)) : [];
+   const loose = this.tree(live.filter(chat => !chat.pinned && lib.isHome(chat) && !routines.includes(chat)));
+   const folders = lib.folders
+    .map(folder => ({ folder, chats: this.tree(live.filter(chat => !chat.pinned && lib.within(chat, folder.path))) }))
+    .filter(entry => !query || entry.chats.length || entry.folder.name.toLowerCase().includes(query))
+    .sort((a, b) => lib.activity(b.folder) - lib.activity(a.folder));
+   // The stand-in row of a new chat stands where its first message will put it: in its folder, or among the chats.
+   const draft = !query && this.chat.isDraft ? this.chat.folder || HOME : null;
+   if (this.onSkills && !query) order.push(this.skillsRow());
+   if (this.onCalendar && !query) order.push(this.calendarRow());
+   if (this.onNewRoutine && (!query || routines.length)) order.push(this.routinesGroup(routines, !!query, seen));
+   if (pinned.length) order.push(this.pinnedHead, ...pinned.map(chat => this.item(chat, seen)));
+   if (!query || loose.length || I18n.t('chats.home').toLowerCase().includes(query)) order.push(this.home(loose, !!query, seen, draft === HOME));
+   order.push(this.foldersHead);
+   for (const { folder, chats } of folders) order.push(this.folder(folder, chats, !!query, seen, !!draft?.path && key(draft.path) === key(folder.path)));
+   for (const [path, group] of this.groups) if (!lib.folders.some(folder => key(folder.path) === path)) { clearTimeout(group.timer); this.groups.delete(path); }
+   if (!folders.length && (!query || !pinned.length && !loose.length)) {
+    this.hint.textContent = I18n.t(query ? 'chats.nothing' : 'chats.noFolders');
+    order.push(this.hint);
+   }
   }
   place(this.list, order);
   for (const [id, item] of this.rows) {
@@ -914,9 +955,22 @@ class ChatList {
   this.onNewChat(group.home ? null : { path: folder.path, name: folder.name });
  }
 
+ // At most PIN_LIMIT chats pinned: a press on another one's pin shakes it, and its label says why.
  togglePin(id) {
   const chat = this.library.chat(id);
-  if (chat) this.library.update(id, { pinned: !chat.pinned });
+  if (!chat) return;
+  const plain = chat.kind === 'chat';
+  if (!chat.pinned && this.library.chats.filter(one => one.pinned && (plain ? one.kind === 'chat' : one.kind !== 'chat')).length >= PIN_LIMIT) { this.refusePin(id); return; }
+  this.library.update(id, { pinned: !chat.pinned });
+ }
+
+ refusePin(id) {
+  const item = this.rows.get(id);
+  if (!item) return;
+  label(item.pin, I18n.t('chat.pinLimit', { n: PIN_LIMIT }));
+  item.pin.animate([{ translate: '0' }, { translate: '-3px 0' }, { translate: '3px 0' }, { translate: '-2px 0' }, { translate: '1px 0' }, { translate: '0' }], { duration: 380, easing: 'ease-out' });
+  clearTimeout(item.pinTimer);
+  item.pinTimer = setTimeout(() => { if (!item.pinned) label(item.pin, I18n.t('chat.pin')); }, 2600);
  }
 
  askDelete(id) {

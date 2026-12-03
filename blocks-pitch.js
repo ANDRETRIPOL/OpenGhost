@@ -29,11 +29,17 @@ const WORDS = {
  fr: { you: 'Toi', us: 'Nous', them: 'Adversaire', attack: 'attaque', offside: 'hors-jeu', cut: 'interception', m: 'm', need: 'idéal {a}–{b}', step: 'Étape {n} sur {m}', start: 'Début', reset: 'Réinitialiser', ask: "Demander à l'agent", redo: 'Expliquer le {f}', madeFor: 'Les phases sont pour le {f}.', against: 'contre', play: 'Lancer', pause: 'Pause', formation: 'Système',
   moved: 'J’ai déplacé des joueurs {where} « {title} », phase « {phase} » : {list}. Qu’est-ce que ça change et comment jouer maintenant ?', movedOne: '{team} {who} → x {x}, y {y}', ours: 'notre', theirs: 'leur', redoAsk: 'Montre la même chose pour le {us} contre le {them}.', compare: 'Comparer', best: 'mieux', per: 'par 90 min',
   onPitch: 'sur le terrain', onRink: 'sur la glace', onCourt: 'sur le terrain', onField: 'sur le terrain', outOfPlay: 'hors-jeu', ballLine: 'ligne du ballon', forward: 'en avant', three: '3 pts', two: '2 pts', open: 'seul', guarded: 'marqué' },
+ pt: { you: 'Você', us: 'Nós', them: 'Adversário', attack: 'ataque', offside: 'impedimento', cut: 'interceptação', m: 'm', need: 'ideal {a}–{b}', step: 'Passo {n} de {m}', start: 'Início', reset: 'Zerar', ask: 'Perguntar ao agente', redo: 'Explicar {f}', madeFor: 'As fases são para {f}.', against: 'contra', play: 'Iniciar', pause: 'Pausar', formation: 'Formação',
+  moved: 'Movi os jogadores {where} “{title}”, fase “{phase}”: {list}. O que isso muda e como jogar agora?', movedOne: '{team} {who} → x {x}, y {y}', ours: 'nosso', theirs: 'deles', redoAsk: 'Mostre o mesmo para {us} contra {them}.', compare: 'Comparar', best: 'melhor', per: 'por 90 min',
+  onPitch: 'em campo', onRink: 'no rinque', onCourt: 'na quadra', onField: 'em campo', outOfPlay: 'impedimento', ballLine: 'linha da bola', forward: 'para frente', three: '3 pts', two: '2 pts', open: 'livre', guarded: 'marcado' },
+ zh: { you: '你', us: '我方', them: '对手', attack: '进攻', offside: '越位', cut: '拦截', m: '米', need: '建议 {a}–{b}', step: '第 {n} / {m} 步', start: '开局', reset: '重置', ask: '询问智能体', redo: '讲解 {f}', madeFor: '当前阶段适用于 {f}。', against: '对阵', play: '播放', pause: '暂停', formation: '阵型',
+  moved: '我在{where}调整了“{title}”（阶段“{phase}”）的球员站位：{list}。这会带来什么变化，接下来该如何应对？', movedOne: '{team} {who} → x {x}, y {y}', ours: '我方', theirs: '对方', redoAsk: '请演示 {us} 对阵 {them} 的相同战术。', compare: '对比', best: '更优', per: '每90分钟',
+  onPitch: '球场上', onRink: '冰场上', onCourt: '球场上', onField: '球场上', outOfPlay: '越位', ballLine: '球线', forward: '向前', three: '3 分', two: '2 分', open: '空位', guarded: '被盯防' },
 };
 const lang = () => (window.I18n?.lang && WORDS[I18n.lang] ? I18n.lang : 'en');
 const say = (key, vars = {}) => String(WORDS[lang()][key] ?? WORDS.en[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
 // A name made plain for matching: "Zone 2-3", "зона 2–3" and "zone23" are one.
-const plain = s => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9+]/g, '');
+const plain = s => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9+\u4e00-\u9fff]/g, '');
 
 // ── Football. The pitch is 105 × 68 m: x from our goal (0) to theirs (105), y from our left touchline (0) to our
 // right (68). It is drawn with our goal on the left, so our left touchline is at the top.
@@ -169,7 +175,7 @@ const SPORTS = {
    '1-3-1': { G: [4.6, 15], RD: [20.5, 15], LW: [29, 5.5], LD: [28, 15], RW: [29, 24.5], C: [37, 15] },
    'box+1': { G: [4.6, 15], LD: [7.4, 11.6], RD: [7.4, 18.4], LW: [13.5, 10.5], RW: [13.5, 19.5], C: [7.5, 25] },
   },
-  names: { 'box+1': { ru: 'Коробка + 1', en: 'Box + 1', it: 'Box + 1', fr: 'Box + 1' } },
+  names: { 'box+1': { ru: 'Коробка + 1', en: 'Box + 1', it: 'Box + 1', fr: 'Box + 1', pt: 'Box + 1', zh: '菱形+1' } },
   alias: { box: 'box+1', коробка: 'box+1', коробка1: 'box+1', boxplus1: 'box+1', boxplusone: 'box+1' },
   ru: { G: 'ВР', LD: 'ЛЗ', RD: 'ПЗ', LW: 'ЛН', C: 'ЦН', RW: 'ПН' },
   from: { GK: 'G', ВРТ: 'G', LF: 'LW', RF: 'RW', CF: 'C', Ц: 'C', ЦЕНТР: 'C', ЦЕНТРФОРВАРД: 'C', ЛК: 'LW', ПК: 'RW' },
@@ -185,13 +191,13 @@ const SPORTS = {
    man: { PG: [7.9, 7.5], SG: [5.8, 3.4], SF: [5.8, 11.6], PF: [2.5, 12.6], C: [2.5, 2.4] },
   },
   names: {
-   '5-out': { ru: '5 снаружи', en: '5-out', it: '5 fuori', fr: '5 dehors' },
-   '4-out-1-in': { ru: '4 снаружи, 1 внутри', en: '4-out 1-in', it: '4 fuori 1 dentro', fr: '4 dehors 1 dedans' },
-   horns: { ru: 'Рога', en: 'Horns', it: 'Horns', fr: 'Horns' },
-   'zone-2-3': { ru: 'Зона 2-3', en: 'Zone 2-3', it: 'Zona 2-3', fr: 'Zone 2-3' },
-   'zone-3-2': { ru: 'Зона 3-2', en: 'Zone 3-2', it: 'Zona 3-2', fr: 'Zone 3-2' },
-   'zone-1-3-1': { ru: 'Зона 1-3-1', en: 'Zone 1-3-1', it: 'Zona 1-3-1', fr: 'Zone 1-3-1' },
-   man: { ru: 'Личная опека', en: 'Man-to-man', it: 'A uomo', fr: 'Individuelle' },
+   '5-out': { ru: '5 снаружи', en: '5-out', it: '5 fuori', fr: '5 dehors', pt: '5 abertos', zh: '五外站位' },
+   '4-out-1-in': { ru: '4 снаружи, 1 внутри', en: '4-out 1-in', it: '4 fuori 1 dentro', fr: '4 dehors 1 dedans', pt: '4 abertos, 1 dentro', zh: '四外一内' },
+   horns: { ru: 'Рога', en: 'Horns', it: 'Horns', fr: 'Horns', pt: 'Horns', zh: '牛角战术' },
+   'zone-2-3': { ru: 'Зона 2-3', en: 'Zone 2-3', it: 'Zona 2-3', fr: 'Zone 2-3', pt: 'Zona 2-3', zh: '2-3 联防' },
+   'zone-3-2': { ru: 'Зона 3-2', en: 'Zone 3-2', it: 'Zona 3-2', fr: 'Zone 3-2', pt: 'Zona 3-2', zh: '3-2 联防' },
+   'zone-1-3-1': { ru: 'Зона 1-3-1', en: 'Zone 1-3-1', it: 'Zona 1-3-1', fr: 'Zone 1-3-1', pt: 'Zona 1-3-1', zh: '1-3-1 联防' },
+   man: { ru: 'Личная опека', en: 'Man-to-man', it: 'A uomo', fr: 'Individuelle', pt: 'Individual', zh: '人盯人' },
   },
   alias: { 23: 'zone-2-3', 32: 'zone-3-2', 131: 'zone-1-3-1', '5out': '5-out', fiveout: '5-out', '41': '4-out-1-in', '4out': '4-out-1-in', личная: 'man', личка: 'man', персональная: 'man', mantoman: 'man', man2man: 'man', manman: 'man', individuelle: 'man', auomo: 'man' },
   ru: { PG: 'РЗ', SG: 'АЗ', SF: 'ЛФ', PF: 'ТФ', C: 'Ц' },
@@ -207,16 +213,16 @@ const SPORTS = {
   // A lineout is on one touchline for both teams: theirs faces ours there, turned along the field only.
   flipX: new Set(['lineout']),
   names: {
-   attack: { ru: 'Атака', en: 'Attack', it: 'Attacco', fr: 'Attaque' },
-   defence: { ru: 'Защита', en: 'Defence', it: 'Difesa', fr: 'Défense' },
-   scrum: { ru: 'Схватка', en: 'Scrum', it: 'Mischia', fr: 'Mêlée' },
-   lineout: { ru: 'Коридор', en: 'Lineout', it: 'Touche', fr: 'Touche' },
+   attack: { ru: 'Атака', en: 'Attack', it: 'Attacco', fr: 'Attaque', pt: 'Ataque', zh: '进攻' },
+   defence: { ru: 'Защита', en: 'Defence', it: 'Difesa', fr: 'Défense', pt: 'Defesa', zh: '防守' },
+   scrum: { ru: 'Схватка', en: 'Scrum', it: 'Mischia', fr: 'Mêlée', pt: 'Scrum', zh: '争球' },
+   lineout: { ru: 'Коридор', en: 'Lineout', it: 'Touche', fr: 'Touche', pt: 'Lateral', zh: '界外争球' },
   },
   alias: { defense: 'defence', лайнаут: 'lineout', аут: 'lineout', mele: 'scrum', melee: 'scrum', схватки: 'scrum', touche: 'lineout' },
   ru: {}, from: { LH: '1', LP: '1', HK: '2', HO: '2', TH: '3', TP: '3', LK: '4', FL: '6', BF: '6', OF: '7', N8: '8', SH: '9', FH: '10', IC: '12', OC: '13', LW: '11', RW: '14', FB: '15' },
   disc: [1.1, 5.5, 8], lane: 1.4, nudge: 2.6, near: 3 },
 };
-const SPORT_NAMES = { football: ['football', 'soccer', 'футбол', 'calcio', 'foot', 'fifa'], hockey: ['hockey', 'icehockey', 'хоккей', 'nhl', 'khl', 'кхл', 'нхл', 'hockeysurglace'], basketball: ['basketball', 'basket', 'баскетбол', 'nba', 'нба', 'pallacanestro'], rugby: ['rugby', 'регби', 'rugbyunion', 'rugbyxv'] };
+const SPORT_NAMES = { football: ['football', 'soccer', 'футбол', 'calcio', 'foot', 'fifa', 'futebol', '足球'], hockey: ['hockey', 'icehockey', 'хоккей', 'nhl', 'khl', 'кхл', 'нхл', 'hockeysurglace', 'hoquei', '冰球'], basketball: ['basketball', 'basket', 'баскетбол', 'nba', 'нба', 'pallacanestro', 'basquete', 'basquetebol', '篮球'], rugby: ['rugby', 'регби', 'rugbyunion', 'rugbyxv', 'rugbi', '橄榄球'] };
 const sportOf = text => { const n = plain(text); return SPORTS[Object.keys(SPORT_NAMES).find(id => SPORT_NAMES[id].includes(n)) || 'football']; };
 
 // What a sport's widget reads the agent's words with: its formations, its roles, places on its ground.

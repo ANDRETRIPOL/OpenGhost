@@ -220,6 +220,8 @@ function wrap(text, max, size, weight) {
 function cleanLabel(text) {
  return (text || '').trim()
   .replace(/^"([\s\S]*)"$/, '$1').replace(/^`([\s\S]*)`$/, '$1')
+  // A quote escaped as in code (scanf(\"%d\", &a), seen on DeepSeek) is a quote in the words, its slash no part of them.
+  .replace(/\\"/g, '"')
   .replace(/<br\s*\/?>/gi, '\n').replace(/\\n/g, '\n').replace(/<\/?[a-z][^>]*>/gi, '')
   // A strong mark may hold a line break (a block's words marked strong over two lines); a star mark left without its
   // pair is no part of the words either.
@@ -7360,7 +7362,8 @@ class DiagramView {
   this.glide = null;
   this.lit = '';
   this.measured = null;
-  new ResizeObserver(entries => this.resize(entries[entries.length - 1].contentRect.width)).observe(this.stage);
+  this.observer = new ResizeObserver(entries => this.resize(entries[entries.length - 1].contentRect.width));
+  this.observer.observe(this.stage);
   this.stage.addEventListener('dblclick', event => this.rename(event));
   this.stage.addEventListener('click', event => this.openPlace(event));
   this.stage.addEventListener('pointerover', event => this.focusPie(event));
@@ -7785,6 +7788,19 @@ class DiagramView {
   this.scene.patch('c:v', { lines: [pie.value(index)] });
   this.scene.patch('c:l', { lines: [pie.label(index)] });
  }
+
+ dispose() {
+  clearTimeout(this.timer);
+  this.timer = 0;
+  this.observer?.disconnect();
+  this.observer = null;
+  if (this.scene?.raf) { cancelAnimationFrame(this.scene.raf); this.scene.raf = 0; }
+  this.scene?.items?.clear?.();
+  this.result = null;
+  this.hints = null;
+  this.source = null;
+  this.good = '';
+ }
 }
 
 function prewarm() {
@@ -7801,8 +7817,7 @@ function prewarm() {
    const host = document.createElement('div');
    const view = new DiagramView(host);
    view.update(sample, false);
-   cancelAnimationFrame(view.scene.raf);
-   view.scene.raf = 0;
+   view.dispose();
   }
  }, { timeout: 1500 });
 }

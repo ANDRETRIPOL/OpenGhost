@@ -11630,6 +11630,231 @@ h6.md-h {
   padding: 14px 0;
 }
 
+/* Settings → Providers: the services stand in a grid by their marks, each with its name and a word under it, what it
+   takes or, once connected, how many models it gives. A pick turns the page into that service: its mark grows into the
+   head of the page, the fields come in under it, and the way back stands above. */
+.settings-providers {
+  position: relative;
+  margin-top: 18px;
+}
+
+/* What a pick leaves, held a moment where it stood while it melts (settings.js, service). */
+.settings-providers .provider-ghost {
+  position: absolute;
+  z-index: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
+.settings-providers .provider,
+.settings-providers .provider + .provider {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.provider-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0 -14px;
+}
+
+.provider-grid[hidden],
+.provider-cell[hidden],
+.provider-back[hidden] {
+  display: none;
+}
+
+.provider-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 16px 14px 15px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.provider-cell:hover {
+  background: rgba(var(--fg-rgb), 0.045);
+}
+
+.provider-cell:active {
+  transform: scale(0.97);
+}
+
+.provider-cell:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.provider-mark {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  color: var(--brand, var(--fg-primary));
+  transform-origin: 0 0;
+}
+
+.provider-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.provider-cell .provider-mark {
+  margin-bottom: 14px;
+}
+
+/* Two services share OpenCode's mark: the subscription's carries a small "Go". */
+.provider-tag {
+  position: absolute;
+  right: -10px;
+  bottom: -6px;
+  padding: 1.5px 3.5px 2px;
+  border-radius: 5px;
+  background: rgb(var(--fg-rgb));
+  color: var(--composer-bg);
+  font: 700 8.5px/1 var(--font);
+  letter-spacing: 0.02em;
+}
+
+.provider-mark.is-big .provider-tag {
+  right: -14px;
+  bottom: -8px;
+  font-size: 11px;
+}
+
+.provider-cell-name {
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 19px;
+}
+
+.provider-cell-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin-top: 2px;
+  color: var(--fg-secondary);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+
+.provider-led {
+  display: none;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(var(--success-rgb));
+}
+
+.provider-cell.is-on .provider-cell-sub {
+  color: rgb(var(--success-rgb));
+}
+
+.provider-cell.is-on .provider-led {
+  display: block;
+}
+
+.provider-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -6px;
+  padding: 4px 10px 4px 4px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  cursor: pointer;
+  transition: color 0.2s ease, background-color 0.2s ease, transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.provider-back:hover {
+  background: rgba(var(--fg-rgb), 0.045);
+  color: var(--fg-primary);
+}
+
+.provider-back:active {
+  transform: scale(0.96);
+}
+
+.provider-back:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.provider-back-chev {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.provider-hero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 18px 0;
+}
+
+.provider-mark.is-big {
+  width: 46px;
+  height: 46px;
+}
+
+.provider-hero-text {
+  min-width: 0;
+}
+
+.provider-title {
+  margin: 0;
+  font: 300 27px/1.15 "OpenGhost Display", var(--font);
+  letter-spacing: -0.01em;
+}
+
+.provider-sub {
+  margin: 4px 0 0;
+  color: var(--fg-secondary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.provider-word {
+  transition: color 0.3s ease;
+}
+
+.provider-word.is-on {
+  color: rgb(var(--success-rgb));
+}
+
+.settings-providers .provider-hero + .settings-row {
+  border-top: 1px solid rgba(var(--fg-rgb), 0.07);
+}
+
+@media (max-width: 640px) {
+  .provider-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Settings → Usage. On top a card with the periods, each split by provider in its color, and a column for each of the last
    30 days; then a section for every provider in use. */
 .usage-summary {
@@ -12340,6 +12565,28 @@ h6.md-h {
   font-family: var(--mono-font);
   font-size: 13px;
   transition: box-shadow 0.2s ease;
+}
+
+@media (max-width: 640px) {
+  .settings {
+    --settings-nav: 152px;
+    width: calc(100% - 20px);
+    height: calc(100% - 24px);
+  }
+  .provider .settings-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .provider .settings-control {
+    align-items: stretch;
+  }
+  .provider .settings-key-box,
+  .provider .settings-key {
+    width: 100%;
+  }
+  .provider .settings-status {
+    text-align: left;
+  }
 }
 
 /* The eye inside the field's end shows the key for a check; it is there only once the field holds one. */

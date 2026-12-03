@@ -45,6 +45,7 @@ class Scrollbar {
   this.update();
  }
  observe(el){this.resize.observe(el)}
+ unobserve(el){if(el)this.resize.unobserve(el)}
  update(){
   const v=this.viewport,max=v.scrollHeight-v.clientHeight,scrollable=max>1;
   const trackH=this.track.clientHeight-2*PAD;

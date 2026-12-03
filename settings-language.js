@@ -9,6 +9,11 @@
 const CHECK = '<svg class="lang-check" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 6.3l2.3 2.3 4.6-4.9"/></svg>';
 const ARROWS = '<svg class="lang-arrows" viewBox="0 0 10 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 5.2L5 2.4l2.8 2.8M2.2 8.8L5 11.6l2.8-2.8"/></svg>';
 const STATUS_TIME = 6000;
+// The menu's close (styles.css, .lang-menu: 0.11s) is waited out, so the picture of the window has no menu in it; past
+// this it is taken all the same.
+const MENU_CLOSE = 300;
+// The picture is on in a few frames; past this the page is read anew without it all the same.
+const HOLD_LIMIT = 1500;
 // The menu keeps this far inside the settings' page.
 const EDGE = 8;
 
@@ -133,7 +138,17 @@ class LanguageSettings {
   if (code === I18n.lang || this.locked() || !I18n.set(code)) return;
   // The page comes back in the settings, where it was left.
   try { sessionStorage.setItem('openghost.reopen', 'general'); } catch {}
-  location.reload();
+  // The button names the new language already, and the menu's close has played out, before the window holds a picture
+  // of itself; the page is read anew under the picture, which then dissolves into it (desktop/lang-veil.js).
+  const name = I18n.languages.find(item => item.code === code)?.name;
+  if (name) this.button.querySelector('#settings-language-now').textContent = name;
+  const hold = window.openghost?.lang?.hold;
+  if (!hold) { location.reload(); return; }
+  const closed = Promise.all(this.menu.getAnimations().map(one => one.finished.catch(() => {})));
+  Promise.race([closed, new Promise(done => setTimeout(done, MENU_CLOSE))]).then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+   const late = new Promise(done => setTimeout(done, HOLD_LIMIT));
+   Promise.race([Promise.resolve(hold()).catch(() => false), late]).finally(() => location.reload());
+  })));
  }
 
  say(text) {

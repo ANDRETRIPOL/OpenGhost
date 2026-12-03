@@ -227,10 +227,11 @@ class Spotlight {
   if (this.mode === 'skills') { this.searchSkills(); return; }
   this.gap.remove();
   const lib = this.library, words = this.input.value.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) { this.render(this.grouped(lib.chats.filter(chat => !lib.isLocked?.(chat.id)).sort((a, b) => b.updated - a.updated).slice(0, RECENT))); return; }
+  const plain = document.documentElement.dataset.workspace === 'chat';
+  const pool = lib.chats.filter(chat => !lib.isLocked?.(chat.id) && (plain ? chat.kind === 'chat' : chat.kind !== 'chat'));
+  if (!words.length) { this.render(this.grouped(pool.sort((a, b) => b.updated - a.updated).slice(0, RECENT))); return; }
   const whole = words.join(' '), found = [];
-  for (const chat of lib.chats) {
-   if (lib.isLocked?.(chat.id)) continue;
+  for (const chat of pool) {
    const title = (lib.titleOf(chat) || '').toLowerCase(), folder = this.folderOf(chat).toLowerCase();
    // A folder is found by how a word of its name begins, not by letters in its middle: every chat of a folder comes with it.
    if (!words.every(word => title.includes(word) || folder.split(/[^\p{L}\p{N}]+/u).some(part => part.startsWith(word)))) continue;
@@ -357,7 +358,8 @@ class Spotlight {
 
  // The plates under the field: Skills, while there are any and the field holds no capsule yet.
  syncChips() {
-  const shown = this.mode === 'chats' && (window.Skills?.items.length || 0) > 0;
+  const plain = document.documentElement.dataset.workspace === 'chat';
+  const shown = !plain && this.mode === 'chats' && (window.Skills?.items.length || 0) > 0;
   if (this.chips.hidden === !shown) return;
   this.chips.hidden = !shown;
  }

@@ -12,9 +12,9 @@ bridge?.onEvent(data => listeners.get(data.id)?.(data));
 // as GPT-6 Luna did), the chat's private record once full (about 12,000) and the app's notes (tests/model-window.cjs). Above it the work needs room of its own (economy.js, ROOM),
 // and a chat is summarized at 90% of its window. A model with less would summarize every few steps and forget its
 // work: it is not offered at all (settings.js), as the agent's work matters more than the number of models.
-const AGENT = 47000, ROOM = 48000;
+const AGENT = 48000, ROOM = 48000;
 const NEED = Math.ceil((AGENT + ROOM) / 0.9 / 1000) * 1000;
-const NAMES = { deepseek: 'DeepSeek', openai: 'OpenAI', chatgpt: 'ChatGPT', anthropic: 'Anthropic', openrouter: 'OpenRouter', local: 'Local', custom: 'Custom API' };
+const NAMES = { deepseek: 'DeepSeek', openai: 'OpenAI', chatgpt: 'ChatGPT', anthropic: 'Anthropic', openrouter: 'OpenRouter', 'opencode-go': 'OpenCode Go', opencode: 'OpenCode', copilot: 'GitHub Copilot', local: 'Local', custom: 'Custom API' };
 
 class ProviderError extends Error {
  constructor(message, status = 0, code = '') {
@@ -33,6 +33,8 @@ function explain(provider, { status = 0, code = '', message = '' }) {
  if (provider === 'local') return code === 'network' ? I18n.t('error.local') : message || I18n.t('error.statusOf', { provider: name, status });
  // A service at the user's own address: the same, but a key it does not take is said as with any other provider.
  if (provider === 'custom' && status !== 401) return code === 'network' ? I18n.t('error.custom') : message || I18n.t('error.statusOf', { provider: name, status });
+ if (provider === 'copilot' && code === 'copilot_cli_missing') return I18n.t('error.copilot.cli');
+ if (provider === 'copilot' && code === 'copilot_not_logged_in') return I18n.t('error.copilot.login');
  if (code === 'network') return I18n.t('error.connect', { provider: name });
  if (status === 401) return I18n.t(provider === 'chatgpt' ? 'error.signin' : 'error.key', { provider: name });
  if (status === 402 || QUOTA.has(code)) return I18n.t('error.quota', { provider: name });
@@ -109,7 +111,7 @@ function viaMain(config, { messages, tools, signal, onReasoning, onContent, onAc
  const id = `llm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
  const request = {
   provider: config.provider, key: config.key, address: config.address, window: config.window, model: config.model, effort: config.effort, vision: config.vision,
-  thinking: config.thinking, output: config.output, fast: config.fast === true, ultraEffort: config.ultraEffort, fastBeta: config.fastBeta || '', speed: config.speed || 'standard', messages, tools, maxTokens, session, once, aside,
+  thinking: config.thinking, output: config.output, route: config.route, fast: config.fast === true, ultraEffort: config.ultraEffort, fastBeta: config.fastBeta || '', speed: config.speed || 'standard', messages, tools, maxTokens, session, once, aside,
  };
  return new Promise((resolve, reject) => {
   const partial = { content: '', reasoning: '', toolCalls: [], finishReason: null, usage: null };
@@ -189,7 +191,7 @@ function sideComplete(config, { messages, signal, maxTokens, waited = false, ...
  const effort = efforts.includes('none') ? 'none' : efforts[0] || 'low';
  // A model that always thinks spends its room on thinking first, so it gets room for both. So does a service's model:
  // its "none" is only offered, and one that turns it down is asked again with nothing said and thinks as it likes.
- const room = config.provider === 'anthropic' || config.provider === 'custom' || !efforts.includes('none') ? Math.max(maxTokens, 2048) : maxTokens;
+ const room = config.provider === 'anthropic' || config.provider === 'custom' || config.route?.kind === 'messages' || !efforts.includes('none') ? Math.max(maxTokens, 2048) : maxTokens;
  return viaMain({ ...config, effort, speed: waited ? config.speed : 'standard' }, { messages, signal, maxTokens: room, once: true, ...live });
 }
 

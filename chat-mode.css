@@ -1,0 +1,285 @@
+/* Chat / Ghost workspace switcher & Chat-mode single-row pill composer.
+   Ghost (full agent) mode stays untouched; every Chat-mode chrome and composer rule scopes strictly under
+   html[data-workspace="chat"]:not(.is-quick). */
+
+/* ---- Sidebar Header & Flat Borderless Mode Switcher -------------------------------------------------------------- */
+
+.sidebar-header:has(.workspace-switch:not([hidden])) {
+  gap: 6px;
+  container-type: inline-size;
+  container-name: sidebar-header;
+}
+
+.sidebar-header:has(.workspace-switch:not([hidden])) .sidebar-search {
+  flex: none;
+}
+
+/* Completely flat, borderless tabs floating on the same plane as Search and New chat — zero raised boxes or bumps. */
+.workspace-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: var(--icon-button-size);
+  padding: 0 2px;
+  user-select: none;
+  -webkit-app-region: no-drag;
+}
+
+.workspace-switch[hidden] {
+  display: none;
+}
+
+/* Whisper-thin spring-animated hairline under the active label. */
+.workspace-indicator {
+  position: absolute;
+  bottom: 3px;
+  left: 0;
+  height: 1.75px;
+  border-radius: 999px;
+  pointer-events: none;
+  transform-origin: center center;
+  will-change: transform, width;
+  background: rgba(var(--fg-rgb), 0.86);
+  box-shadow: 0 0 8px rgba(var(--fg-rgb), 0.28);
+}
+
+[data-theme="light"] .workspace-indicator {
+  background: rgba(var(--fg-rgb), 0.78);
+  box-shadow: none;
+}
+
+.workspace-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 1px;
+  border: 0;
+  border-radius: 6px;
+  outline: none;
+  background: transparent;
+  color: rgba(var(--fg-rgb), 0.42);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.22s ease;
+}
+
+.workspace-tab:hover {
+  color: rgba(var(--fg-rgb), 0.74);
+}
+
+.workspace-tab.is-active {
+  color: rgba(var(--fg-rgb), 0.94);
+}
+
+.workspace-tab:focus-visible {
+  box-shadow: 0 0 0 1.5px var(--focus-ring);
+}
+
+.workspace-tab-label {
+  display: inline-block;
+  text-box: trim-both cap alphabetic;
+}
+
+/* Calm breathing activity dot at the shoulder of the inactive word while a chat in that space is still working. */
+.workspace-tab-dot {
+  display: none;
+  position: absolute;
+  top: 4px;
+  right: -6px;
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 50%;
+  background: rgb(var(--success-rgb));
+  box-shadow: 0 0 5px rgba(var(--success-rgb), 0.5);
+}
+
+.workspace-tab.has-activity .workspace-tab-dot {
+  display: block;
+  animation: workspace-dot-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes workspace-dot-pulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+@container sidebar-header (max-width: 195px) {
+  .workspace-switch {
+    gap: 10px;
+  }
+  .workspace-tab {
+    font-size: 13.5px;
+  }
+}
+
+/* ---- Chat Mode Chrome Hiding (Browser, Mode Shield, Folder, Mini Chat, Plan/Helpers; Routines & Notes Stay) ------ */
+
+html[data-workspace="chat"]:not(.is-quick) .composer-folder,
+html[data-workspace="chat"]:not(.is-quick) .composer-mode,
+html[data-workspace="chat"]:not(.is-quick) .browser-toggle,
+html[data-workspace="chat"]:not(.is-quick) .mini-toggle,
+html[data-workspace="chat"]:not(.is-quick) .plan-island,
+html[data-workspace="chat"]:not(.is-quick) .helper-island {
+  display: none !important;
+}
+
+/* In Chat mode the globe is gone, so top-right .browser-tools holds at most one button (Split open or Split close)
+   and shrinks symmetrically to match top-left .top-tools (44px). */
+html[data-workspace="chat"]:not(.is-quick) .browser-tools {
+  width: 44px;
+  padding: 2px 9px;
+  gap: 0;
+  justify-content: center;
+}
+
+html[data-workspace="chat"]:not(.is-quick) .browser-tools:not(:has(> :not([hidden]):not(.browser-toggle))) {
+  display: none;
+}
+
+/* Keep the Split View secondary pane's Routines pill tucked neatly next to the 44px close button. */
+html[data-workspace="chat"]:not(.is-quick) .is-split-secondary > .routines-pill {
+  right: calc(var(--toggle-inset) + 4px + 44px + 8px);
+}
+
+/* Ensure the top-left capsule holds only the sidebar button in Chat mode. */
+html[data-workspace="chat"]:not(.is-quick) .main {
+  --top-count: 1;
+}
+
+/* ---- Single-Row Pill Composer (Chat Mode ONLY — Exact Studio Surface, Pill Form) --------------------------------- */
+
+html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto 1fr;
+  align-items: end;
+  column-gap: 4px;
+  row-gap: 0;
+  padding: 8px;
+  border-radius: 26px;
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking) > .composer-attachments {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  margin: 0 -8px;
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking) > .composer-attachments .attachments-row:not(:empty) {
+  padding: 4px 12px 10px;
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking) > .composer-field {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  align-self: start;
+  margin-top: 5px;
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking) > .composer-toolbar,
+html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking) > .composer-toolbar > .composer-tools {
+  display: contents;
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking) .composer-add {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+/* In Chat mode the shield is gone, so .composer-pair holds only the ECO leaf: strip its 2-button shell and place it
+   beside model & effort; its horizontal offset is spring-driven via `translate` in workspace-mode.js so rapid
+   hovering on/off the model name stays momentum-continuous and never jerks. */
+html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking) .composer-pair {
+  grid-column: 3;
+  grid-row: 2;
+  padding: 0;
+  gap: 0;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  will-change: translate;
+  transition: opacity 0.2s ease, transform 0.32s cubic-bezier(0.3, 0.7, 0.2, 1), filter 0.2s ease, visibility 0s;
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking) .composer-pair::after {
+  display: none;
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking) .composer-pair > .composer-economy {
+  --icon-button-size: var(--composer-button-size);
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking) .composer-actions {
+  grid-column: 4;
+  grid-row: 2;
+  gap: 2px;
+}
+
+/* Stand above the shrinking send button when returning from End, matching model & effort. */
+html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking):not(:has(.composer-send[working])):not(:has(.composer-actions.is-suggesting)) .composer-pair {
+  position: relative;
+  z-index: 1;
+}
+
+/* Hide the ECO leaf identically to model & effort while the response is running or a suggestion is being typed. */
+html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking):has(.composer-send[working]) .composer-pair,
+html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking):has(.composer-actions.is-suggesting) .composer-pair {
+  opacity: 0;
+  transform: translateX(10px) scale(0.88);
+  filter: blur(3px);
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.24s ease, filter 0.16s ease, visibility 0s 0.2s;
+}
+
+/* Smoothly open into a 2-row rounded capsule once the message spans multiple lines, keeping the bottom controls
+   aligned at the exact same 8px inset while the text rises cleanly above + (animated via FLIP in workspace-mode.js). */
+html[data-workspace="chat"]:not(.is-quick) .composer.is-chat-multiline:not(.is-asking) {
+  grid-template-rows: auto 1fr auto;
+  padding: 15px 8px 8px;
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer.is-chat-multiline:not(.is-asking) > .composer-field {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  align-self: start;
+  margin: 0 6px 12px;
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer.is-chat-multiline:not(.is-asking) .composer-scrollbar {
+  right: -8px;
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer.is-chat-multiline:not(.is-asking) .composer-add,
+html[data-workspace="chat"]:not(.is-quick) .composer.is-chat-multiline:not(.is-asking) .composer-pair,
+html[data-workspace="chat"]:not(.is-quick) .composer.is-chat-multiline:not(.is-asking) .composer-actions {
+  grid-row: 3;
+}
+
+/* ---- Reduced Motion ---------------------------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-tab,
+  .workspace-tab-dot,
+  html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking) .composer-pair,
+  html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking):has(.composer-send[working]) .composer-pair,
+  html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking):has(.composer-actions.is-suggesting) .composer-pair {
+    animation: none;
+    transition: none;
+    transform: none;
+    filter: none;
+  }
+}

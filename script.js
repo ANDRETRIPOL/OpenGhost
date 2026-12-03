@@ -32,6 +32,7 @@ let helperIsland = null;
 let updatePill = null;
 let sidePanels = null;
 let splitView = null;
+let workspaceMode = null;
 const MAIN_WINDOW = !window.openghost?.quick;
 Routines.load();
 Skills.load();
@@ -86,7 +87,7 @@ window.addEventListener('pagehide', () => {
 const UNSENT_DELAY = 300;
 let written = null, unsentTimer = 0;
 const chat = new Chat({
-  main, thread, bottom: threadBottom, settings, library, onChange: syncAll, onList: list => threadScrollbar.observe(list), onRecall: recall,
+  main, thread, bottom: threadBottom, settings, library, onChange: syncAll, onList: list => threadScrollbar.observe(list), onUnload: list => threadScrollbar.unobserve(list), onRecall: recall,
   onNotes: (conv, change) => { notepad?.onNotes(conv, change); splitView?.pane?.notepad?.onNotes(conv, change); },
   onLeave: conv => putAway(conv),
   onPredict: conv => { if (conv === chat.active) syncComposer(); splitView?.pane?.sync(); },
@@ -212,6 +213,7 @@ new SelectionMenu({
     syncComposer();
   },
   onMini: text => {
+    if (workspaceMode?.isChat) return;
     const source = splitView?.currentChat || chat;
     if (source.active?.record) MiniChat.open({ settings: source.settings, source, library, quote: text });
   },
@@ -253,7 +255,8 @@ if (MAIN_WINDOW && Routines.available) {
 // A routine set up from the sidebar gets a chat of its own, with the model and effort picked for it: the chat stands in
 // the routines' group with the routine's pill as its first line, and opens.
 async function createRoutine({ text, rule, model, effort }) {
-  const record = library.create({ folder: null, text, attachments: [] });
+  const plain = !!workspaceMode?.isChat;
+  const record = library.create({ folder: null, text, attachments: [], kind: plain ? 'chat' : '' });
   library.update(record.id, { model, effort, routine: true });
   const { item } = await Routines.add({ text, rule, chat: record.id, own: true, effort, by: 'user' });
   if (!item) {
@@ -312,6 +315,40 @@ const spotlight = new Spotlight({ button: searchButton, anchor: main, library, c
 // Typing / in the message field lists the skills over it.
 new SkillPicker({ input: composerInput, text: composerText, anchor: composer, onPick: syncComposer });
 
+if (MAIN_WINDOW && window.WorkspaceMode) {
+  const switchEl = document.querySelector('.workspace-switch');
+  if (switchEl) {
+    workspaceMode = window.workspaceMode = new WorkspaceMode({
+      root: switchEl,
+      app,
+      main,
+      composer,
+      chat,
+      library,
+      chatList,
+      splitView,
+      spotlight,
+      onBeforeSwitch: (_prev, next) => {
+        if (splitView?.opened) splitView.close({ forget: false, animate: false });
+        spotlight?.close?.({ focus: false });
+        routinePanel?.close({ instant: true });
+        routineMaker?.close({ instant: true });
+        if (next === 'chat') {
+          browserPanel?.setOpen(false);
+          splitView?.pane?.browser?.setOpen(false);
+          for (const mini of MiniChat.all()) mini.close();
+          window.modePicker?.dock?.close();
+        }
+      },
+      onAfterSwitch: (_prev, next) => {
+        if (browserToggle && browserPanel) browserToggle.hidden = next === 'chat';
+        syncAll();
+        if (!settings.dialog.open) composerInput.focus({ preventScroll: true });
+      },
+    });
+  }
+}
+
 document.addEventListener('keydown', (event) => {
   if (event.code !== 'KeyK' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
   if (document.querySelector('dialog[open]')) return;
@@ -335,15 +372,15 @@ function syncComposer() {
   composerActions.classList.toggle('is-suggesting', suggesting);
   // The likely next message waits in the empty field as grey words (predictions.js). Words in the field hide it, and it
   // is back once they are wiped out; it goes for good when a message is sent (Chat.send).
-  const predicted = empty ? chat.prediction : '';
-  if (predicted !== composerField.dataset.predicted) {
+  const predicted = empty ? chat.prediction : '', idleText = I18n.t(chat.isPlainChat?.() ? 'composer.chat.placeholder' : 'composer.placeholder');
+  if (predicted !== composerField.dataset.predicted || (!predicted && composerPlaceholder.textContent !== idleText)) {
     composerField.dataset.predicted = predicted;
     composerField.classList.toggle('is-predicted', !!predicted);
     if (predicted) {
       composerPlaceholder.innerHTML = '<span class="composer-guess"></span><kbd class="composer-key">Tab</kbd>';
       composerPlaceholder.firstChild.textContent = predicted;
-    } else composerPlaceholder.textContent = I18n.t('composer.placeholder');
-    composerInput.setAttribute('aria-placeholder', predicted || I18n.t('composer.placeholder'));
+    } else composerPlaceholder.textContent = idleText;
+    composerInput.setAttribute('aria-placeholder', predicted || idleText);
   }
   composerField.classList.toggle('has-value', composerInput.value !== '');
 }
@@ -355,11 +392,15 @@ function syncComposer() {
 
 // Writes down what the field holds now for the chat it belongs to. A chat not started yet has no place of its own, so its
 // words are kept apart, and moved once it is.
+function draftKey(conv) {
+  return conv.record ? conv.id : (conv.kind === 'chat' ? 'new-chat' : 'new');
+}
+
 function keepUnsent() {
   clearTimeout(unsentTimer);
   const conv = written;
   if (!conv) return;
-  const key = conv.record ? conv.id : 'new';
+  const key = draftKey(conv);
   if (conv.keptAs && conv.keptAs !== key) library.saveDraft(conv.keptAs, '');
   conv.keptAs = key;
   library.saveDraft(key, composerText.text());
@@ -387,7 +428,7 @@ function bringOut() {
   if (!want) return;
   const focused = document.activeElement, kept = want.unsent;
   want.unsent = null;
-  want.keptAs = want.record ? want.id : 'new';
+  want.keptAs = draftKey(want);
   if (kept) attachments.give(kept.files);
   const place = text => {
     if (written !== want || composerText.text().trim()) return;
@@ -411,7 +452,7 @@ function syncAll() {
   chat.syncForks();
   // The skills of the chat on screen: its project may have skills of its own.
   const focused = splitView?.currentChat || chat;
-  const folder = focused.active?.record ? focused.cwd(focused.active) : '';
+  const folder = !focused.isPlainChat?.() && focused.active?.record ? focused.cwd(focused.active) : '';
   if (folder !== Skills.folder) { Skills.folder = folder; if (folder) Skills.refresh(folder); }
   folderPill.sync();
   splitView?.remember();
@@ -434,13 +475,14 @@ function syncAll() {
   splitView?.sync();
   ModePicker.sync();
   MiniChat.check();
+  workspaceMode?.sync();
 }
 
 // The ghost at the top of the chat: there while this chat's mini chat is out of sight with its agent at work or its
 // answer ready, and says which.
 MiniChat.onSignal = () => {
   splitView?.pane?.signalMini();
-  const state = chat.active ? MiniChat.state(chat.active) : '';
+  const state = workspaceMode?.isChat ? '' : (chat.active ? MiniChat.state(chat.active) : '');
   miniToggle.hidden = !state;
   if (!state) return;
   miniToggle.dataset.state = state;
@@ -512,11 +554,13 @@ if (!window.openghost?.quick) {
   Notify.watch(() => [chat.activeId && `chat:${chat.activeId}`, ...[...MiniChat.visible].filter(mini => mini.open).map(mini => `mini:${mini.origin.id}`)]);
   window.openghost?.notify?.onOpen(async key => {
     const kind = key.slice(0, key.indexOf(':')), id = key.slice(key.indexOf(':') + 1);
-    if (!library.chat(id)) return;
+    const record = library.chat(id);
+    if (!record) return;
     if (settings.dialog.open) settings.dialog.close();
+    workspaceMode?.followRecord(record);
     await chat.open(id);
     const source = splitView?.viewOfId(id) || chat;
-    if (kind === 'mini' && source.activeId === id) MiniChat.open({ settings: source.settings, source, library });
+    if (kind === 'mini' && !workspaceMode?.isChat && source.activeId === id) MiniChat.open({ settings: source.settings, source, library });
     Notify.look();
   });
 }
@@ -539,5 +583,13 @@ try {
     sessionStorage.removeItem('openghost.reopen');
     settings.open();
     settings.page(page, true);
+    // The page stands as it was left, not coming in: its openings (the settings', the welcome's) end at once. On screen
+    // with its fonts, the picture of the window as it was may dissolve into it (desktop/lang-veil.js).
+    const still = () => document.getAnimations().forEach(one => {
+      try { if (one.effect?.getComputedTiming().endTime !== Infinity) one.finish(); } catch {}
+    });
+    still();
+    Promise.race([document.fonts?.ready, new Promise(done => setTimeout(done, 600))])
+      .then(() => requestAnimationFrame(() => { still(); requestAnimationFrame(() => requestAnimationFrame(() => { still(); window.openghost?.lang?.shown?.(); })); }));
   }
 } catch {}

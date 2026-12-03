@@ -39,6 +39,23 @@ module.exports = check => {
  check('dentiste mardi à 14h30', pick('dentiste mardi à 14h30'), { title: 'Dentiste', kind: 'task', date: '2026-11-24', time: '14:30' });
  check('tous les jours à 7h', pick('méditation tous les jours à 7h'), { title: 'Méditation', kind: 'task', date: '2026-11-25', time: '07:00', rule: { freq: 'daily' } });
  check('domani mattina', pick('chiamare Marco domani mattina'), { title: 'Chiamare Marco', kind: 'task', date: '2026-11-25', time: '09:00' });
+ // Portuguese.
+ check('almoço com Ana amanhã às 13:00', pick('almoço com Ana amanhã às 13:00'), { title: 'Almoço com Ana', kind: 'event', date: '2026-11-25', time: '13:00', dur: 60 });
+ check('reunião das 10 às 11:30 na quinta', pick('reunião das 10 às 11:30 na quinta'), { title: 'Reunião', kind: 'event', date: '2026-11-26', time: '10:00', dur: 90 });
+ check('academia toda segunda e quarta às 19h lembrar 15 min antes', pick('academia toda segunda e quarta às 19h lembrar 15 min antes'), { title: 'Academia', kind: 'task', date: '2026-11-25', time: '19:00', rule: { freq: 'weekly', byday: [{ n: 0, day: 1 }, { n: 0, day: 3 }] }, remind: 15 });
+ check('aniversário da Ana 3 de dezembro', pick('aniversário da Ana 3 de dezembro'), { title: 'Aniversário da Ana', kind: 'task', date: '2026-12-03' });
+ check('jantar hoje à noite', pick('jantar com Pedro hoje à noite'), { title: 'Jantar com Pedro', kind: 'event', date: '2026-11-24', time: '19:00', dur: 60 });
+ check('daqui a 2 horas', pick('tirar bolo do forno daqui a 2 horas'), { title: 'Tirar bolo do forno', kind: 'task', date: '2026-11-24', time: '17:40' });
+ check('dias úteis às 9h', pick('alinhamento nos dias úteis às 9h por 15 minutos'), { title: 'Alinhamento', kind: 'event', date: '2026-11-25', time: '09:00', dur: 15, rule: { freq: 'weekly', byday: [1, 2, 3, 4, 5].map(day => ({ n: 0, day })) } });
+ // Chinese.
+ check('明天下午1点和小安吃午饭', pick('明天下午1点和小安吃午饭'), { title: '和小安吃午饭', kind: 'event', date: '2026-11-25', time: '13:00', dur: 60 });
+ check('周四上午10点到11点半开会', pick('周四上午10点到11点半开会'), { title: '开会', kind: 'event', date: '2026-11-26', time: '10:00', dur: 90 });
+ check('每周一和周三晚上7点健身提前15分钟提醒', pick('每周一和周三晚上7点健身提前15分钟提醒'), { title: '健身', kind: 'task', date: '2026-11-25', time: '19:00', rule: { freq: 'weekly', byday: [{ n: 0, day: 1 }, { n: 0, day: 3 }] }, remind: 15 });
+ check('安娜生日 12月3日', pick('安娜生日 12月3日'), { title: '安娜生日', kind: 'task', date: '2026-12-03' });
+ check('今晚聚餐', pick('今晚聚餐'), { title: '聚餐', kind: 'event', date: '2026-11-24', time: '19:00', dur: 60 });
+ check('2小时后检查烤箱', pick('2小时后检查烤箱'), { title: '检查烤箱', kind: 'task', date: '2026-11-24', time: '17:40' });
+ check('工作日早上9点站会持续15分钟', pick('工作日早上9点站会持续15分钟'), { title: '站会', kind: 'event', date: '2026-11-25', time: '09:00', dur: 15, rule: { freq: 'weekly', byday: [1, 2, 3, 4, 5].map(day => ({ n: 0, day })) } });
+ check('下周五下午2点看牙医 #健康', pick('下周五下午2点看牙医 #健康'), { title: '看牙医', kind: 'task', date: '2026-12-04', time: '14:00', tag: '健康' });
  // Marks for the field.
  check('Spans mark what was read', W.read('завтра в 9 пробежка', { now }).spans.map(s => s.what), ['date', 'time']);
 };

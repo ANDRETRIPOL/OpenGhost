@@ -102,5 +102,12 @@ function watch(list) {
  sync(list);
 }
 
-window.MessageDates = { valid, info, boundaries, time, mark, sync, watch, now: () => Date.now() };
+function unwatch(list) {
+ const state = list && watched.get(list);
+ if (!state) return;
+ state.observer.disconnect();
+ watched.delete(list);
+}
+
+window.MessageDates = { valid, info, boundaries, time, mark, sync, watch, unwatch, now: () => Date.now() };
 })();

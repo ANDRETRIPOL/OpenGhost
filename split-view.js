@@ -63,10 +63,12 @@ class SplitPane {
   this.inputBar = new Scrollbar(this.input, $('.composer-scrollbar'));
   LinkChip.watch($('.composer-mirror')); LinkChip.watch($('.thread'));
   this.chat = new Chat({ main, thread: $('.thread'), bottom: $('.thread-bottom'), settings, library: owner.library,
-   onChange: () => owner.changed(), onList: list => bar.observe(list), onLeave: conv => this.putAway(conv),
+   onChange: () => owner.changed(), onList: list => bar.observe(list), onUnload: list => bar.unobserve(list), onLeave: conv => this.putAway(conv),
    onRecall: data => { this.attachments.give(data.attachments); this.text.restore(data.rest, data.quotes); this.sync(); },
    onNotes: (conv, change) => owner.notes(conv, change), onPlan: () => owner.changed(), onPredict: () => owner.changed(),
   });
+  this.chat.workspaceMode = owner.chat.workspaceMode || 'ghost';
+  if (this.chat.draft) this.chat.draft.kind = this.chat.workspaceMode === 'chat' ? 'chat' : '';
   owner.join(this.chat);
   this.chat.onForked = (...args) => owner.chat.onForked?.(...args);
   this.plan = new PlanIsland({ main, chat: this.chat });
@@ -103,6 +105,7 @@ class SplitPane {
    });
   }
   this.ensureBrowser();
+  window.WorkspaceMode?.watchComposer?.(this.composer);
   this.input.addEventListener('input', () => { this.sync(); clearTimeout(this.timer); this.timer = setTimeout(() => this.keep(), 300); });
   this.input.addEventListener('keydown', event => {
    if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
@@ -127,7 +130,7 @@ class SplitPane {
 
  ensureBrowser() {
   if (!this.browserToggle) return null;
-  const available = !window.openghost?.quick && (AgentTools.available || !!window.browserPanel);
+  const available = this.chat?.workspaceMode !== 'chat' && !window.openghost?.quick && (AgentTools.available || !!window.browserPanel);
   this.browserToggle.hidden = !available;
   if (available && !this.browser && typeof BrowserPanel === 'function') {
    this.browser = new BrowserPanel({ app: this.owner.app, main: this.main, toggle: this.browserToggle, split: true });
@@ -173,21 +176,22 @@ class SplitPane {
    }
   }
   this.ensureBrowser();
+  this.composer?.__syncChatMultiline?.();
   const empty = !this.text.text().trim() && !this.attachments.count;
   this.sendButton.configure({ busy: chat.working, suggest: chat.busy, empty, stopping: !!chat.active?.turn?.controller.signal.aborted });
   const suggesting = chat.busy && !empty;
   this.sendButton.parentElement.classList.toggle('is-suggesting', suggesting);
   // Words in the field hide the prediction; wiped out, it is back (it goes for good when a message is sent).
-  const predicted = empty ? chat.prediction : '';
-  if (predicted !== this.field.dataset.predicted) {
+  const predicted = empty ? chat.prediction : '', idleText = I18n.t(chat.isPlainChat?.() ? 'composer.chat.placeholder' : 'composer.placeholder');
+  const placeholder = this.main.querySelector('.composer-placeholder');
+  if (predicted !== this.field.dataset.predicted || (!predicted && placeholder.textContent !== idleText)) {
    this.field.dataset.predicted = predicted;
    this.field.classList.toggle('is-predicted', !!predicted);
-   const placeholder = this.main.querySelector('.composer-placeholder');
    if (predicted) {
     placeholder.innerHTML = '<span class="composer-guess"></span><kbd class="composer-key">Tab</kbd>';
     placeholder.firstChild.textContent = predicted;
-   } else placeholder.textContent = I18n.t('composer.placeholder');
-   this.input.setAttribute('aria-placeholder', predicted || I18n.t('composer.placeholder'));
+   } else placeholder.textContent = idleText;
+   this.input.setAttribute('aria-placeholder', predicted || idleText);
   }
   this.field.classList.toggle('has-value', this.input.value !== '');
   this.folder.sync(); this.settings.show(chat.model); this.models?.sync(); this.economy?.sync(); this.effort?.follow(); this.effort?.lock(chat.busy);
@@ -201,7 +205,7 @@ class SplitPane {
  }
 
  signalMini() {
-  const state = this.chat?.active ? MiniChat.state(this.chat.active) : '';
+  const state = this.chat?.workspaceMode === 'chat' ? '' : (this.chat?.active ? MiniChat.state(this.chat.active) : '');
   this.miniTool.hidden = this.miniButton.hidden = !state;
   this.main.classList.toggle('has-split-mini', !!state);
   if (!state) return;
@@ -307,7 +311,7 @@ class SplitView {
  }
 
  join(view) {
-  view.workspace = this; view.conversations = this.chat.conversations; view.nodes = this.chat.nodes; this.views.add(view);
+  view.workspace = this; view.conversations = this.chat.conversations; view.scrollMemory = this.chat.scrollMemory; view.nodes = this.chat.nodes; this.views.add(view);
  }
  viewOf(conv) { return [...this.views].find(view => (view === this.chat || this.opened) && view.active === conv) || null; }
  viewOfId(id) { return id ? [...this.views].find(view => (view === this.chat || this.opened) && view.activeId === id) || null : null; }
@@ -317,8 +321,11 @@ class SplitView {
   if (left && right && this.library.chat(left) && this.library.chat(right)) this.pairs.set(left, right, this.ratio);
  }
  async select(id) {
-  if (!this.library.chat(id)) return;
-  const token = ++this.navigation, pair = this.pairs.find(id);
+  const record = this.library.chat(id);
+  if (!record) return;
+  const token = ++this.navigation, rawPair = this.pairs.find(id);
+  const sameKind = (a, b) => (a?.kind === 'chat') === (b?.kind === 'chat');
+  const pair = rawPair && sameKind(this.library.chat(rawPair.left), this.library.chat(rawPair.right)) ? rawPair : null;
   // Reselecting a visible chat is a new navigation intent too. Cancel stale screen loads, never agent turns.
   this.opening = (this.opening || 0) + 1;
   for (const view of this.views) {
@@ -390,13 +397,22 @@ class SplitView {
   if (this.opened) this.close();
   else this.openBeside();
  }
+ setWorkspace(mode) {
+  if (!this.pane) return;
+  this.pane.chat.workspaceMode = mode;
+  if (this.pane.chat.draft) this.pane.chat.draft.kind = mode === 'chat' ? 'chat' : '';
+  this.pane.ensureBrowser();
+  this.pane.signalMini();
+  this.pane.composer?.__syncChatMultiline?.();
+ }
  openBeside() {
   if (!this.canFit()) return Promise.resolve();
+  const plain = this.chat.workspaceMode === 'chat';
   const candidates = [...(this.library.chats || [])]
-   .filter(item => item?.id && item.id !== this.chat.activeId && !this.viewOfId(item.id))
+   .filter(item => item?.id && item.id !== this.chat.activeId && !this.viewOfId(item.id) && (plain ? item.kind === 'chat' : item.kind !== 'chat'))
    .sort((a, b) => (b.updated || 0) - (a.updated || 0));
   if (candidates.length) return this.open(candidates[0].id);
-  return this.openDraft(this.chat.folder);
+  return this.openDraft(plain ? null : this.chat.folder);
  }
  async ensureOpen() {
   this.pane ||= new SplitPane(this, this.template);
@@ -563,6 +579,7 @@ class SplitView {
   this.currentChat = this.chat; this.sidePanels.layout(); this.switching = false; this.changed();
   if (animate) this.animateMain(before);
   this.main.querySelector('.composer-input').focus({ preventScroll: true }); Notify.look();
+  this.chat.scheduleTrim?.();
  }
  syncBrowsers() {
   const left = this.sidePanels.browser, right = this.pane?.browser;

@@ -247,7 +247,7 @@ class QuickChat {
   this.moving = false;
 
   this.chat = new Chat({
-   main: this.main, thread, bottom, settings, library, onChange: () => this.sync(), onList: list => scrollbar.observe(list),
+   main: this.main, thread, bottom, settings, library, onChange: () => this.sync(), onList: list => scrollbar.observe(list), onUnload: list => scrollbar.unobserve(list),
    // A waiting message taken back to be rewritten: its words return to the field, its files to the tray.
    onRecall: ({ rest, quotes, attachments }) => {
     this.attachments.give(attachments);

@@ -28,7 +28,7 @@ const refuses = { fallbacks: new Set(), quiet: new Set() };
 
 // Retries of a dropped connection are the app's own, with one pause for every provider. What stays here is the second
 // ask without an extra the model turned down, further down.
-const client = ({ key, baseURL }) => new Anthropic({ apiKey: key, baseURL, maxRetries: 0 });
+const client = ({ key, baseURL, defaultHeaders }) => new Anthropic({ apiKey: key, baseURL, defaultHeaders, maxRetries: 0 });
 
 // Everything the chat needs about a model comes from the Models API: name, window, vision and the effort levels it takes.
 function describe(model) {
@@ -189,9 +189,9 @@ function build(request, quiet = true) {
 // the account or the load: the same request without an extra may still go through.
 const declined = cause => cause instanceof SDK.APIError && cause.status >= 400 && cause.status < 500 && ![401, 403, 408, 409, 429].includes(cause.status);
 
-async function stream(request, { signal, onEvent = () => {}, baseURL }) {
+async function stream(request, { signal, onEvent = () => {}, baseURL, defaultHeaders, allowFallbacks = true } = {}) {
  const { key, model } = request;
- const api = client({ key, baseURL });
+ const api = client({ key, baseURL, defaultHeaders });
  let content = '', blocks = 0, began = false;
  const send = ({ fallbacks, quiet }) => {
   const params = build(request, quiet);
@@ -213,7 +213,7 @@ async function stream(request, { signal, onEvent = () => {}, baseURL }) {
  };
  // The request goes with the extras the model is not known to turn down. Turned down, it goes again without one of them,
  // the fallback first; the extra dropped last before it went through is the one the model doesn't take.
- const extras = { fallbacks: !request.once && !refuses.fallbacks.has(model), quiet: !refuses.quiet.has(model) };
+ const extras = { fallbacks: allowFallbacks && !request.once && !refuses.fallbacks.has(model), quiet: !refuses.quiet.has(model) };
  const asksQuiet = request.thinking === 'adaptive' && request.effort === 'none';
  let message, dropped = '', unbound = false;
  for (;;) {

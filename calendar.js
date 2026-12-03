@@ -311,7 +311,7 @@ class CalendarPage {
   if (this.view === 'day') return isToday ? [t('cal.today'), fmt.long(a)] : [fmt.near(a, today), fmt.long(a)];
   if (this.view === 'days') { const end = Core.addDays(a, 2); return [a.m === end.m ? `${a.d} – ${fmt.dayMonth(end, 'long')}` : `${fmt.dayMonth(a)} – ${fmt.dayMonth(end)}`, String(end.y)]; }
   if (this.view === 'week') { const from = mondayOf(a), end = Core.addDays(from, 6); return [t('cal.view.week'), from.m === end.m ? `${from.d} – ${fmt.dayMonth(end, 'long')}` : `${fmt.dayMonth(from)} – ${fmt.dayMonth(end)}`]; }
-  if (this.view === 'month') return [fmt.month(a).replace(/\s\d{4}$/, ''), String(a.y)];
+  if (this.view === 'month') return [fmt.month(a).replace(/^\d{4}年\s*|(?:(?:\s+de)?\s+\d{4})$/, ''), String(a.y)];
   return [t('cal.view.tasks'), t('cal.tasks.sub')];
  }
 

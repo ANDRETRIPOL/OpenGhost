@@ -62,6 +62,7 @@ class SkillPicker {
  }
 
  update() {
+  if (document.documentElement.dataset.workspace === 'chat') { this.hide(); return; }
   const typed = this.query(), items = typed ? this.found(typed.word).slice(0, SHOWN) : [];
   if (!items.length) { this.hide(); return; }
   this.typed = typed;

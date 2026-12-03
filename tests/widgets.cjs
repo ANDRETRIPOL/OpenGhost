@@ -77,6 +77,57 @@ check('a formation of another sport written as the chip says it is read', K.spor
 check('a pitch with no sport named is the sport of its roles and formations, football otherwise', K.guess({ formation: '5-out', against: 'zone-2-3', phases: [{ us: { PG: [20, 7] } }] }) === 'basketball' && K.guess({ phases: [{ us: { C: [40, 15], LD: [39, 9] } }] }) === 'hockey' && K.guess({ us: { 9: [42, 31], 10: [36, 24] } }) === 'rugby' && K.guess({ formation: '4-3-3', phases: [{ us: { LW: [60, 10], CB: [17, 34] } }] }) === 'football' && K.guess({ formation: '3-4-1-2', you: 'LCM' }) === 'football');
 check('roles of other sports are read in Russian, by number and by their short names', K.sport('hockey').roleOf('ЦН') === 'C' && K.sport('hockey').roleOf('ЛЗ') === 'LD' && K.sport('basketball').roleOf('РЗ') === 'PG' && K.sport('basketball').roleOf('1') === 'PG' && K.sport('rugby').roleOf('№10') === '10' && K.sport('rugby').roleOf('FH') === '10' && K.sport('rugby').roleOf('9 (scrum-half)') === '9');
 
+// The widget that teaches code comes from its own file: what the agent writes is made safe, and memory after each step
+// is what the program has done by then.
+vm.runInContext(fs.readFileSync(path.join(root, 'blocks-code.js'), 'utf8'), sandbox);
+check('the code widget joins the kinds', B.known('code') && B.KINDS.length === 29, String(B.KINDS.length));
+const CW = window.CodeWidget;
+const lesson = CW.normalize({ lang: 'python', idea: 'Повторить для каждого', code: 'total = 0\nfor x in [3, 5]:\n    total = total + x\nprint(total)\n\n', steps: [
+ { line: 1, set: { total: 0 } }, { line: 2, set: { x: 3 }, at: { nums: 0 } }, { line: 3, calc: 'total + x → 0 + 3 → 3', set: { total: 3 } },
+ { line: 2, set: { x: 5 } }, { line: 3, calc: ['total + x', '3 + 5', '8'], set: { total: 8 }, ask: { q: 'Что в total?', options: ['8', '3 и 5'], answer: 0 } },
+ { line: 4, out: '8' }, { line: 99, error: 'нет такой строки' }] });
+check('a lesson\'s idea comes first, lines are counted from one, the code loses its empty tail', lesson.steps[0].idea && lesson.steps.length === 8 && lesson.steps[1].line === 0 && lesson.steps[7].line === -1 && lesson.code.length === 4);
+check('a calculation written as one line with arrows is read as its stages', lesson.steps[3].calc.join('|') === 'total + x|0 + 3|3');
+check('a question with its answer given by number knows which option is right', lesson.steps[5].ask.options[0].ok === true && lesson.steps[5].ask.options[1].ok === false);
+const closing = CW.normalize({ code: ['int x = 1;', 'int *p = &x;'], steps: [{ line: 1, set: { x: 1 } }, { line: 2, set: { p: '&x' }, out: '1' }], ask: { q: 'Что в p?', options: [{ t: 'адрес', ok: true, why: 'Да: адрес x.' }, { t: '1', why: 'Это x.' }] } });
+check('a question written beside the steps closes the lesson on its last line', closing.steps.length === 3 && closing.steps[2].ask?.q === 'Что в p?' && closing.steps[2].line === 1 && closing.steps[2].say === 'Да: адрес x.' && closing.steps[2].out === null && CW.states(closing)[2].out.join() === '1');
+check('a question with one option, or none right, is left out', CW.normalize({ code: ['a = 1'], steps: [{ line: 1, ask: { q: '?', options: ['1'] } }, { line: 1, ask: { q: '?', options: [{ t: '1' }, { t: '2' }] } }] }).steps.every(s => s.ask === null));
+const after = CW.states(lesson);
+check('a name holds one value at a time: the new one replaces the old', after[3].frames[0].vars.total === 3 && after[5].frames[0].vars.total === 8 && after[5].frames[0].order.join() === 'total,x');
+check('what is printed stays on the screen, an error lasts its own step', after[6].out.join() === '8' && after[7].out.join() === '8' && after[7].error && !after[6].error);
+const alias = CW.states(CW.normalize({ code: ['a = [1, 2]', 'b = a', 'b[0] = 9'], steps: [{ line: 1, heap: { L: [1, 2] }, set: { a: '@L' } }, { line: 2, set: { b: '@L' } }, { line: 3, set: { 'b[0]': 9 } }] }));
+check('two names on one list both see it change', alias[2].heap.L[0] === 9 && alias[2].frames[0].vars.a === '@L' && alias[1].heap.L[0] === 1);
+const rec = CW.states(CW.normalize({ code: ['def f(n):', '    return n * 2', 'r = f(3)'], steps: [{ line: 3, call: 'f(3)', set: { n: 3 } }, { line: 2, ret: 6 }, { line: 3, set: { r: 6 } }] }));
+check('a call opens its own frame, it returns, and its frame is gone the next step', rec[0].frames.length === 2 && rec[0].frames[1].vars.n === 3 && !('n' in rec[0].frames[0].vars) && rec[1].ret === 6 && rec[1].frames.length === 2 && rec[2].frames.length === 1 && rec[2].frames[0].vars.r === 6);
+const nums = CW.states(CW.normalize({ code: ['int a[3] = {1, 2, 3};'], steps: [{ line: 1, set: { a: [1, 2, 3] } }, { line: 1, set: { 'a[-1]': 7, 'p.x': 1 } }, { line: 1, drop: ['a'] }] }));
+check('an item of a list is set in place, from the end too; a name dropped is gone', nums[1].frames[0].vars.a.join() === '1,2,7' && !('a' in nums[2].frames[0].vars) && nums[0].frames[0].vars.a.join() === '1,2,3');
+const walk = CW.states(CW.normalize({ code: ['nums = [3, 7]', 'for n in nums:', '    print(n)'], steps: [{ line: 1, set: { nums: [3, 7] } }, { line: 2, set: { n: 3 } }, { line: 3, out: '3' }, { line: 2, set: { n: 7 } }, { line: 3, out: '7' }, { line: 2 }] }));
+check('where a loop is in its list is found from its line when the agent leaves it out', walk[1].at.nums === 0 && walk[3].at.nums === 1 && walk[5].at.nums === 2 && walk[0].at.nums === undefined);
+const js = CW.states(CW.normalize({ code: ['const a = [1, 2];', 'for (const x of a) {', '}'], steps: [{ line: 1, set: { a: [1, 2] } }, { line: 2, set: { x: 1 } }, { line: 2, set: { x: 2 } }] }));
+const given = CW.states(CW.normalize({ code: ['nums = [3, 7]', 'for n in nums:'], steps: [{ line: 1, set: { nums: [3, 7] } }, { line: 2, set: { n: 3 }, at: { nums: 1 } }] }));
+check('...in other languages too, and never over what the agent wrote', js[1].at.a === 0 && js[2].at.a === 1 && given[1].at.nums === 1);
+// The user's calculator (DeepSeek, 2026-11-27): the blank line not counted, so "return 0" lit the printf above it.
+const calc = ['#include <stdio.h>', '', 'int main(void)', '{', '    double a, b;', '    printf("Первое число: ");', '    scanf("%lf", &a);', '    printf("Второе число: ");', '    scanf("%lf", &b);', '    printf("%.2f + %.2f = %.2f\\n", a, b, a + b);', '    printf("%.2f / %.2f = %.2f\\n", a, b, a / b);', '    return 0;'];
+const skipped = CW.normalize({ code: calc, steps: [{ line: 1, read: 'препроцессор подставляет описания printf и scanf' }, { line: 4, read: 'объявлены две переменные a и b', set: { a: 0, b: 0 } }, { line: 5, read: 'printf выводит приглашение' }, { line: 6, read: 'scanf читает 7 и кладёт по адресу &a', set: { a: 7 } }, { line: 7, read: 'printf выводит второе приглашение' }, { line: 8, read: 'scanf читает 3', set: { b: 3 } }, { line: 9, read: 'printf подставляет a, b и a + b' }, { line: 10, read: 'то же самое, но с делением' }, { line: 11, read: 'return 0 завершает программу' }] });
+check('steps counted without the blank line are put on their own lines', skipped.steps.map(s => s.line).join() === '0,4,5,6,7,8,9,10,11', skipped.steps.map(s => s.line).join());
+const fromZero = CW.normalize({ code: ['int x = 1;', 'x = x + 1;', 'printf("%d", x);'], steps: [{ line: 0, read: 'x получает 1', set: { x: 1 } }, { line: 1, read: 'x получает x + 1', set: { x: 2 } }, { line: 2, read: 'printf выводит x', out: '2' }] });
+check('...and steps counted from 0 too', fromZero.steps.map(s => s.line).join() === '0,1,2', fromZero.steps.map(s => s.line).join());
+const right = CW.normalize({ code: ['a = 1', '', 'b = a', 'print(b)'], steps: [{ line: 1, set: { a: 1 } }, { line: 3, set: { b: 1 } }, { line: 4, read: 'print выводит b', out: '1' }] });
+check('...while steps counted right stay where they are', right.steps.map(s => s.line).join() === '0,2,3', right.steps.map(s => s.line).join());
+check('a value is read as what it is', CW.kindOf('&a') === 'ptr' && CW.kindOf('@L1') === 'ref' && CW.kindOf(null) === 'empty' && CW.kindOf([1]) === 'list' && CW.kindOf({ x: 1 }) === 'fields' && CW.kindOf('&') === 'plain' && CW.kindOf('a & b') === 'plain' && CW.kindOf(0) === 'plain');
+check('the code widget is for learning, never when code is only to be written, fixed or run', /code \(a short program played step by step, for someone learning; never when the user only wants code written, fixed, run or reviewed/.test(fs.readFileSync(path.join(root, 'chat.js'), 'utf8')));
+
+// A text to send: its variants made safe; its words one by one show the text as it is.
+vm.runInContext(fs.readFileSync(path.join(root, 'blocks-text.js'), 'utf8'), sandbox);
+check('the text widget joins the kinds', B.known('text') && B.KINDS.length === 30, String(B.KINDS.length));
+const TW = window.TextWidget;
+const tx = TW.normalize({ title: 'Письмо', text: 'Bonjour,\r\n\r\nMerci', variants: [{ label: 'Естественнее', text: 'Salut' }, { label: 'Копия', text: 'Bonjour,\n\nMerci' }, { label: '', text: 'x' }, { label: 'Короче', text: 'Merci' }, { label: 'Теплее', text: 'Coucou' }, { label: 'Лишний', text: 'Trop' }], on: 7 });
+check('variants: whole, unlike the text, at most three; a variant shown only when there is one', tx.text === 'Bonjour,\n\nMerci' && tx.variants.map(v => v.label).join('|') === 'Естественнее|Короче|Теплее' && tx.on === -1, JSON.stringify(tx));
+check('the variant shown is kept', TW.normalize({ text: 'a', variants: [{ label: 'b', text: 'b' }], on: 0 }).on === 0);
+const strip = html => html.replace(/<br>/g, '\n').replace(/<\/p><p>/g, '\n\n').replace(/<[^>]+>/g, '');
+const sample = 'Je me permets  de vous\nsignaler & <merci>\n\nCordialement';
+check('words one by one show the same text as the whole', strip(TW.wordy(sample)) === strip(TW.paras(sample)) && (TW.wordy(sample).match(/tx-w/g) || []).length === 9, TW.wordy(sample));
+
 // The agent is told every kind, in the guide drawings are explained in, and that widgets do not replace drawings.
 const chat =fs.readFileSync(path.join(root, 'chat.js'), 'utf8');
 const guide = chat.slice(chat.indexOf('const FORMAT_GUIDE'), chat.indexOf('const VISUAL_CHECK'));

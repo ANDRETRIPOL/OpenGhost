@@ -201,10 +201,11 @@ class Library {
  }
 
  // A chat is made with the first message. Without a folder it goes to the chats, with a folder of its own named after it.
- create({ folder, text, attachments }) {
+ create({ folder, text, attachments, kind = '' }) {
   const now = Date.now(), title = titleFrom(text, attachments);
-  const place = folder ? { folder: this.folder(folder).path } : { folder: this.home.path, space: this.space(title) };
-  const chat = { id: uid(), title, ...place, created: now, updated: now, pinned: false, named: false };
+  const plain = kind === 'chat';
+  const place = !plain && folder ? { folder: this.folder(folder).path } : { folder: this.home.path, space: this.space(title) };
+  const chat = { id: uid(), title, ...place, created: now, updated: now, pinned: false, named: false, ...(plain ? { kind: 'chat' } : {}) };
   // A chat started in the quick window says so, and the list marks it.
   if (window.openghost?.quick) chat.quick = true;
   this.fresh.add(chat.id);
@@ -438,8 +439,8 @@ class Library {
  }
 
  // The words written in a chat's field and not sent yet (script.js): kept beside the chat so they outlive a restart, and
- // sealed with the chat's key when it has a password. `new` holds those of a chat not started yet. A locked chat gives
- // none: they can't be read without its key.
+ // sealed with the chat's key when it has a password. `new` holds those of a chat not started yet, `new-chat` those of
+ // one not started yet in Chat mode. A locked chat gives none: they can't be read without its key.
  draft(id) {
   return this.queue(id, async () => {
    const data = await this.store.read(`drafts/${id}`).catch(() => null);
@@ -460,6 +461,7 @@ class Library {
   const copy = { id: uid(), title, folder: chat.folder, created: now, updated: now, pinned: false, named: false, fork: id, session: chat.session || id };
   // A chat without a project folder: the fork works in the same folder of its own, with what the agent made there.
   if (chat.space) copy.space = chat.space;
+  if (chat.kind) copy.kind = chat.kind;
   if (chat.model) copy.model = chat.model;
   if (chat.effort) copy.effort = chat.effort;
   if (['standard', 'fast'].includes(chat.speed)) copy.speed = chat.speed;
@@ -495,8 +497,9 @@ class Library {
 
  // Sealed with the key the chat has when the save is asked for, so locking right after it loses nothing.
  saveDraft(id, text) {
-  const chat = id === 'new' ? null : this.chat(id), key = chat?.lock ? this.keys.get(id) : null;
-  if (id !== 'new' && (!chat || (chat.lock && !key))) return Promise.resolve();
+  const fresh = id === 'new' || id === 'new-chat';
+  const chat = fresh ? null : this.chat(id), key = chat?.lock ? this.keys.get(id) : null;
+  if (!fresh && (!chat || (chat.lock && !key))) return Promise.resolve();
   if (!text.trim()) return this.queue(id, () => this.store.remove(`drafts/${id}`));
   const body = { text };
   return this.queue(id, async () => this.store.write(`drafts/${id}`, key ? { version: 1, sealed: await ChatLock.seal(key, body) } : { version: 1, ...body }));

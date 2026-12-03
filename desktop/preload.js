@@ -147,7 +147,8 @@ contextBridge.exposeInMainWorld('openghost', {
   onState: callback => ipcRenderer.on('update:state', (event, view) => callback(view)),
  },
  // The language the page speaks, for what the main process itself puts on screen; and what the About page shows.
- lang: { set: next => ipcRenderer.invoke('lang:set', next) },
+ // `hold`: the window keeps a picture of itself while the page is read anew; `shown`: the new page is on screen.
+ lang: { set: next => ipcRenderer.invoke('lang:set', next), hold: () => ipcRenderer.invoke('lang:hold'), shown: () => ipcRenderer.send('lang:shown') },
  about: () => ipcRenderer.invoke('app:about'),
  // How large the app is drawn: fitted to the screen ('auto') or a size picked by hand (see desktop/size.js).
  size: {
@@ -223,5 +224,9 @@ contextBridge.exposeInMainWorld('openghost', {
   logout: () => ipcRenderer.invoke('auth:logout'),
   status: () => ipcRenderer.invoke('auth:status'),
   limits: () => ipcRenderer.invoke('auth:limits'),
+ },
+ copilot: {
+  status: extra => ipcRenderer.invoke('copilot:status', extra),
+  disconnect: () => ipcRenderer.invoke('copilot:disconnect'),
  },
 });

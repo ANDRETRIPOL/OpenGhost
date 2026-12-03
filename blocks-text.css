@@ -1,0 +1,39 @@
+/* A text to send (blocks-text.js): the black card of the live widgets, the text set to be read, the rewrite carried by
+   the words' colour alone. */
+og-block[kind="text"] .tx-head { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+og-block[kind="text"] .tx-head .bk-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+og-block[kind="text"] .tx-head .bk-meta { white-space: nowrap; }
+og-block[kind="text"] .tx-copy { transition: background-color 0.2s, color 0.25s; }
+og-block[kind="text"] .tx-copy.is-done { background: rgba(255, 255, 255, 0.16); }
+
+/* The original of a translation: quiet, above a hairline. */
+og-block[kind="text"] .tx-from { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 0 0 12px; margin: -2px 0 13px; border-bottom: 0.5px solid rgba(255, 255, 255, 0.1); font-size: 12.5px; line-height: 1.45; }
+og-block[kind="text"] .tx-from-l { font-size: 10.5px; font-weight: 650; letter-spacing: 0.5px; text-transform: uppercase; color: rgba(255, 255, 255, 0.34); }
+og-block[kind="text"] .tx-from-t { color: rgba(255, 255, 255, 0.5); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; user-select: text; -webkit-user-select: text; }
+
+/* The text itself: read, selected, copied. Its layers (the white words, the coloured ones) stand in one cell. */
+og-block[kind="text"] .tx-body { display: grid; }
+og-block[kind="text"] .tx-body.is-moving { overflow: clip; overflow-clip-margin: 8px; }
+og-block[kind="text"] .tx-text { grid-area: 1 / 1; align-self: start; min-width: 0; font-size: 15px; line-height: 1.55; color: rgba(255, 255, 255, 0.92); user-select: text; -webkit-user-select: text; cursor: text; overflow-wrap: anywhere; }
+og-block[kind="text"] .tx-text p { margin: 0 0 9px; }
+og-block[kind="text"] .tx-text p:last-child { margin-bottom: 0; }
+og-block[kind="text"] .tx-text ::selection { background: rgba(124, 196, 255, 0.4); color: #fff; }
+
+/* The words in Apple Intelligence's colours, flowing slowly through them. One period of the gradient, 680px wide,
+   repeats; a word that comes on its own (its own span, whose box alone would hold the whole gradient otherwise) is
+   given its place in the text (--x, --y), so its piece of the gradient is the one the whole text has there. */
+@property --flow { syntax: '<length>'; inherits: true; initial-value: 0px; }
+og-block[kind="text"] .tx-tint, og-block[kind="text"] .tx-words { animation: tx-flow 3.4s linear infinite; pointer-events: none; user-select: none; -webkit-user-select: none; }
+og-block[kind="text"] .tx-tint, og-block[kind="text"] .tx-words .tx-w {
+  color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(90deg, #7cc4ff 0%, #d99cf2 25%, #ff8aa0 50%, #ffbe70 75%, #7cc4ff 100%); background-size: 680px 100%; background-repeat: repeat;
+  background-position: calc(var(--flow) - var(--x, 0px)) calc(0px - var(--y, 0px)); }
+@keyframes tx-flow { from { --flow: 0px; } to { --flow: 680px; } }
+
+/* The buttons that rewrite it; the one whose text is shown is white. */
+og-block[kind="text"] .tx-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+og-block[kind="text"] .tx-alt { flex: 0 0 auto; transition: background-color 0.3s, color 0.3s, scale 0.34s var(--bk-ease); }
+og-block[kind="text"] .tx-alt:active, og-block[kind="text"] .tx-alt.is-held { scale: 0.95; transition-duration: 0.3s, 0.3s, 0.16s; }
+og-block[kind="text"] .tx-alt.is-held { background: rgba(255, 255, 255, 0.18); }
+og-block[kind="text"] .tx-alt.is-on { background: #fff; color: #0b0b0d; }
+og-block[kind="text"] .tx-alt.is-on:hover { background: rgba(255, 255, 255, 0.86); }

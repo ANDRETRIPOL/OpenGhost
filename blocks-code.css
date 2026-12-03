@@ -1,0 +1,172 @@
+/* The widget that teaches code (blocks-code.js). The card is the black widget card of blocks.css in both themes.
+   Each name has its tone (cyan, orange, violet, green, yellow), the same in its card, its wire and what flies into it;
+   red only for an error. */
+og-block[kind="code"] { max-width: 600px; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+.cd-card .tone-a { --tone: var(--bk-cyan); }
+.cd-card .tone-b { --tone: var(--bk-accent); }
+.cd-card .tone-c { --tone: 198, 162, 255; }
+.cd-card .tone-d { --tone: 150, 222, 150; }
+.cd-card .tone-e { --tone: 255, 214, 112; }
+.cd-card .tone-out { --tone: var(--bk-fg); }
+.cd-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cd-title .bk-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-lang { flex: 0 0 auto; height: 22px; padding: 0 9px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 11.5px; font-weight: 700; background: rgba(255, 255, 255, 0.1); color: rgba(var(--bk-fg), 0.8); }
+.cd-count { font-size: 12px; color: rgba(var(--bk-fg), 0.45); white-space: nowrap; }
+
+/* The program. On the idea step it is quiet: the words come first. */
+.cd-code { position: relative; padding: 8px 0; border-radius: 16px; background: rgba(255, 255, 255, 0.045); font-family: var(--mono-font); font-size: 13.5px; overflow-x: auto; scrollbar-width: none; transition: opacity 0.4s; }
+.cd-card.is-idea .cd-code { opacity: 0.45; }
+.cd-lit { position: absolute; left: 6px; right: 6px; top: 0; height: 28px; border-radius: 9px; background: rgba(255, 255, 255, 0.085); box-shadow: inset 3px 0 0 rgb(var(--bk-cyan)); opacity: 0; pointer-events: none; transition: top 0.45s var(--bk-ease), height 0.45s var(--bk-ease), background-color 0.3s, box-shadow 0.3s, opacity 0.3s; }
+.cd-lit.is-on { opacity: 1; }
+.cd-lit.is-bad { background: rgba(var(--bk-bad), 0.15); box-shadow: inset 3px 0 0 rgb(var(--bk-bad)); }
+.cd-ln { position: relative; }
+.cd-row { display: flex; gap: 14px; min-height: 28px; align-items: center; padding: 0 14px 0 30px; white-space: pre; }
+.cd-src { opacity: 0.45; transition: opacity 0.35s; }
+.cd-ln.is-on .cd-src { opacity: 1; }
+.cd-ln.is-skip .cd-src { opacity: 0.2; text-decoration: line-through; text-decoration-color: rgba(var(--bk-fg), 0.25); }
+.cd-no { flex: 0 0 auto; min-width: 12px; text-align: right; color: rgba(var(--bk-fg), 0.28); font-size: 11.5px; }
+og-block .cd-code .hl-keyword { color: rgb(198, 162, 255); }
+og-block .cd-code .hl-string { color: rgb(150, 222, 150); }
+og-block .cd-code .hl-number { color: rgb(255, 172, 112); }
+og-block .cd-code .hl-function { color: rgb(122, 182, 255); }
+og-block .cd-code .hl-type { color: rgb(255, 214, 112); }
+og-block .cd-code .hl-comment { color: rgba(var(--bk-fg), 0.4); }
+og-block .cd-code .hl-property { color: rgb(112, 220, 206); }
+/* Under the line that runs: how it reads in words, then its right side worked out. */
+.cd-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.5s var(--bk-ease); }
+.cd-ln.is-open .cd-fold { grid-template-rows: 1fr; }
+.cd-under { min-height: 0; overflow: hidden; padding: 0 14px 0 56px; font-family: var(--font); white-space: normal; }
+.cd-ln.is-open .cd-under { padding-bottom: 8px; }
+.cd-read { padding-top: 4px; font-size: 13px; line-height: 1.4; color: rgba(var(--bk-fg), 0.62); }
+.cd-read b { color: rgba(var(--bk-fg), 0.95); font-weight: 650; }
+.cd-read code, .cd-say code, .cd-q code, .cd-opt code { font-family: var(--mono-font); font-size: 0.93em; padding: 0 4px; border-radius: 5px; background: rgba(255, 255, 255, 0.08); color: rgba(var(--bk-fg), 0.95); }
+.cd-calc { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cd-calc:not(:empty) { margin-top: 7px; }
+.cd-c { height: 28px; padding: 0 11px; border-radius: 10px; display: inline-flex; align-items: center; font-family: var(--mono-font); font-size: 14px; font-weight: 600; white-space: pre; background: rgba(255, 255, 255, 0.02); color: rgba(255, 255, 255, 0); transition: color 0.35s, background-color 0.35s; }
+.cd-c.is-in { color: rgba(255, 255, 255, 0.88); background: rgba(255, 255, 255, 0.08); }
+.cd-c.is-last.is-in { color: rgb(var(--bk-cyan)); background: rgba(var(--bk-cyan), 0.14); }
+.cd-arrow { color: rgba(var(--bk-fg), 0); transition: color 0.3s; font-size: 13px; }
+.cd-arrow.is-in { color: rgba(var(--bk-fg), 0.4); }
+/* A jump: back up to the top of a loop, or down over lines that do not run. */
+.cd-jump { position: absolute; left: 6px; width: 22px; top: 0; height: 0; pointer-events: none; }
+.cd-jump svg { position: absolute; left: 0; top: -1px; width: 22px; overflow: visible; }
+.cd-jump path { fill: none; stroke: rgb(var(--bk-cyan)); stroke-width: 1.8; stroke-linecap: round; stroke-dasharray: 400; stroke-dashoffset: 400; opacity: 0; }
+.cd-jump.is-down path { stroke: rgba(var(--bk-fg), 0.55); }
+.cd-jump.is-on path { animation: cd-jump 0.9s var(--bk-ease) forwards; }
+@keyframes cd-jump { 0% { stroke-dashoffset: 400; opacity: 1; } 60% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0.55; } }
+
+/* The sentence, or the question before the step that matters. */
+.cd-say { margin-top: 12px; min-height: 44px; font-size: 14.5px; line-height: 1.45; color: rgba(var(--bk-fg), 0.82); }
+.cd-card.is-idea .cd-say { font-size: 16px; color: rgba(var(--bk-fg), 0.92); }
+.cd-say b { font-weight: 650; color: #fff; }
+.cd-q { padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.06); }
+.cd-q-t { font-size: 14.5px; font-weight: 600; color: #fff; }
+.cd-q-k { color: rgb(var(--bk-accent)); margin-right: 6px; }
+.cd-q-k::after { content: '·'; margin-left: 6px; }
+.cd-q-opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.cd-opt { height: 32px; padding: 0 14px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 13.5px; font-weight: 600; color: #fff; background: rgba(255, 255, 255, 0.1); cursor: pointer; transition: background-color 0.25s, color 0.25s, opacity 0.25s; }
+.cd-opt:not(:disabled):hover { background: rgba(255, 255, 255, 0.17); }
+.cd-opt:active:not(:disabled) { background: rgba(255, 255, 255, 0.22); }
+.cd-opt.is-no { background: rgba(var(--bk-bad), 0.2); color: rgb(var(--bk-bad)); }
+.cd-opt.is-ok { background: rgba(var(--bk-good), 0.22); color: rgb(var(--bk-good)); }
+.cd-opt:disabled { cursor: default; }
+.cd-opt:disabled:not(.is-ok) { opacity: 0.4; }
+.cd-q-why { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.4s var(--bk-ease), padding-top 0.4s var(--bk-ease); font-size: 13.5px; line-height: 1.4; color: rgb(var(--bk-bad)); }
+.cd-q-why > div { min-height: 0; overflow: hidden; }
+.cd-q-why.is-shown { grid-template-rows: 1fr; padding-top: 9px; }
+.cd-q-why.is-ok { color: rgb(var(--bk-good)); }
+.cd-q-why b { color: inherit; }
+
+/* The stage: names and what they hold on the left, the heap (or objects) on the right, wires over both. */
+.cd-stage { position: relative; margin-top: 10px; padding: 12px 0 2px; }
+.cd-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; align-items: start; }
+.cd-cols.has-heap { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.cd-cols.has-heap .cd-vars { grid-template-columns: minmax(0, 1fr); }
+.cd-cols.has-under { padding-bottom: 30px; }
+.cd-label { font-size: 11px; font-weight: 650; letter-spacing: 0.4px; text-transform: uppercase; color: rgba(var(--bk-fg), 0.36); margin-bottom: 8px; }
+.cd-mem { display: flex; flex-direction: column; gap: 10px; }
+.cd-fh { display: none; }
+.cd-mem.has-frames .cd-fh { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.cd-mem.has-frames .cd-vl { display: none; }
+.cd-frame:not(:has(.cd-var)) .cd-vl { display: none; }
+.cd-mem.has-frames .cd-frame { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border-radius: 18px; background: rgba(255, 255, 255, 0.025); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); transition: background-color 0.4s, box-shadow 0.4s, opacity 0.4s, transform 0.42s var(--bk-ease); }
+.cd-mem.has-frames .cd-frame.is-top { background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+.cd-mem.has-frames .cd-frame:not(.is-top) { opacity: 0.55; }
+.cd-frame.is-coming { opacity: 0 !important; transform: translate3d(0, 10px, 0); transition: none !important; }
+.cd-mem.has-frames .cd-frame.is-blank { display: none; }
+.cd-mem.has-frames .cd-var { min-height: 50px; padding: 6px 12px 7px; gap: 1px; }
+.cd-mem.has-frames .cd-vv { font-size: 19px; line-height: 24px; }
+.cd-frame.is-going { opacity: 0 !important; transform: translate3d(0, -6px, 0); }
+.cd-fn { font-family: var(--mono-font); font-size: 12.5px; font-weight: 650; color: rgba(var(--bk-fg), 0.75); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-fret { height: 22px; padding: 0 9px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 650; white-space: nowrap; color: rgba(var(--bk-good), 0); background: transparent; transition: color 0.35s, background-color 0.35s; }
+.cd-fret.is-on { color: rgb(var(--bk-good)); background: rgba(var(--bk-good), 0.15); }
+.cd-vars { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.cd-var { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; min-height: 62px; padding: 9px 14px 10px; border-radius: 16px; background: rgba(var(--tone), 0.1); box-shadow: inset 0 0 0 1px rgba(var(--tone), 0.2); transition: background-color 0.4s, box-shadow 0.4s; }
+.cd-var.is-wide { grid-column: 1 / -1; }
+.cd-var.is-empty { background: rgba(255, 255, 255, 0.03); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); }
+.cd-var.is-empty .cd-vn { color: rgba(var(--bk-fg), 0.38); }
+.cd-var.is-born { animation: cd-born 0.5s var(--bk-ease); }
+@keyframes cd-born { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: none; } }
+.cd-vtop { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.cd-vn { font-family: var(--mono-font); font-size: 14px; font-weight: 650; color: rgb(var(--tone)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 0.4s; }
+.cd-addr { flex: 0 0 auto; height: 20px; padding: 0 7px; border-radius: 999px; display: inline-flex; align-items: center; font-family: var(--mono-font); font-size: 11px; font-weight: 600; color: rgba(var(--bk-fg), 0.45); background: rgba(255, 255, 255, 0.06); }
+.cd-vbody { min-width: 0; }
+.cd-vv { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; font-size: 22px; line-height: 28px; font-weight: 400; color: #fff; }
+.cd-vv.is-ptr { font-family: var(--mono-font); font-size: 15px; font-weight: 600; color: rgb(var(--tone)); }
+.cd-var[data-k="ref"] { flex-direction: row; align-items: center; justify-content: space-between; }
+.cd-var[data-k="ref"] .cd-vbody { flex: 0 0 auto; display: flex; }
+.cd-refdot { flex: 0 0 auto; width: 10px; height: 10px; margin-right: -19px; border-radius: 50%; background: rgb(var(--tone)); box-shadow: 0 0 0 3px rgba(var(--tone), 0.2); }
+.cd-empty { display: inline-block; font-size: 13px; line-height: 28px; font-weight: 600; color: rgba(var(--bk-fg), 0.38); }
+.cd-var.is-flash, .cd-obj.is-flash, .cd-item.is-flash { animation: cd-flash 0.95s var(--bk-ease); }
+@keyframes cd-flash { 0% { box-shadow: inset 0 0 0 1.5px rgba(var(--tone, var(--bk-cyan)), 0.95), 0 0 0 6px rgba(var(--tone, var(--bk-cyan)), 0.2); } 100% { box-shadow: inset 0 0 0 1px rgba(var(--tone, var(--bk-cyan)), 0.2), 0 0 0 0 rgba(var(--tone, var(--bk-cyan)), 0); } }
+/* A list: its items in a row with their numbers under them, and the mark under the one the loop is on. */
+.cd-items { position: relative; display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 10px; }
+.cd-item { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.cd-iv { min-width: 38px; height: 38px; padding: 0 8px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 500; color: #fff; background: rgba(255, 255, 255, 0.08); white-space: nowrap; transition: background-color 0.4s, color 0.4s; }
+.cd-ii { font-family: var(--mono-font); font-size: 10.5px; color: rgba(var(--bk-fg), 0.32); }
+.cd-item.is-past .cd-iv { color: rgba(var(--bk-fg), 0.36); background: rgba(255, 255, 255, 0.035); }
+.cd-item.is-on .cd-iv { color: rgb(var(--tone, var(--bk-cyan))); background: rgba(var(--tone, var(--bk-cyan)), 0.2); }
+.cd-mark { position: absolute; bottom: 0; left: 0; width: 0; height: 3px; border-radius: 2px; background: transparent; transition: left 0.55s var(--bk-ease), width 0.55s var(--bk-ease), background-color 0.3s; }
+.cd-mark.is-on { background: rgb(var(--tone, var(--bk-cyan))); }
+.cd-mark.is-end { background: rgba(var(--bk-fg), 0.45); }
+.cd-fields { display: flex; flex-direction: column; gap: 4px; padding-top: 2px; }
+.cd-field { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.cd-fk { font-family: var(--mono-font); font-size: 12.5px; color: rgba(var(--bk-fg), 0.5); }
+.cd-fv { font-size: 16px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The heap: things that live apart from the names, reached by a wire. */
+.cd-heapcol[hidden] { display: none; }
+.cd-heap { display: flex; flex-direction: column; gap: 10px; }
+.cd-obj { --tone: var(--bk-fg); padding: 10px 12px; border-radius: 16px; background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.025) 0 8px, rgba(255, 255, 255, 0.01) 8px 16px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09); }
+.cd-obj .cd-items { padding-bottom: 0; }
+.cd-ov { font-size: 16px; font-weight: 500; color: #fff; word-break: break-word; }
+.cd-wires { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.cd-wire { fill: none; stroke: rgb(var(--tone)); stroke-width: 2; stroke-linecap: round; transition: stroke-dashoffset 0.85s var(--bk-ease); }
+.cd-wire.is-borrow { stroke-dasharray: 4 6; transition: none; }
+.cd-wires marker path { fill: none; stroke: rgb(var(--tone)); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* The screen: what the program prints, line by line; an error in red, in plain words. */
+.cd-out { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; min-height: 34px; padding: 8px 12px; border-radius: 12px; font-family: var(--mono-font); font-size: 13.5px; background: rgba(255, 255, 255, 0.025); opacity: 0.55; transition: background-color 0.4s, opacity 0.4s; }
+.cd-out-k { flex: 0 0 auto; line-height: 18px; font-family: var(--font); font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.4px; color: rgba(var(--bk-fg), 0.36); }
+.cd-out-v { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cd-ol { line-height: 18px; color: #fff; white-space: pre-wrap; word-break: break-word; }
+.cd-out.is-on { background: rgba(255, 255, 255, 0.07); opacity: 1; }
+.cd-out.is-bad { background: rgba(var(--bk-bad), 0.14); }
+.cd-out.is-bad .cd-out-k, .cd-ol.is-bad { color: rgb(var(--bk-bad)); font-family: var(--font); font-weight: 600; }
+/* What flies, and what drops out struck through. */
+.cd-ghost { position: absolute; left: 0; top: 0; z-index: 5; height: 32px; padding: 0 12px; border-radius: 11px; display: inline-flex; align-items: center; font-family: var(--mono-font); font-size: 16px; font-weight: 700; background: rgb(var(--tone)); color: #0b0b0d; box-shadow: 0 10px 22px -8px rgba(var(--tone), 0.8); pointer-events: none; white-space: nowrap; will-change: transform; }
+.cd-old { position: absolute; z-index: 4; color: rgba(255, 255, 255, 0.55); text-decoration: line-through; text-decoration-color: rgba(var(--bk-bad), 0.9); pointer-events: none; white-space: nowrap; }
+
+/* Controls. */
+.cd-ctl { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.cd-round, .cd-play { width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; background: rgba(255, 255, 255, 0.09); cursor: pointer; transition: background-color 0.2s, opacity 0.2s, transform 0.2s var(--bk-ease); }
+.cd-round:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
+.cd-round:active:not(:disabled), .cd-play:active { transform: scale(0.92); }
+.cd-round:disabled { opacity: 0.3; cursor: default; }
+.cd-round svg { width: 14px; height: 14px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cd-play { background: #fff; }
+.cd-play svg { width: 14px; height: 14px; fill: #0b0b0d; }
+.cd-dots { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-left: 8px; min-width: 0; }
+.cd-dot { width: 6px; height: 6px; padding: 0; border-radius: 3px; background: rgba(255, 255, 255, 0.18); cursor: pointer; transition: width 0.4s var(--bk-ease), background-color 0.3s; }
+.cd-dot.is-past { background: rgba(255, 255, 255, 0.45); }
+.cd-dot.is-on { width: 20px; background: #fff; }
+
+@media (prefers-reduced-motion: reduce) { .cd-lit, .cd-mark, .cd-fold, .cd-wire { transition: none; } .cd-var.is-born, .cd-jump.is-on path { animation: none; } }

@@ -8,11 +8,13 @@ const OpenAI = require('./openai');
 const Claude = require('./anthropic');
 const ChatGPT = require('./chatgpt');
 const OpenRouter = require('./openrouter');
+const OpenCode = require('./opencode');
+const Copilot = require('./copilot');
 const Local = require('./local');
 const Prices = require('./prices');
 
 const runs = new Map();
-const ENGINES = { openai: OpenAI, chatgpt: OpenAI, anthropic: Claude, openrouter: OpenRouter, local: Local, custom: Local };
+const ENGINES = { openai: OpenAI, chatgpt: OpenAI, anthropic: Claude, openrouter: OpenRouter, 'opencode-go': OpenCode, opencode: OpenCode, copilot: Copilot, local: Local, custom: Local };
 const PROVIDERS = new Set(Object.keys(ENGINES));
 
 const engine = provider => ENGINES[provider];
@@ -89,11 +91,23 @@ function register(fromApp) {
    return { error: error.message, status: error.status || 0 };
   }
  });
+ ipcMain.handle('copilot:status', async (event, extra) => {
+  if (!fromApp(event)) return { connected: false };
+  const key = typeof extra?.key === 'string' ? extra.key : '';
+  const address = typeof extra?.address === 'string' ? extra.address : '';
+  return Copilot.status({ key, address }, { version: app.getVersion() });
+ });
+ ipcMain.handle('copilot:disconnect', async event => {
+  if (!fromApp(event)) return { connected: false };
+  await Copilot.stop().catch(() => {});
+  return { connected: false };
+ });
 }
 
 function cancelAll() {
  for (const controller of runs.values()) controller.abort();
  ChatGPT.cancel();
+ Copilot.stop().catch(() => {});
 }
 
 // Stops what one window asked for, when that window is gone and another goes on working.

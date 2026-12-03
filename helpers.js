@@ -565,8 +565,10 @@ proto.keepHelpers = function (conv) {
  if (!this.helpersOn || !conv || conv.helperOf || !conv.record || !this.library.saveHelpers) return;
  clearTimeout(conv.helperSave);
  conv.helperSave = setTimeout(() => {
+  conv.helperSave = 0;
   if (!this.library.chat(conv.id)) return;
   this.library.saveHelpers(conv.id, listOf(conv).map(stored)).catch(() => {});
+  if (!this.viewOf(conv)) this.scheduleTrim?.();
  }, HELPERS.save);
 };
 

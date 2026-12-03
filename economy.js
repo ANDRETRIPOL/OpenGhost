@@ -136,7 +136,7 @@ class Economy {
  // The token count past which a model costs more for the whole request, if it has one worth staying under. The
  // ChatGPT subscription has none: OpenAI charges it no more for a long request.
  stepOf(model) {
-  if (!model || model.provider === 'chatgpt') return 0;
+  if (!model || model.provider === 'chatgpt' || model.provider === 'opencode-go' || model.provider === 'copilot') return 0;
   const steps = Array.isArray(model.steps) ? model.steps : this.listing(model)?.steps;
   return (Array.isArray(steps) ? steps : []).find(at => at >= LOWEST_STEP) || 0;
  }
@@ -195,7 +195,7 @@ class Economy {
  // nothing, and gets no figure.
  priceOf(model) {
   if (!model || model.provider === 'local' || model.provider === 'custom') return null;
-  if (model.provider === 'chatgpt') return { kind: 'limit', price: LIMIT_WEIGHTS };
+  if (model.provider === 'chatgpt' || model.provider === 'opencode-go' || model.provider === 'copilot') return { kind: 'limit', price: LIMIT_WEIGHTS };
   const price = model.price || this.listing(model)?.price;
   return { kind: 'money', price: price?.in > 0 ? price : USUAL_WEIGHTS, known: !!(price?.in > 0) };
  }

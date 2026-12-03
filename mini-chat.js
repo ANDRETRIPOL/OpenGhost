@@ -139,7 +139,7 @@ class MiniChat {
   this.source = source;
   this.clearButton = $('.mini-clear');
   this.chat = new SideChat({
-   main: this.main, thread, bottom, settings, library, origin, model: source.modelOf(origin), effort: source.config(origin).effort, onChange: () => this.sync(), onList: list => scrollbar.observe(list),
+   main: this.main, thread, bottom, settings, library, origin, model: source.modelOf(origin), effort: source.config(origin).effort, onChange: () => this.sync(), onList: list => scrollbar.observe(list), onUnload: list => scrollbar.unobserve(list),
    // A waiting message taken back to be rewritten: its words return to the field, its files to the tray.
    onRecall: ({ rest, quotes, attachments }) => {
     this.attachments.give(attachments);
@@ -530,7 +530,10 @@ class MiniChat {
   if (this.chat.active) this.chat.browserOf(this.chat.active)?.vacate(this.chat.active);
   const settling = this.chat.idle();
   MiniChat.settling.set(this.origin.id, settling);
-  settling.finally(() => { if (MiniChat.settling.get(this.origin.id) === settling) MiniChat.settling.delete(this.origin.id); });
+  settling.finally(() => {
+   if (MiniChat.settling.get(this.origin.id) === settling) MiniChat.settling.delete(this.origin.id);
+   if (this.chat.active) this.chat.disposeList(this.chat.active);
+  });
   clearTimeout(this.closeTimer);
   clearTimeout(this.disarmTimer);
   this.text.destroy();
@@ -552,6 +555,7 @@ class MiniChat {
   if (MiniChat.away.get(this.origin) === this) MiniChat.away.delete(this.origin);
   this.dialog.remove();
   MiniChat.signal();
+  this.source?.scheduleTrim?.();
  }
 }
 

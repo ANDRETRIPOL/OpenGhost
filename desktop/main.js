@@ -12,6 +12,7 @@ const Proof = require('./proof');
 const Size = require('./size');
 const Quick = require('./quick');
 const Lang = require('./lang');
+const LangVeil = require('./lang-veil');
 const Reveal = require('./reveal');
 const Notify = require('./notify');
 const Routines = require('./routines');
@@ -291,6 +292,15 @@ ipcMain.handle('access:open', event => { if (fromApp(event) && process.platform 
 // The language the page speaks: the tray and the browser's menu follow it, and the quick chat's window is read anew.
 ipcMain.handle('lang:set', (event, next) => {
  if (fromApp(event) && Lang.set(next)) Quick.relabel();
+});
+// The page read anew in another language comes up under a picture of the window as it was (lang-veil.js).
+ipcMain.handle('lang:hold', async event => {
+ const win = BrowserWindow.fromWebContents(event.sender);
+ return fromApp(event) && win ? LangVeil.hold(win).catch(() => false) : false;
+});
+ipcMain.on('lang:shown', event => {
+ const win = BrowserWindow.fromWebContents(event.sender);
+ if (fromApp(event) && win) LangVeil.lift(win);
 });
 
 // What the About page shows: the app's version and what it runs on.

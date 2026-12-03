@@ -1278,3 +1278,21 @@ input.rules-tok.is-code {
 .rules-ask .rules-ask-ghost {
   margin-bottom: 7px;
 }
+
+@media (max-width: 640px) {
+  .rules-ask {
+    flex-wrap: wrap;
+    padding: 8px 10px 8px 14px;
+  }
+  .rules-ask-input {
+    flex: 1 1 160px;
+    min-height: 44px;
+    scrollbar-width: none;
+  }
+  .rules-ask-input::-webkit-scrollbar {
+    display: none;
+  }
+  .rules-ask .rules-model {
+    margin-left: auto;
+  }
+}

@@ -15,55 +15,74 @@
 const Core = root.CalendarCore || (typeof require === 'function' ? require('./calendar-core.js') : null);
 
 const MONTHS = [
- ['январ', 'янв', 'january', 'jan', 'gennaio', 'gen', 'janvier', 'janv'],
- ['феврал', 'фев', 'february', 'feb', 'febbraio', 'febbr', 'février', 'fevrier', 'févr'],
- ['март', 'мар', 'march', 'mar', 'marzo', 'mars'],
- ['апрел', 'апр', 'april', 'apr', 'aprile', 'avril', 'avr'],
- ['ма[йя]', 'may', 'maggio', 'mag', 'mai'],
- ['июн', 'june', 'jun', 'giugno', 'giu', 'juin'],
- ['июл', 'july', 'jul', 'luglio', 'lug', 'juillet', 'juil'],
+ ['январ', 'янв', 'january', 'jan', 'gennaio', 'gen', 'janvier', 'janv', 'janeiro'],
+ ['феврал', 'фев', 'february', 'feb', 'febbraio', 'febbr', 'février', 'fevrier', 'févr', 'fevereiro', 'fev'],
+ ['март', 'мар', 'march', 'mar', 'marzo', 'mars', 'março', 'marco'],
+ ['апрел', 'апр', 'april', 'apr', 'aprile', 'avril', 'avr', 'abril', 'abr'],
+ ['ма[йя]', 'may', 'maggio', 'mag', 'mai', 'maio'],
+ ['июн', 'june', 'jun', 'giugno', 'giu', 'juin', 'junho'],
+ ['июл', 'july', 'jul', 'luglio', 'lug', 'juillet', 'juil', 'julho'],
  ['август', 'авг', 'august', 'aug', 'agosto', 'ago', 'août', 'aout'],
- ['сентябр', 'сен', 'сент', 'september', 'sep', 'sept', 'settembre', 'set', 'septembre'],
- ['октябр', 'окт', 'october', 'oct', 'ottobre', 'ott', 'octobre'],
- ['ноябр', 'нояб', 'ноя', 'november', 'nov', 'novembre'],
- ['декабр', 'дек', 'december', 'dec', 'dicembre', 'dic', 'décembre', 'decembre', 'déc'],
+ ['сентябр', 'сен', 'сент', 'september', 'sep', 'sept', 'settembre', 'set', 'septembre', 'setembro'],
+ ['октябр', 'окт', 'october', 'oct', 'ottobre', 'ott', 'octobre', 'outubro', 'out'],
+ ['ноябр', 'нояб', 'ноя', 'november', 'nov', 'novembre', 'novembro'],
+ ['декабр', 'дек', 'december', 'dec', 'dicembre', 'dic', 'décembre', 'decembre', 'déc', 'dezembro', 'dez'],
 ];
 // Days of the week, 0 for Sunday. Short forms only where they cannot be a word of the title.
 const WEEKDAYS = [
- ['воскресень[еяю]', 'вс', 'sunday', 'sun', 'domenica', 'dimanche'],
- ['понедельник[аи]?', 'пн', 'monday', 'mon', 'lunedì', 'lunedi', 'lundi'],
- ['вторник[аи]?', 'вт', 'tuesday', 'tue', 'tues', 'martedì', 'martedi', 'mardi'],
- ['сред[аыуе]', 'ср', 'wednesday', 'wed', 'mercoledì', 'mercoledi', 'mercredi'],
- ['четверг[аи]?', 'чт', 'thursday', 'thu', 'thur', 'thurs', 'giovedì', 'giovedi', 'jeudi'],
- ['пятниц[аыуе]', 'пт', 'friday', 'fri', 'venerdì', 'venerdi', 'vendredi'],
- ['суббот[аыуе]', 'сб', 'saturday', 'sat', 'sabato', 'samedi'],
+ ['воскресень[еяю]', 'вс', 'sunday', 'sun', 'domenica', 'dimanche', 'domingo'],
+ ['понедельник[аи]?', 'пн', 'monday', 'mon', 'lunedì', 'lunedi', 'lundi', 'segunda-feira', 'segunda'],
+ ['вторник[аи]?', 'вт', 'tuesday', 'tue', 'tues', 'martedì', 'martedi', 'mardi', 'terça-feira', 'terca-feira', 'terça', 'terca'],
+ ['сред[аыуе]', 'ср', 'wednesday', 'wed', 'mercoledì', 'mercoledi', 'mercredi', 'quarta-feira', 'quarta'],
+ ['четверг[аи]?', 'чт', 'thursday', 'thu', 'thur', 'thurs', 'giovedì', 'giovedi', 'jeudi', 'quinta-feira', 'quinta'],
+ ['пятниц[аыуе]', 'пт', 'friday', 'fri', 'venerdì', 'venerdi', 'vendredi', 'sexta-feira', 'sexta'],
+ ['суббот[аыуе]', 'сб', 'saturday', 'sat', 'sabato', 'samedi', 'sábado', 'sabado'],
 ];
 const PLURAL_DAYS = [
- ['воскресеньям'], ['понедельникам'], ['вторникам'], ['средам'], ['четвергам'], ['пятницам'], ['субботам'],
+ ['воскресеньям', 'domingos'],
+ ['понедельникам', 'segundas-feiras', 'segundas'],
+ ['вторникам', 'terças-feiras', 'tercas-feiras', 'terças', 'tercas'],
+ ['средам', 'quartas-feiras', 'quartas'],
+ ['четвергам', 'quintas-feiras', 'quintas'],
+ ['пятницам', 'sextas-feiras', 'sextas'],
+ ['субботам', 'sábados', 'sabados'],
 ];
 const EN_PLURAL = ['sundays', 'mondays', 'tuesdays', 'wednesdays', 'thursdays', 'fridays', 'saturdays'];
 const FR_PLURAL = ['dimanches', 'lundis', 'mardis', 'mercredis', 'jeudis', 'vendredis', 'samedis'];
 // Words that make an entry an event (something to be at) rather than a task (something to do).
-const EVENT_WORDS = /(^|[^\p{L}])(встреч\p{L}*|созвон\p{L}*|ужин\p{L}*|обед\p{L}*|завтрак\p{L}*|свидани\p{L}*|вечеринк\p{L}*|день рождения|концерт\p{L}*|приём|прием|конференци\p{L}*|урок\p{L}*|лекци\p{L}*|рейс|поезд|meeting|call|dinner|lunch|breakfast|party|birthday|concert|appointment|conference|class|lecture|flight|riunione|cena|pranzo|festa|compleanno|appuntamento|volo|réunion|reunion|dîner|diner|déjeuner|dejeuner|fête|fete|anniversaire|rendez-vous|rdv|vol)(?=$|[^\p{L}])/iu;
+const EVENT_WORDS = /(?:(^|[^\p{L}])(встреч\p{L}*|созвон\p{L}*|ужин\p{L}*|обед\p{L}*|завтрак\p{L}*|свидани\p{L}*|вечеринк\p{L}*|день рождения|концерт\p{L}*|приём|прием|конференци\p{L}*|урок\p{L}*|лекци\p{L}*|рейс|поезд|meeting|call|dinner|lunch|breakfast|party|birthday|concert|appointment|conference|class|lecture|flight|riunione|cena|pranzo|festa|compleanno|appuntamento|volo|réunion|reunion|dîner|diner|déjeuner|dejeuner|fête|fete|anniversaire|rendez-vous|rdv|vol|reuni[aã]o|chamada|liga[cç][aã]o|jantar|almo[cç]o|caf[eé] da manh[aã]|anivers[aá]rio|consulta|confer[eê]ncia|aula|palestra|voo|encontro)(?=$|[^\p{L}])|(?:会议|开会|例会|站会|聚餐|晚饭|晚餐|午饭|午餐|早饭|早餐|约会|派对|生日|演唱会|音乐会|预约|讲座|课程|航班|面试))/iu;
+
+const ZH_DAYS = { '日': 0, '天': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6 };
+const ZH_NUM = { '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10, '十一': 11, '十二': 12 };
+const zhNum = s => ZH_NUM[s] ?? (parseInt(s, 10) || 1);
+const zhUnitMinutes = u => /周/.test(u) ? 10080 : /天|日/.test(u) ? 1440 : /小时|时/.test(u) ? 60 : 1;
+const zhClock = (h, mi, period) => {
+ h = zhNum(h);
+ mi = mi === '半' ? 30 : +(mi || 0);
+ if (/下午|傍晚|晚上|晚/.test(period || '') && h < 12) h += 12;
+ if (/中午/.test(period || '') && h < 11) h += 12;
+ if (/凌晨/.test(period || '') && h === 12) h = 0;
+ return h <= 23 && mi <= 59 ? { h, mi } : null;
+};
 
 const L = '\\p{L}';
 const B = `(?<![${L}\\p{N}])`, E = `(?![${L}\\p{N}])`;
 const alt = words => words.join('|');
-const NUM_WORDS = { 'один': 1, 'одну': 1, 'одна': 1, 'два': 2, 'две': 2, 'три': 3, 'четыре': 4, 'пять': 5, 'a': 1, 'an': 1, 'one': 1, 'two': 2, 'three': 3, 'un': 1, 'una': 1, 'uno': 1, 'due': 2, 'tre': 3, 'une': 1, 'deux': 2, 'trois': 3 };
+const NUM_WORDS = { 'один': 1, 'одну': 1, 'одна': 1, 'два': 2, 'две': 2, 'три': 3, 'четыре': 4, 'пять': 5, 'a': 1, 'an': 1, 'one': 1, 'two': 2, 'three': 3, 'un': 1, 'una': 1, 'uno': 1, 'due': 2, 'tre': 3, 'une': 1, 'deux': 2, 'trois': 3, 'um': 1, 'uma': 1, 'dois': 2, 'duas': 2, 'três': 3, 'tres': 3, 'quatro': 4, 'cinco': 5 };
 const number = text => NUM_WORDS[String(text || '').toLowerCase()] ?? (parseInt(text, 10) || 1);
 const UNIT = [
  [/^(мин|минут|minute|min|minuti|minuto)/i, 1],
- [/^(час|ч|hour|hr|h|or[ae]|heure)/i, 60],
- [/^(д(е|н)|day|giorn|jour)/i, 1440],
- [/^(недел|week|settiman|semaine)/i, 10080],
+ [/^(час|ч|hour|hr|h|or[ae]|heure|hora)/i, 60],
+ [/^(д(е|н)|day|giorn|jour|dia)/i, 1440],
+ [/^(недел|week|settiman|semaine|seman)/i, 10080],
 ];
 const unitMinutes = word => (UNIT.find(([test]) => test.test(word)) || [null, 1])[1];
-const UNITS = '(?:мин(?:ут[уы]?|\\.)?|минуты|час(?:а|ов)?|ч\\.?|дн(?:я|ей)|день|недел[юиь]|minutes?|mins?|hours?|hrs?|h|days?|weeks?|minut[oi]|or[ae]|giorn[oi]|settiman[ae]|heures?|jours?|semaines?)';
-const NUMBER = '(\\d+|один|одну|одна|два|две|три|четыре|пять|an?|one|two|three|un[ae]?|uno|due|tre|deux|trois)';
+const UNITS = '(?:мин(?:ут[уы]?|\\.)?|минуты|час(?:а|ов)?|ч\\.?|дн(?:я|ей)|день|недел[юиь]|minutes?|mins?|hours?|hrs?|h|days?|weeks?|minut[oi]s?|or[ae]|giorn[oi]|settiman[ae]|heures?|jours?|semaines?|horas?|dias?|semanas?)';
+const NUMBER = '(\\d+|один|одну|одна|два|две|три|четыре|пять|an?|one|two|three|un[ae]?|uno|due|tre|deux|trois|uma?|dois|duas|tr[eê]s|quatro|cinco)';
 // Parts of the day, for a day named with no time: the hour they mean.
 const PARTS = [
- [/^(утр|morning|mattin|matin)/i, 9], [/^(дн[ёе]м|днем|afternoon|pomeriggio|après-midi|apres-midi)/i, 14],
- [/^(вечер|evening|tonight|sera|stasera|soir)/i, 19], [/^(ноч|night|notte)/i, 22],
+ [/^(утр|morning|mattin|matin|manh[aã])/i, 9], [/^(дн[ёе]м|днем|afternoon|pomeriggio|après-midi|apres-midi|tarde)/i, 14],
+ [/^(вечер|evening|tonight|sera|stasera|soir|noite)/i, 19], [/^(ноч|night|notte)/i, 22],
 ];
 
 function read(text, { now = Date.now() } = {}) {
@@ -97,59 +116,82 @@ function read(text, { now = Date.now() } = {}) {
  const clock = (h, mi, mark) => {
   h = +h; mi = +(mi || 0);
   const lower = String(mark || '').trim().toLowerCase().replace(/\./g, '');
-  if (/^(pm|вечера|дня|di sera|del pomeriggio|du soir|de l'après-midi|de l'apres-midi)$/.test(lower) && h < 12) h += 12;
-  if (/^(am|утра|ночи|di mattina|du matin)$/.test(lower) && h === 12) h = 0;
+  if (/^(pm|вечера|дня|di sera|del pomeriggio|du soir|de l'après-midi|de l'apres-midi|da tarde|da noite)$/.test(lower) && h < 12) h += 12;
+  if (/^(am|утра|ночи|di mattina|du matin|da manhã|da manha)$/.test(lower) && h === 12) h = 0;
   return h <= 23 && mi <= 59 ? { h, mi } : null;
  };
- const MARK = "(\\s*(?:a\\.?m\\.?|p\\.?m\\.?)|\\s+(?:утра|дня|вечера|ночи|di mattina|di sera|del pomeriggio|du matin|du soir|de l'après-midi|de l'apres-midi))?";
- const AT = "(?:в|во|к|на|at|@|alle|all'|ore|à|a|vers)";
+ const MARK = "(\\s*(?:a\\.?m\\.?|p\\.?m\\.?)|\\s+(?:утра|дня|вечера|ночи|di mattina|di sera|del pomeriggio|du matin|du soir|de l'après-midi|de l'apres-midi|da manh[aã]|da tarde|da noite))?";
+ const AT = "(?:в|во|к|на|at|@|alle|all'|ore|à|às|a|vers)";
 
  // Repeats: whole phrases first, so their words are not read as single days.
- take(`${B}(?:каждый|каждую|каждое|every|ogni|chaque|tous les|toutes les)\\s+(\\d+|other|second[oa]?)\\s*${UNITS}${E}`, 'repeat', match => {
-  const n = /other|second/i.test(match[1]) ? 2 : number(match[1]);
-  const unit = unitMinutes(match[0].replace(/^\S+\s+\S+\s*/u, ''));
+ take(`${B}(?:каждый|каждую|каждое|every|ogni|chaque|tous les|toutes les|a cada|todo|toda)\\s+(\\d+|other|second[oa]?|segund[oa])\\s*(${UNITS})${E}`, 'repeat', match => {
+  const n = /other|second|segund/i.test(match[1]) ? 2 : number(match[1]);
+  const unit = unitMinutes(match[2]);
   const freq = unit >= 10080 ? 'weekly' : unit >= 1440 ? 'daily' : null;
   if (!freq) return false;
   out.rule = { freq, interval: n };
  });
- take(`${B}(?:каждый день|ежедневно|every ?day|daily|ogni giorno|tutti i giorni|tous les jours|chaque jour)${E}`, 'repeat', () => { out.rule = { freq: 'daily' }; });
- take(`${B}(?:по будням|в будни|каждый будний день|on weekdays|every weekday|weekdays|nei giorni feriali|dal lunedì al venerdì|en semaine|du lundi au vendredi)${E}`, 'repeat', () => { out.rule = { freq: 'weekly', byday: [1, 2, 3, 4, 5].map(day => ({ n: 0, day })) }; });
- take(`${B}(?:по выходным|в выходные|on weekends|every weekend|weekends|nel weekend|le week-end|les week-ends)${E}`, 'repeat', () => { out.rule = { freq: 'weekly', byday: [6, 0].map(day => ({ n: 0, day })) }; });
- // «по понедельникам и средам», «каждый пн, ср и пт», «every monday and friday», «tous les lundis».
- take(`${B}(?:по|каждый|каждую|каждое|every|on|ogni|il|chaque|tous les|le)\\s+(${pluralWord}(?:\\s*(?:,|и|and|e|et|&)\\s*${pluralWord})*)${E}`, 'repeat', match => {
+ take(`${B}(?:каждый день|ежедневно|every ?day|daily|ogni giorno|tutti i giorni|tous les jours|chaque jour|todo dia|todos os dias|diariamente)${E}`, 'repeat', () => { out.rule = { freq: 'daily' }; });
+ take(`${B}(?:по будням|в будни|каждый будний день|on weekdays|every weekday|weekdays|nei giorni feriali|dal lunedì al venerdì|en semaine|du lundi au vendredi|(?:nos\\s+)?dias [úu]teis|de segunda a sexta)${E}`, 'repeat', () => { out.rule = { freq: 'weekly', byday: [1, 2, 3, 4, 5].map(day => ({ n: 0, day })) }; });
+ take(`${B}(?:по выходным|в выходные|on weekends|every weekend|weekends|nel weekend|le week-end|les week-ends|(?:nos\\s+)?(?:fins|finais) de semana|todo (?:fim|final) de semana)${E}`, 'repeat', () => { out.rule = { freq: 'weekly', byday: [6, 0].map(day => ({ n: 0, day })) }; });
+ // «по понедельникам и средам», «каждый пн, ср и пт», «every monday and friday», «tous les lundis», «toda segunda e quarta».
+ take(`${B}(?:по|каждый|каждую|каждое|every|on|ogni|il|chaque|tous les|le|todo|toda|todos os|todas as|aos|às)\\s+(${pluralWord}(?:\\s*(?:,|и|and|e|et|&)\\s*${pluralWord})*)${E}`, 'repeat', match => {
   const words = match[1].split(/\s*(?:,|\s+и\s+|\s+and\s+|\s+e\s+|\s+et\s+|&)\s*/iu).filter(Boolean);
   const days = [...new Set(words.map(pluralIndex))].filter(k => k >= 0);
   if (!days.length) return false;
   // «on monday» alone is a day, not a repeat; «on mondays» is a repeat.
-  if (/^(on|il|le)\s/i.test(match[0]) && !words.some(word => EN_PLURAL.includes(word.toLowerCase()) || FR_PLURAL.includes(word.toLowerCase()))) return false;
+  if (/^(on|il|le|aos|às)\s/i.test(match[0]) && !words.some(word => EN_PLURAL.includes(word.toLowerCase()) || FR_PLURAL.includes(word.toLowerCase()) || PLURAL_DAYS.some(group => group.includes(word.toLowerCase())))) return false;
   out.rule = { freq: 'weekly', byday: days.map(day => ({ n: 0, day })) };
  });
- take(`${B}(?:каждую неделю|еженедельно|every week|weekly|ogni settimana|chaque semaine|toutes les semaines)${E}`, 'repeat', () => { out.rule = { freq: 'weekly' }; });
- take(`${B}(?:каждый месяц|ежемесячно|every month|monthly|ogni mese|chaque mois|tous les mois)${E}`, 'repeat', () => { out.rule = { freq: 'monthly' }; });
- take(`${B}(?:каждый год|ежегодно|every year|yearly|annually|ogni anno|chaque année|chaque annee|tous les ans)${E}`, 'repeat', () => { out.rule = { freq: 'yearly' }; });
+ take(`${B}(?:каждую неделю|еженедельно|every week|weekly|ogni settimana|chaque semaine|toutes les semaines|toda semana|todas as semanas|semanalmente)${E}`, 'repeat', () => { out.rule = { freq: 'weekly' }; });
+ take(`${B}(?:каждый месяц|ежемесячно|every month|monthly|ogni mese|chaque mois|tous les mois|todo m[eê]s|todos os meses|mensalmente)${E}`, 'repeat', () => { out.rule = { freq: 'monthly' }; });
+ take(`${B}(?:каждый год|ежегодно|every year|yearly|annually|ogni anno|chaque année|chaque annee|tous les ans|todo ano|todos os anos|anualmente)${E}`, 'repeat', () => { out.rule = { freq: 'yearly' }; });
 
- // A reminder: «напомни за 15 минут», «за час», «remind me 30 min before», «avvisami 10 minuti prima».
+ // Chinese repeats (no word spaces needed).
+ take(`每(?:隔)?(\\d+|两|二|三|四|五)\\s*(个?周|天)`, 'repeat', match => {
+  const n = zhNum(match[1]);
+  out.rule = { freq: /周/.test(match[2]) ? 'weekly' : 'daily', interval: n };
+ });
+ take(`(?:每天|每日)`, 'repeat', () => { out.rule = { freq: 'daily' }; });
+ take(`(?:每个?工作日|工作日|周一[到至]周五)`, 'repeat', () => { out.rule = { freq: 'weekly', byday: [1, 2, 3, 4, 5].map(day => ({ n: 0, day })) }; });
+ take(`(?:每个?周末|每逢周末)`, 'repeat', () => { out.rule = { freq: 'weekly', byday: [6, 0].map(day => ({ n: 0, day })) }; });
+ take(`每(?:周|星期|礼拜)([一二三四五六日天](?:\\s*[、,，和与及]\\s*(?:周|星期|礼拜)?[一二三四五六日天])*)`, 'repeat', match => {
+  const days = [...new Set([...match[1].matchAll(/[一二三四五六日天]/g)].map(m => ZH_DAYS[m[0]]))];
+  if (!days.length) return false;
+  out.rule = { freq: 'weekly', byday: days.map(day => ({ n: 0, day })) };
+ });
+ take(`(?:每周|每星期|每礼拜)`, 'repeat', () => { out.rule = { freq: 'weekly' }; });
+ take(`(?:每个?月)`, 'repeat', () => { out.rule = { freq: 'monthly' }; });
+ take(`(?:每年)`, 'repeat', () => { out.rule = { freq: 'yearly' }; });
+
+ // A reminder: «напомни за 15 минут», «за час», «remind me 30 min before», «avvisami 10 minuti prima», «lembrar 15 min antes».
  take(`${B}(?:(?:напомни(?:ть)?|напоминание)\\s+)?за\\s+(?:${NUMBER}\\s*)?(полчаса|${UNITS})(?:\\s+до)?${E}`, 'remind', match => {
   out.remind = /полчаса/i.test(match[2]) ? 30 : number(match[1] || '1') * unitMinutes(match[2]);
  });
- take(`${B}(?:remind(?: me)?|alert(?: me)?|avvisami|ricordami|rappelle(?:-moi)?)\\s+(?:${NUMBER}\\s*)?(half an hour|${UNITS})\\s+(?:before|earlier|prima|avant)${E}`, 'remind', match => {
-  out.remind = /half/i.test(match[2]) ? 30 : number(match[1] || '1') * unitMinutes(match[2]);
+ take(`${B}(?:remind(?: me)?|alert(?: me)?|avvisami|ricordami|rappelle(?:-moi)?|lembrar|lembre(?:-me)?|me lembre|avisar|avise(?:-me)?)\\s+(?:${NUMBER}\\s*)?(half an hour|meia hora|${UNITS})\\s+(?:before|earlier|prima|avant|antes)${E}`, 'remind', match => {
+  out.remind = /half|meia/i.test(match[2]) ? 30 : number(match[1] || '1') * unitMinutes(match[2]);
  });
- take(`${B}(?:напомни(?:ть)?|remind me|avvisami|ricordami|rappelle-moi)${E}`, 'remind', () => { if (out.remind == null) out.remind = 0; });
+ take(`${B}(?:напомни(?:ть)?|remind me|avvisami|ricordami|rappelle-moi|lembrar|lembre-me|me lembre|avisar|avise-me)${E}`, 'remind', () => { if (out.remind == null) out.remind = 0; });
+ take(`提前\\s*(半|\\d+|一|二|两|三|四|五)?\\s*(个?小时|分钟|分|天|周)(?:提醒我?)?`, 'remind', match => {
+  out.remind = match[1] === '半' && /小时/.test(match[2]) ? 30 : zhNum(match[1] || '1') * zhUnitMinutes(match[2]);
+ });
+ take(`提醒我`, 'remind', () => { if (out.remind == null) out.remind = 0; });
 
  // A tag and how much it matters.
  take(`(?:^|\\s)#([${L}\\p{N}][${L}\\p{N}_-]*)`, 'tag', match => { out.tag = match[1]; });
  take(`(?:^|\\s)(!{1,3})(?=\\s|$)`, 'priority', match => { out.priority = match[1].length; });
  take(`${B}(?:важно|срочно|urgent|important|urgente|importante)${E}`, 'priority', () => { out.priority = Math.max(out.priority, 2); });
- take(`${B}(?:весь день|целый день|all ?day|tutto il giorno|toute la journée|toute la journee)${E}`, 'time', () => { out.allDay = true; explicitKind = 'event'; });
+ take(`(?:紧急|重要)`, 'priority', () => { out.priority = Math.max(out.priority, 2); });
+ take(`${B}(?:весь день|целый день|all ?day|tutto il giorno|toute la journée|toute la journee|(?:o\\s+)?dia todo|(?:o\\s+)?dia inteiro)${E}`, 'time', () => { out.allDay = true; explicitKind = 'event'; });
+ take(`(?:一整天|全天)`, 'time', () => { out.allDay = true; explicitKind = 'event'; });
 
- // Times from … to: «с 10 до 11:30», «10-11», «from 3pm to 4pm», «dalle 9 alle 10», «de 14h à 15h».
+ // Times from … to: «с 10 до 11:30», «10-11», «from 3pm to 4pm», «dalle 9 alle 10», «de 14h à 15h», «das 10 às 11:30».
  const T = `(\\d{1,2})(?:[:.h](\\d{2}))?h?${MARK}`;
- take(`${B}(?:с|from|dalle|de)?\\s*${T}\\s*(?:-|–|—|до|to|till|until|alle|à|a)\\s*${T}${E}`, 'time', match => {
+ take(`${B}(?:с|from|dalle|de|das)?\\s*${T}\\s*(?:-|–|—|до|to|till|until|alle|à|às|a)\\s*${T}${E}`, 'time', match => {
   const a = clock(match[1], match[2], match[3] || match[6]), b = clock(match[4], match[5], match[6]);
   if (!a || !b) return false;
   // «с 10 до 11» needs no mark; a bare «10-11» could be a date range or a number: only with times of day around.
-  if (!/^(с|from|dalle|de)\s/i.test(match[0].trim()) && !match[2] && !match[5] && !match[3] && !match[6] && !/\d\s*[-–—]\s*\d/.test(match[0])) return false;
+  if (!/^(с|from|dalle|de|das)\s/i.test(match[0].trim()) && !match[2] && !match[5] && !match[3] && !match[6] && !/\d\s*[-–—]\s*\d/.test(match[0])) return false;
   out.time = Core.timeKey(a);
   let minutes = (b.h * 60 + b.mi) - (a.h * 60 + a.mi);
   // «с 7 до 9 вечера»: the mark of the end belongs to the start too.
@@ -158,21 +200,44 @@ function read(text, { now = Date.now() } = {}) {
   out.dur = minutes;
   explicitKind = 'event';
  });
- // How long: «на час», «на 30 минут», «for 2 hours», «per un'ora», «pendant 45 minutes».
- take(`${B}(?:на|for|per|pendant|durant)\\s+(?:${NUMBER}\\s*)?(полчаса|half an hour|mezz'ora|une demi-heure|${UNITS})${E}`, 'time', match => {
+ // How long: «на час», «на 30 минут», «for 2 hours», «per un'ora», «pendant 45 minutes», «por 2 horas».
+ take(`${B}(?:на|for|per|pendant|durant|por|durante)\\s+(?:${NUMBER}\\s*)?(полчаса|half an hour|mezz'ora|une demi-heure|meia hora|${UNITS})${E}`, 'time', match => {
   const unit = match[2];
-  if (/полчаса|half|mezz|demi/i.test(unit)) out.dur = 30;
+  if (/полчаса|half|mezz|demi|meia/i.test(unit)) out.dur = 30;
   else { const minutes = number(match[1] || '1') * unitMinutes(unit); if (minutes >= 1440) return false; out.dur = minutes; }
   explicitKind = 'event';
  });
- // In a while: «через 2 часа», «через 15 минут», «in 3 days», «tra 2 ore», «dans 10 minutes».
- take(`${B}(?:через|in|tra|fra|dans)\\s+(?:${NUMBER}\\s*)?(полчаса|half an hour|mezz'ora|une demi-heure|${UNITS})${E}`, 'date', match => {
+ // In a while: «через 2 часа», «через 15 минут», «in 3 days», «tra 2 ore», «dans 10 minutes», «daqui a 2 horas».
+ take(`${B}(?:через|in|tra|fra|dans|em|daqui a)\\s+(?:${NUMBER}\\s*)?(полчаса|half an hour|mezz'ora|une demi-heure|meia hora|${UNITS})${E}`, 'date', match => {
   const unit = match[2];
-  const minutes = /полчаса|half|mezz|demi/i.test(unit) ? 30 : number(match[1] || '1') * unitMinutes(unit);
+  const minutes = /полчаса|half|mezz|demi|meia/i.test(unit) ? 30 : number(match[1] || '1') * unitMinutes(unit);
   relative = minutes;
  });
+ // Chinese time range, duration, and relative time ("上午10点到11点半", "持续15分钟", "2小时后").
+ if (!out.time) take(`从?\\s*(凌晨|早上|早晨|清晨|上午|中午|下午|傍晚|晚上)?\\s*(\\d{1,2}|十二|十一|[一二三四五六七八九十])(?:[:：](\\d{2})|[点时](?:(\\d{1,2})分?|(半))?)\\s*(?:到|至|~|[-–—])\\s*(凌晨|早上|早晨|清晨|上午|中午|下午|傍晚|晚上)?\\s*(\\d{1,2}|十二|十一|[一二三四五六七八九十])(?:[:：](\\d{2})|[点时](?:(\\d{1,2})分?|(半))?)`, 'time', match => {
+  const hasZh = /[点时到至早上下午傍晚凌晨中午半]/.test(match[0]);
+  if (!hasZh) return false;
+  const a = zhClock(match[2], match[3] || match[4] || match[5], match[1] || match[6]);
+  const b = zhClock(match[7], match[8] || match[9] || match[10], match[6] || match[1]);
+  if (!a || !b) return false;
+  out.time = Core.timeKey(a);
+  let minutes = (b.h * 60 + b.mi) - (a.h * 60 + a.mi);
+  if (minutes < 0 && match[6] && !match[1] && a.h + 12 <= 23) { a.h += 12; out.time = Core.timeKey(a); minutes = (b.h * 60 + b.mi) - (a.h * 60 + a.mi); }
+  if (minutes <= 0) minutes += 1440;
+  out.dur = minutes;
+  explicitKind = 'event';
+ });
+ if (out.dur == null) take(`(?:持续|时长|共|用时)\\s*(半|\\d+|一|二|两|三|四|五)\\s*(个?小时|分钟)`, 'time', match => {
+  const minutes = match[1] === '半' && /小时/.test(match[2]) ? 30 : zhNum(match[1]) * zhUnitMinutes(match[2]);
+  if (minutes >= 1440) return false;
+  out.dur = minutes;
+  explicitKind = 'event';
+ });
+ if (relative == null) take(`(半|\\d+|一|二|两|三|四|五)\\s*(个?小时|分钟|分|天|周)(?:后|之后|以后)`, 'date', match => {
+  relative = match[1] === '半' && /小时/.test(match[2]) ? 30 : zhNum(match[1]) * zhUnitMinutes(match[2]);
+ });
 
- // Days by date: «25.11», «25/11/2026», «2026-11-25», «25 ноября», «nov 25», «25-го», «the 25th», «il 25», «le 25».
+ // Days by date: «25.11», «25/11/2026», «2026-11-25», «25 ноября», «nov 25», «3 de dezembro», «25-го», «the 25th», «il 25», «le 25».
  const monthWord = `(${MONTHS.map(names => `(?:${alt(names)})`).join('|')})\\p{L}*\\.?`;
  const monthOf = word => MONTHS.findIndex(names => new RegExp(`^(?:${alt(names)})`, 'iu').test(word)) + 1;
  const setDate = (y, m, d, yearGiven) => {
@@ -186,8 +251,8 @@ function read(text, { now = Date.now() } = {}) {
   const year = match[3] ? (match[3].length === 2 ? 2000 + +match[3] : +match[3]) : todayDay.y;
   return setDate(year, +match[2], +match[1], !!match[3]);
  });
- take(`${B}(\\d{1,2})(?:-?(?:го|е|ое)|st|nd|rd|th|er)?\\s+${monthWord}(?:\\s+(\\d{4}))?${E}`, 'date', match => {
-  const k = monthOf(match[0].replace(/^\d{1,2}\S*\s+/u, ''));
+ take(`${B}(\\d{1,2})(?:-?(?:го|е|ое)|st|nd|rd|th|er)?\\s+(?:de\\s+)?${monthWord}(?:\\s+(?:de\\s+)?(\\d{4}))?${E}`, 'date', match => {
+  const k = monthOf(match[0].replace(/^\d{1,2}\S*\s+(?:de\s+)?/iu, ''));
   return setDate(match[match.length - 1] ? +match[match.length - 1] : todayDay.y, k, +match[1], !!match[match.length - 1]);
  });
  take(`${B}${monthWord}\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?${E}`, 'date', match => {
@@ -201,22 +266,41 @@ function read(text, { now = Date.now() } = {}) {
   if (d < todayDay.d) { m += 1; if (m > 12) { m = 1; y += 1; } }
   return setDate(y, m, d, true);
  });
+ if (!out.date) take(`${B}dia\\s+(\\d{1,2})${E}`, 'date', match => {
+  let { y, m } = todayDay;
+  const d = +match[1];
+  if (d < todayDay.d) { m += 1; if (m > 12) { m = 1; y += 1; } }
+  return setDate(y, m, d, true);
+ });
+ // Chinese explicit date: «12月3日», «2026年12月3号».
+ if (!out.date) take(`(?:(\\d{4})年)?\\s*(\\d{1,2})月(\\d{1,2})[日号]`, 'date', match => {
+  return setDate(match[1] ? +match[1] : todayDay.y, +match[2], +match[3], !!match[1]);
+ });
 
- // Days by name: «сегодня», «завтра», «послезавтра», «today», «tonight», «domani», «après-demain».
+ // Days by name: «сегодня», «завтра», «послезавтра», «today», «tonight», «domani», «après-demain», «hoje», «amanhã».
  const WORD_DAYS = [
-  [`послезавтра|day after tomorrow|dopodomani|après-demain|apres-demain`, 2],
-  [`завтра|tomorrow|domani|demain`, 1],
-  [`сегодня|today|tonight|oggi|stasera|aujourd'hui|aujourd’hui|ce soir`, 0],
+  [`послезавтра|day after tomorrow|dopodomani|après-demain|apres-demain|depois de amanh[aã]`, 2],
+  [`завтра|tomorrow|domani|demain|amanh[aã]`, 1],
+  [`сегодня|today|tonight|oggi|stasera|aujourd'hui|aujourd’hui|ce soir|hoje [àa] noite|hoje`, 0],
  ];
  for (const [words, shift] of WORD_DAYS) {
   if (out.date) break;
   take(`${B}(?:${words})${E}`, 'date', match => {
    out.date = Core.dayKey(Core.addDays(todayDay, shift));
-   if (/tonight|stasera|ce soir/i.test(match[0])) part = 19;
+   if (/tonight|stasera|ce soir|hoje [àa] noite/i.test(match[0])) part = 19;
   });
  }
- // «в пятницу», «on friday», «next friday», «в следующий вторник», «venerdì», «vendredi prochain».
- if (!out.date) take(`${B}(?:(?:в|во|on|this|этот|эту|в эту|в этот)\\s+)?(?:(следующ\\p{L}*|next|prossim[oa]|prochain)\\s+)?(${weekdayWord})(?:\\s+(prossim[oa]|prochain))?${E}`, 'date', match => {
+ if (!out.date) {
+  for (const [words, shift, p] of [['后天', 2, null], ['明早', 1, 9], ['明晚', 1, 19], ['明天', 1, null], ['今早', 0, 9], ['今晚', 0, 19], ['今天', 0, null]]) {
+   if (out.date) break;
+   take(words, 'date', () => {
+    out.date = Core.dayKey(Core.addDays(todayDay, shift));
+    if (p != null) part = p;
+   });
+  }
+ }
+ // «в пятницу», «on friday», «next friday», «в следующий вторник», «venerdì», «vendredi prochain», «na próxima sexta».
+ if (!out.date) take(`${B}(?:(?:в|во|on|this|этот|эту|в эту|в этот|na|no|nesta|neste|esta|este)\\s+)?(?:(следующ\\p{L}*|next|prossim[oa]|prochain|pr[óo]xim[oa])\\s+)?(${weekdayWord})(?:\\s+(prossim[oa]|prochain|pr[óo]xim[oa]|que vem))?${E}`, 'date', match => {
   const k = dayIndex(match[2]);
   if (k < 0) return false;
   let shift = (k - weekday(todayDay) + 7) % 7;
@@ -224,8 +308,17 @@ function read(text, { now = Date.now() } = {}) {
   out.date = Core.dayKey(Core.addDays(todayDay, shift));
   if (out.rule?.freq === 'weekly' && !out.rule.byday) out.rule.byday = [{ n: 0, day: k }];
  });
+ // Chinese weekday: «周五», «下周三», «星期二», «下个礼拜五».
+ if (!out.date) take(`(下个?|这个?|本)?(?:周|星期|礼拜)([一二三四五六日天])`, 'date', match => {
+  const k = ZH_DAYS[match[2]];
+  if (k == null) return false;
+  let shift = (k - weekday(todayDay) + 7) % 7;
+  if (/^下/.test(match[1] || '')) { const daysToSunday = (7 - weekday(todayDay)) % 7; if (shift <= daysToSunday) shift += 7; }
+  out.date = Core.dayKey(Core.addDays(todayDay, shift));
+  if (out.rule?.freq === 'weekly' && !out.rule.byday) out.rule.byday = [{ n: 0, day: k }];
+ });
 
- // A time of day: «в 9», «в 9:30», «9:30», «18.30», «9am», «at 7 pm», «alle 20», «à 14h30», «9h», «в 7 вечера».
+ // A time of day: «в 9», «в 9:30», «9:30», «18.30», «9am», «at 7 pm», «alle 20», «à 14h30», «às 14h30», «9h», «в 7 вечера».
  const takeTime = () => take(`${B}${AT}\\s*(\\d{1,2})(?:[:.h](\\d{2}))?h?(?:\\s*час\\p{L}*)?${MARK}${E}`, 'time', match => {
   const time = clock(match[1], match[2], match[3]);
   if (!time) return false;
@@ -242,12 +335,23 @@ function read(text, { now = Date.now() } = {}) {
   out.time = Core.timeKey(time);
  });
  if (!out.time) takeTime();
- if (!out.time) take(`${B}(?:в\\s+)?(полдень|noon|midday|mezzogiorno|midi|полночь|midnight|mezzanotte|minuit)${E}`, 'time', match => { out.time = /пол[дн]ень|noon|midday|mezzogiorno|midi/i.test(match[1]) ? '12:00' : '00:00'; });
+ // Chinese time: «下午3点», «晚上7点半», «早上9点», «14点30分», «18:30» (even adjacent to Han chars).
+ if (!out.time) take(`(凌晨|早上|早晨|清晨|上午|中午|下午|傍晚|晚上)?\\s*(\\d{1,2}|十二|十一|[一二三四五六七八九十])(?:[:：](\\d{2})|[点时](?:(\\d{1,2})分?|(半))?)`, 'time', match => {
+  if (!match[3] && !/[点时]/.test(match[0])) return false;
+  const time = zhClock(match[2], match[3] || match[4] || match[5], match[1]);
+  if (!time) return false;
+  out.time = Core.timeKey(time);
+ });
+ if (!out.time) take(`${B}(?:(?:в|ao|à)\\s+)?(полдень|noon|midday|mezzogiorno|midi|meio[- ]dia|полночь|midnight|mezzanotte|minuit|meia[- ]noite)${E}`, 'time', match => { out.time = /пол[дн]ень|noon|midday|mezzogiorno|midi|meio/i.test(match[1]) ? '12:00' : '00:00'; });
+ if (!out.time) take(`(中午|午夜|半夜)`, 'time', match => { out.time = match[1] === '中午' ? '12:00' : '00:00'; });
  // A part of the day stands for an hour only when no time was given.
- take(`${B}(?:(?:с|по|in the|di|du|le)\\s+)?(утр\\p{L}*|дн[ёе]м|днем|вечер\\p{L}*|ноч\\p{L}*|morning|afternoon|evening|night|mattin[ao]|pomeriggio|sera|notte|matin|après-midi|apres-midi|soir)${E}`, 'time', match => {
+ take(`${B}(?:(?:с|по|in the|di|du|le|de|pela|à)\\s+)?(утр\\p{L}*|дн[ёе]м|днем|вечер\\p{L}*|ноч\\p{L}*|morning|afternoon|evening|night|mattin[ao]|pomeriggio|sera|notte|matin|après-midi|apres-midi|soir|manh[aã]|tarde|noite)${E}`, 'time', match => {
   const hour = (PARTS.find(([test]) => test.test(match[1])) || [null, null])[1];
   if (hour == null) return false;
   if (!out.time) part = hour;
+ });
+ if (!out.time && part == null) take(`(早上|早晨|清晨|上午|下午|傍晚|晚上)`, 'time', match => {
+  part = /早|清|上午/.test(match[1]) ? 9 : /下午/.test(match[1]) ? 14 : 19;
  });
 
  // In a while: a moment from now, its day and its time.
@@ -273,13 +377,13 @@ function read(text, { now = Date.now() } = {}) {
  if (out.rule) out.rule = Core.clean(out.rule);
 
  // The title: what is left, without the little words that went with what was taken.
- const DANGLING = /^(?:в|во|на|к|с|до|по|и|at|on|in|by|to|for|and|alle|all'|il|la|le|à|a|de|du|et|e|,|-|–|—|:)$/iu;
+ const DANGLING = /^(?:в|во|на|к|с|до|по|и|at|on|in|by|to|for|and|alle|all'|il|la|le|à|às|a|de|du|das|da|do|na|no|em|por|para|ao|aos|et|e|在|于|的|,|，|。|-|–|—|:|：)$/iu;
  let words = rest.split(/\s+/).filter(Boolean);
  while (words.length && DANGLING.test(words[0])) words.shift();
  while (words.length && DANGLING.test(words[words.length - 1])) words.pop();
  // Inner leftovers like «встреча в с Анной» lose the lone preposition that belonged to a taken time.
  words = words.filter((word, k) => !(DANGLING.test(word) && k + 1 < words.length && DANGLING.test(words[k + 1])));
- out.title = words.join(' ').replace(/\s+([,.!?;:])/g, '$1').replace(/^[,.;:\s]+|[,;:\s]+$/g, '').trim();
+ out.title = words.join(' ').replace(/\s+([,.!?;:，。！？；：])/g, '$1').replace(/^[,.;:，。；：\s]+|[,;:，。；：\s]+$/g, '').trim();
  if (out.title) out.title = out.title[0].toUpperCase() + out.title.slice(1);
  out.kind = explicitKind || (EVENT_WORDS.test(out.title) && out.time ? 'event' : 'task');
  if (out.kind === 'event' && out.time && out.dur == null) out.dur = 60;

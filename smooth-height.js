@@ -8,12 +8,14 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 class SmoothHeight {
  constructor(box, content) {
   this.box = box;
+  this.content = content;
   this.h = null;
   this.v = 0;
   this.goal = 0;
   this.raf = 0;
   this.last = 0;
   this.tick = this.tick.bind(this);
+  box.__smoothHeight = this;
   new ResizeObserver(entries => this.onResize(entries[entries.length - 1].borderBoxSize[0].blockSize)).observe(content);
  }
 
@@ -23,6 +25,20 @@ class SmoothHeight {
   if (this.h === null || reducedMotion()) { this.snap(); return; }
   this.render();
   this.wake();
+ }
+
+ startFrom(height, goal = this.content.getBoundingClientRect().height) {
+  this.goal = goal;
+  if (reducedMotion()) { this.snap(); return; }
+  this.h = height;
+  this.v = 0;
+  this.render();
+  this.wake();
+ }
+
+ snapTo(height = this.content.getBoundingClientRect().height) {
+  this.goal = height;
+  this.snap();
  }
 
  snap() {

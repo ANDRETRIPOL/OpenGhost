@@ -8,3 +8,12 @@ Taken through Iconify (https://iconify.design) on 2026-10-22, all CC0 1.0 (publi
   maps (google-maps), whatsapp (whatsapp-icon), salesforce, stripe, xero, slack (slack-icon), trello, steam.
 - Simple Icons, https://github.com/simple-icons/simple-icons, in each brand's colour from its data:
   sheets (googlesheets, #34A853), tripadvisor (#34E0A1), counterstrike (#1B1B1B), dota2 (#BF2E1A).
+
+The marks of the model providers on Settings → Providers (provider-marks.js), taken from Simple Icons
+(https://github.com/simple-icons/simple-icons) on 2026-12-03:
+- Simple Icons 16.39.0, CC0 1.0: anthropic (shown in #D97757, the colour of Simple Icons' "claude"), deepseek (#5786FE),
+  openrouter (#94A3B8), opencode (black, white on the dark theme).
+- Simple Icons 15.22.0, CC0 1.0: openai (16.39.0 no longer has it; black, white on the dark theme).
+- Simple Icons 16.39.0, githubcopilot: the Copilot mark of GitHub's Primer Octicons (copilot-24), MIT licence,
+  Copyright (c) GitHub Inc. (https://github.com/primer/octicons/blob/main/LICENSE).
+The marks of local models and of a custom API are the app's own glyphs (glyphs.js: terminal, globe).

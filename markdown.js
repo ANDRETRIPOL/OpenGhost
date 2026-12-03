@@ -386,7 +386,15 @@ function flowParts(line) {
  if (line.length > FLOW.max || !FLOW_ARROW.test(line)) return null;
  const parts = line.split(FLOW_ARROW).map(part => part.trim());
  if (parts.length < FLOW.min || parts.some(part => !part || part.length > FLOW.part)) return null;
- return parts;
+ // Bold written across an arrow (**scanf puts → give the address**) would leave a lone ** in each chip, shown as it
+ // is: it is closed at the end of its chip and opened again in the next one.
+ let open = false;
+ return parts.map(part => {
+  let text = open ? `**${part}` : part;
+  open = (text.match(/\*\*/g) || []).length % 2 === 1;
+  if (open) text += '**';
+  return text;
+ });
 }
 
 function parseList(lines, i) {

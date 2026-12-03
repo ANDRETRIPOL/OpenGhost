@@ -157,7 +157,8 @@ class EconomyArc {
   const top = kept ? under : full;
   const sizes = E.stops.filter(value => value && value < top && value >= base + E.room);
   // Ghost Max, as -1 and -2, where the level fits this model's window with what every request of this chat carries.
-  const ghosts = [2, 1].filter(level => E.ghostFits(level, size, base, this.conv?.brief?.length || 0)).map(level => -level);
+  // Plain Chat mode keeps no private agent record, so Ghost Max is omitted there.
+  const ghosts = this.chat.isPlainChat?.(this.conv) ? [] : [2, 1].filter(level => E.ghostFits(level, size, base, this.conv?.brief?.length || 0)).map(level => -level);
   return [...ghosts, 0, ...(kept ? [step] : []), ...sizes];
  }
 

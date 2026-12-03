@@ -1,10 +1,10 @@
 (() => {
 'use strict';
 
-const STORAGE = { effort: 'deepseek.effort', mode: 'openghost.mode', model: 'openghost.model', catalog: 'openghost.catalog' };
-const KEYS = { openai: 'openai.apiKey', anthropic: 'anthropic.apiKey', deepseek: 'deepseek.apiKey', openrouter: 'openrouter.apiKey', local: 'local.address', custom: 'custom.apiKey' };
+const STORAGE = { effort: 'deepseek.effort', mode: 'openghost.mode', model: 'openghost.model', catalog: 'openghost.catalog', copilot: 'copilot.enabled' };
+const KEYS = { openai: 'openai.apiKey', anthropic: 'anthropic.apiKey', deepseek: 'deepseek.apiKey', openrouter: 'openrouter.apiKey', 'opencode-go': 'opencode-go.apiKey', opencode: 'opencode.apiKey', copilot: 'copilot.token', local: 'local.address', custom: 'custom.apiKey' };
 // The order providers appear in, in the settings and in the model picker.
-const ORDER = ['chatgpt', 'openai', 'anthropic', 'deepseek', 'openrouter', 'local', 'custom'];
+const ORDER = ['chatgpt', 'openai', 'anthropic', 'deepseek', 'openrouter', 'opencode-go', 'opencode', 'copilot', 'local', 'custom'];
 // The provider the app starts with: the settings ask for its key when nothing is connected, and new chats take its first
 // model until the user picks another.
 const FIRST_PROVIDER = 'deepseek';
@@ -18,6 +18,8 @@ const LINKS = {
  anthropic: ['https://console.anthropic.com/settings/keys', 'console.anthropic.com'],
  deepseek: ['https://platform.deepseek.com/api_keys', 'platform.deepseek.com'],
  openrouter: ['https://openrouter.ai/keys', 'openrouter.ai'],
+ 'opencode-go': ['https://opencode.ai/console', 'opencode.ai'],
+ opencode: ['https://opencode.ai/console', 'opencode.ai'],
 };
 // What the user may write in by hand where a provider's own word is not enough. `models`: names of models its list
 // does not hold. `context`: the size of the window, for the providers whose servers may not tell it. `address`: where a
@@ -33,7 +35,24 @@ const HAND = {
 const LOCAL = { window: 32768, presets: [['Ollama', 'http://localhost:11434'], ['LM Studio', 'http://localhost:1234']] };
 // The providers reached by an address the user gives.
 const SERVED = new Set(['local', 'custom']);
-const PLACEHOLDERS = { anthropic: 'sk-ant-…', openrouter: 'sk-or-…' };
+const PLACEHOLDERS = { anthropic: 'sk-ant-…', openrouter: 'sk-or-…', 'opencode-go': 'oc_sk_…', opencode: 'oc_sk_…', copilot: 'github_pat_…' };
+// The services of the Providers page as its grid shows them: the section each opens, its mark (provider-marks.js, or a
+// glyph of the app's own where no brand has one), the colour of a mark that has one, a tag where two share a mark, and
+// the sources whose models it gives (OpenAI gives those of ChatGPT and of its API key).
+const SERVICES = [
+ { id: 'openai', name: 'OpenAI', mark: 'openai', sources: ['chatgpt', 'openai'] },
+ { id: 'anthropic', name: 'Anthropic', mark: 'anthropic', color: '#D97757' },
+ { id: 'deepseek', name: 'DeepSeek', mark: 'deepseek', color: '#5786FE' },
+ { id: 'openrouter', name: 'OpenRouter', mark: 'openrouter', color: '#94A3B8' },
+ { id: 'opencode-go', name: 'OpenCode Go', mark: 'opencode', tag: 'Go' },
+ { id: 'opencode', name: 'OpenCode', mark: 'opencode' },
+ { id: 'copilot', name: 'GitHub Copilot', mark: 'copilot' },
+ { id: 'local', label: 'settings.local.name', glyph: 'terminal' },
+ { id: 'custom', label: 'settings.custom.short', glyph: 'globe' },
+];
+// The mark flies between the grid and the head of its service's page; what is around it comes in after it.
+const FLIGHT = { duration: 520, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
+const BACK = '<svg class="provider-back-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>';
 const MODES = ['ask', 'auto', 'full'];
 const DEFAULT_MODE = 'ask';
 const CHECK_DELAY = 400;
@@ -122,7 +141,7 @@ function accountRow() {
     <span class="settings-label">${escapeHtml(I18n.t('settings.chatgpt.label'))}</span>
     <p class="settings-hint">${escapeHtml(I18n.t('settings.chatgpt.hint'))}</p>
    </div>
-   <div class="settings-control settings-account">
+   <div class="settings-control settings-account" data-account="chatgpt">
     <div class="settings-account-row">
      <span class="settings-account-who"></span>
      <button type="button" class="settings-button is-primary" data-action="login">${escapeHtml(I18n.t('settings.chatgpt.login'))}</button>
@@ -134,13 +153,68 @@ function accountRow() {
   </div>`;
 }
 
-function section(id, name, rows) {
+// GitHub Copilot connects through the user's installed official Copilot CLI (`copilot login`), or with an optional
+// fine-grained GitHub personal access token carrying the Copilot Requests permission.
+function copilotRows() {
+ const t = name => escapeHtml(I18n.t(`settings.copilot.${name}`));
  return `
-  <section class="provider" data-provider="${id}" aria-labelledby="provider-${id}">
-   <header class="provider-head">
-    <h3 class="provider-name" id="provider-${id}">${escapeHtml(name)}</h3>
-    <span class="provider-models"></span>
-    <span class="provider-state"></span>
+  <div class="settings-row">
+   <div class="settings-text">
+    <span class="settings-label">${t('label')}</span>
+    <p class="settings-hint"><span>${t('hint')}</span> <a href="https://docs.github.com/copilot/how-tos/copilot-cli" target="_blank" rel="noopener noreferrer">github.com</a>.</p>
+   </div>
+   <div class="settings-control settings-account" data-account="copilot">
+    <div class="settings-account-row">
+     <span class="settings-account-who"></span>
+     <button type="button" class="settings-button is-primary" data-action="login">${t('connect')}</button>
+     <button type="button" class="settings-button" data-action="logout">${t('disconnect')}</button>
+    </div>
+    <p class="settings-status" data-provider="copilot" role="status"></p>
+   </div>
+  </div>
+  <div class="settings-row">
+   <div class="settings-text">
+    <label class="settings-label" for="settings-key-copilot">${t('key')}</label>
+    <p class="settings-hint"><span>${t('keyHint')}</span> <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">github.com</a>.</p>
+   </div>
+   <div class="settings-control">
+    <div class="settings-key-box">
+     <input id="settings-key-copilot" class="settings-key" data-provider="copilot" type="password" placeholder="${PLACEHOLDERS.copilot}" autocomplete="off" spellcheck="false">
+     <button type="button" class="settings-key-eye" aria-label="${escapeHtml(I18n.t('settings.key.show'))}" aria-pressed="false">${Glyphs.eye}</button>
+    </div>
+   </div>
+  </div>`;
+}
+
+const serviceName = service => service.name || I18n.t(service.label);
+
+function mark(service, className = '') {
+ const art = service.glyph ? Glyphs[service.glyph] : window.ProviderMarks?.[service.mark] || '';
+ const tag = service.tag ? `<b class="provider-tag">${service.tag}</b>` : '';
+ return `<span class="provider-mark${className}"${service.color ? ` style="--brand: ${service.color}"` : ''} aria-hidden="true">${art}${tag}</span>`;
+}
+
+// A service in the grid: its mark, its name, and under them what it takes, or, once connected, how many models it gives.
+function cell(service) {
+ return `
+  <button type="button" class="provider-cell" data-open="${service.id}">
+   ${mark(service)}
+   <span class="provider-cell-name">${escapeHtml(serviceName(service))}</span>
+   <span class="provider-cell-sub"><i class="provider-led"></i><span class="provider-cell-word">${escapeHtml(I18n.t(`settings.sub.${service.id}`))}</span></span>
+  </button>`;
+}
+
+// A service's own page: its mark grown large with its name and its state, and its fields under them.
+function section(service, rows) {
+ const id = service.id;
+ return `
+  <section class="provider" data-provider="${id}" aria-labelledby="provider-${id}" hidden>
+   <header class="provider-hero">
+    ${mark(service, ' is-big')}
+    <div class="provider-hero-text">
+     <h3 class="provider-title" id="provider-${id}">${escapeHtml(serviceName(service))}</h3>
+     <p class="provider-sub"><span>${escapeHtml(I18n.t(`settings.sub.${id}`))}</span> · <span class="provider-word"></span></p>
+    </div>
    </header>
    ${rows}
   </section>`;
@@ -154,6 +228,8 @@ class Settings {
   this.keys = this.readKeys();
   this.hand = this.readHand();
   this.account = { connected: false };
+  this.copilotEnabled = localStorage.getItem(STORAGE.copilot) === '1';
+  this.copilot = { connected: this.copilotEnabled && !!window.openghost?.copilot, login: '' };
   this.catalog = this.readCatalog();
   this.models = [];
   this.efforts = EFFORTS.slice();
@@ -175,7 +251,7 @@ class Settings {
   this.pager();
   this.collect();
   dialog.addEventListener('dismiss', () => dialog.close());
-  dialog.addEventListener('close', () => { this.conceal(); this.grounded?.(); this.grounded = null; });
+  dialog.addEventListener('close', () => { this.conceal(); this.grounded?.(); this.grounded = null; if (!dialog.open) this.service('', true); });
   // Mid-transition of the theme a click lands on <html>, outside the dialog, and must not close it.
   dialog.addEventListener('cancel', event => {
    if (window.Theme?.moving) event.preventDefault();
@@ -351,11 +427,14 @@ class Settings {
  }
 
  connected(provider) {
-  return provider === 'chatgpt' ? !!this.account.connected : this.has(provider);
+  if (provider === 'chatgpt') return !!this.account.connected;
+  if (provider === 'copilot') return !!this.copilot.connected || this.has('copilot');
+  return this.has(provider);
  }
 
  // The badge turns green only once the provider has taken the key, so a mistyped key never looks connected.
  working(provider) {
+  if (provider === 'copilot') return !!this.copilot.connected || (this.has('copilot') && this.accepted.has('copilot'));
   return this.connected(provider) && (provider === 'chatgpt' || this.accepted.has(provider));
  }
 
@@ -411,6 +490,7 @@ class Settings {
    tools: model?.tools !== false,
    thinking: model?.thinking,
    output: model?.output,
+   route: model?.route,
   };
  }
 
@@ -474,19 +554,22 @@ class Settings {
    else this.accepted.delete(provider);
   }
   this.catalog = this.readCatalog();
+  this.copilotEnabled = localStorage.getItem(STORAGE.copilot) === '1';
+  if (!this.copilotEnabled) this.copilot = { connected: false, login: '' };
   this.model = localStorage.getItem(STORAGE.model) || '';
   const mode = localStorage.getItem(STORAGE.mode);
   if (MODES.includes(mode)) this.mode = mode;
   this.changed();
-  await this.syncAccount();
+  await Promise.all([this.syncAccount(), this.syncCopilot()]);
  }
 
  async refreshAll() {
   this.read = Date.now();
-  await this.syncAccount();
+  await Promise.all([this.syncAccount(), this.syncCopilot()]);
   await Promise.all([
    ...Object.keys(KEYS).filter(provider => this.has(provider)).map(provider => this.checkKey(provider)),
    this.account.connected ? this.refresh('chatgpt').catch(() => {}) : null,
+   this.copilot.connected && !this.has('copilot') ? this.refresh('copilot').catch(() => {}) : null,
   ]);
  }
 
@@ -504,6 +587,66 @@ class Settings {
   if (!auth || this.account.waiting) return;
   const account = await auth.status().catch(() => null);
   if (account && !this.account.waiting) this.setAccount(account);
+ }
+
+ // Only probes the Copilot CLI when the user explicitly connected Copilot, so startup stays fast for everyone else.
+ async syncCopilot() {
+  const api = window.openghost?.copilot;
+  if (!api || this.copilot.waiting || !this.copilotEnabled || this.has('copilot')) return;
+  const info = await api.status({ key: '' }).catch(() => null);
+  if (!this.copilot.waiting) this.setCopilot(info);
+ }
+
+ copilotProblem(info) {
+  if (info?.code === 'copilot_cli_missing') return I18n.t('error.copilot.cli');
+  if (info?.code === 'copilot_not_logged_in') return I18n.t('error.copilot.login');
+  return info?.message || I18n.t('error.copilot.login');
+ }
+
+ setCopilot(info, showError = false) {
+  const was = this.copilot.connected;
+  this.copilot = { connected: !!info?.connected, login: info?.login || '' };
+  if (this.copilot.connected) {
+   this.setStatus('copilot', '');
+   if (!this.catalog.copilot.length) this.refresh('copilot').catch(() => {});
+  } else if (showError || this.copilotEnabled) {
+   this.setStatus('copilot', this.copilotProblem(info), 'error');
+  }
+  if (was !== this.copilot.connected) this.changed();
+  else this.paint();
+ }
+
+ async connectCopilot() {
+  const api = window.openghost?.copilot;
+  if (!api || this.copilot.waiting) return;
+  this.setStatus('copilot', '');
+  this.copilot = { ...this.copilot, waiting: true };
+  this.paint();
+  const info = await api.status({ key: this.keys.copilot }).catch(err => ({ connected: false, message: err?.message || '' }));
+  if (info?.connected) {
+   this.copilotEnabled = true;
+   localStorage.setItem(STORAGE.copilot, '1');
+   this.setCopilot(info);
+   try {
+    await this.refresh('copilot');
+    this.accepted.add('copilot');
+   } catch (err) {
+    this.setStatus('copilot', err.message, 'error');
+   }
+   this.paint();
+  } else {
+   this.setCopilot(info, true);
+  }
+ }
+
+ async disconnectCopilot() {
+  const api = window.openghost?.copilot;
+  this.copilotEnabled = false;
+  localStorage.removeItem(STORAGE.copilot);
+  await api?.disconnect?.().catch(() => {});
+  this.copilot = { connected: false, login: '' };
+  this.setStatus('copilot', '');
+  this.changed();
  }
 
  // Loads a provider's models into the catalog; the last request for a provider wins.
@@ -526,14 +669,29 @@ class Settings {
  }
 
  build() {
-  this.list.innerHTML = [
-   section('openai', 'OpenAI', accountRow() + keyRow('openai') + handRow('openai', 'models', 'gpt-…')),
-   section('anthropic', 'Anthropic', keyRow('anthropic') + handRow('anthropic', 'models', 'claude-…')),
-   section('deepseek', 'DeepSeek', keyRow('deepseek')),
-   section('openrouter', 'OpenRouter', keyRow('openrouter')),
-   section('local', I18n.t('settings.local.name'), localRows()),
-   section('custom', I18n.t('settings.custom.name'), customRows()),
-  ].join('');
+  const rows = {
+   openai: accountRow() + keyRow('openai') + handRow('openai', 'models', 'gpt-…'),
+   anthropic: keyRow('anthropic') + handRow('anthropic', 'models', 'claude-…'),
+   deepseek: keyRow('deepseek'),
+   openrouter: keyRow('openrouter'),
+   'opencode-go': keyRow('opencode-go'),
+   opencode: keyRow('opencode'),
+   copilot: copilotRows(),
+   local: localRows(),
+   custom: customRows(),
+  };
+  this.list.innerHTML = `
+   <div class="provider-grid">${SERVICES.map(cell).join('')}</div>
+   <button type="button" class="provider-back" hidden>${BACK}<span class="provider-back-word">${escapeHtml(I18n.t('settings.back'))}</span></button>
+   ${SERVICES.map(service => section(service, rows[service.id])).join('')}`;
+  this.grid = this.list.querySelector('.provider-grid');
+  this.back = this.list.querySelector('.provider-back');
+  this.opened = '';
+  this.grid.addEventListener('click', event => {
+   const pick = event.target.closest('.provider-cell');
+   if (pick) this.service(pick.dataset.open);
+  });
+  this.back.addEventListener('click', () => this.service(''));
   this.inputs = {};
   for (const input of this.list.querySelectorAll('.settings-key[data-provider]')) {
    const provider = input.dataset.provider;
@@ -563,7 +721,7 @@ class Settings {
    });
   }
   this.statuses = Object.fromEntries([...this.list.querySelectorAll('.settings-status')].map(node => [node.dataset.provider, node]));
-  this.accountBox = this.list.querySelector('.settings-account');
+  this.accountBox = this.list.querySelector('[data-account="chatgpt"]');
   this.accountBox.addEventListener('click', event => {
    const action = event.target.closest('[data-action]')?.dataset.action;
    if (action === 'login') this.login();
@@ -571,25 +729,98 @@ class Settings {
    else if (action === 'logout') this.logout();
   });
   if (!window.openghost?.auth) this.accountBox.closest('.settings-row').hidden = true;
+  this.copilotBox = this.list.querySelector('[data-account="copilot"]');
+  this.copilotBox.addEventListener('click', event => {
+   const action = event.target.closest('[data-action]')?.dataset.action;
+   if (action === 'login') this.connectCopilot();
+   else if (action === 'logout') this.disconnectCopilot();
+  });
+  if (!window.openghost?.copilot) this.cellOf('copilot').hidden = true;
+ }
+
+ // A service opens in the page's place, and the way back leads to the grid. The mark flies between its cell and the
+ // head of the service's page; what it leaves melts away behind it, and around it the new page comes in as a settings
+ // page does. `instant`: no motion and no focus moved (the settings opened on a service, or closed).
+ service(id, instant = false) {
+  if (id === this.opened || (id && !this.sectionOf(id))) return;
+  const was = this.opened;
+  const markIn = (node, open) => node?.querySelector(open ? '.provider-hero .provider-mark' : '.provider-mark');
+  const left = was ? this.sectionOf(was) : this.grid, from = was ? markIn(left, true) : markIn(this.cellOf(id), false);
+  const moving = !instant && !reducedMotion() && !!from;
+  const first = moving ? from.getBoundingClientRect() : null, place = moving ? left.getBoundingClientRect() : null;
+  const copy = moving ? left.cloneNode(true) : null;
+  this.opened = id;
+  this.grid.hidden = !!id;
+  this.back.hidden = !id;
+  for (const node of this.list.querySelectorAll('.provider')) node.hidden = node.dataset.provider !== id;
+  this.scroller.scrollTop = 0;
+  if (instant) return;
+  (id ? this.back : this.cellOf(was))?.focus({ preventScroll: true });
+  if (!moving) return;
+  // What was there stays a moment where it stood, a picture with no life in it, and melts; its mark has flown.
+  const host = this.list.getBoundingClientRect();
+  copy.hidden = false;
+  copy.inert = true;
+  copy.classList.add('provider-ghost');
+  for (const node of [copy, ...copy.querySelectorAll('[id]')]) node.removeAttribute('id');
+  markIn(was ? copy : copy.querySelector(`[data-open="${id}"]`), !!was).style.visibility = 'hidden';
+  Object.assign(copy.style, { left: `${place.left - host.left}px`, top: `${place.top - host.top}px`, width: `${place.width}px` });
+  this.list.append(copy);
+  copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out', fill: 'forwards' }).finished.then(() => copy.remove(), () => copy.remove());
+  const to = id ? markIn(this.sectionOf(id), true) : markIn(this.cellOf(was), false), last = to.getBoundingClientRect();
+  to.animate([
+   { transform: `translate(${first.left - last.left}px, ${first.top - last.top}px) scale(${first.width / last.width})` },
+   { transform: 'none' },
+  ], FLIGHT);
+  const rise = (node, delay, distance = 10) => node.animate([{ opacity: 0, transform: `translateY(${distance}px)` }, { opacity: 1, transform: 'none' }], { ...PAGE, delay, fill: 'backwards' });
+  if (id) {
+   const page = this.sectionOf(id);
+   // The name comes out from behind the mark once the mark has passed it.
+   page.querySelector('.provider-hero-text').animate([{ opacity: 0, transform: 'translateX(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: FLIGHT.easing, delay: 190, fill: 'backwards' });
+   page.querySelectorAll(':scope > .settings-row:not([hidden])').forEach((row, at) => rise(row, 130 + at * 35));
+   this.back.animate([{ opacity: 0, transform: 'translateX(6px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: FLIGHT.easing, delay: 120, fill: 'backwards' });
+  } else {
+   const home = this.cellOf(was);
+   [...this.grid.querySelectorAll('.provider-cell:not([hidden])')].forEach((node, at) => {
+    if (node !== home) rise(node, 100 + at * 22, 8);
+    else for (const part of node.querySelectorAll('.provider-cell-name, .provider-cell-sub')) part.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out', delay: 160, fill: 'backwards' });
+   });
+  }
+ }
+
+ sectionOf(id) {
+  return this.list.querySelector(`.provider[data-provider="${id}"]`);
+ }
+
+ cellOf(id) {
+  return this.grid.querySelector(`.provider-cell[data-open="${id}"]`);
  }
 
  paint() {
   if (!this.list) return;
-  for (const node of this.list.querySelectorAll('.provider')) {
-   const id = node.dataset.provider;
-   // OpenAI is connected through either the ChatGPT sign-in or a key; a model both offer counts once.
-   const live = (id === 'openai' ? ['chatgpt', 'openai'] : [id]).filter(source => this.working(source));
+  for (const service of SERVICES) {
+   // OpenAI combines two sources; a model both offer counts once.
+   const live = (service.sources || [service.id]).filter(source => this.working(source));
    const on = live.length > 0, count = new Set(live.flatMap(source => this.catalog[source] || []).map(model => model.api)).size;
-   const state = node.querySelector('.provider-state');
-   state.textContent = I18n.t(on ? 'settings.connected' : 'settings.off');
+   const word = on ? (count ? I18n.t('settings.models', { count }) : I18n.t('settings.connected')) : I18n.t('settings.off');
+   const cell = this.cellOf(service.id), state = this.sectionOf(service.id).querySelector('.provider-word');
+   cell.classList.toggle('is-on', on);
+   cell.querySelector('.provider-cell-word').textContent = on ? word : I18n.t(`settings.sub.${service.id}`);
+   state.textContent = word;
    state.classList.toggle('is-on', on);
-   node.querySelector('.provider-models').textContent = on && count ? I18n.t('settings.models', { count }) : '';
   }
   const box = this.accountBox;
-  if (!box) return;
-  box.dataset.state = this.account.waiting ? 'waiting' : this.account.connected ? 'connected' : 'idle';
-  const who = [this.account.email, this.account.plan && I18n.t('settings.chatgpt.plan', { plan: this.account.plan.charAt(0).toUpperCase() + this.account.plan.slice(1) })].filter(Boolean).join(' · ');
-  box.querySelector('.settings-account-who').textContent = this.account.waiting ? I18n.t('settings.chatgpt.waiting') : who;
+  if (box) {
+   box.dataset.state = this.account.waiting ? 'waiting' : this.account.connected ? 'connected' : 'idle';
+   const who = [this.account.email, this.account.plan && I18n.t('settings.chatgpt.plan', { plan: this.account.plan.charAt(0).toUpperCase() + this.account.plan.slice(1) })].filter(Boolean).join(' · ');
+   box.querySelector('.settings-account-who').textContent = this.account.waiting ? I18n.t('settings.chatgpt.waiting') : who;
+  }
+  const cbox = this.copilotBox;
+  if (cbox) {
+   cbox.dataset.state = this.copilot.waiting ? 'waiting' : this.copilot.connected ? 'connected' : 'idle';
+   const who = this.copilot.login ? `@${this.copilot.login}` : I18n.t('settings.copilot.connected');
+   cbox.querySelector('.settings-account-who').textContent = this.copilot.waiting ? I18n.t('settings.copilot.waiting') : who;
+  }
  }
 
  setAccount(account) {
@@ -628,14 +859,18 @@ class Settings {
    this.grounded = window.GlassGround?.hold(this.dialog);
    this.dialog.focus();
    this.syncAccount();
+   this.syncCopilot();
   }
   // A missing key opens straight on Providers; otherwise the settings always open on General.
   if (reason) this.page('providers', opening);
   else if (opening) this.page('general', true);
   if (reason) {
    const target = provider || FIRST_PROVIDER;
+   this.service(target === 'chatgpt' ? 'openai' : target, true);
    this.setStatus(target, reason, 'error');
-   const field = target === 'chatgpt' ? this.accountBox.querySelector('[data-action="login"]') : this.inputs[target];
+   const field = target === 'chatgpt' ? this.accountBox.querySelector('[data-action="login"]')
+    : target === 'copilot' ? this.copilotBox?.querySelector('[data-action="login"]')
+    : this.inputs[target];
    field?.scrollIntoView({ block: 'center' });
    field?.focus();
    return;
@@ -655,6 +890,10 @@ class Settings {
   this.accepted.delete(provider);
   if (!this.has(provider)) {
    this.setStatus(provider, '');
+   if (provider === 'copilot') {
+    if (this.copilotEnabled) this.syncCopilot();
+    else window.openghost?.copilot?.disconnect?.().catch(() => {});
+   }
    this.changed();
    return;
   }

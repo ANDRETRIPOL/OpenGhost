@@ -101,6 +101,48 @@ const WORDS = {
   of: '{n} sur {all}', retry: 'Corriger', running: 'en cours', passedStep: 'réussi', failed: 'échoué', waiting: 'en attente',
   choose: 'Choisir', votes: '{n} votes',
  },
+ pt: {
+  pause: 'Pausar', resume: 'Retomar', reset: 'Zerar', plusMinute: '+1 min', done: 'Pronto', ringsAt: 'toca às {time}', rang: 'o tempo acabou às {time}',
+  start: 'Iniciar', stop: 'Parar', lap: 'Volta', laps: 'Voltas', best: 'melhor', worst: 'pior',
+  days: 'd', hours: 'h', minutes: 'min', seconds: 'seg', passed: 'passou', left: 'faltam',
+  shift: 'Mudar horário', now: 'agora', later: 'em {n} h', earlier: 'há {n} h',
+  people: 'Pessoas', tip: 'Gorjeta', perPerson: 'cada', total: 'total', tipOf: 'gorjeta {sum}',
+  over: 'acima do orçamento', leftOf: 'Restam {left} de {budget}', overBy: 'Acima do orçamento em {sum}', budget: 'orçamento {sum}', perUnit: '{sum} por {unit}',
+  low: 'mínimo', high: 'máximo', usual: 'habitual', cheaper: 'Agora {p}% abaixo do habitual', dearer: 'Agora {p}% acima do habitual', same: 'Agora no preço habitual',
+  each: 'por pessoa', amount: 'Valor', term: 'Prazo', rate: 'Taxa', years: 'anos', monthly: 'por mês', overpay: 'juros {sum}', body: 'principal', interest: 'juros',
+  month: 'Mês', year: 'Ano', perMonth: '{sum} por mês', save: 'economize {p}%', chosen: 'Escolhido',
+  oneWay: 'Só ida', roundTrip: 'Ida e volta', depart: 'Saída', arrive: 'chegada {time}', fuel: 'combustível ≈ {sum}', fuelL: 'combustível ≈ {l} L',
+  inAir: 'em voo', landed: 'pousou', boarding: 'embarque', gate: 'portão', terminal: 'terminal', theirTime: 'hora local',
+  copy: 'Copiar número', copied: 'Copiado', eta: 'previsto {when}', history: 'Histórico',
+  inMin: 'em {n} min', km: 'km', nowGo: 'saindo', next: 'próximo',
+  servings: 'Porções', kcal: 'kcal', protein: 'proteínas', fat: 'gorduras', carbs: 'carboidratos', eaten: '{n} de {goal} consumidos',
+  sets: '{done} de {all} séries', rest: 'descanso {s} s',
+  normal: 'normal {lo}–{hi}', notAdvice: 'Não é recomendação de investimento', windKmh: 'vento {v} km/h',
+  share: '{p}% dos gastos', spent: 'gasto {sum}', budgetLeft: 'restam {sum}', budgetOver: '{sum} acima',
+  of: '{n} de {all}', retry: 'Corrigir', running: 'em andamento', passedStep: 'passou', failed: 'falhou', waiting: 'aguardando',
+  choose: 'Escolher', votes: '{n} votos',
+ },
+ zh: {
+  pause: '暂停', resume: '继续', reset: '重置', plusMinute: '+1 分钟', done: '完成', ringsAt: '{time} 响铃', rang: '{time} 已到时间',
+  start: '开始', stop: '停止', lap: '计次', laps: '计次', best: '最快', worst: '最慢',
+  days: '天', hours: '时', minutes: '分', seconds: '秒', passed: '已过', left: '剩余',
+  shift: '调整时间', now: '现在', later: '{n} 小时后', earlier: '{n} 小时前',
+  people: '人数', tip: '小费', perPerson: '每人', total: '总计', tipOf: '小费 {sum}',
+  over: '超出预算', leftOf: '剩余 {left} / {budget}', overBy: '超出预算 {sum}', budget: '预算 {sum}', perUnit: '每{unit} {sum}',
+  low: '最低', high: '最高', usual: '平时', cheaper: '现比平时便宜 {p}%', dearer: '现比平时贵 {p}%', same: '当前为平时价格',
+  each: '每人', amount: '金额', term: '期限', rate: '利率', years: '年', monthly: '每月', overpay: '总利息 {sum}', body: '本金', interest: '利息',
+  month: '按月', year: '按年', perMonth: '每月 {sum}', save: '立省 {p}%', chosen: '已选',
+  oneWay: '单程', roundTrip: '往返', depart: '出发', arrive: '{time} 到达', fuel: '油费 ≈ {sum}', fuelL: '油耗 ≈ {l} 升',
+  inAir: '飞行中', landed: '已降落', boarding: '登机中', gate: '登机口', terminal: '航站楼', theirTime: '当地时间',
+  copy: '复制单号', copied: '已复制', eta: '预计 {when}', history: '历史记录',
+  inMin: '{n} 分钟后', km: '公里', nowGo: '即将发车', next: '下一班',
+  servings: '份数', kcal: '千卡', protein: '蛋白质', fat: '脂肪', carbs: '碳水', eaten: '已摄入 {n} / {goal}',
+  sets: '已完成 {done} / {all} 组', rest: '休息 {s} 秒',
+  normal: '正常 {lo}–{hi}', notAdvice: '非投资建议', windKmh: '风速 {v} 公里/时',
+  share: '占支出 {p}%', spent: '已花 {sum}', budgetLeft: '剩余 {sum}', budgetOver: '超支 {sum}',
+  of: '{n} / {all}', retry: '修复', running: '运行中', passedStep: '已通过', failed: '失败', waiting: '等待中',
+  choose: '选择', votes: '{n} 票',
+ },
 };
 // The ends of timers and rests, kept by the app and not by their cards: one plain wait to each end (a page that is
 // away still keeps a single wait to its second, where a ticking card would be held back), so a timer rings with its
@@ -205,7 +247,7 @@ function settle(messages) {
 
 
 const lang = () => (window.I18n?.lang && WORDS[I18n.lang] ? I18n.lang : 'en');
-const locale = () => ({ ru: 'ru-RU', it: 'it-IT', fr: 'fr-FR' }[window.I18n?.lang] || 'en-US');
+const locale = () => ({ ru: 'ru-RU', it: 'it-IT', fr: 'fr-FR', pt: 'pt-BR', zh: 'zh-CN' }[window.I18n?.lang] || 'en-US');
 const say = (key, vars = {}) => String(WORDS[lang()][key] ?? WORDS.en[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

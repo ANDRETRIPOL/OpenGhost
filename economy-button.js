@@ -22,7 +22,10 @@ class EconomyButton extends IconButton {
    </svg>`, { hint: [230, 27] }, `
    .edge,.stalk{stroke-width:5.5}
    .rib{stroke-width:5;opacity:.5}
-   .leaf{transition:color .35s ease}`);
+   .icon{filter:brightness(1);transition:opacity .2s ease,filter .26s ease}
+   button:not(:disabled):hover .icon,button:not(:disabled):focus-visible .icon{filter:brightness(1.24)}
+   .leaf{transition:color .35s ease}
+   @media(prefers-reduced-motion:reduce){.icon,.leaf{transition:none}}`);
   this.leaf = this.shadowRoot.querySelector('.leaf');
   this.tint = '';
  }
