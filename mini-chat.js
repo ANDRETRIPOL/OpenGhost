@@ -526,8 +526,13 @@ class MiniChat {
   if (this.destroyed) return;
   this.destroyed = true;
   this.chat.stop();
+  this.chat.unsubBrowser?.();
+  this.chat.unsubBrowser = null;
   // The tab its agent worked in stays in the browser, the user's own from here on.
-  if (this.chat.active) this.chat.browserOf(this.chat.active)?.vacate(this.chat.active);
+  if (this.chat.active) {
+   this.chat.browserOf(this.chat.active)?.releaseHeld?.(this.chat.active);
+   this.chat.browserOf(this.chat.active)?.vacate(this.chat.active);
+  }
   const settling = this.chat.idle();
   MiniChat.settling.set(this.origin.id, settling);
   settling.finally(() => {

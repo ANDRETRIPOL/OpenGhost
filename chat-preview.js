@@ -29,8 +29,11 @@ function plain(text) {
 // The pictures of a message, in their order: the user's photos and the frames of their videos, or a reply's pictures.
 function pictures(entry, promptOf) {
  if (entry.role === 'user') return promptOf(entry).attachments.filter(item => (item.image || item.video) && item.url).map(item => item.url);
- if (entry.role !== 'assistant' || typeof entry.content !== 'string') return [];
- return [...entry.content.matchAll(PICTURE)].map(m => m[1]).filter(url => !/^https:/i.test(url) || window.MediaEmbed?.trusted(url));
+ const body = entry.role === 'multi'
+  ? ((window.MultiChat?.pickedResponse?.(entry) || (entry.responses || []).find(r => typeof r.content === 'string' && r.content.trim()))?.content || '')
+  : (entry.role === 'assistant' && typeof entry.content === 'string' ? entry.content : '');
+ if (!body) return [];
+ return [...body.matchAll(PICTURE)].map(m => m[1]).filter(url => !/^https:/i.test(url) || window.MediaEmbed?.trusted(url));
 }
 
 // The last message's words, and the latest picture of the chat.
@@ -38,9 +41,14 @@ function of(messages, promptOf) {
  let text = '', mine = false, photo = '';
  for (let k = messages.length - 1; k >= 0 && (!text || !photo); k--) {
   const entry = messages[k];
-  if (entry.role !== 'user' && entry.role !== 'assistant') continue;
+  if (entry.role !== 'user' && entry.role !== 'assistant' && entry.role !== 'multi') continue;
   if (!text) {
-   const words = entry.role === 'user' ? plain(entry.text ?? (typeof entry.content === 'string' ? entry.content : '')) : plain(typeof entry.content === 'string' ? entry.content : '');
+   const raw = entry.role === 'user'
+    ? (entry.text ?? (typeof entry.content === 'string' ? entry.content : ''))
+    : entry.role === 'multi'
+     ? ((window.MultiChat?.pickedResponse?.(entry) || (entry.responses || []).find(r => typeof r.content === 'string' && r.content.trim()))?.content || '')
+     : (typeof entry.content === 'string' ? entry.content : '');
+   const words = plain(raw);
    if (words) { text = words; mine = entry.role === 'user'; }
   }
   if (!photo) photo = pictures(entry, promptOf).at(-1) || '';

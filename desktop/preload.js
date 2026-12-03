@@ -203,6 +203,7 @@ contextBridge.exposeInMainWorld('openghost', {
  browser: {
   onEvent: callback => ipcRenderer.on('browser:event', (event, data) => callback(data)),
   shown: value => ipcRenderer.send('browser:shown', value),
+  frame: (id, options) => ipcRenderer.invoke('browser:frame', id, options),
  },
  llm: {
   start: (id, request) => ipcRenderer.send('llm:start', id, request),

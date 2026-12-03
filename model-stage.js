@@ -132,9 +132,14 @@ class ModelStage {
   this.choice = null;
   this.flyer = null;
   this.keyboard = false;
-  root.innerHTML = '<div class="model-veil"></div><div class="model-list" role="listbox"></div>';
+  this.pickMode = 'single'; // 'single' | 'add' | 'replace' | 'second'
+  this.targetSlot = '';
+  this.anchorEl = null;
+  root.innerHTML = '<div class="model-veil"></div><div class="model-list" role="listbox"></div><div class="model-stage-dock" hidden></div>';
   this.veil = root.querySelector('.model-veil');
   this.list = root.querySelector('.model-list');
+  this.dock = root.querySelector('.model-stage-dock');
+  this.dock.addEventListener('pointerdown', event => event.stopPropagation());
   button.addEventListener('model-open', event => this.open(event.detail.keyboard));
   this.veil.addEventListener('pointerdown', () => this.cancel());
   this.list.addEventListener('pointerover', event => {
@@ -154,6 +159,13 @@ class ModelStage {
    if (row && this.state === 'open') this.focus(row, true);
   });
   this.list.addEventListener('click', event => {
+   const add = event.target.closest('.model-row-add');
+   if (add && this.state === 'open') {
+    event.stopPropagation();
+    const row = add.closest('.model-row');
+    if (row?.dataset.model) this.toggleMulti(row);
+    return;
+   }
    const row = event.target.closest('.model-row');
    if (row && this.state === 'open') this.pick(row);
   });
@@ -174,11 +186,32 @@ class ModelStage {
   return this.settings.find(id)?.name || id;
  }
 
+ canMulti() {
+  return !window.openghost?.quick && !!this.chat.isPlainChat?.() && !!window.MultiChat && (this.settings.models?.length || 0) >= 2;
+ }
+
+ selectedModelIds() {
+  const slots = this.chat.slotsOf?.() || [];
+  if (slots.length >= 2) return new Set(slots.map(s => s.model));
+  const cur = this.chat.model;
+  return cur ? new Set([cur]) : new Set();
+ }
+
+ activeModelId() {
+  if (this.pickMode === 'second' && this.secondFrom) return this.secondFrom;
+  if (this.pickMode === 'replace' && this.targetSlot) {
+   const slot = this.chat.slotsOf?.().find(s => s.id === this.targetSlot);
+   if (slot) return slot.model;
+  }
+  return this.chat.model;
+ }
+
  // The row of the chat's model; while its company is shut, the company's row stands for it.
  current() {
-  const own = this.rows.find(row => row.dataset.model === this.chat.model);
+  const target = this.activeModelId();
+  const own = this.rows.find(row => row.dataset.model === target);
   if (own) return own;
-  const model = this.settings.find(this.chat.model), company = model && this.companies.get(`${model.provider}/${model.group}`);
+  const model = this.settings.find(target), company = model && this.companies.get(`${model.provider}/${model.group}`);
   return company?.row || this.rows.find(row => row.dataset.model) || this.rows[0] || null;
  }
 
@@ -201,10 +234,18 @@ class ModelStage {
   row.dataset.provider = model.provider;
   row.dataset.find = name.toLowerCase();
   if (company) row.dataset.of = company.key;
+  const multi = this.canMulti() && this.pickMode !== 'replace' && this.pickMode !== 'second';
+  const pickedIds = multi ? this.selectedModelIds() : null;
+  const inMulti = !!(pickedIds && pickedIds.has(model.id));
+  const selected = this.pickMode === 'add' ? inMulti : model.id === this.activeModelId();
+  row.classList.toggle('is-multi-picked', inMulti && (this.pickMode === 'add' || (this.chat.slotsOf?.().length || 0) >= 2));
   row.setAttribute('role', 'option');
   row.setAttribute('aria-label', `${name}, ${info}`);
-  row.setAttribute('aria-selected', String(model.id === this.chat.model));
-  row.innerHTML = `<span class="model-text" aria-hidden="true"><span class="model-name">${letters(name)}</span><span class="model-meta">${escapeHtml(info)}</span></span><span class="model-mark" aria-hidden="true"></span>`;
+  row.setAttribute('aria-selected', String(selected));
+  const toggleBtn = multi
+   ? `<span class="model-row-add${inMulti ? ' is-picked' : ''}" role="button" tabindex="-1" title="${escapeHtml(I18n.t(inMulti ? 'multi.remove' : 'multi.add.row'))}" aria-label="${escapeHtml(I18n.t(inMulti ? 'multi.remove' : 'multi.add.row'))}">${inMulti ? window.MultiChat.ICONS.check : window.MultiChat.ICONS.plus}</span>`
+   : '';
+  row.innerHTML = `<span class="model-text" aria-hidden="true"><span class="model-name">${letters(name)}</span><span class="model-meta">${escapeHtml(info)}</span></span>${toggleBtn}<span class="model-mark" aria-hidden="true"></span>`;
   return row;
  }
 
@@ -269,6 +310,138 @@ class ModelStage {
   this.list.replaceChildren(...slots, this.askSlot);
   this.list.scrollTop = 0;
   this.marked = null;
+  this.syncDock();
+ }
+
+ syncMultiRows() {
+  const slots = this.chat.slotsOf?.() || [];
+  const multi = slots.length >= 2;
+  const full = slots.length >= (window.MultiChat?.MAX_MODELS || 4);
+  const pickedIds = this.selectedModelIds();
+  for (const row of this.rows) {
+   const id = row.dataset.model;
+   if (!id) continue;
+   const on = pickedIds.has(id);
+   row.classList.toggle('is-multi-picked', on && (this.pickMode === 'add' || multi));
+   const add = row.querySelector('.model-row-add');
+   if (add) {
+    add.classList.toggle('is-picked', on);
+    add.classList.toggle('is-cap', !on && full);
+    add.innerHTML = on ? window.MultiChat.ICONS.check : window.MultiChat.ICONS.plus;
+    const label = I18n.t(on ? 'multi.remove' : full ? 'multi.limit' : 'multi.add.row', { max: window.MultiChat?.MAX_MODELS || 4 });
+    add.title = label;
+    add.setAttribute('aria-label', label);
+   }
+   if (this.pickMode === 'add') row.setAttribute('aria-selected', String(on));
+  }
+ }
+
+ syncDock() {
+  if (!this.dock) return;
+  const show = this.canMulti() && (this.pickMode === 'add' || (this.pickMode === 'single' && (this.chat.slotsOf?.().length || 0) >= 2));
+  this.root.classList.toggle('is-multi-stage', show);
+  this.dock.hidden = !show;
+  if (!show) { this.dock.replaceChildren(); return; }
+  const slots = this.chat.slotsOf?.() || [];
+  const list = slots.length >= 2
+   ? slots
+   : (this.chat.model ? [{ id: 's1', model: this.chat.model }] : []);
+  const max = window.MultiChat?.MAX_MODELS || 4;
+  // What the lineup was, so that it grows into the new one instead of being swapped for it.
+  const before = this.dock.querySelector('.model-dock-inner')?.getBoundingClientRect().width || 0;
+  const had = new Set([...this.dock.querySelectorAll('.model-dock-pill')].map(pill => pill.dataset.model));
+  const pills = list.map(slot => {
+   const info = this.settings.find(slot.model);
+   const name = info?.name || slot.model;
+   const canDrop = list.length > 1;
+   return `<span class="model-dock-pill" data-slot="${escapeHtml(slot.id)}" data-model="${escapeHtml(slot.model)}"><span class="model-dock-mark">${window.MultiChat.providerMark(info?.provider || '')}</span><span class="model-dock-name">${escapeHtml(name)}</span>${canDrop ? `<button type="button" class="model-dock-drop" data-slot="${escapeHtml(slot.id)}" aria-label="${escapeHtml(I18n.t('multi.remove'))}">${window.MultiChat.ICONS.close}</button>` : ''}</span>`;
+  }).join('');
+  this.dock.innerHTML = `<div class="model-dock-inner glass-lens"><div class="model-dock-head"><span class="model-dock-count">${escapeHtml(I18n.t('multi.stage.count', { count: list.length, max }))}</span><div class="model-dock-pills">${pills}</div></div><button type="button" class="model-dock-done">${escapeHtml(I18n.t('note.done'))}</button></div>`;
+  this.dock.querySelectorAll('.model-dock-drop').forEach(btn => {
+   btn.addEventListener('click', () => {
+    this.glide(() => {
+     this.chat.removeModelSlot?.(btn.dataset.slot);
+     this.syncMultiRows();
+     this.syncDock();
+     this.place();
+    });
+   });
+  });
+  this.dock.querySelector('.model-dock-done')?.addEventListener('click', () => this.close());
+  if (!before || reducedMotion() || this.state !== 'open') return;
+  const inner = this.dock.querySelector('.model-dock-inner'), after = inner.getBoundingClientRect().width;
+  if (Math.abs(after - before) > 0.5) {
+   inner.animate([{ width: `${before}px`, overflow: 'hidden' }, { width: `${after}px`, overflow: 'hidden' }], { duration: 420, easing: EASE.motion });
+  }
+  for (const pill of this.dock.querySelectorAll('.model-dock-pill')) {
+   if (had.has(pill.dataset.model)) continue;
+   pill.animate([
+    { opacity: 0, transform: 'scale(0.82)', filter: 'blur(4px)' },
+    { opacity: 1, transform: 'none', filter: 'blur(0px)' },
+   ], { duration: 380, delay: 60, easing: EASE.out, fill: 'backwards' });
+  }
+ }
+
+ // Whatever a change moves (the list, as the models over the composer come or go; the lineup at the foot) glides to its
+ // new place rather than jumping there.
+ glide(change) {
+  const list = this.list.getBoundingClientRect(), dock = this.dock.hidden ? null : this.dock.getBoundingClientRect();
+  change();
+  if (reducedMotion() || this.state !== 'open') return;
+  const nextList = this.list.getBoundingClientRect(), dx = list.right - nextList.right, dy = list.bottom - nextList.bottom;
+  if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+   this.list.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: 460, easing: EASE.motion });
+  }
+  if (dock && !this.dock.hidden) {
+   const lift = dock.bottom - this.dock.getBoundingClientRect().bottom;
+   if (Math.abs(lift) > 0.5) this.dock.animate([{ transform: `translateY(${lift}px)` }, { transform: 'none' }], { duration: 460, easing: EASE.motion });
+  }
+ }
+
+ toggleMulti(row) {
+  const id = row?.dataset.model;
+  if (!id || !this.canMulti()) return;
+  const changed = this.chat.toggleModelInMulti?.(id);
+  if (!changed) return;
+  if (this.pickMode === 'single' && (this.chat.slotsOf?.().length || 0) >= 2) this.pickMode = 'add';
+  this.glide(() => {
+   this.syncMultiRows();
+   this.syncDock();
+   this.place();
+  });
+  const badge = row.querySelector('.model-row-add');
+  if (badge && !reducedMotion()) {
+   badge.animate([{ transform: 'scale(0.7)' }, { transform: 'scale(1.18)', offset: 0.5 }, { transform: 'scale(1)' }], { duration: 300, easing: EASE.spring });
+  }
+ }
+
+ openAdd(anchorEl = null) {
+  if (!this.canMulti()) return;
+  this.pickMode = 'add';
+  this.targetSlot = '';
+  this.anchorEl = anchorEl;
+  this.open(false, { keepMode: true });
+ }
+
+ // Compare with…: the model picked writes a second answer beside the last reply (chat.secondOpinion). The glyph
+ // stands by the reply's own model; picking that one again asks it for another take.
+ openSecond(anchorEl, onPick, fromModel) {
+  if (window.openghost?.quick || !this.chat.isPlainChat?.() || !window.MultiChat) return;
+  this.pickMode = 'second';
+  this.targetSlot = '';
+  this.anchorEl = anchorEl;
+  this.secondPick = onPick;
+  this.secondFrom = fromModel || '';
+  this.open(false, { keepMode: true });
+  if (this.state === 'closed') { this.pickMode = 'single'; this.secondPick = null; this.secondFrom = ''; }
+ }
+
+ openReplace(slotId, anchorEl = null) {
+  if (!this.canMulti() || !slotId) return;
+  this.pickMode = 'replace';
+  this.targetSlot = slotId;
+  this.anchorEl = anchorEl;
+  this.open(false, { keepMode: true });
  }
 
  // The one glyph stands next to the chosen model: moving it moves the choice.
@@ -380,8 +553,23 @@ class ModelStage {
 
  // The glyph column stands right above the button; the list grows up from the composer and scrolls once it reaches the top.
  place() {
-  const b = this.button.getBoundingClientRect(), composer = this.button.closest('.composer').getBoundingClientRect();
-  let bottom = innerHeight - composer.top + GAP;
+  const anchor = (this.anchorEl?.isConnected && this.anchorEl.getBoundingClientRect().width > 0) ? this.anchorEl : this.button;
+  const b = anchor.getBoundingClientRect();
+  const composerEl = this.button.closest('.composer');
+  const composer = composerEl.getBoundingClientRect();
+  // The list keeps to where it opened: the compare sign it stood over goes away once a second model is in, and the
+  // list then jumped to the composer's edge.
+  if (b.width > 0) this.anchorX = b.left + b.width / 2;
+  const rosterEl = composerEl.querySelector('.multi-roster');
+  const rosterH = rosterEl && !rosterEl.hidden && rosterEl.offsetHeight > 0 ? rosterEl.offsetHeight + 10 : 0;
+  const lifted = innerHeight - composer.bottom > LIFTED.below;
+  const dockH = this.dock && !this.dock.hidden ? (this.dock.offsetHeight || 52) + 14 : 0;
+  if (this.dock && !this.dock.hidden) {
+   const dockBottom = lifted ? 26 : Math.max(12, innerHeight - composer.top + rosterH + 10);
+   this.dock.style.bottom = `${Math.round(dockBottom)}px`;
+   this.dock.style.left = `${Math.round(composer.left + composer.width / 2)}px`;
+  }
+  let bottom = lifted && dockH ? 26 + dockH + 12 : innerHeight - composer.top + rosterH + dockH + GAP;
   // In a small window of its own (the quick chat) the stage has a box to keep to, `room`: the list stands against the
   // box's right edge and is no taller and no wider than the box.
   const room = this.room?.() || null;
@@ -390,18 +578,26 @@ class ModelStage {
   // leaves too little room above it for the list, which was then a few names squeezed at the top of the window. The
   // list then stands in the middle of the window over the composer, as tall as it needs, while the window has room.
   const need = this.list.scrollHeight;
-  if (!room && need > most && innerHeight - composer.bottom > LIFTED.below) {
-   const height = Math.min(need, innerHeight - ROOM.top - LIFTED.margin);
-   bottom = Math.round(ROOM.bottom + Math.max(LIFTED.margin, (innerHeight - ROOM.top - height) / 2));
+  if (!room && need > most && lifted) {
+   const minBottom = dockH ? 26 + dockH + 12 : LIFTED.margin;
+   const height = Math.min(need, Math.max(160, innerHeight - ROOM.top - minBottom));
+   bottom = Math.round(ROOM.bottom + Math.max(minBottom, (innerHeight - ROOM.top - height) / 2));
    most = height;
   }
+  const desiredRight = room
+   ? Math.max(0, innerWidth - room.right)
+   : this.anchorX != null
+    ? Math.max(0, innerWidth - this.anchorX - MARK / 2 - ROOM.right)
+    : Math.max(0, innerWidth - composer.right + 8);
   Object.assign(this.list.style, {
-   right: `${room ? Math.max(0, innerWidth - room.right) : Math.max(0, innerWidth - (b.left + b.width / 2) - MARK / 2 - ROOM.right)}px`,
+   right: `${Math.min(Math.max(0, desiredRight), Math.max(0, innerWidth - 260))}px`,
    bottom: `${bottom - ROOM.bottom}px`,
    maxHeight: `${most}px`,
-   maxWidth: room ? `${room.width}px` : '',
+   maxWidth: room ? `${room.width}px` : `${Math.max(240, innerWidth - 16)}px`,
   });
   if (room) this.fit(room.width);
+  else if (innerWidth < 640) this.fit(innerWidth - 16);
+  else this.list.style.removeProperty('--model-fit');
   this.bend();
  }
 
@@ -462,8 +658,10 @@ class ModelStage {
   }
  }
 
- open(keyboard = false) {
+ open(keyboard = false, { keepMode = false } = {}) {
   if (this.state !== 'closed' || this.chat.busy) return;
+  if (!keepMode) { this.pickMode = 'single'; this.targetSlot = ''; this.anchorEl = null; }
+  this.anchorX = null;
   // With no provider connected there is no model to pick: the way to one is through the settings.
   if (!this.settings.models.length) { this.settings.open(I18n.t('settings.key.needed')); return; }
   this.settings.freshen();
@@ -493,7 +691,7 @@ class ModelStage {
   });
   seen.forEach((row, r) => {
    // Rows rise from the button upwards: the nearest one first.
-   const base = OPEN.delay + (count - 1 - r) * pace, chars = row === current && !row.dataset.company ? [] : row.querySelectorAll('.model-letter');
+   const base = OPEN.delay + (count - 1 - r) * pace, chars = row === current && !row.dataset.company && this.pickMode === 'single' && this.button.labelRect().width > 0 ? [] : row.querySelectorAll('.model-letter');
    const step = stagger(chars.length, OPEN.stagger, OPEN.spread);
    chars.forEach((letter, k) => letter.animate(
     [{ opacity: 0, transform: 'translateY(0.5em)', filter: 'blur(8px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
@@ -503,7 +701,18 @@ class ModelStage {
     [{ opacity: 0, transform: 'translateY(6px)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
     { duration: 480, delay: base + OPEN.meta, easing: EASE.out, fill: 'backwards' },
    );
+   // The add button comes with its row's line, not ahead of it; it ends at whatever its state has it (picked, full).
+   row.querySelector('.model-row-add')?.animate(
+    [{ opacity: 0, transform: 'scale(0.6)', filter: 'blur(4px)', offset: 0 }],
+    { duration: 420, delay: base + OPEN.meta, easing: EASE.out, fill: 'backwards' },
+   );
   });
+  if (this.dock && !this.dock.hidden) {
+   this.dock.animate([
+    { opacity: 0, transform: 'translateY(12px) scale(0.96)', filter: 'blur(5px)' },
+    { opacity: 1, transform: 'none', filter: 'blur(0px)' },
+   ], { duration: 360, delay: 80, easing: EASE.out, fill: 'backwards' });
+  }
   this.launch(current);
  }
 
@@ -518,7 +727,11 @@ class ModelStage {
    const svg = this.mark(row);
    if (!reducedMotion()) svg.animate([{ opacity: 0, transform: 'scale(0.5) rotate(-40deg)' }, { opacity: 1, transform: 'none' }], GREET);
   };
-  if (row.dataset.company) { this.button.fadeName(false, 200); setTimeout(greet, OPEN.flight / 2); return; }
+  if (row.dataset.company || this.pickMode !== 'single' || !this.button.labelRect().width) {
+   if (this.pickMode === 'single' && this.button.labelRect().width) this.button.fadeName(false, 200);
+   setTimeout(greet, OPEN.flight / 2);
+   return;
+  }
   // The copy stands over the button's name, set as it is, and the name under it goes at once: the copy sets out from it.
   this.button.fadeName(false, 0);
   // The row has just taken the focus and grows to it from a little smaller: the name is taken to where the row will
@@ -705,6 +918,22 @@ class ModelStage {
  pick(row) {
   if (row.dataset.company) { this.toggle(row); return; }
   const id = row.dataset.model;
+  if (this.pickMode === 'add') {
+   this.toggleMulti(row);
+   return;
+  }
+  if (this.pickMode === 'replace' && this.targetSlot) {
+   this.chat.replaceModelSlot?.(this.targetSlot, id);
+   this.close();
+   return;
+  }
+  if (this.pickMode === 'second') {
+   const done = this.secondPick;
+   this.secondPick = null;
+   this.close();
+   done?.(id);
+   return;
+  }
   if (id === this.chat.model) { this.close(); return; }
   if (this.chat.hasHistory()) { this.confirm(row); return; }
   this.state = 'hop';
@@ -821,7 +1050,8 @@ class ModelStage {
   // The name that goes home into the button: the model chosen (or kept); none when a model waiting to be confirmed is
   // refused, as the chat's own row has gone by then.
   const home = this.state === 'confirm' ? (this.accepting ? this.choice : null) : this.current();
-  const carried = home && !home.dataset.company ? home : null;
+  const canCarry = this.pickMode === 'single' && !this.chat.isMulti?.() && this.button.labelRect().width > 0;
+  const carried = canCarry && home && !home.dataset.company ? home : null;
   for (const item of this.rows.filter(row => this.near(row))) {
    const glyphs = item === carried ? [] : [...item.querySelectorAll('.model-letter')].reverse(), step = stagger(glyphs.length, CLOSE.stagger, 160);
    glyphs.forEach((letter, k) => letter.animate(
@@ -829,9 +1059,13 @@ class ModelStage {
     { duration: CLOSE.letters, delay: k * step, easing: 'ease-in', fill: 'forwards' },
    ));
    item.querySelector('.model-meta').animate([{ opacity: 0, filter: 'blur(4px)' }], { duration: 200, fill: 'forwards' });
+   item.querySelector('.model-row-add')?.animate([{ opacity: 0, transform: 'scale(0.7)', filter: 'blur(3px)' }], { duration: 140, easing: 'ease-out', fill: 'forwards' });
   }
   for (const label of this.groups) label.animate([{ opacity: 0, filter: 'blur(4px)' }], { duration: 200, fill: 'forwards' });
   this.ask.animate([{ opacity: 0, filter: 'blur(6px)', transform: 'translateY(-4px)' }], { duration: 240, easing: 'ease-in', fill: 'forwards' });
+  if (this.dock && !this.dock.hidden) {
+   this.dock.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(8px)', filter: 'blur(4px)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
+  }
   waits.push(quiet(this.veil.animate(veil().reverse(), { duration: CLOSE.veil, delay: CLOSE.veilDelay, easing: EASE.motion, fill: 'both' })));
   // The glyph stays by its row and goes with the list; the chosen name flies home into the button, which takes it.
   this.marked?.querySelector('.model-mark svg')?.animate([{ opacity: 0, transform: 'scale(0.4)' }], { duration: 260, easing: 'ease-in', fill: 'forwards' });
@@ -869,6 +1103,13 @@ class ModelStage {
   this.focused = null;
   this.marked = null;
   this.choice = null;
+  this.pickMode = 'single';
+  this.targetSlot = '';
+  this.anchorEl = null;
+  this.secondPick = null;
+  this.secondFrom = '';
+  this.root.classList.remove('is-multi-stage');
+  if (this.dock) { this.dock.hidden = true; this.dock.replaceChildren(); }
   if (moved && active.isConnected) return;
   if (this.keyboard) this.button.focus({ preventScroll: true });
   else this.input?.focus({ preventScroll: true });

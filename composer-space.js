@@ -10,12 +10,23 @@ const NAME = '--composer-space';
 function watch(main, composer) {
  const tell = () => {
   const gap = parseFloat(getComputedStyle(main).getPropertyValue('--composer-bottom-gap')) || 0;
-  main.style.setProperty(NAME, `${Math.ceil(composer.offsetHeight + gap)}px`);
+  const roster = composer.querySelector('.multi-roster');
+  const extra = roster && !roster.hidden && roster.offsetHeight > 0 ? roster.offsetHeight + 10 : 0;
+  main.style.setProperty(NAME, `${Math.ceil(composer.offsetHeight + extra + gap)}px`);
   main.dispatchEvent(new Event('composer-space'));
  };
  const size = new ResizeObserver(tell);
  size.observe(composer);
- return { disconnect() { size.disconnect(); } };
+ const seen = new WeakSet([composer]);
+ const attach = () => {
+  const roster = composer.querySelector('.multi-roster');
+  if (roster && !seen.has(roster)) { seen.add(roster); size.observe(roster); }
+ };
+ attach();
+ const mut = new MutationObserver(() => { attach(); tell(); });
+ mut.observe(composer, { childList: true });
+ composer.__updateSpace = tell;
+ return { disconnect() { size.disconnect(); mut.disconnect(); } };
 }
 
 window.ComposerSpace = { watch };

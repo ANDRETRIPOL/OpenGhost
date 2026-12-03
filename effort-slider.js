@@ -30,6 +30,8 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 class EffortSlider {
  constructor({ button, panel, settings, chat = null }) {
   this.button = button;
+  this.defaultButton = button;
+  this.override = null;
   this.panel = panel;
   this.settings = settings;
   this.chat = chat;
@@ -83,7 +85,8 @@ class EffortSlider {
   fast.addEventListener('click', () => {
    if (this.locked || !this.configuration().fast) return;
    const value = this.configuration().speed === 'fast' ? 'standard' : 'fast';
-   if (this.chat?.setSpeed(value)) this.syncSpeed();
+   const ok = this.override?.onSpeed ? this.override.onSpeed(value) : this.chat?.setSpeed(value);
+   if (ok) this.syncSpeed();
   });
   window.addEventListener('model-speed-change', () => this.follow());
   panel.addEventListener('focusout', event => {
@@ -100,10 +103,14 @@ class EffortSlider {
   this.slider.addEventListener('pointercancel', e => this.onUp(e));
   this.slider.addEventListener('lostpointercapture', e => this.onUp(e));
   this.slider.addEventListener('keydown', e => this.onKey(e));
-  window.addEventListener('resize', () => { this.measureOrigin(); this.render(); });
+  window.addEventListener('resize', () => {
+   if (this.override?.button?.isConnected && this.panel.matches(':popover-open')) this.placeFor(this.override.button);
+   this.measureOrigin();
+   this.render();
+  });
   document.addEventListener('pointerdown', e => {
    const path = e.composedPath();
-   if (this.isOpen && !path.includes(panel) && !path.includes(button)) this.close();
+   if (this.isOpen && !path.includes(panel) && !path.includes(this.button)) this.close();
   }, true);
   panel.addEventListener('keydown', e => {
    if (e.key === 'Escape' && this.isOpen) { e.preventDefault(); this.close(true); }
@@ -120,7 +127,7 @@ class EffortSlider {
 
  syncSpeed(config = this.configuration()) {
   if (!this.fastButton) return;
-  const supported = config.fast === true && typeof this.chat?.setSpeed === 'function';
+  const supported = config.fast === true && (typeof this.override?.onSpeed === 'function' || typeof this.chat?.setSpeed === 'function');
   const changed = supported !== this.fastSupported;
   this.fastSupported = supported;
   this.fastButton.hidden = !supported;
@@ -152,7 +159,73 @@ class EffortSlider {
  }
 
  configuration() {
+  if (this.override) return this.override.getConfig ? this.override.getConfig() : this.override.config;
   return this.chat ? this.chat.config(this.chat.active) : { effort: this.settings.effort, efforts: this.settings.efforts };
+ }
+
+ // Opens the exact same Liquid Glass slider morphing straight out of a multi-model roster chip's effort button,
+ // positioning it safely inside the active pane even at the minimum 500x540 window size.
+ openFor({ button, slotId, config, getConfig, onEffort, onSpeed }) {
+  if (this.locked || !button) return;
+  if (this.opened && this.override?.slotId === slotId) { this.close(true); return; }
+  if (this.opened || this.panel.matches(':popover-open')) this.restoreTarget();
+  this.override = { button, slotId, config, getConfig, onEffort, onSpeed };
+  this.button = button;
+  this.morph.button = button;
+  const cur = this.configuration();
+  const next = cur.efforts?.length ? cur.efforts.slice() : EFFORTS.slice();
+  this.efforts = next;
+  this.button.setCount(next.length);
+  this.morph.setLevels(next.length);
+  this.fillTicks();
+  const idx = Math.max(0, next.indexOf(cur.effort));
+  this.value = this.goal = this.pos = idx;
+  this.button.setLevel(idx, true);
+  this.commit(idx, false);
+  this.placeFor(button);
+  this.open();
+ }
+
+ placeFor(button) {
+  const b = button.getBoundingClientRect();
+  const room = button.closest('.mini, .main')?.getBoundingClientRect() || { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  const panelW = 264;
+  const padLeft = 22;
+  const padRight = 32; // extra breathing room for the Max oil-paint ghost cloud on the right edge
+  const minLeft = Math.max(padLeft, room.left + padLeft);
+  const maxLeft = Math.max(minLeft, Math.min(innerWidth - padRight, room.right - padRight) - panelW);
+  const left = Math.min(maxLeft, Math.max(minLeft, b.right - panelW));
+  const bottom = Math.max(16, innerHeight - b.top + 10);
+  this.panel.style.positionAnchor = 'none';
+  this.panel.style.positionArea = 'none';
+  this.panel.style.left = `${Math.round(left)}px`;
+  this.panel.style.right = 'auto';
+  this.panel.style.top = 'auto';
+  this.panel.style.bottom = `${Math.round(bottom)}px`;
+  this.panel.style.margin = '0';
+ }
+
+ restoreTarget() {
+  if (this.panel.matches(':popover-open')) this.panel.hidePopover();
+  this.stage.clear();
+  this.paint.park();
+  this.paint.set(false, true);
+  this.painted = false;
+  this.opened = false;
+  if (this.button) {
+   this.button.hideSegments(false);
+   this.button.removeAttribute('expanded');
+  }
+  this.override = null;
+  this.button = this.defaultButton;
+  this.morph.button = this.defaultButton;
+  this.panel.style.positionAnchor = '';
+  this.panel.style.positionArea = '';
+  this.panel.style.left = '';
+  this.panel.style.right = '';
+  this.panel.style.top = '';
+  this.panel.style.bottom = '';
+  this.panel.style.margin = '';
  }
 
  get isOpen() {
@@ -256,6 +329,7 @@ class EffortSlider {
  }
 
  onClosed() {
+  const wasOverride = !!this.override;
   this.panel.hidePopover();
   this.stage.clear();
   this.button.hideSegments(false);
@@ -263,6 +337,19 @@ class EffortSlider {
   this.paint.park();
   this.paint.set(false, true);
   this.painted = false;
+  if (wasOverride) {
+   this.override = null;
+   this.button = this.defaultButton;
+   this.morph.button = this.defaultButton;
+   this.panel.style.positionAnchor = '';
+   this.panel.style.positionArea = '';
+   this.panel.style.left = '';
+   this.panel.style.right = '';
+   this.panel.style.top = '';
+   this.panel.style.bottom = '';
+   this.panel.style.margin = '';
+   this.follow();
+  }
  }
 
  onMorph(m) {
@@ -315,7 +402,7 @@ class EffortSlider {
   const same = next.length === this.efforts.length && next.every((level, i) => level === this.efforts[i]);
   if (same) return;
   this.efforts = next;
-  const speedAvailable = this.configuration().fast === true && typeof this.chat?.setSpeed === 'function';
+  const speedAvailable = this.configuration().fast === true && (typeof this.override?.onSpeed === 'function' || typeof this.chat?.setSpeed === 'function');
   this.button.toggleAttribute('hidden', next.length < 2 && !speedAvailable);
   if (next.length < 2 && !speedAvailable && this.opened) this.close();
   this.button.setCount(next.length);
@@ -414,7 +501,8 @@ class EffortSlider {
   const value = this.efforts[i];
   if (!value) return false;
   if (remember) {
-   if (this.chat) { if (!this.chat.setEffort(value)) return false; }
+   if (this.override?.onEffort) { if (!this.override.onEffort(value)) return false; }
+   else if (this.chat) { if (!this.chat.setEffort(value)) return false; }
    else if (value !== this.settings.effort) this.settings.setEffort(value);
   }
   const name = EffortStage.nameOf(value);

@@ -24506,3 +24506,383 @@ html:root[data-theme="light"] .notepad.glass-lens {
   top: 0;
   border-radius: 9px;
 }
+
+/* Inline live browser preview card in chat (browser-live-card.js): appears while the agent drives the browser and the
+   right browser panel is closed (or showing another tab). Streaming text stays cleanly above it while the card glides
+   smoothly downward via a critically-damped FLIP spring. */
+.message.is-assistant.is-streaming {
+  position: relative;
+  z-index: 1;
+}
+
+.browser-live {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 4px;
+  will-change: transform;
+}
+
+.browser-live-card {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 352px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(var(--fg-rgb), 0.11);
+  border-radius: 22px;
+  background: rgb(33, 34, 39);
+  box-shadow: 0 12px 32px -14px rgba(0, 0, 0, calc(0.55 * var(--shadow))), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: var(--fg-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.22s ease, box-shadow 0.28s var(--motion-easing), transform 0.28s var(--motion-easing);
+}
+
+[data-theme="light"] .browser-live-card {
+  border-color: rgba(20, 24, 32, 0.1);
+  background: rgb(255, 255, 255);
+  box-shadow: 0 10px 28px -16px rgba(20, 32, 60, 0.16), 0 1px 3px rgba(20, 32, 60, 0.05);
+}
+
+.browser-live-card:hover {
+  border-color: rgba(var(--fg-rgb), 0.22);
+  box-shadow: 0 16px 38px -14px rgba(0, 0, 0, calc(0.65 * var(--shadow))), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="light"] .browser-live-card:hover {
+  border-color: rgba(20, 24, 32, 0.18);
+  box-shadow: 0 14px 34px -14px rgba(20, 32, 60, 0.22), 0 2px 6px rgba(20, 32, 60, 0.06);
+}
+
+.browser-live-card:active {
+  transform: scale(0.988);
+}
+
+.browser-live-card:focus-visible {
+  outline: 2px solid rgba(var(--link-rgb), 0.75);
+  outline-offset: 2px;
+}
+
+.browser-live-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 266px;
+  padding: 6px 10px 6px;
+  overflow: hidden;
+  background: rgb(23, 24, 28);
+}
+
+[data-theme="light"] .browser-live-stage {
+  background: rgb(246, 246, 244);
+}
+
+.browser-live-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 66%;
+  height: calc(100% - 6px);
+  border-radius: 14px;
+  background: linear-gradient(120deg, rgba(var(--fg-rgb), 0.03) 25%, rgba(var(--fg-rgb), 0.075) 50%, rgba(var(--fg-rgb), 0.03) 75%);
+  background-size: 220% 100%;
+  animation: browser-live-shimmer 1.8s ease-in-out infinite;
+}
+
+.browser-live-placeholder[hidden] {
+  display: none;
+}
+
+.browser-live-ghost {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  color: rgba(var(--fg-rgb), 0.32);
+}
+
+.browser-live-ghost svg {
+  width: 100%;
+  height: 100%;
+}
+
+.browser-live-screen {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid rgba(var(--fg-rgb), 0.08);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, calc(0.24 * var(--shadow)));
+  background: rgb(18, 19, 22);
+}
+
+[data-theme="light"] .browser-live-screen {
+  border-color: rgba(20, 24, 32, 0.08);
+  box-shadow: 0 2px 10px rgba(20, 32, 60, 0.08);
+  background: rgb(255, 255, 255);
+}
+
+.browser-live-screen[hidden] {
+  display: none;
+}
+
+.browser-live-img {
+  display: block;
+  max-width: 100%;
+  max-height: 252px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+}
+
+.browser-live-cursor {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: flex-start;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.browser-live-cursor.is-shown {
+  opacity: 1;
+}
+
+.browser-live-cursor-arrow {
+  width: 32px;
+  height: 32px;
+  margin: -5px 0 0 -10px;
+  transform-origin: 10px 5px;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
+
+.browser-live-ripple {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.browser-live-ripple::after {
+  content: "";
+  position: absolute;
+  top: -11px;
+  left: -11px;
+  width: 22px;
+  height: 22px;
+  border: 2px solid rgba(var(--composer-accent-rgb), 0.92);
+  border-radius: 50%;
+  box-shadow: 0 0 10px rgba(var(--composer-accent-rgb), 0.35);
+  animation: browser-ripple 0.55s var(--motion-easing) forwards;
+}
+
+.browser-live-expand {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 10px;
+  background: rgba(20, 21, 25, 0.68);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: rgba(255, 255, 255, 0.92);
+  opacity: 0;
+  transform: scale(0.92);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.25s var(--motion-easing);
+}
+
+[data-theme="light"] .browser-live-expand {
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: inset 0 0 0 1px rgba(20, 24, 32, 0.1), 0 4px 12px rgba(20, 32, 60, 0.12);
+  color: rgba(20, 24, 32, 0.82);
+}
+
+.browser-live-expand svg {
+  width: 14px;
+  height: 14px;
+}
+
+.browser-live-card:is(:hover, :focus-visible) .browser-live-expand {
+  opacity: 1;
+  transform: none;
+}
+
+.browser-live-foot {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 15px 12px;
+  border-top: 1px solid rgba(var(--fg-rgb), 0.06);
+  background: rgb(33, 34, 39);
+}
+
+[data-theme="light"] .browser-live-foot {
+  border-top-color: rgba(20, 24, 32, 0.06);
+  background: rgb(255, 255, 255);
+}
+
+.browser-live-site {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.browser-live-globe {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 21px;
+  height: 21px;
+  color: rgba(var(--fg-rgb), 0.68);
+}
+
+.browser-live-globe svg {
+  width: 100%;
+  height: 100%;
+}
+
+.browser-live-host-slot {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 20px;
+  overflow: hidden;
+}
+
+.browser-live-host {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  color: var(--fg-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.browser-live-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin-left: auto;
+  color: rgba(var(--fg-rgb), 0.72);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.browser-live-dot {
+  position: relative;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(34, 197, 94);
+  box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.45);
+  animation: browser-live-pulse 2.2s ease-out infinite;
+}
+
+[data-theme="light"] .browser-live-dot {
+  background: rgb(22, 163, 74);
+  box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.4);
+}
+
+.browser-live-status.is-user .browser-live-dot {
+  background: rgb(var(--warn-rgb));
+  box-shadow: none;
+  animation: none;
+}
+
+.browser-live-state {
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1;
+  transform: translateY(-1px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes browser-live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.48);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(34, 197, 94, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
+  }
+}
+
+@keyframes browser-live-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.mini .browser-live-card {
+  width: min(100%, 320px);
+  border-radius: 18px;
+}
+
+.mini .browser-live-stage {
+  aspect-ratio: 16 / 10;
+  max-height: 196px;
+}
+
+.mini .browser-live-img {
+  max-height: 186px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .browser-live-card,
+  .browser-live-cursor,
+  .browser-live-expand {
+    transition: none;
+  }
+  .browser-live-dot,
+  .browser-live-placeholder,
+  .browser-live-ripple::after {
+    animation: none;
+  }
+}

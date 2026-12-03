@@ -1043,7 +1043,7 @@ section { scroll-margin-top: 90px; }
     <div class="welcome" aria-hidden="true"><div class="welcome-flight"><ghost-thinking></ghost-thinking></div></div>
     <a class="badge glass" href="#download" data-hero>
       <span class="dot" aria-hidden="true"></span>
-      <span class="ver" data-version>v1.5.9</span>
+      <span class="ver" data-version>v1.6.0</span>
       <span class="sep" aria-hidden="true"></span>
       <span data-t="hero.badge">Free and open source</span>
     </a>
@@ -1186,12 +1186,12 @@ section { scroll-margin-top: 90px; }
   <section class="section wrap" id="download" aria-labelledby="download-title">
     <div class="section-head">
       <p class="eyebrow rise" data-t="download.eyebrow">Download</p>
-      <h2 class="h2 rise" id="download-title"><span data-download-title>OpenGhost 1.5.9.</span><br><span class="soft" data-t="download.title2">Free, for every desktop.</span></h2>
+      <h2 class="h2 rise" id="download-title"><span data-download-title>OpenGhost 1.6.0.</span><br><span class="soft" data-t="download.title2">Free, for every desktop.</span></h2>
     </div>
     <div class="platforms" id="platforms"></div>
     <article class="news pane rise">
       <div>
-        <h3 class="h3" data-news-title>What's new in 1.5.9</h3>
+        <h3 class="h3" data-news-title>What's new in 1.6.0</h3>
         <ul id="news"></ul>
       </div>
       <div class="links">
@@ -1462,7 +1462,7 @@ document.getElementById('theme').addEventListener('click', () => {
 
 /* ———————————————— Release ———————————————— */
 
-const FALLBACK = '1.5.9';
+const FALLBACK = '1.6.0';
 const assetsFor = version => ({
   win: { name: `OpenGhost-${version}-Setup.exe`, url: `https://github.com/${REPO}/releases/download/v${version}/OpenGhost-${version}-Setup.exe` },
   mac: { name: `OpenGhost-${version}-mac.dmg`, url: `https://github.com/${REPO}/releases/download/v${version}/OpenGhost-${version}-mac.dmg` },
@@ -1470,18 +1470,18 @@ const assetsFor = version => ({
 });
 const NOTES = {
   en: [
-    'Chat beside Ghost: a plain chat with web search, notes, routines and the calendar, and no access to your files, terminal or browser; a switch at the top of the sidebar.',
-    'Learn code step by step: the program plays line by line, shows what each name holds and how each line is worked out, and asks you to guess before a key step.',
-    'Letters and translations on a card: copy in one click, or rewrite at once — more natural, more polite or shorter.',
-    'New providers: OpenCode Go and GitHub Copilot subscriptions and OpenCode keys; Settings → Providers is now a grid of logos.',
-    'Portuguese and Chinese, a language switch with no reload, and chats left a while ago unloaded from memory.',
+    'Several models at once in Chat: two to four answer one question side by side, each with its own effort; choose the best and the rest go.',
+    'Fuse the best: one model builds one answer from the strongest parts of all of them, drawings and widgets included; mark passages to build around.',
+    'Compare with…: under a reply in a one-model chat, ask another model the same question and keep the better answer.',
+    'The browser in the chat: with the panel closed, a live window shows what the agent does; take the browser over and hand it back.',
+    'Fixes: the selection menu closes with a click beside the text; widgets stay inside narrow cards.',
   ],
   ru: [
-    'Chat рядом с Ghost: простой чат с веб-поиском, заметками, рутинами и календарём, без доступа к файлам, терминалу и браузеру; переключатель вверху боковой панели.',
-    'Учить код по шагам: программа играет по строке, показывает, что лежит в каждом имени и как считается строка, и просит угадать перед важным шагом.',
-    'Письма и переводы на карточке: скопировать одним нажатием или сразу переписать — естественнее, вежливее или короче.',
-    'Новые провайдеры: подписки OpenCode Go и GitHub Copilot и ключи OpenCode; Настройки → Провайдеры теперь сетка логотипов.',
-    'Португальский и китайский, смена языка без перезагрузки и выгрузка давно оставленных чатов из памяти.',
+    'Несколько моделей сразу в Chat: от двух до четырёх отвечают рядом на один вопрос, у каждой своё усилие; выберите лучший ответ, остальные уйдут.',
+    'Собрать лучшее: одна модель сводит сильные части всех ответов в один, с рисунками и виджетами; отмеченные куски станут его основой.',
+    'Сравнить с…: под ответом в чате с одной моделью можно спросить другую модель о том же и оставить лучший ответ.',
+    'Браузер прямо в чате: при закрытой панели живое окошко показывает, что делает агент; браузер можно забрать и вернуть.',
+    'Исправления: меню выделения закрывается кликом мимо текста; виджеты не вылезают из узких карточек.',
   ],
 };
 let release = { version: FALLBACK, assets: assetsFor(FALLBACK), page: `https://github.com/${REPO}/releases/tag/v${FALLBACK}`, notes: null };

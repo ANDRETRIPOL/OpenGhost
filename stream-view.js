@@ -38,8 +38,9 @@ function seeded(text) {
 }
 
 class StreamView {
- static render(root, source) {
-  const tones = shuffle(Markdown.TONES, seeded(source));
+ // `tones`: the order of colours to draw the headings in, when the words were already seen drawn in it.
+ static render(root, source, tones = null) {
+  tones ||= shuffle(Markdown.TONES, seeded(source));
   root.innerHTML = Markdown.blocks(source, { live: false, tones, cache: new Map() }).join('');
   if (window.MediaEmbed) for (const el of root.querySelectorAll('.md-media')) MediaEmbed.mount(el);
   if (!window.Diagram) return;

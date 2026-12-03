@@ -141,6 +141,12 @@ class EconomyArc {
  get conv() { return this.chat.active; }
 
  model() {
+  const slots = this.chat.slotsOf?.(this.conv) || [];
+  if (slots.length >= 2) {
+   const candidates = slots.map(s => ({ model: this.settings.find(s.model), window: this.settings.windowOf(s.model) }));
+   candidates.sort((a, b) => b.window - a.window);
+   return candidates[0];
+  }
   const id = this.chat.modelOf(this.conv);
   return { model: this.settings.find(id), window: this.settings.windowOf(id) };
  }
@@ -528,6 +534,11 @@ class EconomyArc {
   }
   // What every request carries whatever is said, once it is a good part of the size.
   if (plan?.on && base >= 8000) about += ` ${I18n.t('economy.base', { base: plain(Math.round(base / 1000) * 1000) })}`;
+  const slots = this.chat.slotsOf?.(this.conv) || [];
+  if (slots.length >= 2) {
+   const windows = [...new Set(slots.map(s => this.settings.windowOf(s.model)))];
+   if (windows.length > 1) about += ` ${I18n.t('multi.economy.note')}`;
+  }
   const saved = value ? E?.saving(model, value, size, base) : null;
   const saving = saved && saved.times >= 1.15 ? this.savingWords(saved) : '';
   this.slider.setAttribute('aria-valuetext', `${title}. ${about}${saving ? ` ${saving}` : ''}`);

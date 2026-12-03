@@ -59,11 +59,12 @@ class SidePanels {
    const path = event.composedPath();
    const browser = this.browser, splitBrowser = this.splitBrowser;
    const hasSplit = this.app.classList.contains('has-split');
+   const liveCard = path.some(el => el instanceof Element && el.classList?.contains('browser-live'));
    if (this.peek && !path.includes(sidebar) && !path.includes(toggle)) this.setPeek(false);
-   if (browser?.peek && !path.includes(browser.root) && !path.includes(browser.toggle)) {
+   if (browser?.peek && !path.includes(browser.root) && !path.includes(browser.toggle) && !liveCard) {
     if (!hasSplit || path.includes(this.main) || path.includes(sidebar)) browser.setPeek(false);
    }
-   if (splitBrowser?.peek && !path.includes(splitBrowser.root) && !path.includes(splitBrowser.toggle)) {
+   if (splitBrowser?.peek && !path.includes(splitBrowser.root) && !path.includes(splitBrowser.toggle) && !liveCard) {
     if (!hasSplit || path.includes(splitBrowser.main) || path.includes(sidebar)) splitBrowser.setPeek(false);
    }
   }, true);

@@ -92,5 +92,7 @@ function diff(source) {
  }).join('\n');
 }
 
+// The browser's own Highlight (the CSS Custom Highlight API) goes by this name too: it stays at hand under another.
+if (typeof window.Highlight === 'function') window.MarkHighlight = window.Highlight;
 window.Highlight = { code };
 })();

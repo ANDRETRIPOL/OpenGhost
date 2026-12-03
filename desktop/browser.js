@@ -16,6 +16,7 @@ const WAIT = { load: 30000, stop: 15000, call: 12000, quiet: [300, 2000], pointe
 const POINTER = { base: 170, slope: 92, size: 24, most: 560, long: 140, fix: 120 };
 const SNAPSHOT = { view: 9000, full: 40000, frame: 6000 };
 const SHOT = { max: 1280, quality: 82, tall: 4 };
+const PREVIEW = { maxWidth: 720, quality: 74 };
 const UPLOAD = { files: 10, each: 100 * 1024 * 1024, total: 200 * 1024 * 1024 };
 const READ_MAX = 4 * 1024 * 1024;
 const WAIT_MAX = 60;
@@ -651,7 +652,7 @@ function guard(host, prefs, params) {
 function adopt(host, guest) {
  guests.set(guest.id, { guest, host, queue: Promise.resolve(), attached: false });
  guest.once('destroyed', () => guests.delete(guest.id));
- guest.on('did-start-navigation', () => { const found = guests.get(guest.id);if (found) found.chooser = null; });
+ guest.on('did-start-navigation', () => { const found = guests.get(guest.id);if (found) { found.chooser = null; found.lastPreview = null; } });
  const tell = (type, data = {}) => { if (!host.isDestroyed()) host.send('browser:event', { type, id: guest.id, ...data }); };
  guest.setWindowOpenHandler(({ url, disposition }) => {
   if (disposition === 'new-window') return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 700, autoHideMenuBar: true, backgroundColor: '#ffffff' } };
@@ -720,14 +721,34 @@ async function attach(found) {
  await found.guest.debugger.sendCommand('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true }).catch(() => {});
 }
 
-function timed(promise, ms, message) {
- let timer;
- return Promise.race([promise, new Promise((resolve, reject) => { timer = setTimeout(() => reject(plain(message)), ms); })]).finally(() => clearTimeout(timer));
+function timed(promise, ms, message, signal = null) {
+ if (signal?.aborted) return Promise.reject(plain('Stopped by the user'));
+ let timer, onAbort;
+ const waiters = [promise, new Promise((resolve, reject) => { timer = setTimeout(() => reject(plain(message)), ms); })];
+ if (signal) waiters.push(new Promise((resolve, reject) => { onAbort = () => reject(plain('Stopped by the user')); signal.addEventListener('abort', onAbort, { once: true }); }));
+ return Promise.race(waiters).finally(() => {
+  clearTimeout(timer);
+  if (signal && onAbort) signal.removeEventListener('abort', onAbort);
+ });
 }
 
-async function world(guest, expression) {
+function rest(ms, signal = null) {
+ if (!signal) return sleep(ms);
+ if (signal.aborted) return Promise.reject(plain('Stopped by the user'));
+ let timer, onAbort;
+ return new Promise((resolve, reject) => {
+  timer = setTimeout(resolve, ms);
+  onAbort = () => reject(plain('Stopped by the user'));
+  signal.addEventListener('abort', onAbort, { once: true });
+ }).finally(() => {
+  clearTimeout(timer);
+  signal.removeEventListener('abort', onAbort);
+ });
+}
+
+async function world(guest, expression, signal = null) {
  const code = `${INSTALL}(async () => { try { return { ok: await (${expression}) }; } catch (error) { return { error: String(error && error.message || error) }; } })()`;
- const answer = await timed(guest.executeJavaScriptInIsolatedWorld(WORLD, [{ code }]), WAIT.call, 'The page is not responding');
+ const answer = await timed(guest.executeJavaScriptInIsolatedWorld(WORLD, [{ code }]), WAIT.call, 'The page is not responding', signal);
  if (answer?.error) throw plain(answer.error);
  return answer?.ok;
 }
@@ -910,10 +931,19 @@ async function hasText(found, text) {
  return false;
 }
 
-async function settle(guest, loading = false) {
- await sleep(loading ? 250 : 120);
- if (guest.isLoading()) await timed(new Promise(resolve => guest.once('did-stop-loading', resolve)), WAIT.stop, 'slow').catch(() => {});
- await world(guest, `__og.quiet(${WAIT.quiet[0]}, ${WAIT.quiet[1]})`).catch(() => {});
+async function settle(guest, loading = false, signal = null) {
+ await rest(loading ? 250 : 120, signal);
+ if (guest.isLoading()) {
+  let stop;
+  const loaded = new Promise(resolve => { stop = resolve; guest.once('did-stop-loading', stop); });
+  await timed(loaded, WAIT.stop, 'slow', signal).catch(error => {
+   if (signal?.aborted) throw error;
+  }).finally(() => { if (stop) guest.removeListener('did-stop-loading', stop); });
+ }
+ if (signal?.aborted) throw plain('Stopped by the user');
+ await world(guest, `__og.quiet(${WAIT.quiet[0]}, ${WAIT.quiet[1]})`, signal).catch(error => {
+  if (signal?.aborted) throw error;
+ });
 }
 
 function percent(scroll) {
@@ -921,10 +951,13 @@ function percent(scroll) {
  return room > 4 ? Math.round(scroll.top / room * 100) : 0;
 }
 
-async function state(guest, { full = false, note = '' } = {}) {
+async function state(guest, { full = false, note = '', signal = null } = {}) {
+ if (signal?.aborted) throw plain('Stopped by the user');
  const found = [...guests.values()].find(item => item.guest === guest);
- let snap = await world(guest, `__og.snapshot(${JSON.stringify({ full })})`);
+ let snap = await world(guest, `__og.snapshot(${JSON.stringify({ full })})`, signal);
+ if (signal?.aborted) throw plain('Stopped by the user');
  if (found?.frames) snap = await withFrames(found, snap, full);
+ if (signal?.aborted) throw plain('Stopped by the user');
  const { scroll } = snap, head = [];
  if (note) head.push(note);
  head.push(`Page: ${guest.getTitle() || '(no title)'}`, `URL: ${guest.getURL()}`);
@@ -948,13 +981,14 @@ function travel(from, x, y, zoom = 1) {
  return Math.round(Math.min(POINTER.most, POINTER.base + POINTER.slope * Math.log2(dist / POINTER.size + 1)) + (dist > POINTER.long ? POINTER.fix : 0));
 }
 
-async function pointer(found, x, y) {
+async function pointer(found, x, y, signal = null) {
  const { guest, host } = found;
  if (host.isDestroyed()) return;
  const ms = travel(found.pointerAt, x, y, guest.getZoomFactor?.() || 1);
  found.pointerAt = { x, y };
  host.send('browser:event', { type: 'pointer', id: guest.id, x, y, ms });
- if (shown.open && (shown.id === guest.id || shown.ids?.includes(guest.id))) await sleep(ms + WAIT.pointer);
+ const visible = (shown.open && (shown.id === guest.id || shown.ids?.includes(guest.id))) || shown.previewIds?.includes(guest.id);
+ if (visible) await rest(ms + WAIT.pointer, signal);
 }
 
 async function mouse(guest, x, y, count = 1) {
@@ -1010,23 +1044,25 @@ async function typeKeys(guest, text, check) {
  }
 }
 
-async function navigate(guest, target) {
+async function navigate(guest, target, signal = null) {
+ if (signal?.aborted) throw plain('Stopped by the user');
  const history = guest.navigationHistory;
  if (target === 'back' || target === 'forward') {
   const can = target === 'back' ? history.canGoBack() : history.canGoForward();
   if (!can) throw plain(`There is no page to go ${target} to`);
   if (target === 'back') history.goBack(); else history.goForward();
-  await settle(guest, true);
+  await settle(guest, true, signal);
   return '';
  }
- if (target === 'reload') { guest.reload(); await settle(guest, true); return ''; }
+ if (target === 'reload') { guest.reload(); await settle(guest, true, signal); return ''; }
  const url = normalize(target);
  let failure = '';
- await timed(guest.loadURL(url), WAIT.load, 'timeout').catch(error => {
+ await timed(guest.loadURL(url), WAIT.load, 'timeout', signal).catch(error => {
+  if (signal?.aborted) throw error;
   if (error.message === 'timeout') failure = 'The page takes long to load, this is what has loaded so far.';
   else if (error.code && error.code !== 'ERR_ABORTED') failure = `The page could not be opened: ${error.code}.`;
  });
- await settle(guest);
+ await settle(guest, false, signal);
  return failure;
 }
 
@@ -1238,12 +1274,7 @@ async function act(found, name, args, signal, files) {
  const { guest } = found;
  // A step the user stopped, or took the browser from, goes no further: it asks before each thing it does to the page.
  const check = () => { if (signal.aborted) throw plain('Stopped by the user'); };
- const rest = async ms => {
-  let wake;
-  await Promise.race([sleep(ms), new Promise(resolve => signal.addEventListener('abort', wake = resolve, { once: true }))]);
-  signal.removeEventListener('abort', wake);
-  check();
- };
+ const wait = ms => rest(ms, signal);
  // The step's clicks or keys are in the page: from here on it only waits for the page, and the window's keyboard may go
  // back to the user (the app's window hears of it; nothing changes here).
  const done = () => { if (!found.host.isDestroyed()) found.host.send('browser:event', { type: 'input', id: guest.id }); };
@@ -1252,11 +1283,11 @@ async function act(found, name, args, signal, files) {
  switch (name) {
   case 'browser_navigate': {
    const raw = String(args.url || '').trim(), word = raw.toLowerCase();
-   const note = await navigate(guest, ['back', 'forward', 'reload'].includes(word) ? word : raw);
-   return state(guest, { note });
+   const note = await navigate(guest, ['back', 'forward', 'reload'].includes(word) ? word : raw, signal);
+   return state(guest, { note, signal });
   }
   case 'browser_snapshot':
-   return state(guest, { full: !!args.full });
+   return state(guest, { full: !!args.full, signal });
   case 'browser_click': {
    let x = Number(args.x), y = Number(args.y), note = '';
    if (args.ref !== undefined && args.ref !== null && args.ref !== '') {
@@ -1268,12 +1299,12 @@ async function act(found, name, args, signal, files) {
     throw plain('Pass ref from the snapshot, or x and y in page pixels');
    }
    check();
-   await pointer(found, x, y);
+   await pointer(found, x, y, signal);
    check();
    await mouse(guest, x, y, args.double ? 2 : 1);
    done();
-   await settle(guest);
-   return state(guest, { note });
+   await settle(guest, false, signal);
+   return state(guest, { note, signal });
   }
   case 'browser_type': {
    const text = String(args.text ?? ''), ref = Number(args.ref), given = args.ref !== undefined && args.ref !== null && args.ref !== '';
@@ -1285,24 +1316,24 @@ async function act(found, name, args, signal, files) {
     if (kind.picker) {
      check();
      const value = await onRef(found, ref, 'fill', text);
-     if (args.submit) { await sleep(60); check(); await press(guest, 'Enter'); }
+     if (args.submit) { await wait(60); await press(guest, 'Enter'); }
      done();
-     await settle(guest);
-     return state(guest, { note: `Set [${args.ref}] to "${value}".` });
+     await settle(guest, false, signal);
+     return state(guest, { note: `Set [${args.ref}] to "${value}".`, signal });
     }
     const spot = await onRef(found, ref, 'point');
     check();
-    await pointer(found, spot.x, spot.y);
+    await pointer(found, spot.x, spot.y, signal);
     check();
     await mouse(guest, spot.x, spot.y);
-    await sleep(80);
+    await wait(80);
     // Read-only after the click too (some fields open up on focus): the site fills it from a picker of its own, which
     // the click may have opened.
     before = await onRef(found, ref, 'field');
     if (before.readonly && text) {
      done();
-     await settle(guest);
-     return state(guest, { note: `Note: [${args.ref}] is read-only, so nothing was typed: the site fills it from a picker of its own. It was clicked: if a calendar or a list opened, choose in it; if not, click the button beside the field.` });
+     await settle(guest, false, signal);
+     return state(guest, { note: `Note: [${args.ref}] is read-only, so nothing was typed: the site fills it from a picker of its own. It was clicked: if a calendar or a list opened, choose in it; if not, click the button beside the field.`, signal });
     }
    }
    else if (!await typingTo(found)) {
@@ -1317,34 +1348,34 @@ async function act(found, name, args, signal, files) {
    if (text) await guest.debugger.sendCommand('Input.insertText', { text });
    // A field that refused the text put in at once (an input mask) gets it key by key.
    if (before?.focused && text) {
-    await sleep(60);
+    await wait(60);
     const after = await onRef(found, ref, 'field').catch(() => null);
     if (after?.focused && after.value === before.value && after.value.trim() !== text.trim()) {
      check();
      if (args.clear !== false) { await press(guest, 'Control+A'); await press(guest, 'Delete'); }
      await typeKeys(guest, text, check);
-     await sleep(60);
+     await wait(60);
      const keyed = await onRef(found, ref, 'field').catch(() => null);
      if (keyed && keyed.value === before.value) note = `Note: [${args.ref}] did not take the text, neither at once nor key by key.`;
     }
    }
-   if (args.submit) { await sleep(60); check(); await press(guest, 'Enter'); }
+   if (args.submit) { await wait(60); await press(guest, 'Enter'); }
    done();
-   await settle(guest);
-   return state(guest, { note });
+   await settle(guest, false, signal);
+   return state(guest, { note, signal });
   }
   case 'browser_select': {
    const chosen = await onRef(found, args.ref, 'choose', String(args.option ?? ''));
    done();
-   await settle(guest);
-   return state(guest, { note: `Chose "${chosen}".` });
+   await settle(guest, false, signal);
+   return state(guest, { note: `Chose "${chosen}".`, signal });
   }
   case 'browser_press': {
    const count = Math.min(20, Math.max(1, Math.round(Number(args.times) || 1)));
    for (let k = 0; k < count; k++) { check(); await press(guest, args.key); }
    done();
-   await settle(guest);
-   return state(guest);
+   await settle(guest, false, signal);
+   return state(guest, { signal });
   }
   case 'browser_scroll': {
    if (args.ref !== undefined && args.ref !== null && args.ref !== '') {
@@ -1355,16 +1386,16 @@ async function act(found, name, args, signal, files) {
     const sign = String(args.direction || 'down').toLowerCase() === 'up' ? -1 : 1;
     await guest.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mouseWheel', x: view.clientWidth / 2, y: view.clientHeight / 2, deltaX: 0, deltaY: sign * view.clientHeight * amount });
    }
-   await sleep(250);
-   await settle(guest);
-   return state(guest);
+   await wait(250);
+   await settle(guest, false, signal);
+   return state(guest, { signal });
   }
   case 'browser_upload': {
    const selected = await uploadFiles(found, args, signal, files);
    done();
    const note = `Selected ${selected.map(file => JSON.stringify(file.name)).join(', ')} (${selected.reduce((n, file) => n + file.bytes, 0)} bytes) for this page. The site may upload on selection. This tool did not press Send or submit a form: inspect the attachment preview, then follow the user's sending instructions.`;
-   try { await settle(guest);return await state(guest, { note }); }
-   catch (error) { check();return { text: `${note}\nThe file selection was accepted, but the updated page could not be read (${error.message}). Take a fresh snapshot before any retry; the attachment may already be present.` }; }
+   try { await settle(guest, false, signal); return await state(guest, { note, signal }); }
+   catch (error) { check(); return { text: `${note}\nThe file selection was accepted, but the updated page could not be read (${error.message}). Take a fresh snapshot before any retry; the attachment may already be present.` }; }
   }
   case 'browser_picture':
    return picture(found, args, signal);
@@ -1378,24 +1409,24 @@ async function act(found, name, args, signal, files) {
    return { ...shot, text: `Screenshot of ${args.full_page ? 'the page from the top' : 'the viewport'}: ${guest.getTitle() || guest.getURL()}, ${shot.width}×${shot.height}; ${scale}${offset}.${saved}` };
   }
   case 'browser_read': {
-   const html = await timed(guest.executeJavaScript('document.documentElement ? document.documentElement.outerHTML : ""'), WAIT.call, 'The page is not responding');
+   const html = await timed(guest.executeJavaScript('document.documentElement ? document.documentElement.outerHTML : ""'), WAIT.call, 'The page is not responding', signal);
    return { html: html.slice(0, READ_MAX), url: guest.getURL(), title: guest.getTitle() };
   }
   case 'browser_wait': {
    const seconds = Math.min(WAIT_MAX, Math.max(0.5, Number(args.seconds) || (args.text ? 15 : 2)));
    const until = Date.now() + seconds * 1000;
-   let found = !args.text;
+   let matched = !args.text;
    if (args.text) {
     while (Date.now() < until) {
      check();
-     if (await hasText(found, String(args.text))) { found = true; break; }
-     await sleep(400);
+     if (await hasText(found, String(args.text))) { matched = true; break; }
+     await wait(400);
     }
    } else {
-    await rest(seconds * 1000);
+    await wait(seconds * 1000);
    }
-   await settle(guest);
-   return state(guest, { note: args.text ? (found ? `"${args.text}" is on the page.` : `"${args.text}" did not appear within ${seconds} s.`) : '' });
+   await settle(guest, false, signal);
+   return state(guest, { note: args.text ? (matched ? `"${args.text}" is on the page.` : `"${args.text}" did not appear within ${seconds} s.`) : '', signal });
   }
   default:
    throw plain(`Unknown browser tool ${name}`);
@@ -1404,13 +1435,58 @@ async function act(found, name, args, signal, files) {
 
 function run(name, args, host, signal, files = null) {
  const found = entry(args.tab, host);
- const job = found.queue.catch(() => {}).then(() => perform(found, name, args, signal, files));
+ const job = found.queue.catch(() => {}).then(() => {
+  if (signal?.aborted) throw plain('Stopped by the user');
+  return perform(found, name, args, signal, files);
+ });
  found.queue = job;
  return job;
 }
 
-function setShown(value) {
- shown = { open: !!value?.open, id: Number(value?.id) || 0, ids: Array.isArray(value?.ids) ? value.ids.map(Number).filter(Boolean) : [] };
+// Lightweight compositor capture for the inline live preview card in chat; never attaches or interferes with CDP.
+async function frame(id, host, options = {}) {
+ const found = guests.get(Number(id));
+ if (!found || found.guest.isDestroyed() || found.host !== host) return null;
+ const { guest } = found, force = !!options?.force;
+ if (found.capturing) return found.capturing;
+ found.capturing = (async () => {
+  try {
+   const image = await guest.capturePage();
+   if (!image || image.isEmpty()) return null;
+   const orig = image.getSize();
+   if (!orig.width || !orig.height) return null;
+   const resized = orig.width > PREVIEW.maxWidth ? image.resize({ width: PREVIEW.maxWidth, quality: 'good' }) : image;
+   const size = resized.getSize();
+   const buf = resized.toJPEG(PREVIEW.quality);
+   const zoom = guest.getZoomFactor?.() || 1;
+   if (!force && found.lastPreview && buf.length === found.lastPreview.length && buf.equals(found.lastPreview)) {
+    return { unchanged: true, width: size.width, height: size.height, viewWidth: orig.width, viewHeight: orig.height, zoom };
+   }
+   found.lastPreview = buf;
+   return {
+    url: `data:image/jpeg;base64,${buf.toString('base64')}`,
+    width: size.width,
+    height: size.height,
+    viewWidth: orig.width,
+    viewHeight: orig.height,
+    zoom,
+   };
+  } catch {
+   return null;
+  } finally {
+   found.capturing = null;
+  }
+ })();
+ return found.capturing;
 }
 
-module.exports = { PARTITION, setup, guard, adopt, run, setShown };
+function setShown(value) {
+ shown = {
+  open: !!value?.open,
+  id: Number(value?.id) || 0,
+  ids: Array.isArray(value?.ids) ? value.ids.map(Number).filter(Boolean) : [],
+  previewIds: Array.isArray(value?.previewIds) ? value.previewIds.map(Number).filter(Boolean) : [],
+ };
+}
+
+module.exports = { PARTITION, setup, guard, adopt, run, frame, setShown };

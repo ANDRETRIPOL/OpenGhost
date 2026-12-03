@@ -62,7 +62,8 @@ class WorkspaceMode {
   let leafHover = false;
   let leafFocus = false;
   const isPlain = () => document.documentElement.dataset.workspace === 'chat' && !document.documentElement.classList.contains('is-quick');
-  const leafGoal = () => (leafHover || leafFocus || model?.hasAttribute('expanded')) ? 0 : LEAF_REST;
+  // With the compare sign standing between them, the model's hover no longer reaches the leaf: it stays put.
+  const leafGoal = () => (composer.querySelector('.composer-multi-add')?.offsetWidth || !(leafHover || leafFocus || model?.hasAttribute('expanded'))) ? LEAF_REST : 0;
   const paintLeaf = () => {
    if (!pair) return;
    if (!isPlain()) { pair.style.translate = ''; return; }

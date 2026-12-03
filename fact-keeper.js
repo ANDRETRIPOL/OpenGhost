@@ -64,6 +64,11 @@ function exchange(entries) {
    if (said) lines.push(`User: ${said}`);
    continue;
   }
+  if (entry.role === 'multi') {
+   const chosen = window.MultiChat?.pickedResponse?.(entry) || (entry.responses || []).find(r => r.content?.trim());
+   if (chosen?.content?.trim()) lines.push(`Assistant: ${chosen.content.trim()}`);
+   continue;
+  }
   if (entry.role !== 'assistant') continue;
   const results = new Map((entry.steps || []).filter(step => step.role === 'tool').map(step => [step.tool_call_id, text(step.content)]));
   for (const step of entry.steps || []) {

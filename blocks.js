@@ -241,6 +241,12 @@ function settle(messages) {
  for (const entry of messages || []) {
   const own = pending.get(entry);
   if (own) for (const [n, data] of own) entry.content = rewrite(entry.content, n, data);
+  if (entry?.role === 'multi' && Array.isArray(entry.responses)) {
+   for (const resp of entry.responses) {
+    const rOwn = pending.get(resp);
+    if (rOwn) for (const [n, data] of rOwn) resp.content = rewrite(resp.content, n, data);
+   }
+  }
  }
 }
 
@@ -838,7 +844,7 @@ KINDS.workout = (card, d, x) => {
  card.innerHTML = `
   ${head(d, '<div class="bk-meta bk-wo-n"></div>')}
   <div class="bk-rest"><i></i><span class="bk-small bk-rest-t"></span></div>
-  <div class="bk-exs">${ex.map((e, k) => `<div class="bk-ex"><div><div class="bk-name">${esc(e.name)}</div><div class="bk-meta">${esc([e.reps && `${e.reps} ×`, e.weight].filter(Boolean).join(' '))}</div></div><span class="bk-gap"></span>${done[k].map((_, j) => `<button class="bk-set" data-k="${k}" data-j="${j}">${lab(j + 1)}</button>`).join('')}</div>`).join('')}</div>`;
+  <div class="bk-exs">${ex.map((e, k) => `<div class="bk-ex"><div><div class="bk-name">${esc(e.name)}</div><div class="bk-meta">${esc([e.reps && `${e.reps} ×`, e.weight].filter(Boolean).join(' '))}</div></div><span class="bk-gap"></span><span class="bk-sets">${done[k].map((_, j) => `<button class="bk-set" data-k="${k}" data-j="${j}">${lab(j + 1)}</button>`).join('')}</span></div>`).join('')}</div>`;
  const paint = () => {
   const all = done.flat(), n = all.filter(Boolean).length;
   card.querySelector('.bk-wo-n').textContent = say('sets', { done: n, all: all.length });

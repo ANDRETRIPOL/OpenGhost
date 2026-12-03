@@ -1241,6 +1241,11 @@ window.AgentTools = {
  approvalRule,
  describe,
  browserTarget,
+ invalidateBrowser(apart = null, panel = null) {
+  const key = keyOf(apart, panel || window.browserPanel);
+  seen.delete(key);
+  browserPages.delete(key);
+ },
  inside,
  environment() {
   env ||= bridge ? bridge.environment().catch(() => null) : Promise.resolve(null);

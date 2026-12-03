@@ -1,0 +1,1968 @@
+/* Multi-Model Responses in Chat Mode (2–4 parallel models, per-model effort & context meters,
+   choose-and-discard consensus, adaptive wide grid + spring-animated Tab Deck for narrow/500px windows).
+   Strictly scoped so Ghost mode and Quick Chat remain completely untouched. */
+
+/* Enable container-width math on the Chat thread so multi-model cards can break out cleanly past 680px
+   without ever causing horizontal scrollbars or touching the edge scrollbar. */
+html[data-workspace="chat"]:not(.is-quick) .thread {
+  container-type: inline-size;
+  container-name: chat-thread;
+  overflow-x: hidden;
+}
+
+/* ---- Single-Model Compare Trigger Button inside the Chat Composer Pill ------------------------------------------ */
+
+.composer-multi-add {
+  display: none;
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking):not(.has-multi) .composer-multi-add:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: var(--composer-button-size);
+  margin: 0 -2px 0 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  outline: none;
+  background: transparent;
+  color: rgba(var(--composer-fg-rgb), 0.66);
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    opacity 0.2s ease,
+    transform 0.3s cubic-bezier(0.3, 0.7, 0.2, 1),
+    filter 0.2s ease,
+    visibility 0s;
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer-multi-add svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+  overflow: visible;
+}
+
+/* The two cards fan out under the pointer, each turning about its own foot, and spring back when it leaves. */
+.compare-back,
+.compare-front {
+  transform-box: view-box;
+  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.compare-back {
+  transform-origin: 7.2px 13.2px;
+}
+
+.compare-front {
+  transform-origin: 12.7px 18.4px;
+}
+
+.compare-plus {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.composer-multi-add:hover:not(:disabled) .compare-back,
+.composer-multi-add:focus-visible:not(:disabled) .compare-back {
+  transform: translate(-0.7px, -0.3px) rotate(-11deg);
+}
+
+.composer-multi-add:hover:not(:disabled) .compare-front,
+.composer-multi-add:focus-visible:not(:disabled) .compare-front {
+  transform: translate(0.4px, 0) rotate(5deg);
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer-multi-add:hover:not(:disabled),
+html[data-workspace="chat"]:not(.is-quick) .composer-multi-add:focus-visible:not(:disabled) {
+  color: rgba(var(--composer-accent-rgb), 0.96);
+  background: rgba(var(--fg-rgb), 0.065);
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer-multi-add:active:not(:disabled) {
+  transform: scale(0.9);
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer-multi-add:focus-visible {
+  box-shadow: 0 0 0 1.5px var(--focus-ring);
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer-multi-add:disabled {
+  opacity: 0.28;
+  cursor: default;
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer:has(.composer-send[working]) .composer-multi-add,
+html[data-workspace="chat"]:not(.is-quick) .composer:has(.composer-actions.is-suggesting) .composer-multi-add {
+  opacity: 0;
+  transform: translateX(10px) scale(0.88);
+  filter: blur(3px);
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.24s ease, filter 0.16s ease, visibility 0s 0.2s;
+}
+
+/* When 2+ models are active, each model + its individual effort slider lives in the floating .multi-roster rail above,
+   keeping the single-row pill composer spacious and ultra-clean even at 470–500px minimum width. */
+html[data-workspace="chat"]:not(.is-quick) .composer.has-multi .composer-model,
+html[data-workspace="chat"]:not(.is-quick) .composer.has-multi .composer-effort,
+html[data-workspace="chat"]:not(.is-quick) .composer.has-multi .composer-multi-add {
+  display: none !important;
+}
+
+/* Cancel the spring LEAF_REST right nudge when the single model name is hidden, keeping crisp breathing room before Send. */
+html[data-workspace="chat"]:not(.is-quick) .composer.has-multi .composer-pair {
+  translate: 0 0 !important;
+  margin-right: 2px;
+}
+
+/* Keep the single-model Chat composer pill comfortable inside 470px split panes and 500px minimum windows. */
+@media (max-width: 580px) {
+  html[data-workspace="chat"]:not(.is-quick) .composer:not(.has-multi) {
+    --model-name-most: 118px;
+  }
+}
+
+html[data-workspace="chat"]:not(.is-quick) .chat-split .composer:not(.has-multi) {
+  --model-name-most: 124px;
+}
+
+/* Subtle reminder when awaiting winning-answer selection before sending the next prompt. */
+html[data-workspace="chat"]:not(.is-quick) .composer.needs-multi-pick .composer-send {
+  opacity: 0.45;
+}
+
+/* ---- Floating Liquid Glass Roster Rail above the Chat Composer -------------------------------------------------- */
+
+.multi-roster {
+  display: none;
+}
+
+html[data-workspace="chat"]:not(.is-quick) .multi-roster:not([hidden]) {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  right: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  pointer-events: none;
+  will-change: transform, opacity, filter;
+  container: multi-roster / inline-size;
+}
+
+/* A narrow window with many models: the names keep their room, and the effort marks step out (the tip still says it). */
+@container multi-roster (max-width: 640px) {
+  .multi-roster-track:has(> .multi-chip:nth-child(4)) .multi-chip-effort {
+    display: none;
+  }
+}
+
+@container multi-roster (max-width: 500px) {
+  .multi-roster-track:has(> .multi-chip:nth-child(3)) .multi-chip-effort {
+    display: none;
+  }
+}
+
+.multi-pick-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--composer-bg);
+  box-shadow: inset 0 0 0 1px var(--composer-border), 0 8px 22px rgba(0, 0, 0, calc(0.26 * var(--shadow)));
+  color: rgba(var(--fg-rgb), 0.88);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  line-height: 1.2;
+  pointer-events: auto;
+  animation: multi-banner-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.multi-pick-banner[hidden] {
+  display: none;
+}
+
+.multi-pick-banner-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(var(--composer-accent-rgb));
+  animation: multi-pulse 1.6s ease-in-out infinite;
+}
+
+.multi-pick-banner-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes multi-banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.96);
+    filter: blur(3px);
+  }
+}
+
+/* The models over the composer: one tray of the composer's own fill and rim, so nothing of the chat shows through it;
+   always one line, each model a segment of it. Room runs short: the names give way first, ending in dots. */
+.multi-roster-track {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--composer-bg);
+  box-shadow: inset 0 0 0 1px var(--composer-border), 0 10px 28px rgba(0, 0, 0, calc(0.28 * var(--shadow)));
+  pointer-events: auto;
+}
+
+.multi-roster-track[hidden] {
+  display: none;
+}
+
+.multi-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  flex: 0 1 auto;
+  height: 34px;
+  max-width: 260px;
+  min-width: 0;
+  padding: 0 7px 0 4px;
+  border-radius: 999px;
+  color: var(--fg-primary);
+  transition: background-color 0.2s ease, opacity 0.2s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.multi-chip:hover {
+  background: rgba(var(--fg-rgb), 0.06);
+}
+
+.multi-chip.is-unready {
+  opacity: 0.72;
+}
+
+.multi-chip-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.multi-chip-pick:disabled {
+  cursor: default;
+}
+
+.multi-chip-pick:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The company's mark on a small round plate; how full the model's context is runs round the plate's edge. */
+.multi-chip-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(var(--fg-rgb), 0.075);
+  color: rgba(var(--fg-rgb), 0.84);
+}
+
+.multi-chip-mark svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+.multi-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.multi-chip-dot {
+  display: none;
+  flex: none;
+  width: 5.5px;
+  height: 5.5px;
+  border-radius: 50%;
+  margin-left: 1px;
+}
+
+.multi-chip[data-state="streaming"] .multi-chip-dot {
+  display: block;
+  background: rgb(var(--success-rgb));
+  box-shadow: 0 0 6px rgba(var(--success-rgb), 0.55);
+  animation: multi-pulse 1.3s ease-in-out infinite;
+}
+
+.multi-chip[data-state="compacting"] .multi-chip-dot {
+  display: block;
+  background: rgb(var(--warn-rgb));
+  box-shadow: 0 0 6px rgba(var(--warn-rgb), 0.55);
+  animation: multi-pulse 0.9s ease-in-out infinite;
+}
+
+.multi-chip[data-state="error"] .multi-chip-dot,
+.multi-chip.is-unready .multi-chip-dot {
+  display: block;
+  background: rgb(var(--danger-rgb));
+}
+
+.multi-chip-effort {
+  flex: none;
+  margin-left: 2px;
+  --icon-button-size: 26px;
+  --icon-size: 12px;
+  --icon-rgb: var(--composer-fg-rgb);
+  --icon-hover-rgb: var(--composer-accent-rgb);
+  --icon-opacity: 0.46;
+  --icon-hover-opacity: 1;
+}
+
+.multi-chip-effort[hidden] {
+  display: none;
+}
+
+.multi-chip-effort[data-speed="fast"] {
+  --icon-rgb: var(--warn-rgb);
+  --icon-hover-rgb: var(--warn-rgb);
+  --icon-opacity: 0.95;
+}
+
+/* Taking a model off: a small badge on its mark's corner, there only while the pointer is on the model. */
+.multi-chip-remove {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  outline: none;
+  background: rgba(var(--fg-rgb), 0.9);
+  box-shadow: 0 0 0 2px var(--composer-bg);
+  color: var(--composer-bg);
+  cursor: pointer;
+  opacity: 0;
+  scale: 0.5;
+  pointer-events: none;
+  transition: opacity 0.16s ease, scale 0.26s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.16s ease;
+}
+
+.multi-chip-remove[hidden] {
+  display: none;
+}
+
+.multi-chip-remove svg {
+  width: 8px;
+  height: 8px;
+  display: block;
+  stroke-width: 3;
+}
+
+.multi-chip:hover .multi-chip-remove,
+.multi-chip:focus-within .multi-chip-remove {
+  opacity: 1;
+  scale: 1;
+  pointer-events: auto;
+}
+
+.multi-chip-remove:hover,
+.multi-chip-remove:focus-visible {
+  background: rgb(var(--danger-rgb));
+  color: #fff;
+}
+
+.multi-chip-remove:active {
+  scale: 0.86;
+}
+
+.multi-chip-meter {
+  --ring: var(--fg-rgb);
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: conic-gradient(rgba(var(--ring), 0.66) calc(var(--multi-fill) * 1turn), rgba(var(--fg-rgb), 0.1) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.75px), #000 calc(100% - 1.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.75px), #000 calc(100% - 1.5px));
+  pointer-events: none;
+  transition: --multi-fill 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.multi-chip-meter[hidden] {
+  display: none;
+}
+
+.multi-chip-meter > i {
+  display: none;
+}
+
+.multi-chip.is-warn .multi-chip-meter {
+  --ring: var(--warn-rgb);
+}
+
+.multi-chip.is-hot .multi-chip-meter {
+  --ring: var(--danger-rgb);
+}
+
+.multi-chip.is-compacting .multi-chip-meter {
+  --ring: var(--warn-rgb);
+  background: conic-gradient(rgba(var(--ring), 0.9) 0.18turn, transparent 0);
+  animation: multi-ring-turn 0.9s linear infinite;
+}
+
+@keyframes multi-ring-turn {
+  to { rotate: 1turn; }
+}
+
+@property --multi-fill {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.multi-chip-add {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  outline: none;
+  background: transparent;
+  color: rgba(var(--fg-rgb), 0.62);
+  cursor: pointer;
+  transition: color 0.18s ease, background-color 0.18s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.multi-chip-add[hidden] {
+  display: none;
+}
+
+.multi-chip-add svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.multi-chip-add:hover:not(:disabled),
+.multi-chip-add:focus-visible:not(:disabled) {
+  color: rgba(var(--fg-rgb), 0.98);
+  background: rgba(var(--fg-rgb), 0.07);
+}
+
+.multi-chip-add:active:not(:disabled) {
+  transform: scale(0.9);
+}
+
+.multi-chip-add:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+@keyframes multi-pulse {
+  0%, 100% { opacity: 0.42; transform: scale(0.84); }
+  50% { opacity: 1; transform: scale(1.16); }
+}
+
+@keyframes multi-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+/* ---- ModelStage Multi-Select Row Toggle & Bottom Lineup Dock ---------------------------------------------------- */
+
+.model-row-add {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-left: 2px;
+  border-radius: 50%;
+  border: 1px solid rgba(var(--fg-rgb), 0.2);
+  background: rgba(var(--fg-rgb), 0.05);
+  color: rgba(var(--fg-rgb), 0.72);
+  cursor: pointer;
+  opacity: 0.35;
+  transform: scale(0.9);
+  transition:
+    opacity 0.22s ease,
+    transform 0.28s cubic-bezier(0.34, 1.46, 0.64, 1),
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.model-row-add svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+.model-row.is-focus .model-row-add,
+.model-row:hover .model-row-add,
+.model-stage.is-multi-stage .model-row-add {
+  opacity: 0.92;
+  transform: scale(1);
+}
+
+.model-row-add:hover {
+  border-color: rgba(var(--fg-rgb), 0.48);
+  background: rgba(var(--fg-rgb), 0.14);
+  color: rgb(var(--composer-accent-rgb));
+  transform: scale(1.08);
+}
+
+.model-row-add.is-picked {
+  opacity: 1 !important;
+  transform: scale(1);
+  border-color: rgb(var(--composer-accent-rgb));
+  background: rgb(var(--composer-accent-rgb));
+  color: rgb(var(--composer-on-accent-rgb));
+  box-shadow: 0 2px 10px rgba(0, 0, 0, calc(0.25 * var(--shadow)));
+}
+
+.model-row-add.is-cap {
+  opacity: 0.22 !important;
+  cursor: not-allowed;
+}
+
+.model-row.is-multi-picked:not(.is-focus) {
+  opacity: 0.74;
+  filter: none;
+}
+
+.model-stage-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 84px;
+  translate: -50% 0;
+  z-index: 4;
+  max-width: calc(100vw - 24px);
+  pointer-events: auto;
+}
+
+.model-stage-dock[hidden] {
+  display: none;
+}
+
+.model-dock-inner {
+  --glass-fill: linear-gradient(180deg, rgba(46, 46, 52, 0.86), rgba(30, 30, 35, 0.86));
+  --glass-rim: rgba(255, 255, 255, 0.18);
+  --glass-backdrop: blur(16px) saturate(1.5);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 7px 6px 12px;
+  border-radius: 999px;
+  background: var(--glass-fill);
+  box-shadow: 0 14px 38px rgba(0, 0, 0, calc(0.42 * var(--shadow)));
+  max-width: 100%;
+}
+
+[data-theme="light"] .model-dock-inner {
+  --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(244, 246, 251, 0.9));
+  --glass-rim: rgba(20, 30, 60, 0.12);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+}
+
+.model-dock-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.model-dock-head::-webkit-scrollbar {
+  display: none;
+}
+
+.model-dock-count {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: rgba(var(--fg-rgb), 0.56);
+  white-space: nowrap;
+}
+
+.model-dock-pills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.model-dock-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  max-width: 155px;
+  padding: 0 5px 0 8px;
+  border-radius: 999px;
+  background: rgba(var(--fg-rgb), 0.09);
+  color: rgba(var(--fg-rgb), 0.92);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.model-dock-mark {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  display: inline-flex;
+  opacity: 0.78;
+}
+
+.model-dock-mark svg {
+  width: 100%;
+  height: 100%;
+}
+
+.model-dock-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-dock-drop {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(var(--fg-rgb), 0.55);
+  cursor: pointer;
+}
+
+.model-dock-drop:hover {
+  background: rgba(var(--fg-rgb), 0.14);
+  color: rgba(var(--fg-rgb), 0.98);
+}
+
+.model-dock-drop svg {
+  width: 10px;
+  height: 10px;
+}
+
+.model-dock-done {
+  flex: none;
+  height: 28px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(var(--composer-accent-rgb));
+  color: rgb(var(--composer-on-accent-rgb));
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s ease, opacity 0.18s ease;
+}
+
+.model-dock-done:hover {
+  opacity: 0.9;
+}
+
+.model-dock-done:active {
+  transform: scale(0.94);
+}
+
+/* ---- Multi-Model Turn Stage in Thread (Adaptive Breakout Grid + Spring Tab Deck) -------------------------------- */
+
+.multi-turn {
+  --multi-max-width: 1120px;
+  --multi-card-bg: color-mix(in srgb, var(--composer-bg) 90%, transparent);
+  --multi-card-rim: var(--composer-border);
+  --multi-stuck-fill: color-mix(in srgb, var(--composer-bg) 88%, transparent);
+  position: relative;
+  align-self: center;
+  width: min(var(--multi-max-width), calc(100cqw - 2 * var(--thread-side-gap)));
+  max-width: calc(100cqw - 2 * var(--thread-side-gap));
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+[data-theme="light"] .multi-turn {
+  --multi-stuck-fill: rgba(255, 255, 255, 0.88);
+  --multi-card-bg: rgba(255, 255, 255, 0.84);
+  --multi-card-rim: rgba(20, 30, 60, 0.1);
+}
+
+html[data-picture="shown"] .multi-turn {
+  --multi-card-bg: color-mix(in srgb, var(--composer-bg) 78%, transparent);
+}
+
+.multi-turn[data-count="2"] {
+  --multi-max-width: 1120px;
+}
+
+.multi-turn[data-count="3"] {
+  --multi-max-width: 1340px;
+}
+
+.multi-turn[data-count="4"] {
+  --multi-max-width: 1140px;
+}
+
+.multi-turn.is-deck:not(.is-narrow) {
+  --multi-max-width: 760px;
+}
+
+.multi-turn.is-narrow {
+  width: 100%;
+  max-width: 100%;
+}
+
+.multi-turn.is-resolving {
+  pointer-events: none;
+}
+
+/* Deck switcher bar (narrow windows / split view panes / focused card expansion). */
+.multi-deck-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.multi-turn.is-deck .multi-deck-bar {
+  display: flex;
+  animation: multi-banner-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.multi-deck-tabs {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(var(--fg-rgb), 0.06);
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.08);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.multi-deck-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.multi-deck-pill {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  border-radius: 999px;
+  background: var(--composer-bg);
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.12), 0 2px 8px rgba(0, 0, 0, calc(0.22 * var(--shadow)));
+  pointer-events: none;
+  will-change: transform, width;
+}
+
+[data-theme="light"] .multi-deck-pill {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(20, 30, 60, 0.08), 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.multi-deck-tab {
+  position: relative;
+  z-index: 1;
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 190px;
+  height: 29px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  outline: none;
+  background: transparent;
+  color: rgba(var(--fg-rgb), 0.56);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.multi-deck-tab:hover {
+  color: rgba(var(--fg-rgb), 0.84);
+}
+
+.multi-deck-tab.is-active {
+  color: rgba(var(--fg-rgb), 0.96);
+}
+
+.multi-deck-tab:focus-visible {
+  box-shadow: 0 0 0 1.5px var(--focus-ring);
+}
+
+.multi-deck-mark {
+  flex: none;
+  width: 12.5px;
+  height: 12.5px;
+  display: inline-flex;
+  opacity: 0.78;
+}
+
+.multi-deck-mark svg {
+  width: 100%;
+  height: 100%;
+}
+
+.multi-deck-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.multi-deck-dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  display: none;
+}
+
+.multi-deck-tab[data-state="streaming"] .multi-deck-dot {
+  display: block;
+  background: rgb(var(--success-rgb));
+  animation: multi-pulse 1.3s ease-in-out infinite;
+}
+
+.multi-deck-tab[data-state="compacting"] .multi-deck-dot {
+  display: block;
+  background: rgb(var(--warn-rgb));
+  animation: multi-pulse 0.9s ease-in-out infinite;
+}
+
+.multi-deck-tab[data-state="error"] .multi-deck-dot {
+  display: block;
+  background: rgb(var(--danger-rgb));
+}
+
+.multi-deck-grid {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 31px;
+  height: 31px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(var(--fg-rgb), 0.06);
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.08);
+  color: rgba(var(--fg-rgb), 0.68);
+  cursor: pointer;
+  transition: color 0.18s ease, background-color 0.18s ease, transform 0.2s ease;
+}
+
+.multi-deck-grid[hidden] {
+  display: none;
+}
+
+.multi-deck-grid:hover,
+.multi-deck-grid:focus-visible {
+  color: rgba(var(--fg-rgb), 0.98);
+  background: rgba(var(--fg-rgb), 0.12);
+}
+
+.multi-deck-grid svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---- Cards Grid ---- */
+
+.multi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.multi-turn[data-count="3"]:not(.is-deck) .multi-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.multi-turn[data-count="4"]:not(.is-deck) .multi-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.multi-turn.is-deck .multi-grid {
+  display: block;
+}
+
+.multi-turn.is-deck .multi-card:not(.is-active-tab) {
+  display: none;
+}
+
+/* ---- Individual Model Response Card ---- */
+
+.multi-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 18px 12px;
+  border-radius: 22px;
+  background: var(--multi-card-bg);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 0 0 1px var(--multi-card-rim),
+    0 10px 30px rgba(0, 0, 0, calc(0.2 * var(--shadow)));
+  -webkit-backdrop-filter: blur(10px) saturate(1.25);
+  backdrop-filter: blur(10px) saturate(1.25);
+  transition:
+    box-shadow 0.28s ease,
+    opacity 0.28s ease,
+    border-color 0.28s ease;
+  will-change: transform, opacity;
+}
+
+[data-theme="light"] .multi-card {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 0 0 0 1px var(--multi-card-rim),
+    0 8px 24px rgba(15, 23, 42, 0.06);
+}
+
+.multi-card:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 0 0 1px rgba(var(--fg-rgb), 0.17),
+    0 14px 36px rgba(0, 0, 0, calc(0.26 * var(--shadow)));
+}
+
+/* Calm breathing rim sheen while this model is generating. */
+.multi-card.is-streaming::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(120deg, rgba(var(--fg-rgb), 0.04) 20%, rgba(var(--fg-rgb), 0.28) 50%, rgba(var(--fg-rgb), 0.04) 80%);
+  background-size: 240% 100%;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: multi-shimmer 2.2s ease-in-out infinite;
+}
+
+.multi-card.is-picked {
+  box-shadow:
+    inset 0 0 0 1.5px rgba(var(--composer-accent-rgb), 0.62),
+    0 14px 38px rgba(0, 0, 0, calc(0.28 * var(--shadow)));
+}
+
+.multi-card.is-error {
+  box-shadow:
+    inset 0 0 0 1px rgba(var(--danger-rgb), 0.34),
+    0 10px 26px rgba(0, 0, 0, calc(0.18 * var(--shadow)));
+}
+
+/* Card Header: it stays at the top of a long answer while the card is in view, so Choose is always at hand; once it
+   stands over the words it turns into a small frosted bar of its own. */
+.multi-card-head {
+  position: sticky;
+  top: 54px;
+  z-index: 2;
+  container-type: scroll-state;
+  margin: 0 -12px 12px;
+  padding-top: 7px;
+}
+
+.multi-card-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  height: 46px;
+  padding: 0 8px 0 10px;
+  border-radius: 16px;
+  transition: background-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.multi-card-bar::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -5px;
+  height: 1px;
+  background: rgba(var(--fg-rgb), 0.07);
+  transition: opacity 0.2s ease;
+}
+
+@container scroll-state(stuck: top) {
+  .multi-card-bar {
+    background: var(--multi-stuck-fill);
+    box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.1), 0 10px 26px rgba(0, 0, 0, calc(0.3 * var(--shadow)));
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    backdrop-filter: blur(18px) saturate(1.5);
+  }
+  .multi-card-bar::after {
+    opacity: 0;
+  }
+}
+
+.multi-card-id {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+/* The company's mark on a round plate of its own. */
+.multi-card-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(var(--fg-rgb), 0.07);
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.06);
+  color: rgba(var(--fg-rgb), 0.86);
+}
+
+.multi-card-mark svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.multi-card-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 640;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  color: rgba(var(--fg-rgb), 0.95);
+}
+
+.multi-card-effort {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: -2px;
+  color: rgba(var(--fg-rgb), 0.46);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.multi-card-fast {
+  display: inline-flex;
+  width: 10px;
+  height: 10px;
+  color: rgb(var(--warn-rgb));
+}
+
+.multi-card-fast svg {
+  width: 100%;
+  height: 100%;
+}
+
+.multi-card-head-actions {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.multi-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 999px;
+  outline: none;
+  background: rgba(var(--fg-rgb), 0.06);
+  color: rgba(var(--fg-rgb), 0.72);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.2s cubic-bezier(0.34, 1.46, 0.64, 1);
+}
+
+.multi-btn[hidden] {
+  display: none;
+}
+
+.multi-btn svg {
+  width: 12.5px;
+  height: 12.5px;
+  display: block;
+}
+
+.multi-btn:hover:not(:disabled),
+.multi-btn:focus-visible:not(:disabled) {
+  background: rgba(var(--fg-rgb), 0.13);
+  color: rgba(var(--fg-rgb), 0.98);
+}
+
+.multi-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.multi-btn:focus-visible {
+  box-shadow: 0 0 0 1.5px var(--focus-ring);
+}
+
+.multi-stop {
+  --icon-button-size: 30px;
+  --icon-size: 20px;
+  --icon-stroke: 6;
+  --icon-opacity: 1;
+  --icon-hover-opacity: 1;
+  --icon-disabled-opacity: 1;
+  --send-end-bg: 255, 77, 87;
+  --send-end-ink: 255, 255, 255;
+  flex: none;
+}
+
+.multi-stop[hidden] {
+  display: none;
+}
+
+.multi-expand {
+  width: 30px;
+  padding: 0;
+  background: transparent;
+  color: rgba(var(--fg-rgb), 0.58);
+}
+
+.multi-expand svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Choose: a ring, as a choice among a few. Under the pointer a dot comes into it; chosen, it fills and its tick is drawn. */
+.multi-pick {
+  gap: 7px;
+  padding: 0 13px 0 8px;
+  background: rgba(var(--fg-rgb), 0.075);
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.06);
+  color: rgba(var(--fg-rgb), 0.88);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.multi-pick-icon {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+}
+
+.multi-pick .multi-pick-icon svg {
+  width: 16px;
+  height: 16px;
+  overflow: visible;
+}
+
+.multi-pick-ring {
+  stroke: currentColor;
+  stroke-width: 1.4;
+  opacity: 0.5;
+  transition: opacity 0.2s ease;
+}
+
+.multi-pick-fill {
+  fill: rgb(var(--composer-accent-rgb));
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0);
+  transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.multi-pick-tick {
+  stroke: rgb(var(--composer-on-accent-rgb));
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.24s cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+.multi-pick:hover:not(:disabled),
+.multi-pick:focus-visible:not(:disabled) {
+  background: rgba(var(--fg-rgb), 0.13);
+  color: rgba(var(--fg-rgb), 0.98);
+}
+
+.multi-pick:hover:not(:disabled) .multi-pick-ring,
+.multi-pick:focus-visible:not(:disabled) .multi-pick-ring {
+  opacity: 0.9;
+}
+
+.multi-pick:hover:not(:disabled):not(.is-picked) .multi-pick-fill {
+  transform: scale(0.42);
+}
+
+.multi-pick.is-picked {
+  background: rgba(var(--fg-rgb), 0.12);
+  color: rgba(var(--fg-rgb), 0.98);
+}
+
+.multi-pick.is-picked .multi-pick-ring {
+  opacity: 0;
+}
+
+.multi-pick.is-picked .multi-pick-fill {
+  transform: scale(1);
+}
+
+.multi-pick.is-picked .multi-pick-tick {
+  stroke-dashoffset: 0;
+  transition-delay: 0.12s;
+}
+
+/* Inline per-model compaction pill inside the card */
+.multi-card-compact {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  margin-bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(var(--fg-rgb), 0.055);
+  color: rgba(var(--fg-rgb), 0.6);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.multi-card-compact[hidden] {
+  display: none;
+}
+
+.multi-card-compact .thread-compact-stack {
+  transform: scale(0.76);
+  transform-origin: left center;
+}
+
+.multi-card-compact.is-live .thread-compact-stack i {
+  animation: compact-sheet 1.4s ease-in-out infinite;
+}
+
+.multi-card-compact.is-failed {
+  color: rgb(var(--danger-rgb));
+  background: rgba(var(--danger-rgb), 0.1);
+}
+
+/* Status / thinking line inside card */
+.multi-card-status {
+  padding: 4px 0 6px;
+  min-height: 28px;
+}
+
+.multi-card-status[hidden] {
+  display: none;
+}
+
+/* Card Markdown Body */
+.multi-card-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.multi-card-body > .message-content {
+  font-size: 15px;
+  line-height: 1.62;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.multi-turn[data-count="3"]:not(.is-deck) .multi-card {
+  padding: 0 15px 10px;
+}
+
+.multi-turn[data-count="3"]:not(.is-deck) .multi-card-bar {
+  gap: 6px;
+}
+
+.multi-turn[data-count="3"]:not(.is-deck) .multi-card-id {
+  gap: 5px;
+}
+
+.multi-turn[data-count="3"]:not(.is-deck) .multi-card-name {
+  font-size: 13px;
+}
+
+.multi-turn[data-count="3"]:not(.is-deck) .multi-card-effort {
+  font-size: 11.5px;
+}
+
+.multi-turn[data-count="3"]:not(.is-deck) .multi-pick {
+  padding: 0 10px 0 7px;
+  font-size: 12px;
+}
+
+.multi-turn[data-count="3"]:not(.is-deck) .multi-card-body > .message-content {
+  font-size: 14.5px;
+  line-height: 1.58;
+}
+
+.multi-turn.is-deck .multi-card-body > .message-content {
+  font-size: var(--composer-font-size);
+  line-height: var(--message-line-height);
+}
+
+.multi-card-body .md-code pre,
+.multi-card-body .md-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.multi-card-body .markdown > .md-wide {
+  --wide: 100%;
+  width: 100%;
+  margin-left: 0;
+}
+
+.multi-card-extra:empty {
+  display: none;
+}
+
+.multi-card-extra {
+  margin-top: 8px;
+}
+
+/* Card Footer */
+.multi-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(var(--fg-rgb), 0.06);
+  min-height: 28px;
+}
+
+.multi-card-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0.56;
+  transition: opacity 0.2s ease;
+}
+
+.multi-card:hover .multi-card-tools,
+.multi-card:focus-within .multi-card-tools {
+  opacity: 1;
+}
+
+.multi-card-tools .md-copy {
+  position: static;
+  opacity: 1;
+  width: 26px;
+  height: 26px;
+}
+
+/* .md-copy sets its own display, which would show a button its card hides (Retry while the card is written). */
+.multi-card-tools .md-copy[hidden] {
+  display: none;
+}
+
+.multi-card-tools .md-copy:disabled {
+  opacity: 0.25;
+  pointer-events: none;
+}
+
+.multi-card-tools .md-copy svg {
+  width: 13.5px;
+  height: 13.5px;
+}
+
+.multi-card-meta {
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: rgba(var(--fg-rgb), 0.42);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- Subtle Attribution Chip on Chosen Canonical Assistant Replies ---------------------------------------------- */
+
+.message-model-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 6px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  background: rgba(var(--fg-rgb), 0.055);
+  color: rgba(var(--fg-rgb), 0.54);
+  font-size: 11.5px;
+  font-weight: 550;
+  letter-spacing: -0.005em;
+  line-height: 1.3;
+  user-select: none;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.message.is-chosen-reply:hover .message-model-tag {
+  color: rgba(var(--fg-rgb), 0.82);
+  background: rgba(var(--fg-rgb), 0.085);
+}
+
+.message-model-mark {
+  display: inline-flex;
+  width: 11.5px;
+  height: 11.5px;
+  opacity: 0.85;
+}
+
+.message-model-mark svg {
+  width: 100%;
+  height: 100%;
+}
+
+.message-model-effort {
+  color: rgba(var(--fg-rgb), 0.44);
+  font-weight: 500;
+}
+
+.message-model-effort::before {
+  content: "·";
+  margin-right: 4px;
+}
+
+.message-model-fast {
+  display: inline-flex;
+  width: 9.5px;
+  height: 9.5px;
+  color: rgb(var(--warn-rgb));
+}
+
+.message-model-fast svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---- Minimum Window (500×540) & Narrow Split Pane Polish -------------------------------------------------------- */
+
+@media (max-width: 560px) {
+  .multi-chip-pick {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .multi-card {
+    padding: 0 13px 10px;
+    border-radius: 18px;
+  }
+  .multi-card-head {
+    margin: 0 -8px 10px;
+  }
+  .multi-card-name {
+    font-size: 13px;
+  }
+  .multi-card-effort {
+    display: none;
+  }
+  .multi-deck-tab {
+    max-width: 145px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  .model-dock-inner {
+    gap: 6px;
+    padding: 5px 6px 5px 10px;
+  }
+  .model-dock-pill {
+    max-width: 110px;
+  }
+}
+
+@media (max-height: 600px) {
+  .multi-roster {
+    gap: 5px;
+  }
+  .multi-roster-track {
+    padding: 3px;
+  }
+  .multi-chip {
+    height: 32px;
+  }
+  .multi-chip-meter {
+    top: 3px;
+  }
+  .multi-chip-add {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@container chat-thread (max-width: 440px) {
+  .multi-pick-label {
+    display: none;
+  }
+  .multi-pick {
+    width: 30px;
+    padding: 0;
+  }
+  .multi-card-effort {
+    display: none;
+  }
+}
+
+/* ---- Reduced Motion --------------------------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .multi-pick-banner,
+  .multi-pick-banner-dot,
+  .multi-chip-dot,
+  .multi-chip.is-compacting .multi-chip-meter,
+  .multi-deck-bar,
+  .multi-deck-dot,
+  .multi-card.is-streaming::before,
+  .multi-card-compact.is-live .thread-compact-stack i {
+    animation: none !important;
+  }
+  .composer-multi-add,
+  .compare-back,
+  .compare-front,
+  .multi-chip,
+  .multi-chip-meter,
+  .multi-chip-add,
+  .model-row-add,
+  .multi-card,
+  .multi-btn {
+    transition: none !important;
+  }
+}
+
+/* A chosen reply that took a card's place: its words were already seen coming in, so nothing in it rises in again. */
+.message.is-handed .message-content * {
+  animation-delay: -60s !important;
+}
+
+/* ---- Compare with… under the last reply of a one-model chat ------------------------------------------------------- */
+
+.message-second {
+  display: none;
+}
+
+/* Only under the chat's last reply, in Chat mode, while the chat is free and has one model. */
+html[data-workspace="chat"]:not(.is-quick) .main:not(.is-multi-chat):not(.is-chat-busy) .thread-list > .message.is-assistant:not(.multi-turn):not(:has(~ .message)) .message-second {
+  display: inline-grid;
+}
+
+.message-second svg.compare-sign {
+  width: 16px;
+  height: 16px;
+  overflow: visible;
+}
+
+.message-second:hover .compare-back,
+.message-second:focus-visible .compare-back {
+  transform: translate(-0.7px, -0.3px) rotate(-11deg);
+}
+
+.message-second:hover .compare-front,
+.message-second:focus-visible .compare-front {
+  transform: translate(0.4px, 0) rotate(5deg);
+}
+
+/* ---- «Собрать»: one answer made of the others ---------------------------------------------------------------------- */
+
+.multi-fuse {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.multi-fuse[hidden] {
+  display: none;
+}
+
+.multi-fuse-group {
+  position: relative;
+  display: inline-flex;
+}
+
+.multi-fuse-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 14px 0 12px;
+  border: 0;
+  border-radius: 999px;
+  outline: none;
+  background: var(--multi-card-bg);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 0 0 1px var(--multi-card-rim),
+    0 6px 18px rgba(0, 0, 0, calc(0.14 * var(--shadow)));
+  color: rgba(var(--fg-rgb), 0.84);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.24s cubic-bezier(0.34, 1.46, 0.64, 1);
+}
+
+.multi-fuse-btn:hover,
+.multi-fuse-btn:focus-visible {
+  background: color-mix(in srgb, var(--multi-card-bg) 88%, rgb(var(--fg-rgb)));
+  color: rgba(var(--fg-rgb), 0.98);
+}
+
+.multi-fuse-btn:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--multi-card-rim), 0 0 0 1.5px var(--focus-ring);
+}
+
+.multi-fuse-btn:active {
+  transform: scale(0.95);
+}
+
+.multi-fuse-icon {
+  display: inline-flex;
+  width: 15px;
+  height: 15px;
+}
+
+.multi-fuse-icon svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Under the pointer the two strands lean in towards each other; a press runs them together into the stem. */
+.multi-fuse-icon .fuse-left,
+.multi-fuse-icon .fuse-right,
+.multi-fuse-icon .fuse-stem {
+  transform-box: view-box;
+  transform-origin: 8px 9.4px;
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.multi-fuse-btn:hover .fuse-left,
+.multi-fuse-btn:focus-visible .fuse-left {
+  transform: rotate(7deg);
+}
+
+.multi-fuse-btn:hover .fuse-right,
+.multi-fuse-btn:focus-visible .fuse-right {
+  transform: rotate(-7deg);
+}
+
+.multi-fuse-btn.is-pressed .fuse-left {
+  animation: multi-fuse-left 0.56s cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+.multi-fuse-btn.is-pressed .fuse-right {
+  animation: multi-fuse-right 0.56s cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+.multi-fuse-btn.is-pressed .fuse-stem {
+  animation: multi-fuse-stem 0.56s cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+@keyframes multi-fuse-left {
+  35% { transform: rotate(22deg) scaleY(0.9); }
+}
+
+@keyframes multi-fuse-right {
+  35% { transform: rotate(-22deg) scaleY(0.9); }
+}
+
+@keyframes multi-fuse-stem {
+  35% { transform: translateY(1.4px); }
+}
+
+.multi-fuse-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  margin-right: -6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--multi-keep-solid);
+  color: rgba(0, 0, 0, 0.78);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.multi-fuse-count[hidden] {
+  display: none;
+}
+
+.multi-fuse-clear {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 6px);
+  translate: 0 -50%;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  outline: none;
+  background: none;
+  color: rgba(var(--fg-rgb), 0.5);
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.2s cubic-bezier(0.34, 1.46, 0.64, 1);
+}
+
+.multi-fuse-clear[hidden] {
+  display: none;
+}
+
+.multi-fuse-clear svg {
+  width: 12px;
+  height: 12px;
+}
+
+.multi-fuse-clear:hover,
+.multi-fuse-clear:focus-visible {
+  background: rgba(var(--fg-rgb), 0.08);
+  color: rgba(var(--fg-rgb), 0.9);
+}
+
+.multi-fuse-clear:active {
+  scale: 0.9;
+}
+
+.multi-fuse-btn.is-failed {
+  color: rgb(var(--warn-rgb));
+}
+
+/* The fused answer runs the full width under the answers it is made of. */
+.multi-grid > .multi-card.is-fuse {
+  grid-column: 1 / -1;
+}
+
+.multi-deck-mark.is-fuse {
+  color: rgba(var(--fg-rgb), 0.8);
+}
+
+/* While the answers are made into one they fold away whole: the space closes, and their marks fly into the head of the
+   card being written (MultiTurnView.flyMarks). A fuse that comes to nothing opens them again, the words last. */
+.multi-turn {
+  interpolate-size: allow-keywords;
+}
+
+.multi-turn.is-folding .multi-grid {
+  transition: row-gap 0.52s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.multi-turn.is-folding .multi-card:not(.is-fuse) {
+  transition: height 0.52s cubic-bezier(0.32, 0.72, 0, 1), padding 0.52s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.3s ease 0.2s, scale 0.52s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.multi-turn.is-fusing .multi-grid {
+  row-gap: 0;
+}
+
+.multi-turn.is-fusing .multi-card:not(.is-fuse) {
+  height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  overflow: hidden;
+  opacity: 0;
+  scale: 0.98;
+  pointer-events: none;
+  /* Going, the card fades before its space closes, so nothing is ever seen cut by the closing edge. */
+  transition: height 0.52s cubic-bezier(0.32, 0.72, 0, 1) 0.08s, padding 0.52s cubic-bezier(0.32, 0.72, 0, 1) 0.08s, opacity 0.2s ease, scale 0.3s ease;
+}
+
+/* The fused card's own head: the answers' marks overlapping, each cut round the one after it. */
+.multi-card-from {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.multi-card-from > .multi-card-mark + .multi-card-mark {
+  margin-left: -7px;
+}
+
+.multi-card-from > .multi-card-mark:not(:last-child) {
+  -webkit-mask: radial-gradient(circle at calc(100% + 7px) 50%, transparent 15.5px, #000 16px);
+  mask: radial-gradient(circle at calc(100% + 7px) 50%, transparent 15.5px, #000 16px);
+}
+
+.multi-mark-flight {
+  position: fixed;
+  z-index: 40;
+  margin: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.multi-card-mark.is-fuse svg {
+  width: 13px;
+  height: 13px;
+  overflow: visible;
+}
+
+/* ---- Kept passages: a marker over the words, nothing in the words changed ----------------------------------------- */
+
+[data-theme="dark"] {
+  --multi-keep: rgba(255, 206, 84, 0.3);
+  --multi-keep-solid: rgb(255, 212, 102);
+}
+
+[data-theme="light"] {
+  --multi-keep: rgba(255, 196, 0, 0.32);
+  --multi-keep-solid: rgb(255, 204, 51);
+}
+
+::highlight(multi-keep) {
+  background-color: var(--multi-keep);
+}
+
+.multi-keep-slip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2147483000;
+  max-width: 280px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: var(--multi-keep-solid);
+  color: rgba(0, 0, 0, 0.82);
+  font-size: 12.5px;
+  font-weight: 550;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  will-change: transform, opacity;
+}
+
+.select-menu-button.is-keep svg {
+  width: 14px;
+  height: 14px;
+  color: rgba(var(--fg-rgb), 0.75);
+}
+
+/* The fused reply says so beside its model's name. */
+.message-model-fused {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: rgba(var(--fg-rgb), 0.44);
+  font-weight: 500;
+}
+
+.message-model-fused::before {
+  content: "·";
+  margin-right: 1px;
+}
+
+.message-model-fused svg {
+  width: 10px;
+  height: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .multi-card-body { transition: none; }
+}

@@ -307,6 +307,13 @@ og-block[kind="workout"] { --bk-accent: 255, 214, 90; }
 .bk-rest span { position: relative; display: flex; align-items: center; height: 100%; padding: 0 12px; font-weight: 600; }
 .bk-exs { display: grid; gap: 8px; }
 .bk-ex { display: flex; align-items: center; gap: 8px; }
+/* In a narrow card a long exercise wraps beside its sets; with too little room for both, the sets go under it on the
+   right, so nothing ever stands past the card's edge. */
+.bk-ex { flex-wrap: wrap; row-gap: 8px; }
+.bk-ex > div:first-child { flex: 1 1 170px; min-width: 0; }
+.bk-ex .bk-name { white-space: normal; overflow-wrap: break-word; }
+.bk-sets { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.bk-ex .bk-set { flex: none; }
 .bk-set { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 12.5px; font-weight: 700; background: rgba(255, 255, 255, 0.08); color: rgba(var(--bk-fg), 0.7); transition: background-color 0.3s, color 0.3s; }
 .bk-set.is-done { background: rgb(var(--bk-accent)); color: #1a1405; }
 

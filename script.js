@@ -21,6 +21,7 @@ let folderPill = null;
 let modelStage = null;
 let effortSlider = null;
 let economyArc = null;
+let multiRoster = null;
 let notepad = null;
 // Routines (routines.js): the panel of the chat's own, opened from its button, and the one that sets a routine up with a
 // chat of its own, opened from the sidebar. The app's window runs them; the quick chat's only reads and sets them.
@@ -205,6 +206,9 @@ chat.onForked = (made, prompt) => {
 // A right click on a field or on selected words: cut, copy, paste, select all (edit-menu.js).
 new EditMenu();
 new SelectionMenu({
+  // Passages kept from the answers of a comparison, for «Собрать из выделенного» (multi-chat.js).
+  canKeep: box => !!box.closest('.multi-turn')?.__multiView?.canKeep(box),
+  onKeep: (text, box, range) => box.closest('.multi-turn')?.__multiView?.keep(text, range),
   onAsk: (text, box) => {
     const mini = box.closest('.mini')?.__mini;
     if (mini) { mini.quote(text); return; }
@@ -236,6 +240,12 @@ effortSlider = new EffortSlider({
 effortSlider.lock(chat.busy);
 // How far the chat saves (economy.js): the arc the button in the composer opens to.
 economyArc = new EconomyArc({ button: document.querySelector('.main .composer-economy'), stage: document.querySelector('.economy-stage'), chat, settings });
+if (MAIN_WINDOW && window.MultiChat?.MultiRoster) {
+  multiRoster = new MultiChat.MultiRoster({ composer, chat, settings, modelStage, effortSlider });
+  chat.onNeedPick = () => multiRoster?.nudgePick();
+  // Compare with… under the last reply: the model list opens where it always does, over the composer.
+  chat.onSecondOpinion = (button, done, from) => modelStage?.openSecond(null, done, from);
+}
 notepad = new Notepad({ chat, thread, button: notesToggle });
 if (MAIN_WINDOW && Routines.available) {
   routinePanel = new RoutinePanel({ chat, settings, button: document.querySelector('.routines-pill') });
@@ -334,6 +344,7 @@ if (MAIN_WINDOW && window.WorkspaceMode) {
         routinePanel?.close({ instant: true });
         routineMaker?.close({ instant: true });
         if (next === 'chat') {
+          window.BrowserPanel?.releaseHeld?.();
           browserPanel?.setOpen(false);
           splitView?.pane?.browser?.setOpen(false);
           for (const mini of MiniChat.all()) mini.close();
@@ -365,10 +376,11 @@ composer.addEventListener('mousedown', (event) => {
 
 function syncComposer() {
   const empty = !composerText.text().trim() && !attachments.count;
+  const multiRunning = !!chat.active?.turn?.multi;
   // An empty field offers End while work runs, the helpers' too; words or attachments send a suggestion while the agent
-  // itself works, and a plain message while only its helpers do.
-  composerSend.configure({ busy: chat.working, suggest: chat.busy, empty, stopping: !!chat.active?.turn?.controller.signal.aborted });
-  const suggesting = chat.busy && !empty;
+  // itself works, and a plain message while only its helpers do. Multi-model turns wait for winning-reply selection.
+  composerSend.configure({ busy: chat.working, suggest: chat.busy && !multiRunning, empty, stopping: !!chat.active?.turn?.controller.signal.aborted });
+  const suggesting = chat.busy && !multiRunning && !empty;
   composerActions.classList.toggle('is-suggesting', suggesting);
   // The likely next message waits in the empty field as grey words (predictions.js). Words in the field hide it, and it
   // is back once they are wiped out; it goes for good when a message is sent (Chat.send).
@@ -466,6 +478,7 @@ function syncAll() {
   effortSlider?.follow();
   modelStage?.sync();
   economyArc?.sync();
+  multiRoster?.sync();
   effortSlider?.lock(chat.busy);
   notepad?.sync();
   routinePanel?.sync();

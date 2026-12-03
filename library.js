@@ -454,7 +454,7 @@ class Library {
  // chat's messages up to there (`messages`, `tokens`), its notes and its mini chat, its folder, its model and its
  // password: sealed with the same key, the same password opens it. It remembers whose fork it is (`fork`), and asks the
  // models with the key its chat has asked with all along (`session`), so that their caches still serve what they share.
- async fork(id, { messages, tokens }) {
+ async fork(id, { messages, tokens, override = null }) {
   const chat = this.chat(id), key = chat?.lock ? this.keys.get(id) : null;
   if (!chat || (chat.lock && !key)) return null;
   const now = Date.now(), title = this.titleOf(chat) || I18n.t('chat.new');
@@ -462,17 +462,30 @@ class Library {
   // A chat without a project folder: the fork works in the same folder of its own, with what the agent made there.
   if (chat.space) copy.space = chat.space;
   if (chat.kind) copy.kind = chat.kind;
-  if (chat.model) copy.model = chat.model;
-  if (chat.effort) copy.effort = chat.effort;
-  if (['standard', 'fast'].includes(chat.speed)) copy.speed = chat.speed;
+  const model = override?.model ?? chat.model;
+  const effort = override?.effort ?? chat.effort;
+  const speed = override?.speed ?? chat.speed;
+  const models = override && 'models' in override ? override.models : chat.models;
+  if (model) copy.model = model;
+  if (effort) copy.effort = effort;
+  if (['standard', 'fast'].includes(speed)) copy.speed = speed;
+  if (Array.isArray(models) && models.length >= 2) copy.models = models.map(item => ({ ...item }));
   const [notes, side, brief] = await Promise.all([this.notes(id), this.side(id), this.record(id)]);
   const seal = async body => key ? { version: 1, sealed: await ChatLock.seal(key, body) } : { version: 1, ...body };
   // The fork keeps copies of the pictures the agent showed, under its own name, so deleting the chat it came from
   // leaves the fork whole.
   const from = `ogpic://chat/${id}/`, to = `ogpic://chat/${copy.id}/`;
-  if (messages.some(entry => typeof entry.content === 'string' && entry.content.includes(from))) {
+  const hasPic = entry => (typeof entry.content === 'string' && entry.content.includes(from))
+   || (entry.role === 'multi' && (entry.responses || []).some(r => typeof r.content === 'string' && r.content.includes(from)));
+  if (messages.some(hasPic)) {
    await window.openghost?.pictures?.copy(id, copy.id);
-   messages = messages.map(entry => typeof entry.content === 'string' && entry.content.includes(from) ? { ...entry, content: entry.content.split(from).join(to) } : entry);
+   messages = messages.map(entry => {
+    if (typeof entry.content === 'string' && entry.content.includes(from)) return { ...entry, content: entry.content.split(from).join(to) };
+    if (entry.role === 'multi' && (entry.responses || []).some(r => typeof r.content === 'string' && r.content.includes(from))) {
+     return { ...entry, responses: entry.responses.map(r => typeof r.content === 'string' && r.content.includes(from) ? { ...r, content: r.content.split(from).join(to) } : r) };
+    }
+    return entry;
+   });
   }
   // What the mini chat spent is its chat's: the fork's count starts with its own.
   const mini = side.messages.map(entry => ({ ...entry, forked: true }));

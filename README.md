@@ -6,20 +6,20 @@
 
 [![Discord](https://img.shields.io/badge/Discord-join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/FPfeqjEDNA) [![Website](https://img.shields.io/badge/Website-try%20it%20in%20your%20browser-171717)](https://andretripol.github.io/OpenGhost/)
 
-**v1.5.9 beta**
+**v1.6.0 beta**
 
-[Windows version 1.5.9](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.5.9/OpenGhost-1.5.9-Setup.exe)
+[Windows version 1.6.0](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.0/OpenGhost-1.6.0-Setup.exe)
 
-[Linux version 1.5.9](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.5.9/OpenGhost-1.5.9-linux.tar.gz)
+[Linux version 1.6.0](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.0/OpenGhost-1.6.0-linux.tar.gz)
 
-[macOS version 1.5.9](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.5.9/OpenGhost-1.5.9-mac.dmg)
+[macOS version 1.6.0](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.0/OpenGhost-1.6.0-mac.dmg)
 
 What's new:
-- Chat beside Ghost, switched at the top of the sidebar: a plain chat with web search, notes, routines, the calendar and memory, and no access to your files, terminal or browser. Its chats, pins and drafts are its own.
-- Learn code step by step: ask to explain or teach code and the answer is a small program that plays line by line — the line that runs, how it reads and is worked out, what each name holds — with a “Guess” before a step that matters.
-- Letters and translations on a card: copy the text in one click, or rewrite it more naturally, more politely or shorter, at once and with no new reply.
-- New providers: an OpenCode Go subscription, OpenCode keys, and a GitHub Copilot subscription through the official Copilot CLI. Settings → Providers is now a grid of logos that opens each service.
-- Portuguese and Simplified Chinese; changing the language no longer visibly reloads the window; chats left a while ago are unloaded from memory and reopen where you were.
+- Several models at once in Chat: two to four models answer one question side by side, each with its own effort and context; choose the best answer and the others go.
+- Fuse the best: one model builds one answer from the strongest parts of all of them, drawings, charts and widgets included. Mark passages in the answers and it builds around them.
+- Compare with…: under a reply in a one-model chat, ask another model the same question and keep the better answer.
+- The browser in the chat: when the agent works in the browser with the panel closed, a live window in the chat shows its page, pointer and clicks; take the browser over and hand it back.
+- Fixes: the selection menu closes with a click beside the text; widgets no longer stick out of narrow cards.
 
 Older versions are on the [Releases](https://github.com/ANDRETRIPOL/OpenGhost/releases) page.
 

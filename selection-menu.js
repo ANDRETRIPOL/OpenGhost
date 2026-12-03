@@ -11,9 +11,12 @@ const SOURCE = '.message.is-assistant .message-content';
 const CHROME = '.message-tools, .message-actions';
 
 class SelectionMenu {
- constructor({ onAsk, onMini }) {
+ constructor({ onAsk, onMini, canKeep = null, onKeep = null }) {
   this.onAsk = onAsk;
   this.onMini = onMini;
+  // Words of one answer of a comparison can be kept for «Собрать из выделенного» (multi-chat.js).
+  this.canKeep = canKeep;
+  this.onKeep = onKeep;
   this.range = null;
   this.box = null;
   this.text = '';
@@ -26,13 +29,17 @@ class SelectionMenu {
   el.setAttribute('role', 'toolbar');
   // Copy first, as in the system's own menu: not everyone copies with the keys.
   el.innerHTML = `<button type="button" class="select-menu-button is-copy" data-action="copy"><span class="select-menu-signs">${Glyphs.copy}${Glyphs.check}</span><span>${I18n.t('select.copy')}</span></button>`
+   + `<span class="select-menu-divider is-keep" aria-hidden="true"></span>`
+   + `<button type="button" class="select-menu-button is-keep" data-action="keep">${window.MultiChat?.ICONS?.fuse || ''}<span>${I18n.t('select.keep')}</span></button>`
    + `<span class="select-menu-divider" aria-hidden="true"></span>`
    + `<button type="button" class="select-menu-button" data-action="ask">${Glyphs.quote}<span>${I18n.t('select.ask')}</span></button>`
    + `<span class="select-menu-divider" aria-hidden="true"></span>`
    + `<button type="button" class="select-menu-button" data-action="mini">${Glyphs.bubble}<span>${I18n.t('select.mini')}</span></button>`;
   this.mini = el.querySelector('[data-action="mini"]');
   this.copy = el.querySelector('[data-action="copy"]');
-  this.divider = el.querySelectorAll('.select-menu-divider')[1];
+  this.keepButton = el.querySelector('[data-action="keep"]');
+  this.keepDivider = el.querySelector('.select-menu-divider.is-keep');
+  this.divider = el.querySelectorAll('.select-menu-divider')[2];
   el.addEventListener('pointerdown', event => event.preventDefault());
   el.addEventListener('click', event => this.onClick(event));
   document.addEventListener('selectionchange', () => {
@@ -43,11 +50,13 @@ class SelectionMenu {
   document.addEventListener('pointerdown', event => {
    if (el.contains(event.target)) return;
    this.down = true;
-   if (event.pointerType !== 'mouse') this.hide();
+   if (event.pointerType !== 'mouse') { this.letGo(event.target); this.hide(); }
   }, true);
   // Only mousedown knows the click count: the second and third click of a double or triple click just widen the selection.
   document.addEventListener('mousedown', event => {
-   if (!el.contains(event.target) && event.detail < 2) this.hide();
+   if (el.contains(event.target) || event.detail >= 2) return;
+   this.letGo(event.target);
+   this.hide();
   }, true);
   document.addEventListener('pointerup', () => {
    this.down = false;
@@ -131,6 +140,7 @@ class SelectionMenu {
   this.box = box;
   this.text = text;
   this.mini.hidden = this.divider.hidden = !!box.closest('dialog, .mini') || document.documentElement.dataset.workspace === 'chat';
+  this.keepButton.hidden = this.keepDivider.hidden = !this.canKeep?.(box);
   if (this.el.parentElement !== thread) {
    this.el.classList.remove('is-shown');
    thread.append(this.el);
@@ -157,6 +167,18 @@ class SelectionMenu {
   return true;
  }
 
+ // A press where no words can be selected (the feed's empty margins and gaps) leaves the browser's selection as it was,
+ // so the menu hidden at the press came straight back when the button was let go. While words of a reply are selected, such a press
+ // lets the selection go, as Escape does; a press on words changes the selection by itself. The feed's scrollbar keeps
+ // it, and a selection outside the replies (a note being formatted) is none of the menu's business.
+ letGo(target) {
+  if (!(target instanceof Element) || target.closest('.thread-scrollbar')) return;
+  if (getComputedStyle(target).userSelect !== 'none') return;
+  const selection = document.getSelection();
+  if (!selection.rangeCount || selection.isCollapsed || !this.source(selection.getRangeAt(0))) return;
+  selection.removeAllRanges();
+ }
+
  hide() {
   clearTimeout(this.copying);
   this.copy.classList.remove('is-copied');
@@ -180,9 +202,12 @@ class SelectionMenu {
    }, () => {});
    return;
   }
+  // The words kept are marked where they stand, so the range is taken before the selection goes.
+  const range = this.range?.cloneRange();
   this.hide();
   document.getSelection().removeAllRanges();
-  if (button.dataset.action === 'ask') this.onAsk(text, box);
+  if (button.dataset.action === 'keep') this.onKeep?.(text, box, range);
+  else if (button.dataset.action === 'ask') this.onAsk(text, box);
   else this.onMini(text, box);
  }
 }
