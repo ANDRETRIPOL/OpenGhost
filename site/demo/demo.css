@@ -44,8 +44,19 @@
   --demo-pre-border: rgba(34, 44, 62, 0.095);
 }
 
-/* Soft acrylic micro-grain over the diffused Mica window backing. */
+/* Unified full-window frosted acrylic layer covering both the left sidebar and the frame strip around .main
+   with zero vertical seam between them (mimicking native Windows 11 Mica Alt). */
 body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: var(--demo-glass-tint);
+  box-shadow: var(--demo-glass-edge);
+}
+
+body::after {
   content: "";
   position: fixed;
   inset: 0;
@@ -61,29 +72,19 @@ body::before {
   z-index: 1;
 }
 
-/* Frosted glass pane backing the left sidebar (like Windows 11 Mica Alt / acrylic). */
-.sidebar::before {
+/* When docked, .sidebar stays completely transparent over the single seamless body glass frame.
+   Only when peeking/floating over the chat on narrow iPad / phone screens does it paint an opaque frosted sheet. */
+.app.is-sidebar-peek .sidebar::before,
+.app.is-sidebar-floating .sidebar::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: var(--demo-glass-tint);
-  box-shadow: var(--demo-glass-edge);
-  -webkit-backdrop-filter: blur(28px) saturate(138%);
-  backdrop-filter: blur(28px) saturate(138%);
-  transition: opacity 0.28s ease;
-}
-
-.app.is-sidebar-collapsed:not(.is-sidebar-peek):not(.is-sidebar-floating) .sidebar::before {
-  opacity: 0;
-}
-
-/* When peeking over the chat on narrow iPad / phone screens, keep text effortless to read. */
-.app.is-sidebar-peek .sidebar::before,
-.app.is-sidebar-floating .sidebar::before {
   background: var(--demo-glass-peek);
   border-right: 0.5px solid rgba(127, 134, 148, 0.22);
+  -webkit-backdrop-filter: blur(28px) saturate(138%);
+  backdrop-filter: blur(28px) saturate(138%);
 }
 
 /* Crisp tabular alignment for monospace tables inside per-chat Notes. */

@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="OpenGhost">
-<meta property="og:title" content="OpenGhost — calm AI workspace with live widgets &amp; drawings">
-<meta property="og:description" content="A free, open desktop AI workspace for Windows, macOS and Linux. Run Ghost agent mode or compare up to four models side by side in Chat, with 30 interactive widgets, 53 drawings, notes, memory, routines and local models.">
+<meta property="og:title" content="OpenGhost — the AI agent that shows you">
+<meta property="og:description" content="A free, open desktop AI agent for Windows, macOS and Linux. Runs commands, edits files, browses the web, compares up to four models in Chat, and answers with 30 live widgets and 53 drawings.">
 <meta property="og:url" content="https://andretripol.github.io/OpenGhost/">
 <meta property="og:image" content="https://andretripol.github.io/OpenGhost/app/desktop/icon.png">
 <meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#18191c" media="(prefers-color-scheme: dark)">
-<title>OpenGhost — Calm AI workspace</title>
-<meta name="description" content="OpenGhost is a free, open desktop AI workspace for Windows, macOS and Linux with Ghost agent mode, multi-model Chat, 30 live widgets and 53 drawings. Try the real app right in your browser.">
+<title>OpenGhost — The AI agent that shows you</title>
+<meta name="description" content="OpenGhost is a free, open desktop AI agent for Windows, macOS and Linux with Ghost mode, multi-model Chat, 30 live widgets and 53 drawings. Try the real app in your browser.">
 <link rel="icon" href="app/desktop/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,8 +31,11 @@
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     root.classList.add('is-still');
   }
+  // Needed by app/ghost-thinking.js for its accessible label outside the iframe.
+  window.I18n = { t: () => 'OpenGhost' };
 })();
 </script>
+<script src="app/ghost-thinking.js" defer></script>
 <style>
 /* ==========================================================================
    OpenGhost Website — Calm, Gentle, Technological Pastel Design System
@@ -60,6 +63,8 @@
   --ink: #20252f;
   --ink-2: #545d6d;
   --ink-3: #7d8594;
+  --ghost-rgb: 32, 37, 47;
+  --ghost-eye: #f6f4ef;
 
   /* Calm signature denim-navy matching the Light demo's "navy" bubbles */
   --accent: #314262;
@@ -108,6 +113,8 @@
   --ink: #ebe7df;
   --ink-2: #a4a9b3;
   --ink-3: #767c87;
+  --ghost-rgb: 235, 231, 223;
+  --ghost-eye: #17181b;
 
   /* Calm warm bone ivory matching the Dark demo's "bone" bubbles */
   --accent: #e3dccf;
@@ -351,50 +358,50 @@ button:focus-visible, a:focus-visible {
 /* ---------------- Hero ---------------- */
 
 .hero {
-  padding: 132px 0 54px;
+  padding: 124px 0 52px;
   text-align: center;
 }
 
-.hero-ghost {
-  width: 52px;
-  height: 52px;
-  margin: 0 auto 22px;
+.hero-mark {
+  width: 68px;
+  height: 74px;
+  margin: 0 auto 20px;
   display: grid;
   place-items: center;
-  border-radius: 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--rim), var(--shadow-soft);
-  animation: gentleFloat 6.5s ease-in-out infinite;
+  filter: drop-shadow(0 14px 28px rgba(32, 39, 54, 0.09));
 }
-.hero-ghost svg { width: 28px; height: 28px; }
-html.is-still .hero-ghost { animation: none; }
-
-@keyframes gentleFloat {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-5px); }
+[data-theme="dark"] .hero-mark {
+  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.42));
+}
+.hero-mark ghost-thinking {
+  width: 100%;
+  height: 100%;
 }
 
-.release-pill {
+.hero-meta-line {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 13px 5px 10px;
-  border-radius: 999px;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--ink-2);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--rim);
-  transition: border-color 0.35s ease, color 0.35s ease, background-color 0.35s ease;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--ink-3);
+  transition: color 0.3s ease;
 }
-.release-pill:hover { color: var(--ink); border-color: var(--border-strong); background: var(--surface-strong); }
-.release-pill .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--dot-ok);
+.hero-meta-line:hover { color: var(--ink-2); }
+.hero-meta-line .ver-tag {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--tint-sky-ink);
+  background: var(--tint-sky);
+  padding: 2px 9px;
+  border-radius: 999px;
+  transition: opacity 0.25s ease;
+}
+.hero-meta-line .meta-sep {
+  width: 1px;
+  height: 11px;
+  background: var(--border-strong);
 }
 
 .hero-title {
@@ -643,9 +650,14 @@ html.is-still .hero-ghost { animation: none; }
   font-size: 13.5px;
   transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.65s ease;
 }
+@keyframes gentleFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+
 .stage-veil svg {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 36px;
   opacity: 0.72;
   animation: gentleFloat 3s ease-in-out infinite;
 }
@@ -1281,10 +1293,10 @@ html.is-still .rise {
 
 <header class="nav" id="nav">
   <a class="brand" href="#top" aria-label="OpenGhost">
-    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <path d="M16 4C10.2 4 6 8.3 6 14.3v11.1c0 .9 1 1.4 1.7.9l2.7-2.1c.5-.4 1.2-.4 1.7 0l2.9 2.2c.6.4 1.4.4 2 0l2.9-2.2c.5-.4 1.2-.4 1.7 0l2.7 2.1c.7.5 1.7 0 1.7-.9V14.3C26 8.3 21.8 4 16 4Z" fill="currentColor"/>
-      <circle cx="12.6" cy="14.2" r="1.6" fill="var(--bg)"/>
-      <circle cx="19.4" cy="14.2" r="1.6" fill="var(--bg)"/>
+    <svg viewBox="-1 -1 60 62" fill="none" aria-hidden="true">
+      <path d="M0 29A29 29 0 0 1 58 29L58 57A2.5 2.5 0 0 1 53 57A6 6 0 0 0 41 57A3 3 0 0 1 35 57A6 6 0 0 0 23 57A3 3 0 0 1 17 57A6 6 0 0 0 5 57A2.5 2.5 0 0 1 0 57Z" fill="currentColor"/>
+      <ellipse cx="17" cy="29.5" rx="3.8" ry="4.1" fill="var(--bg)"/>
+      <ellipse cx="41" cy="29.5" rx="3.8" ry="4.1" fill="var(--bg)"/>
     </svg>
     <span>OpenGhost</span>
   </a>
@@ -1315,30 +1327,25 @@ html.is-still .rise {
   <!-- Hero -->
   <section class="hero">
     <div class="wrap">
-      <div class="hero-ghost" data-hero>
-        <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-          <path d="M16 4C10.2 4 6 8.3 6 14.3v11.1c0 .9 1 1.4 1.7.9l2.7-2.1c.5-.4 1.2-.4 1.7 0l2.9 2.2c.6.4 1.4.4 2 0l2.9-2.2c.5-.4 1.2-.4 1.7 0l2.7 2.1c.7.5 1.7 0 1.7-.9V14.3C26 8.3 21.8 4 16 4Z" fill="currentColor"/>
-          <circle cx="12.5" cy="14.3" r="1.65" fill="var(--bg)"/>
-          <circle cx="19.5" cy="14.3" r="1.65" fill="var(--bg)"/>
-        </svg>
+      <div class="hero-mark" data-hero aria-hidden="true">
+        <ghost-thinking></ghost-thinking>
       </div>
 
       <div data-hero>
-        <a class="release-pill" href="#download">
-          <span class="dot" aria-hidden="true"></span>
-          <span data-version>v1.6.0</span>
-          <span aria-hidden="true">·</span>
-          <span data-t="hero.pill">Open source · MIT</span>
+        <a class="hero-meta-line" href="#download">
+          <span class="ver-tag" data-version>v1.6.0</span>
+          <span class="meta-sep" aria-hidden="true"></span>
+          <span data-t="hero.pill">Free &amp; open source · MIT</span>
         </a>
       </div>
 
       <h1 class="hero-title" data-hero-title>
-        <span data-t="hero.h1a">Calm AI workspace</span>
-        <span class="muted-line" data-t="hero.h1b">that shows the answer.</span>
+        <span data-t="hero.h1a">The AI agent</span>
+        <span class="muted-line" data-t="hero.h1b">that shows you.</span>
       </h1>
 
       <p class="hero-lead" data-hero data-t="hero.lead">
-        A free desktop workspace pairing a full agent (Ghost) with multi-model conversations (Chat). Get live interactive widgets, drawings, persistent notes, routines and local privacy — using your own API keys or Ollama.
+        OpenGhost runs commands, edits files and browses the web in a browser of its own — and in Chat mode compares and fuses replies from up to four models at once. Answers with live widgets, charts, schemes and notes right in the chat.
       </p>
 
       <div class="hero-actions" data-hero>
@@ -1393,7 +1400,7 @@ html.is-still .rise {
 
         <div class="stage" id="stage">
           <div class="stage-veil" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none"><path d="M16 4C10.2 4 6 8.3 6 14.3v11.1c0 .9 1 1.4 1.7.9l2.7-2.1c.5-.4 1.2-.4 1.7 0l2.9 2.2c.6.4 1.4.4 2 0l2.9-2.2c.5-.4 1.2-.4 1.7 0l2.7 2.1c.7.5 1.7 0 1.7-.9V14.3C26 8.3 21.8 4 16 4Z" fill="currentColor"/><circle cx="12.5" cy="14.3" r="1.6" fill="var(--veil-bg)"/><circle cx="19.5" cy="14.3" r="1.6" fill="var(--veil-bg)"/></svg>
+            <svg viewBox="-1 -1 60 62" fill="none"><path d="M0 29A29 29 0 0 1 58 29L58 57A2.5 2.5 0 0 1 53 57A6 6 0 0 0 41 57A3 3 0 0 1 35 57A6 6 0 0 0 23 57A3 3 0 0 1 17 57A6 6 0 0 0 5 57A2.5 2.5 0 0 1 0 57Z" fill="currentColor"/><ellipse cx="17" cy="29.5" rx="3.8" ry="4.1" fill="var(--veil-bg)"/><ellipse cx="41" cy="29.5" rx="3.8" ry="4.1" fill="var(--veil-bg)"/></svg>
             <span data-t="demo.loading">Opening live workspace…</span>
           </div>
           <iframe id="app-frame" title="OpenGhost live interactive demo" inert></iframe>
@@ -1653,10 +1660,10 @@ html.is-still .rise {
 <footer class="footer">
   <div class="wrap footer-inner">
     <div class="brand">
-      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-        <path d="M16 4C10.2 4 6 8.3 6 14.3v11.1c0 .9 1 1.4 1.7.9l2.7-2.1c.5-.4 1.2-.4 1.7 0l2.9 2.2c.6.4 1.4.4 2 0l2.9-2.2c.5-.4 1.2-.4 1.7 0l2.7 2.1c.7.5 1.7 0 1.7-.9V14.3C26 8.3 21.8 4 16 4Z" fill="currentColor"/>
-        <circle cx="12.6" cy="14.2" r="1.6" fill="var(--bg)"/>
-        <circle cx="19.4" cy="14.2" r="1.6" fill="var(--bg)"/>
+      <svg viewBox="-1 -1 60 62" fill="none" aria-hidden="true">
+        <path d="M0 29A29 29 0 0 1 58 29L58 57A2.5 2.5 0 0 1 53 57A6 6 0 0 0 41 57A3 3 0 0 1 35 57A6 6 0 0 0 23 57A3 3 0 0 1 17 57A6 6 0 0 0 5 57A2.5 2.5 0 0 1 0 57Z" fill="currentColor"/>
+        <ellipse cx="17" cy="29.5" rx="3.8" ry="4.1" fill="var(--bg)"/>
+        <ellipse cx="41" cy="29.5" rx="3.8" ry="4.1" fill="var(--bg)"/>
       </svg>
       <span>OpenGhost</span>
     </div>
@@ -1698,10 +1705,10 @@ const WORDS = {
     'nav.download': 'Download',
     'nav.get': 'Download',
     'theme.toggle': 'Switch colour theme',
-    'hero.pill': 'Open source · MIT',
-    'hero.h1a': 'Calm AI workspace',
-    'hero.h1b': 'that shows the answer.',
-    'hero.lead': 'A free desktop workspace pairing a hands-on agent (Ghost) with multi-model conversations (Chat). Live interactive widgets, drawings, persistent notes, routines and local privacy — using your own keys or Ollama.',
+    'hero.pill': 'Free & open source · MIT',
+    'hero.h1a': 'The AI agent',
+    'hero.h1b': 'that shows you.',
+    'hero.lead': 'OpenGhost runs commands, edits files and browses the web in a browser of its own — and in Chat mode compares and fuses replies from up to four models at once. Answers with live widgets, charts, schemes and notes right in the chat.',
     'hero.download': 'Download for {os}',
     'hero.desktop': 'Download for desktop',
     'hero.try': 'Try live right here',
@@ -1783,10 +1790,10 @@ const WORDS = {
     'nav.download': 'Скачать',
     'nav.get': 'Скачать',
     'theme.toggle': 'Сменить тему',
-    'hero.pill': 'Открытый код · MIT',
-    'hero.h1a': 'Спокойный ИИ-дом,',
-    'hero.h1b': 'где ответы можно потрогать.',
-    'hero.lead': 'Бесплатное десктоп-приложение, где агент Ghost и мультимодельный Chat живут в одном тихом окне. Живые виджеты, рисунки, заметки с таблицами, рутины и приватность — с вашими ключами или Ollama.',
+    'hero.pill': 'Бесплатно · открытый код · MIT',
+    'hero.h1a': 'ИИ-агент,',
+    'hero.h1b': 'который показывает.',
+    'hero.lead': 'OpenGhost выполняет команды, правит файлы и работает в интернете во встроенном браузере — а в режиме Chat сравнивает и объединяет ответы до четырёх моделей сразу. Отвечает живыми виджетами, графиками, схемами и заметками прямо в чате.',
     'hero.download': 'Скачать для {os}',
     'hero.desktop': 'Скачать на компьютер',
     'hero.try': 'Попробовать прямо здесь',
