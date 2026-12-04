@@ -108,6 +108,32 @@ body::after {
   box-shadow: 0 0 0 0.5px rgba(127, 134, 148, 0.22);
 }
 
+/* Simulated hover & gentle press feedback during the live opening demo animation
+   so visitors clearly spot the per-file note button on composer attachments. */
+.attachment.demo-hover > button {
+  opacity: 1 !important;
+  transform: none !important;
+}
+.attachment.demo-hover {
+  box-shadow: 0 0 0 1.5px rgba(var(--fg-rgb), 0.14);
+}
+.attachment-note.demo-ring {
+  background: rgb(var(--composer-accent-rgb)) !important;
+  color: rgb(var(--composer-on-accent-rgb)) !important;
+  box-shadow: 0 0 0 2px var(--composer-bg), 0 0 0 5px rgba(var(--composer-accent-rgb), 0.32);
+  transform: scale(1.16) !important;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease !important;
+}
+.note-done.demo-press {
+  transform: scale(0.93);
+  filter: brightness(0.92);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.composer-send.demo-press {
+  transform: scale(0.92);
+  transition: transform 0.14s ease;
+}
+
 /* ---- Safari / iPadOS WebKit compatibility ---- */
 
 .lang-menu {

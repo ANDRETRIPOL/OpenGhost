@@ -82,7 +82,7 @@ if (!Array.prototype.with) {
 (() => {
 'use strict';
 
-const VERSION = '5';
+const VERSION = '6';
 const LANGS = ['en', 'ru', 'it', 'fr', 'pt', 'zh'];
 const KEYS = {
   anthropic: 'anthropic.apiKey',
@@ -103,7 +103,6 @@ const DEFAULT_LOOK = {
   light: { ground: 'paper', bubble: 'navy' },
   dark: { ground: 'graphite', bubble: 'bone' },
 };
-const DEFAULT_OPEN_CHAT = 'demo-lisbon';
 const ROUTINES_KEY = 'openghost:demo-routines';
 const CALENDAR_KEY = 'openghost:demo-calendar';
 
@@ -820,11 +819,217 @@ function sendPromptText(prompt) {
   }, 140);
 }
 
+// ---- Live opening choreography: attach Tram 28E photo -> hover -> open note popover -> type caption -> type prompt -> send ----
+let introController = null;
+let lastLisbonChatId = '';
+let cachedTramBlob = null;
+
+function cancelIntro() {
+  if (!introController) return;
+  introController.abort();
+  introController = null;
+  for (const el of document.querySelectorAll('.demo-hover, .demo-ring, .demo-press')) {
+    el.classList.remove('demo-hover', 'demo-ring', 'demo-press');
+  }
+}
+
+async function typeInto(el, text, baseMs, signal) {
+  el.focus({ preventScroll: true });
+  el.value = '';
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  for (let i = 0; i < text.length; i++) {
+    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    const ch = text[i];
+    el.value += ch;
+    try { el.setSelectionRange(el.value.length, el.value.length); } catch {}
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    const pause = ch === '—' || ch === ',' ? baseMs * 2.6 : ch === ' ' ? baseMs * 1.15 : baseMs * (0.72 + Math.random() * 0.56);
+    await wait(pause, signal);
+  }
+}
+
+async function waitForEl(selector, signal, timeoutMs = 2500) {
+  const deadline = performance.now() + timeoutMs;
+  while (performance.now() < deadline) {
+    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    const hit = document.querySelector(selector);
+    if (hit) return hit;
+    await wait(45, signal);
+  }
+  return null;
+}
+
+// Load same-origin image via <img> -> <canvas>.toBlob() to stay 100% compliant with index.html's strict connect-src CSP.
+function loadTramBlob() {
+  if (cachedTramBlob) return Promise.resolve(cachedTramBlob);
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || 800;
+        canvas.height = img.naturalHeight || 597;
+        canvas.getContext('2d').drawImage(img, 0, 0);
+        canvas.toBlob(blob => {
+          if (blob) cachedTramBlob = blob;
+          resolve(blob || null);
+        }, 'image/jpeg', 0.9);
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = 'demo-photos/lisbon.jpg';
+  });
+}
+
+async function attachTramPhoto(signal) {
+  const picker = document.querySelector('.composer-picker');
+  if (!picker) return null;
+  const blob = await loadTramBlob();
+  if (!blob) return null;
+  if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+  const file = new File([blob], 'alfama-tram-28.jpg', { type: 'image/jpeg', lastModified: Date.now() });
+  try {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    picker.files = dt.files;
+    picker.dispatchEvent(new Event('change', { bubbles: true }));
+  } catch {
+    return null;
+  }
+  return waitForEl('.attachment', signal, 2500);
+}
+
+function attachLisbonNotesToNewChat(lang) {
+  const startedAt = performance.now();
+  const poll = () => {
+    const active = document.querySelector('.chat-row.is-active:not(.is-draft)');
+    const id = active?.dataset?.id || '';
+    if (id && !id.startsWith('demo-')) {
+      lastLisbonChatId = id;
+      const seedData = window.DemoScenarios?.seed?.(seedLangOf(lang), Date.now());
+      const notePayload = seedData?.notes?.['demo-lisbon'];
+      if (notePayload && !store.get(`openghost:notes/${id}`)) {
+        store.write(`openghost:notes/${id}`, notePayload);
+      }
+      return;
+    }
+    if (performance.now() - startedAt < 4000) setTimeout(poll, 160);
+  };
+  setTimeout(poll, 220);
+}
+
+async function playLisbonIntro() {
+  if (bootFailed) return;
+  cancelIntro();
+  const ctrl = new AbortController();
+  introController = ctrl;
+  const { signal } = ctrl;
+  const isRu = (window.I18n?.lang || activeUiLang()) === 'ru';
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  const caption = isRu
+    ? 'Хочу поймать этот же свет без толп'
+    : 'Catch this same morning light without crowds';
+  const prompt = isRu
+    ? 'Собери спокойные 3 дня в Лиссабоне — погода, маршрут и бюджет'
+    : 'Plan 3 calm days in Lisbon — forecast, route and budget';
+
+  try {
+    // Ensure Ghost workspace and a fresh empty composer draft.
+    if (switchMode('ghost')) await wait(260, signal);
+    ensureNotes(false);
+    const activeSaved = document.querySelector('.chat-row.is-active:not(.is-draft)');
+    const calOpen = document.querySelector('.is-calendar [aria-pressed="true"]');
+    const hasExistingText = (document.querySelector('.composer-input')?.value || '').trim().length > 0;
+    const hasExistingFiles = !!document.querySelector('.attachment');
+    if (activeSaved || calOpen || hasExistingText || hasExistingFiles) {
+      const newBtn = document.querySelector('.sidebar-new-chat');
+      newBtn?.dispatchEvent(new CustomEvent('add', { bubbles: true, composed: true, detail: { keyboard: false } }));
+      await wait(240, signal);
+    }
+
+    await wait(reduced ? 120 : 420, signal);
+
+    // 1. Drop Tram 28E photo into the real Attachments tray.
+    const chip = await attachTramPhoto(signal);
+    if (chip) {
+      await wait(reduced ? 100 : 620, signal);
+
+      // 2. Reveal the hover controls so visitors spot the per-file note button.
+      chip.classList.add('demo-hover');
+      const noteBtn = chip.querySelector('.attachment-note');
+      if (noteBtn) {
+        await wait(reduced ? 80 : 420, signal);
+        noteBtn.classList.add('demo-ring');
+        await wait(reduced ? 60 : 280, signal);
+        noteBtn.classList.remove('demo-ring');
+        noteBtn.click();
+
+        // 3. Type a short per-photo note inside OpenGhost's native .note-panel popover.
+        const noteInput = await waitForEl('.note-panel .note-input', signal, 1400);
+        if (noteInput) {
+          await wait(reduced ? 60 : 260, signal);
+          if (reduced) {
+            noteInput.value = caption;
+            noteInput.dispatchEvent(new Event('input', { bubbles: true }));
+          } else {
+            await typeInto(noteInput, caption, 34, signal);
+          }
+          await wait(reduced ? 120 : 680, signal);
+          const doneBtn = document.querySelector('.note-panel .note-done');
+          if (doneBtn) {
+            doneBtn.classList.add('demo-press');
+            await wait(reduced ? 40 : 160, signal);
+            doneBtn.classList.remove('demo-press');
+            doneBtn.click();
+          } else {
+            noteInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+          }
+        }
+      }
+      await wait(reduced ? 80 : 300, signal);
+      chip.classList.remove('demo-hover');
+    }
+
+    // 4. Type the user's message naturally into the composer.
+    const input = document.querySelector('.composer-input');
+    const send = document.querySelector('.composer-send');
+    if (!input || !send) return;
+    if (reduced) {
+      input.value = prompt;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    } else {
+      await typeInto(input, prompt, 23, signal);
+    }
+
+    // 5. Press send -> message enters the thread and Claude Opus 5.5 answers live!
+    await wait(reduced ? 80 : 320, signal);
+    send.removeAttribute('disabled');
+    send.classList.add('demo-press');
+    await wait(reduced ? 40 : 140, signal);
+    send.classList.remove('demo-press');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+    attachLisbonNotesToNewChat(isRu ? 'ru' : 'en');
+  } catch (err) {
+    if (err?.name !== 'AbortError') throw err;
+  } finally {
+    if (introController === ctrl) introController = null;
+  }
+}
+
 window.addEventListener('message', event => {
   const data = event.data;
   if (!data || data.type !== 'openghost-demo') return;
 
+  if (data.playIntro) {
+    playLisbonIntro().catch(() => {});
+    return;
+  }
+
   if (data.resetDemo) {
+    cancelIntro();
     seedWorkspace(activeUiLang(), { force: true });
     location.reload();
     return;
@@ -839,6 +1044,7 @@ window.addEventListener('message', event => {
   }
 
   if (LANGS.includes(data.lang)) {
+    cancelIntro();
     if (window.I18n?.lang !== data.lang) {
       seedWorkspace(data.lang, { force: false });
       store.set('openghost.lang', data.lang);
@@ -848,6 +1054,8 @@ window.addEventListener('message', event => {
     return;
   }
 
+  cancelIntro();
+
   if (data.openCalendar) {
     const calBtn = document.querySelector('.is-calendar .chats-folder-head, .is-calendar button, .chats-calendar');
     if (calBtn) { calBtn.click(); closePeekSidebarOnNarrow(); }
@@ -856,9 +1064,14 @@ window.addEventListener('message', event => {
   }
 
   if (data.openChat) {
+    const targetId = (data.openChat === 'demo-lisbon' && lastLisbonChatId) ? lastLisbonChatId : data.openChat;
+    if (targetId === 'demo-lisbon' && !document.querySelector('.chat-row[data-id="demo-lisbon"]')) {
+      playLisbonIntro().catch(() => {});
+      return;
+    }
     const modeChanged = data.mode ? switchMode(data.mode) : false;
     setTimeout(() => {
-      clickRow(data.openChat);
+      clickRow(targetId);
       if (typeof data.openNotes === 'boolean') {
         setTimeout(() => ensureNotes(data.openNotes, !!data.openNoteItem), 260);
       }
@@ -906,6 +1119,14 @@ window.addEventListener('message', event => {
 document.addEventListener('DOMContentLoaded', () => {
   window.Theme?.onChange?.(theme => tell({ theme }));
 
+  // Any real visitor click/tap or keystroke immediately stops the auto-playing intro animation.
+  for (const type of ['pointerdown', 'keydown']) {
+    document.addEventListener(type, e => { if (e.isTrusted) cancelIntro(); }, { capture: true, passive: true });
+  }
+
+  // Warm the tram photo cache via <img> (CSP-safe) so the intro drops it into the composer with zero lag.
+  setTimeout(() => { loadTramBlob(); }, 180);
+
   // Passive touchstart avoids iPadOS Safari iframe touch-routing & popover light-dismiss dead-zones.
   document.addEventListener('touchstart', () => {}, { passive: true });
 
@@ -945,7 +1166,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const anchorFor = el => {
       if (el.classList.contains('effort-panel')) return document.querySelector('.composer-effort, effort-button');
       if (el.classList.contains('dock')) return document.querySelector('.composer-add, .add-menu-trigger');
-      if (el.classList.contains('note-panel')) return document.querySelector('.composer-attachments, .composer');
+      if (el.classList.contains('note-panel')) return document.querySelector('.attachment.is-editing, .attachment, .composer-attachments, .composer');
       return null;
     };
     const placePopover = el => {
@@ -953,10 +1174,11 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!anchor) return;
       const a = anchor.getBoundingClientRect();
       const box = el.getBoundingClientRect();
-      const w = box.width || 220;
-      const h = box.height || 120;
+      const w = box.width || 240;
+      const h = box.height || 130;
       const pad = 10;
-      const left = Math.min(Math.max(pad, a.left + a.width / 2 - w / 2), window.innerWidth - w - pad);
+      const rawLeft = el.classList.contains('note-panel') ? a.left : (a.left + a.width / 2 - w / 2);
+      const left = Math.min(Math.max(pad, rawLeft), window.innerWidth - w - pad);
       const top = Math.max(pad, a.top - h - 10);
       el.style.left = `${Math.round(left)}px`;
       el.style.top = `${Math.round(top)}px`;
@@ -976,33 +1198,19 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-// Initial view setup: fold sidebar ONLY if not already collapsed on narrow frames, and open showcase chat.
+// Initial view setup: fold sidebar ONLY if not already collapsed on narrow frames.
+// Starts on a clean empty Ghost draft so the host website triggers the live Lisbon photo + note + typing intro
+// as soon as the visitor scrolls the demo into view (if opened standalone, starts automatically).
 window.addEventListener('load', () => {
   const app = document.querySelector('.app');
   if (innerWidth < 720 && app && !app.classList.contains('is-sidebar-collapsed')) {
     document.querySelector('.sidebar-toggle')?.dispatchEvent(new CustomEvent('sidebar-toggle'));
   }
 
-  // Open the flagship Lisbon trip chat (photo + memory pill + note pill + weather widget + route drawing + budget)
-  // so visitors immediately experience a rich live workspace without scrolling the host page.
-  const openInitial = (tries = 0) => {
-    if (bootFailed) return;
-    const isChat = document.documentElement.dataset.workspace === 'chat';
-    const targetId = isChat ? 'demo-chat-multi' : DEFAULT_OPEN_CHAT;
-    const row = document.querySelector(`.chat-row[data-id="${targetId}"]`);
-    if (row) {
-      const active = document.querySelector('.chat-row.is-active:not(.is-draft)');
-      if (!active || !active.dataset.id) {
-        row.click();
-        scrollThreadTop();
-      }
-      return;
-    }
-    if (tries < 15) setTimeout(() => openInitial(tries + 1), 80);
-  };
-  setTimeout(openInitial, 90);
-
   tell({ ready: true, ok: !bootFailed, theme: window.Theme?.current, lang: window.I18n?.lang });
+  if (window.parent === window && !bootFailed) {
+    setTimeout(() => playLisbonIntro().catch(() => {}), 550);
+  }
 });
 })();
 
@@ -1021,7 +1229,7 @@ if (window.top !== window) {
   const nativeFocus = HTMLElement.prototype.focus;
   let touched = false;
   for (const type of ['pointerdown', 'keydown']) {
-    addEventListener(type, () => { touched = true; }, { capture: true, once: true });
+    addEventListener(type, e => { if (e.isTrusted) touched = true; }, { capture: true });
   }
   HTMLElement.prototype.focus = function (options) {
     return nativeFocus.call(this, touched ? options : { ...(options || {}), preventScroll: true });

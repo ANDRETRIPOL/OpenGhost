@@ -34,8 +34,9 @@ jobs:
           if [ -d sounds ]; then cp -r sounds _site/app/; fi
           if [ -d brands ]; then cp -r brands _site/app/; fi
           # The demo layer: loaded before every other script of the app, it seeds realistic workspace data and answers in advance.
-          cp site/demo/demo.js site/demo/demo-scenarios.js site/demo/demo.css _site/app/
+          cp site/demo/demo.js site/demo/demo-scenarios.js site/demo/demo.css site/demo/preview.html site/demo/preview-boot.js site/demo/preview.js _site/app/
           if [ -d site/demo/photos ]; then cp -r site/demo/photos _site/app/demo-photos; fi
+          if [ -d site/demo/previews ]; then cp -r site/demo/previews _site/app/previews; fi
           sed -i 's#<link rel="stylesheet" href="multi-chat.css">#<link rel="stylesheet" href="multi-chat.css">\n  <link rel="stylesheet" href="demo.css">#' _site/app/index.html
           grep -q 'href="demo.css"' _site/app/index.html
           sed -i 's#<script src="desktop.js"></script>#<script src="demo-scenarios.js"></script>\n  <script src="demo.js"></script>\n  <script src="desktop.js"></script>#' _site/app/index.html
@@ -51,11 +52,12 @@ jobs:
           set -euo pipefail
           for script in _site/app/*.js; do node --check "$script"; done
           # Every file the page and the app ask for is there (scripts, stylesheets, sounds, icons, demo photos).
-          for name in splash-mist.js ghost-thinking.js liquid-glass.js splash.js demo.css desktop/icon.png desktop/cursor.png; do test -f "_site/app/$name"; done
+          for name in splash-mist.js ghost-thinking.js liquid-glass.js provider-marks.js splash.js demo.css preview.html preview-boot.js preview.js desktop/icon.png desktop/cursor.png; do test -f "_site/app/$name"; done
           for name in $(grep -o 'src="[^"]*\.js"' _site/app/index.html | sed 's/src="//;s/"$//'); do test -f "_site/app/$name" || { echo "missing app/$name"; exit 1; }; done
           for name in $(grep -o 'href="[^"]*\.css"' _site/app/index.html | sed 's/href="//;s/"$//'); do test -f "_site/app/$name" || { echo "missing app/$name"; exit 1; }; done
           for name in $(grep -o 'src="media/[^"]*"' _site/index.html | sed 's/src="//;s/"$//' || true); do test -f "_site/$name" || { echo "missing $name"; exit 1; }; done
           for photo in _site/app/demo-photos/*.jpg; do test -f "$photo"; done
+          for prev in _site/app/previews/*.jpg; do test -f "$prev"; done
 
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'

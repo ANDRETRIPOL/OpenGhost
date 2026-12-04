@@ -17,7 +17,7 @@
 <link rel="icon" href="app/desktop/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;450;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Onest:wght@400;500;600&display=swap">
 <script>
 // Resolve theme & language before first paint so the page never flashes.
 (() => {
@@ -36,6 +36,7 @@
 })();
 </script>
 <script src="app/ghost-thinking.js" defer></script>
+<script src="app/provider-marks.js" defer></script>
 <style>
 /* ==========================================================================
    OpenGhost Website — Calm, Gentle, Technological Pastel Design System
@@ -45,6 +46,10 @@
 :root,
 [data-theme="light"] {
   color-scheme: light;
+  --font-display: "Geologica", "Onest", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  --font-body: "Onest", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --preview-mat: rgb(250, 247, 241);
   --bg: #f6f4ef;
   --bg-deep: #eeebe4;
   --wash-sky: rgba(190, 207, 228, 0.44);
@@ -95,6 +100,7 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
+  --preview-mat: rgb(31, 31, 33);
   --bg: #17181b;
   --bg-deep: #121316;
   --wash-sky: rgba(118, 138, 168, 0.14);
@@ -154,9 +160,10 @@ html.is-still { scroll-behavior: auto; }
 body {
   margin: 0;
   min-height: 100vh;
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font-body);
   font-size: 15.5px;
-  line-height: 1.62;
+  line-height: 1.64;
+  letter-spacing: -0.004em;
   color: var(--ink);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
@@ -234,7 +241,7 @@ button:focus-visible, a:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  font-family: "Inter Tight", "Inter", sans-serif;
+  font-family: var(--font-display);
   font-weight: 600;
   font-size: 15px;
   letter-spacing: -0.015em;
@@ -389,7 +396,7 @@ button:focus-visible, a:focus-visible {
 }
 .hero-meta-line:hover { color: var(--ink-2); }
 .hero-meta-line .ver-tag {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 500;
   color: var(--tint-sky-ink);
@@ -407,7 +414,7 @@ button:focus-visible, a:focus-visible {
 .hero-title {
   margin: 22px auto 0;
   max-width: 21ch;
-  font-family: "Inter Tight", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-display);
   font-size: clamp(2.45rem, 5.2vw, 4rem);
   font-weight: 500;
   line-height: 1.08;
@@ -714,7 +721,7 @@ section.band {
 
 .h2 {
   margin: 0;
-  font-family: "Inter Tight", "Inter", sans-serif;
+  font-family: var(--font-display);
   font-size: clamp(1.85rem, 3.4vw, 2.75rem);
   font-weight: 500;
   line-height: 1.12;
@@ -741,7 +748,7 @@ section.band {
   box-shadow: var(--rim);
 }
 .stat-pair .num {
-  font-family: "Inter Tight", "Inter", sans-serif;
+  font-family: var(--font-display);
   font-size: 26px;
   font-weight: 600;
   line-height: 1;
@@ -759,7 +766,175 @@ section.band {
   background: var(--border);
 }
 
-/* ---------------- Visuals: 30 Widgets & 53 Drawings ---------------- */
+/* ---------------- Visuals: Interactive Live Playground + Real Preview Deck ---------------- */
+
+.playground {
+  display: grid;
+  grid-template-columns: minmax(250px, 310px) minmax(0, 1fr);
+  gap: 18px;
+  padding: 18px;
+  margin-bottom: 24px;
+  border-radius: 26px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--rim), var(--shadow-soft);
+  align-items: stretch;
+}
+.play-info {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 8px 8px 10px;
+}
+.play-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+.play-kind {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--tint-sky);
+  color: var(--tint-sky-ink);
+}
+.play-kind.is-drawing { background: var(--tint-oat); color: var(--tint-oat-ink); }
+.play-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--tint-sage);
+  color: var(--tint-sage-ink);
+}
+.play-live-badge i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.78;
+  display: block;
+}
+.play-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 23px;
+  font-weight: 500;
+  line-height: 1.18;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+.play-desc {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.56;
+  color: var(--ink-2);
+}
+.play-tip {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 12.8px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.play-tip svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--tint-sky-ink);
+  opacity: 0.8;
+}
+.play-foot {
+  margin-top: auto;
+  padding-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.play-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.play-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.play-btn-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-strong);
+  border: 1px solid var(--border);
+  color: var(--ink-2);
+  transition: color 0.25s ease, border-color 0.25s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.play-btn-ico:hover { color: var(--ink); border-color: var(--border-strong); transform: translateY(-1px); }
+.play-btn-ico svg { width: 15px; height: 15px; }
+.play-count {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink-3);
+  padding: 0 6px;
+  font-variant-numeric: tabular-nums;
+}
+.play-shuffle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  transition: color 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
+}
+.play-shuffle:hover { color: var(--ink); background: var(--surface-strong); border-color: var(--border-strong); }
+.play-shuffle svg { width: 13px; height: 13px; }
+.play-open {
+  width: 100%;
+  height: 38px;
+  font-size: 13px;
+}
+
+.play-stage {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--preview-mat);
+  border: 1px solid var(--border);
+  min-height: 360px;
+  height: 430px;
+  transition: height 0.42s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.45s ease;
+}
+#preview-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+}
 
 .visual-bar {
   display: flex;
@@ -767,7 +942,7 @@ section.band {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 .visual-switch {
   display: inline-flex;
@@ -802,39 +977,74 @@ section.band {
 }
 
 .tile {
+  position: relative;
   display: flex;
   flex-direction: column;
   text-align: left;
-  padding: 18px;
+  padding: 12px 12px 15px;
   border-radius: 20px;
   background: var(--surface);
   border: 1px solid var(--border);
   box-shadow: var(--rim), var(--shadow-soft);
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.35s ease, border-color 0.35s ease;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.35s ease, border-color 0.3s ease, box-shadow 0.35s ease;
 }
 .tile:hover {
   transform: translateY(-3px);
   background: var(--surface-strong);
   border-color: var(--border-strong);
 }
+.tile.is-active {
+  background: var(--surface-strong);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), var(--shadow-soft);
+}
 
 .tile-art {
+  position: relative;
   width: 100%;
   aspect-ratio: 16 / 10;
   border-radius: 13px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 14px;
+  margin-bottom: 13px;
   overflow: hidden;
-  background: var(--tint-sky);
-  color: var(--tint-sky-ink);
+  background: var(--preview-mat);
+  border: 1px solid var(--border);
 }
-.tile[data-tone="sage"] .tile-art { background: var(--tint-sage); color: var(--tint-sage-ink); }
-.tile[data-tone="oat"] .tile-art { background: var(--tint-oat); color: var(--tint-oat-ink); }
-.tile[data-tone="lilac"] .tile-art { background: var(--tint-lilac); color: var(--tint-lilac-ink); }
-.tile[data-tone="rose"] .tile-art { background: var(--tint-rose); color: var(--tint-rose-ink); }
-.tile-art svg { width: 88%; height: 82%; display: block; }
+.tile-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tile:hover .tile-art img { transform: scale(1.03); }
+.tile-art .tile-live-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 500;
+  background: rgba(250, 248, 244, 0.9);
+  color: #20252f;
+  border: 1px solid rgba(32, 37, 47, 0.1);
+  opacity: 0;
+  transform: translateY(-2px);
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+[data-theme="dark"] .tile-art .tile-live-dot {
+  background: rgba(26, 28, 32, 0.88);
+  color: #ebe7df;
+  border-color: rgba(235, 231, 223, 0.14);
+}
+.tile.is-active .tile-live-dot,
+.tile:hover .tile-live-dot {
+  opacity: 1;
+  transform: none;
+}
 
+.tile-body { padding: 0 4px; display: flex; flex-direction: column; flex: 1; }
 .tile-top {
   display: flex;
   align-items: center;
@@ -842,14 +1052,14 @@ section.band {
   gap: 8px;
 }
 .tile-name {
-  font-family: "Inter Tight", "Inter", sans-serif;
-  font-size: 15.5px;
-  font-weight: 600;
-  letter-spacing: -0.012em;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.014em;
   color: var(--ink);
 }
 .tile-tag {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 10.5px;
   color: var(--ink-3);
   padding: 2px 7px;
@@ -858,33 +1068,54 @@ section.band {
   border: 1px solid var(--border);
 }
 .tile-desc {
-  margin: 6px 0 12px;
-  font-size: 13.5px;
-  line-height: 1.5;
+  margin: 5px 0 11px;
+  font-size: 13px;
+  line-height: 1.48;
   color: var(--ink-2);
   flex: 1;
 }
+.tile-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .tile-go {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--ink-2);
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  transition: color 0.3s ease, gap 0.35s ease;
+  gap: 4px;
+  transition: color 0.25s ease, gap 0.3s ease;
 }
-.tile:hover .tile-go { color: var(--ink); gap: 8px; }
+.tile:hover .tile-go,
+.tile.is-active .tile-go { color: var(--ink); }
+.tile-demo-link {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-3);
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  transition: color 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
+}
+.tile-demo-link:hover {
+  color: var(--ink);
+  border-color: var(--border-strong);
+  background: var(--surface-soft);
+}
 
 .more-kinds {
-  margin-top: 22px;
-  padding: 16px 20px;
-  border-radius: 16px;
+  margin-top: 20px;
+  padding: 15px 18px;
+  border-radius: 18px;
   background: var(--surface);
   border: 1px solid var(--border);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   font-size: 12.5px;
   color: var(--ink-3);
 }
@@ -894,13 +1125,43 @@ section.band {
   margin-right: 4px;
 }
 .kind-pill {
-  padding: 3px 9px;
+  padding: 4px 10px;
   border-radius: 999px;
   background: var(--surface-soft);
   border: 1px solid var(--border);
-  color: var(--ink-2);
+  color: var(--ink-3);
   font-size: 12px;
 }
+button.kind-pill.is-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  background: var(--surface-strong);
+  border-color: var(--border-strong);
+  font-weight: 500;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, border-color 0.25s ease;
+}
+button.kind-pill.is-live::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--tint-sage-ink);
+  opacity: 0.72;
+}
+button.kind-pill.is-live:hover {
+  transform: translateY(-1px);
+  background: var(--tint-sky);
+  border-color: transparent;
+  color: var(--tint-sky-ink);
+}
+button.kind-pill.is-live.is-active {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: var(--accent);
+}
+button.kind-pill.is-live.is-active::before { background: currentColor; }
 
 /* ---------------- Modes: Ghost vs Chat ---------------- */
 
@@ -952,7 +1213,7 @@ section.band {
 .mode-card h3 {
   position: relative;
   margin: 0;
-  font-family: "Inter Tight", "Inter", sans-serif;
+  font-family: var(--font-display);
   font-size: 23px;
   font-weight: 500;
   letter-spacing: -0.022em;
@@ -965,15 +1226,52 @@ section.band {
   max-width: 48ch;
 }
 
-.mode-diagram {
+.mode-shot-wrap {
   position: relative;
   border-radius: 16px;
-  padding: 16px;
+  padding: 8px;
   background: var(--surface-soft);
   border: 1px solid var(--border);
   margin-bottom: 20px;
 }
-.mode-diagram svg { width: 100%; height: auto; display: block; }
+.mode-tabs {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  margin-bottom: 8px;
+}
+.mode-tab {
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 11.8px;
+  font-weight: 500;
+  color: var(--ink-2);
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+.mode-tab:hover { color: var(--ink); }
+.is-ghost .mode-tab[aria-selected="true"] { background: var(--tint-sage); color: var(--tint-sage-ink); }
+.is-chat .mode-tab[aria-selected="true"] { background: var(--tint-lilac); color: var(--tint-lilac-ink); }
+.mode-shot {
+  position: relative;
+  border-radius: 11px;
+  overflow: hidden;
+  aspect-ratio: 16 / 9.6;
+  background: var(--preview-mat);
+  border: 1px solid var(--border);
+}
+.mode-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+  transition: opacity 0.3s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.mode-shot img.is-fade { opacity: 0.15; }
+.mode-card:hover .mode-shot img { transform: scale(1.015); }
 
 .mode-list {
   list-style: none;
@@ -1053,7 +1351,7 @@ section.band {
 
 .card h3 {
   margin: 0;
-  font-family: "Inter Tight", "Inter", sans-serif;
+  font-family: var(--font-display);
   font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.015em;
@@ -1096,15 +1394,39 @@ section.band {
 .prov-chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: 12px;
+  gap: 9px;
+  padding: 9px 14px 9px 11px;
+  border-radius: 13px;
   font-size: 13.5px;
   font-weight: 500;
   background: var(--surface-strong);
   border: 1px solid var(--border);
   color: var(--ink);
+  transition: border-color 0.25s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
+.prov-chip:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+.prov-mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  flex: 0 0 auto;
+}
+.prov-mark svg {
+  width: 13.5px;
+  height: 13.5px;
+  display: block;
+}
+.prov-mark.is-anthropic { color: #c96f50; }
+.prov-mark.is-deepseek { color: #547ad6; }
+.prov-mark.is-openrouter { color: #64748b; }
+[data-theme="dark"] .prov-mark.is-openrouter { color: #94a3b8; }
 .prov-chip small {
   font-weight: 400;
   color: var(--ink-3);
@@ -1141,7 +1463,7 @@ section.band {
 }
 .platform h3 {
   margin: 0;
-  font-family: "Inter Tight", "Inter", sans-serif;
+  font-family: var(--font-display);
   font-size: 19px;
   font-weight: 600;
   letter-spacing: -0.018em;
@@ -1157,7 +1479,7 @@ section.band {
 .platform-desc { margin: 0; font-size: 13.8px; color: var(--ink-2); }
 .platform-file {
   margin: 4px 0 14px;
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 11.5px;
   color: var(--ink-3);
   word-break: break-all;
@@ -1182,7 +1504,7 @@ section.band {
 }
 .news-head h3 {
   margin: 0;
-  font-family: "Inter Tight", "Inter", sans-serif;
+  font-family: var(--font-display);
   font-size: 16.5px;
   font-weight: 600;
 }
@@ -1260,6 +1582,8 @@ html.is-still .rise {
 /* ---------------- Responsive (iPad & Phone) ---------------- */
 
 @media (max-width: 1040px) {
+  .playground { grid-template-columns: 1fr; }
+  .play-stage { height: 400px; }
   .tile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .providers-panel { grid-template-columns: 1fr; padding: 26px; }
   .stage { height: clamp(580px, 74vh, 720px); }
@@ -1437,12 +1761,51 @@ html.is-still .rise {
         </div>
       </div>
 
+      <div class="playground rise" id="playground">
+        <div class="play-info">
+          <div class="play-badges">
+            <span class="play-kind" id="play-kind">widget · pitch</span>
+            <span class="play-live-badge" id="play-live"><i aria-hidden="true"></i><span data-t="vis.live">Interactive</span></span>
+          </div>
+          <h3 class="play-title" id="play-title">Tactics pitch</h3>
+          <p class="play-desc" id="play-desc">Drag players, run step-by-step traps for football, hockey, basketball &amp; rugby.</p>
+          <div class="play-tip">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 7.2v3.6M8 4.8h.01"/></svg>
+            <span id="play-tip">Drag any player circle or hit Play to watch the press step through.</span>
+          </div>
+          <div class="play-foot">
+            <div class="play-nav">
+              <div class="play-step">
+                <button type="button" class="play-btn-ico" id="play-prev" aria-label="Previous">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5 5.5 8 10 12.5"/></svg>
+                </button>
+                <span class="play-count" id="play-count">1 / 8</span>
+                <button type="button" class="play-btn-ico" id="play-next" aria-label="Next">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>
+                </button>
+              </div>
+              <button type="button" class="play-shuffle" id="play-shuffle">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h2.4c1.3 0 2.1.8 3.2 2.5C8.7 9.2 9.5 11 11.4 11H14M12 9l2 2-2 2M2 11h2.4c.9 0 1.6-.4 2.3-1.2M9.2 6.2C9.8 5.4 10.5 5 11.4 5H14M12 3l2 2-2 2"/></svg>
+                <span data-t="vis.shuffle">Random</span>
+              </button>
+            </div>
+            <button type="button" class="btn btn-soft play-open" id="play-open">
+              <span data-t="vis.openFull">Open inside full demo</span>
+              <span aria-hidden="true">↑</span>
+            </button>
+          </div>
+        </div>
+        <div class="play-stage" id="play-stage">
+          <iframe id="preview-frame" title="Live OpenGhost widget and drawing preview" loading="lazy"></iframe>
+        </div>
+      </div>
+
       <div class="visual-bar rise">
         <div class="visual-switch" role="tablist" aria-label="Visual category">
           <button type="button" data-vis="widgets" role="tab" aria-selected="true" data-t="vis.tabW">Widgets (30)</button>
           <button type="button" data-vis="drawings" role="tab" aria-selected="false" data-t="vis.tabD">Drawings (53)</button>
         </div>
-        <span class="visual-note" data-t="vis.click">Click any card to run it in the live demo above</span>
+        <span class="visual-note" data-t="vis.click">Click any card to try it live right here</span>
       </div>
 
       <div class="tile-grid" id="tiles"></div>
@@ -1466,26 +1829,14 @@ html.is-still .rise {
           <span class="mode-badge">Ghost</span>
           <h3 data-t="mode.ghost.t">Hands-on desktop agent</h3>
           <p data-t="mode.ghost.p">Works inside project folders, edits files, runs terminal commands, browses live web pages and remembers what matters across chats.</p>
-          <div class="mode-diagram" aria-hidden="true">
-            <svg viewBox="0 0 420 112" fill="none">
-              <rect x="8" y="14" width="94" height="84" rx="11" fill="var(--surface-strong)" stroke="var(--border-strong)"/>
-              <rect x="20" y="28" width="46" height="6" rx="3" fill="var(--tint-sage-ink)" opacity="0.45"/>
-              <rect x="20" y="42" width="68" height="5" rx="2.5" fill="var(--ink-3)" opacity="0.28"/>
-              <rect x="20" y="54" width="54" height="5" rx="2.5" fill="var(--ink-3)" opacity="0.28"/>
-              <rect x="20" y="68" width="62" height="16" rx="6" fill="var(--tint-sage)"/>
-              <path d="M110 56h26" stroke="var(--tint-sage-ink)" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.6"/>
-              <rect x="142" y="14" width="136" height="84" rx="11" fill="var(--surface-strong)" stroke="var(--border-strong)"/>
-              <rect x="156" y="28" width="76" height="14" rx="7" fill="var(--tint-sky)"/>
-              <rect x="156" y="50" width="108" height="34" rx="8" fill="var(--tint-sage)" opacity="0.7"/>
-              <path d="M168 72l16-11 14 7 22-14 14 9" stroke="var(--tint-sage-ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M286 56h26" stroke="var(--tint-sage-ink)" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.6"/>
-              <rect x="318" y="14" width="94" height="84" rx="11" fill="var(--surface-strong)" stroke="var(--border-strong)"/>
-              <circle cx="332" cy="27" r="2.5" fill="var(--ink-3)" opacity="0.4"/>
-              <circle cx="341" cy="27" r="2.5" fill="var(--ink-3)" opacity="0.4"/>
-              <rect x="328" y="38" width="74" height="22" rx="6" fill="var(--tint-oat)"/>
-              <rect x="328" y="67" width="48" height="5" rx="2.5" fill="var(--ink-3)" opacity="0.32"/>
-              <rect x="328" y="78" width="64" height="5" rx="2.5" fill="var(--ink-3)" opacity="0.22"/>
-            </svg>
+          <div class="mode-shot-wrap">
+            <div class="mode-tabs" role="tablist" aria-label="Ghost views">
+              <button type="button" class="mode-tab" data-mode-shot="ghost" data-shot-key="mode-ghost-notes" role="tab" aria-selected="true" data-t="mode.ghost.t1">Notes &amp; tables</button>
+              <button type="button" class="mode-tab" data-mode-shot="ghost" data-shot-key="mode-ghost-routine" role="tab" aria-selected="false" data-t="mode.ghost.t2">Morning routine</button>
+            </div>
+            <div class="mode-shot">
+              <img id="shot-ghost" src="app/previews/mode-ghost-notes.jpg" alt="OpenGhost Ghost mode live notes and routines" loading="lazy">
+            </div>
           </div>
           <ul class="mode-list">
             <li data-t="mode.ghost.l1">Organised folders, pinned chats &amp; photo previews</li>
@@ -1502,30 +1853,14 @@ html.is-still .rise {
           <span class="mode-badge">Chat</span>
           <h3 data-t="mode.chat.t">2 to 4 models side by side</h3>
           <p data-t="mode.chat.p">Ask Claude, GPT, DeepSeek or a local model at the exact same time — each with its own reasoning effort. Pick the best reply, or fuse their strongest parts into one.</p>
-          <div class="mode-diagram" aria-hidden="true">
-            <svg viewBox="0 0 420 112" fill="none">
-              <rect x="10" y="12" width="122" height="58" rx="10" fill="var(--surface-strong)" stroke="var(--border-strong)"/>
-              <circle cx="24" cy="26" r="5" fill="var(--tint-oat-ink)" opacity="0.45"/>
-              <rect x="35" y="23" width="52" height="5" rx="2.5" fill="var(--ink-2)" opacity="0.45"/>
-              <rect x="20" y="38" width="98" height="5" rx="2.5" fill="var(--ink-3)" opacity="0.26"/>
-              <rect x="20" y="49" width="76" height="5" rx="2.5" fill="var(--tint-lilac-ink)" opacity="0.45"/>
-
-              <rect x="149" y="12" width="122" height="58" rx="10" fill="var(--surface-strong)" stroke="var(--border-strong)"/>
-              <circle cx="163" cy="26" r="5" fill="var(--tint-sage-ink)" opacity="0.45"/>
-              <rect x="174" y="23" width="46" height="5" rx="2.5" fill="var(--ink-2)" opacity="0.45"/>
-              <rect x="159" y="38" width="90" height="5" rx="2.5" fill="var(--tint-lilac-ink)" opacity="0.45"/>
-              <rect x="159" y="49" width="102" height="5" rx="2.5" fill="var(--ink-3)" opacity="0.26"/>
-
-              <rect x="288" y="12" width="122" height="58" rx="10" fill="var(--surface-strong)" stroke="var(--border-strong)"/>
-              <circle cx="302" cy="26" r="5" fill="var(--tint-sky-ink)" opacity="0.45"/>
-              <rect x="313" y="23" width="58" height="5" rx="2.5" fill="var(--ink-2)" opacity="0.45"/>
-              <rect x="298" y="38" width="100" height="5" rx="2.5" fill="var(--ink-3)" opacity="0.26"/>
-              <rect x="298" y="49" width="84" height="5" rx="2.5" fill="var(--ink-3)" opacity="0.26"/>
-
-              <path d="M71 70c0 12 72 8 139 14M210 70v14M349 70c0 12-72 8-139 14" stroke="var(--tint-lilac-ink)" stroke-width="1.4" opacity="0.55" stroke-linecap="round"/>
-              <rect x="136" y="84" width="148" height="20" rx="10" fill="var(--tint-lilac)" stroke="var(--border)"/>
-              <rect x="168" y="92" width="84" height="4.5" rx="2.2" fill="var(--tint-lilac-ink)" opacity="0.72"/>
-            </svg>
+          <div class="mode-shot-wrap">
+            <div class="mode-tabs" role="tablist" aria-label="Chat views">
+              <button type="button" class="mode-tab" data-mode-shot="chat" data-shot-key="mode-chat-multi" role="tab" aria-selected="true" data-t="mode.chat.t1">3 models side by side</button>
+              <button type="button" class="mode-tab" data-mode-shot="chat" data-shot-key="mode-chat-fused" role="tab" aria-selected="false" data-t="mode.chat.t2">Fused reply</button>
+            </div>
+            <div class="mode-shot">
+              <img id="shot-chat" src="app/previews/mode-chat-multi.jpg" alt="OpenGhost Chat mode multi-model comparison and fuse" loading="lazy">
+            </div>
           </div>
           <ul class="mode-list">
             <li data-t="mode.chat.l1">Unpicked variants are cleanly discarded from memory</li>
@@ -1607,22 +1942,22 @@ html.is-still .rise {
           <div>
             <div class="prov-label" data-t="mod.cloud">Cloud APIs &amp; subscriptions</div>
             <div class="prov-list">
-              <span class="prov-chip">Anthropic <small>Claude</small></span>
-              <span class="prov-chip">OpenAI <small>ChatGPT / API</small></span>
-              <span class="prov-chip">DeepSeek <small>Chat &amp; Reasoner</small></span>
-              <span class="prov-chip">OpenRouter <small>200+ models</small></span>
-              <span class="prov-chip">GitHub Copilot</span>
-              <span class="prov-chip">OpenCode <small>&amp; Go</small></span>
-              <span class="prov-chip" data-t="mod.custom">Custom OpenAI API</span>
+              <span class="prov-chip"><span class="prov-mark is-anthropic" data-brand="anthropic" aria-hidden="true"></span>Anthropic <small>Claude</small></span>
+              <span class="prov-chip"><span class="prov-mark" data-brand="openai" aria-hidden="true"></span>OpenAI <small>ChatGPT / API</small></span>
+              <span class="prov-chip"><span class="prov-mark is-deepseek" data-brand="deepseek" aria-hidden="true"></span>DeepSeek <small>Chat &amp; Reasoner</small></span>
+              <span class="prov-chip"><span class="prov-mark is-openrouter" data-brand="openrouter" aria-hidden="true"></span>OpenRouter <small>200+ models</small></span>
+              <span class="prov-chip"><span class="prov-mark" data-brand="copilot" aria-hidden="true"></span>GitHub Copilot</span>
+              <span class="prov-chip"><span class="prov-mark" data-brand="opencode" aria-hidden="true"></span>OpenCode <small>&amp; Go</small></span>
+              <span class="prov-chip"><span class="prov-mark" data-brand="globe" aria-hidden="true"></span><span data-t="mod.custom">Custom OpenAI API</span></span>
             </div>
           </div>
 
           <div>
             <div class="prov-label" data-t="mod.local">Local &amp; private</div>
             <div class="prov-list">
-              <span class="prov-chip">Ollama</span>
-              <span class="prov-chip">LM Studio</span>
-              <span class="prov-chip">llama.cpp</span>
+              <span class="prov-chip"><span class="prov-mark" data-brand="ollama" aria-hidden="true"></span>Ollama</span>
+              <span class="prov-chip"><span class="prov-mark" data-brand="lmstudio" aria-hidden="true"></span>LM Studio</span>
+              <span class="prov-chip"><span class="prov-mark" data-brand="llamacpp" aria-hidden="true"></span>llama.cpp</span>
             </div>
           </div>
         </div>
@@ -1723,7 +2058,7 @@ const WORDS = {
     'demo.shrink': 'Compact',
     'demo.reset': 'Reset',
     'demo.loading': 'Opening live workspace…',
-    'demo.hint': 'Click the Lisbon tram photo to inspect it, open Notes in the top-left corner to see tables & checklists, drag players on the 4-3-3 pitch, or switch to Chat in the sidebar to compare and fuse 3 models.',
+    'demo.hint': 'Hover any file attached in the composer to add a note for the model. Open Notes in the top-left corner of any chat to see saved tables & checklists, drag players on the 4-3-3 pitch, or switch to Chat to compare and fuse 3 models.',
     'vis.eyebrow': 'Interactive widgets & drawings',
     'vis.title': 'Not just walls of text.',
     'vis.sub': 'Ask for a timer, forecast, recipe, bill split, code trace or football trap — OpenGhost renders a live widget you can drag, tick and tweak. For schemes, charts and bookkeeping, it draws crisp SVG diagrams.',
@@ -1731,10 +2066,20 @@ const WORDS = {
     'vis.statD': 'SVG drawings',
     'vis.tabW': 'Widgets (30)',
     'vis.tabD': 'Drawings (53)',
-    'vis.click': 'Click any card to run it in the live demo above',
-    'vis.try': 'Try in demo',
-    'vis.moreW': 'Also included:',
-    'vis.moreD': 'Also included (+10 auto-verified bookkeeping kinds):',
+    'vis.click': 'Click any card below to play with it live above',
+    'vis.live': 'Interactive',
+    'vis.svg': 'Live SVG',
+    'vis.shuffle': 'Random',
+    'vis.openFull': 'Run inside full demo',
+    'vis.try': 'Try live',
+    'vis.previewing': 'Active',
+    'vis.inDemo': 'In demo ↑',
+    'vis.moreW': 'Click highlighted pills to preview:',
+    'vis.moreD': 'Also included (+10 bookkeeping kinds with auto-checked sums):',
+    'mode.ghost.t1': 'Notes & tables',
+    'mode.ghost.t2': 'Morning routine',
+    'mode.chat.t1': '3 models side by side',
+    'mode.chat.t2': 'Fused reply',
     'modes.eyebrow': 'Two modes, one calm window',
     'modes.title': 'Switch between agent and chat in a click.',
     'modes.sub': 'Hands-on work lives in Ghost. Fast thinking, parallel model comparisons and fusing the best ideas live in Chat.',
@@ -1808,7 +2153,7 @@ const WORDS = {
     'demo.shrink': 'Компактнее',
     'demo.reset': 'Сбросить',
     'demo.loading': 'Открываю живое демо…',
-    'demo.hint': 'Нажмите на фото трамвая в Лиссабоне, откройте «Заметки» слева вверху (в каждом чате есть таблицы и чек-листы), подвигайте игроков на поле 4-3-3 или переключитесь на Chat, чтобы сравнить и объединить 3 модели.',
+    'demo.hint': 'Наведите на любой файл в поле ввода, чтобы дописать к нему заметку для модели. Откройте «Заметки» слева вверху в любом чате (там таблицы и чек-листы), подвигайте игроков на поле 4-3-3 или переключитесь на Chat для сравнения 3 моделей.',
     'vis.eyebrow': 'Живые виджеты и рисунки',
     'vis.title': 'Не просто простыни текста.',
     'vis.sub': 'Попросите таймер, прогноз, рецепт, делёжку счёта, разбор кода или футбольную тактику — OpenGhost соберёт интерактивный виджет. Для схем, графиков и бухгалтерии нарисует аккуратную SVG-диаграмму.',
@@ -1816,10 +2161,20 @@ const WORDS = {
     'vis.statD': 'вида рисунков',
     'vis.tabW': 'Виджеты (30)',
     'vis.tabD': 'Рисунки (53)',
-    'vis.click': 'Нажмите на любую карточку — она сразу откроется в демо выше',
-    'vis.try': 'Запустить в демо',
-    'vis.moreW': 'А ещё есть:',
+    'vis.click': 'Нажмите на любую карточку — она откроется вживую на стенде выше',
+    'vis.live': 'Интерактивный',
+    'vis.svg': 'Живой SVG',
+    'vis.shuffle': 'Случайный',
+    'vis.openFull': 'Открыть в полном демо',
+    'vis.try': 'Попробовать',
+    'vis.previewing': 'На стенде',
+    'vis.inDemo': 'В демо ↑',
+    'vis.moreW': 'Нажимайте на ярлыки с точкой:',
     'vis.moreD': 'А ещё (+10 бухгалтерских схем с автопроверкой сумм):',
+    'mode.ghost.t1': 'Заметки с таблицей',
+    'mode.ghost.t2': 'Утренняя рутина',
+    'mode.chat.t1': '3 модели рядом',
+    'mode.chat.t2': 'Собранный ответ',
     'modes.eyebrow': 'Два режима в одном окне',
     'modes.title': 'Агент и лёгкий чат в один клик.',
     'modes.sub': 'Всё для работы с файлами, папками и браузером — в Ghost. Быстрые вопросы, ответы нескольких моделей рядом и сборка лучшего — в Chat.',
@@ -1890,14 +2245,14 @@ const NOTES = {
 
 const DECKS = {
   seeded: [
-    { tone: 'oat',   en: 'Lisbon · photo + widgets', ru: 'Лиссабон · фото + виджеты', msg: { openChat: 'demo-lisbon', mode: 'ghost', openNotes: false, scrollTop: true } },
-    { tone: 'sky',   en: 'Open Notes & table',       ru: 'Заметки с таблицей',        msg: { openChat: 'demo-lisbon', mode: 'ghost', openNotes: true, openNoteItem: true, scrollTop: true } },
-    { tone: 'sage',  en: '4-3-3 interactive pitch',  ru: 'Живое поле 4-3-3',          msg: { openChat: 'demo-pitch', mode: 'ghost', openNotes: false, scrollTop: true } },
-    { tone: 'rose',  en: 'Ramen · photo + timer',    ru: 'Рамен · фото + таймер',     msg: { openChat: 'demo-ramen', mode: 'ghost', openNotes: false, scrollTop: true } },
-    { tone: 'lilac', en: 'Code step tracer',         ru: 'Код по шагам',              msg: { openChat: 'demo-code', mode: 'ghost', openNotes: false, scrollTop: true } },
-    { tone: 'oat',   en: 'Desk setup folder',        ru: 'Папка · апгрейд стола',     msg: { openChat: 'demo-desk', mode: 'ghost', openNotes: false, scrollTop: true } },
-    { tone: 'sky',   en: 'Morning routine',          ru: 'Утренняя рутина',           msg: { openChat: 'demo-rt-morning', mode: 'ghost', openNotes: false, scrollTop: true } },
-    { tone: 'sage',  en: 'Calendar',                 ru: 'Календарь',                 msg: { openCalendar: true } },
+    { tone: 'oat',   en: 'Replay intro · Lisbon',    ru: 'Повторить интро · Лиссабон', msg: { playIntro: true }, busy: true },
+    { tone: 'sky',   en: 'Open Notes & table',       ru: 'Заметки с таблицей',         msg: { openChat: 'demo-coffee', mode: 'ghost', openNotes: true, openNoteItem: true, scrollTop: true } },
+    { tone: 'sage',  en: '4-3-3 interactive pitch',  ru: 'Живое поле 4-3-3',           msg: { openChat: 'demo-pitch', mode: 'ghost', openNotes: false, scrollTop: true } },
+    { tone: 'rose',  en: 'Ramen · photo + timer',    ru: 'Рамен · фото + таймер',      msg: { openChat: 'demo-ramen', mode: 'ghost', openNotes: false, scrollTop: true } },
+    { tone: 'lilac', en: 'Code step tracer',         ru: 'Код по шагам',               msg: { openChat: 'demo-code', mode: 'ghost', openNotes: false, scrollTop: true } },
+    { tone: 'oat',   en: 'Desk setup folder',        ru: 'Папка · апгрейд стола',      msg: { openChat: 'demo-desk', mode: 'ghost', openNotes: false, scrollTop: true } },
+    { tone: 'sky',   en: 'Morning routine',          ru: 'Утренняя рутина',            msg: { openChat: 'demo-rt-morning', mode: 'ghost', openNotes: false, scrollTop: true } },
+    { tone: 'sage',  en: 'Calendar',                 ru: 'Календарь',                  msg: { openCalendar: true } },
   ],
   chat: [
     { tone: 'lilac', en: '3 models side by side',    ru: '3 модели рядом',            msg: { openChat: 'demo-chat-multi', mode: 'chat', openNotes: false, scrollTop: true } },
@@ -1918,136 +2273,172 @@ const DECKS = {
   ],
 };
 
-/* ---------------- Showcase Cards (Widgets + Drawings) ---------------- */
+/* ---------------- Showcase Cards (Real Rendered Previews + Live Playground) ---------------- */
 
 const VISUALS = {
   widgets: [
     {
-      tag: 'pitch', tone: 'sage',
-      en: ['Tactics pitch', 'Drag players, run step-by-step traps for football, hockey, basketball & rugby.'],
-      ru: ['Тактика на поле', 'Двигайте игроков и запускайте шаги для футбола, хоккея, баскета и регби.'],
+      key: 'pitch', tag: 'pitch', img: 'w-pitch', group: 'widgets',
+      en: ['Tactics pitch', 'Football, hockey, basketball & rugby boards with animated pressing steps.', 'Drag any player circle on the field or press Play to step through the trap.'],
+      ru: ['Тактика на поле', 'Футбол, хоккей, баскетбол и регби с анимацией розыгрышей.', 'Перетащите любого игрока мышкой или нажмите Play, чтобы запустить ловушку.'],
       action: { openChat: 'demo-pitch', mode: 'ghost', scrollTop: true },
-      svg: `<rect x="8" y="6" width="124" height="68" rx="6" stroke="currentColor" stroke-width="1.5" opacity=".55"/><line x1="70" y1="6" x2="70" y2="74" stroke="currentColor" stroke-width="1.2" opacity=".4"/><circle cx="70" cy="40" r="11" stroke="currentColor" stroke-width="1.2" opacity=".4"/><path d="M40 24 Q58 20 84 18" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3"/><circle cx="40" cy="24" r="5" fill="currentColor"/><circle cx="52" cy="46" r="5" fill="currentColor" opacity=".8"/><circle cx="84" cy="18" r="4.5" stroke="currentColor" stroke-width="1.8" fill="var(--bg)"/><circle cx="96" cy="34" r="4.5" stroke="currentColor" stroke-width="1.8" fill="var(--bg)"/>`,
     },
     {
-      tag: 'code', tone: 'lilac',
-      en: ['Code step tracer', 'Watch variables and memory update line by line with built-in mini-quizzes.'],
-      ru: ['Код по шагам', 'Ячейки памяти и переменные меняются на каждой строке, плюс мини-тест.'],
+      key: 'code', tag: 'code', img: 'w-code', group: 'widgets',
+      en: ['Code step tracer', 'Line-by-line execution with live memory boxes and inline mini-quizzes.', 'Use the step buttons or Play — step 7 includes a quick check question.'],
+      ru: ['Код по шагам', 'Выполнение по строкам с ячейками памяти и мини-тестом внутри.', 'Листайте шаги стрелками или жмите Play — на 7-м шаге ждёт быстрый вопрос.'],
       action: { openChat: 'demo-code', mode: 'ghost', scrollTop: true },
-      svg: `<rect x="8" y="8" width="76" height="64" rx="8" fill="var(--bg)" opacity=".72"/><rect x="16" y="18" width="42" height="5" rx="2.5" fill="currentColor" opacity=".35"/><rect x="12" y="29" width="68" height="12" rx="4" fill="currentColor" opacity=".16"/><rect x="16" y="33" width="52" height="4.5" rx="2.2" fill="currentColor"/><rect x="16" y="48" width="38" height="5" rx="2.5" fill="currentColor" opacity=".3"/><rect x="16" y="59" width="46" height="5" rx="2.5" fill="currentColor" opacity=".25"/><rect x="92" y="14" width="40" height="22" rx="6" fill="var(--bg)" opacity=".82"/><text x="112" y="29" text-anchor="middle" font-size="11" font-family="monospace" fill="currentColor">11</text><rect x="92" y="44" width="40" height="22" rx="6" fill="var(--bg)" opacity=".82"/><text x="112" y="59" text-anchor="middle" font-size="10" font-family="monospace" fill="currentColor" opacity=".7">x=7</text>`,
     },
     {
-      tag: 'text', tone: 'rose',
-      en: ['Tone rewrite card', 'Smoothly shift any email or message between natural, shorter and warmer tones.'],
-      ru: ['Карточка текста', 'Плавно переключайте тон письма — естественнее, короче или теплее — и копируйте.'],
+      key: 'text', tag: 'text', img: 'w-text', group: 'widgets',
+      en: ['Tone rewrite card', 'Shift any email or message between natural, shorter and warmer tones.', 'Tap the tone buttons along the bottom to watch the text smoothly rewrite.'],
+      ru: ['Карточка текста', 'Переключайте тон письма — естественнее, короче или теплее — и копируйте.', 'Нажмите на кнопки тона внизу карточки — текст плавно перепишется.'],
       action: { prompt: { en: 'Rewrite a polite message to move coffee to Thursday', ru: 'Перепиши вежливо сообщение о переносе кофе на четверг' } },
-      svg: `<rect x="12" y="8" width="116" height="44" rx="9" fill="var(--bg)" opacity=".78"/><rect x="22" y="19" width="84" height="5" rx="2.5" fill="currentColor" opacity=".72"/><rect x="22" y="30" width="94" height="4.5" rx="2.2" fill="currentColor" opacity=".38"/><rect x="22" y="40" width="62" height="4.5" rx="2.2" fill="currentColor" opacity=".38"/><rect x="12" y="58" width="38" height="14" rx="7" fill="currentColor"/><rect x="55" y="58" width="34" height="14" rx="7" fill="currentColor" opacity=".22"/><rect x="94" y="58" width="34" height="14" rx="7" fill="currentColor" opacity=".22"/>`,
     },
     {
-      tag: 'weather', tone: 'sky',
-      en: ['Hourly weather', 'Scrub across 24-hour temperature bars with wind, sunrise and ocean pills.'],
-      ru: ['Почасовая погода', 'Проведите по столбикам на 24 часа: температура, ветер, рассвет и закат.'],
+      key: 'weather', tag: 'weather', img: 'w-weather', group: 'widgets',
+      en: ['Hourly weather', '24-hour temperature bars with wind, sunrise, sunset and ocean pills.', 'Switch days at the top or scrub across the bars to inspect any hour.'],
+      ru: ['Почасовая погода', 'Столбики на 24 часа, ветер, рассвет, закат и температура океана.', 'Переключайте дни сверху и ведите по столбикам, чтобы смотреть каждый час.'],
       action: { prompt: { en: 'Show Kyoto weather forecast and team time zones', ru: 'Покажи прогноз погоды в Киото и часовые пояса команды' } },
-      svg: `<circle cx="30" cy="22" r="9" fill="currentColor" opacity=".7"/><rect x="16" y="48" width="9" height="22" rx="4.5" fill="currentColor" opacity=".28"/><rect x="30" y="42" width="9" height="28" rx="4.5" fill="currentColor" opacity=".42"/><rect x="44" y="34" width="9" height="36" rx="4.5" fill="currentColor" opacity=".62"/><rect x="58" y="28" width="9" height="42" rx="4.5" fill="currentColor" opacity=".88"/><rect x="72" y="30" width="9" height="40" rx="4.5" fill="currentColor" opacity=".75"/><rect x="86" y="38" width="9" height="32" rx="4.5" fill="currentColor" opacity=".52"/><rect x="100" y="46" width="9" height="24" rx="4.5" fill="currentColor" opacity=".36"/><rect x="114" y="52" width="9" height="18" rx="4.5" fill="currentColor" opacity=".26"/>`,
     },
     {
-      tag: 'recipe', tone: 'oat',
-      en: ['Recipe & timer', 'Scale servings live with − / + alongside a real countdown timer that rings in background.'],
-      ru: ['Рецепт и таймер', 'Масштабируйте порции кнопками − / + и запускайте фоновый таймер со звуком.'],
+      key: 'recipe', tag: 'recipe', img: 'w-recipe', group: 'widgets',
+      en: ['Recipe & timer', 'Scale ingredients live with − / + beside a background countdown timer.', 'Change servings with − / + and hit Start on the 6:30 egg timer below it.'],
+      ru: ['Рецепт и таймер', 'Масштабируйте граммовки кнопками − / + рядом с фоновым таймером.', 'Покрутите порции кнопками − / + и запустите таймер на яйцо 6:30.'],
       action: { openChat: 'demo-ramen', mode: 'ghost', scrollTop: true },
-      svg: `<circle cx="40" cy="40" r="24" stroke="currentColor" stroke-width="2" opacity=".25"/><path d="M40 16 A24 24 0 1 1 19 52" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><text x="40" y="44" text-anchor="middle" font-size="11" font-family="monospace" fill="currentColor">6:30</text><rect x="78" y="22" width="48" height="5" rx="2.5" fill="currentColor" opacity=".68"/><rect x="78" y="35" width="38" height="5" rx="2.5" fill="currentColor" opacity=".36"/><rect x="78" y="48" width="44" height="5" rx="2.5" fill="currentColor" opacity=".36"/><rect x="78" y="59" width="26" height="5" rx="2.5" fill="currentColor" opacity=".24"/>`,
     },
     {
-      tag: 'split', tone: 'sage',
-      en: ['Bill split & poll', 'Divide dinner with tip presets and settle the movie or café choice in one tap.'],
-      ru: ['Счёт и опрос', 'Разделите ужин с чаевыми и проголосуйте за фильм или место в один клик.'],
+      key: 'split', tag: 'split', img: 'w-split', group: 'widgets',
+      en: ['Bill splitter', 'Divide dinner cleanly with tip presets and instant per-person total.', 'Change total, people count or tip preset % — it recalculates live.'],
+      ru: ['Разделить счёт', 'Поделите ужин с чаевыми и точным итогом на каждого.', 'Меняйте сумму, число людей или % чаевых — расчёт обновляется сразу.'],
       action: { prompt: { en: 'Split a 148 EUR dinner bill for 5 and make a movie poll', ru: 'Раздели счёт за ужин 148 евро на 5 человек и сделай опрос про кино' } },
-      svg: `<rect x="14" y="14" width="112" height="14" rx="7" fill="var(--bg)" opacity=".75"/><rect x="14" y="14" width="76" height="14" rx="7" fill="currentColor" opacity=".45"/><rect x="14" y="34" width="112" height="14" rx="7" fill="var(--bg)" opacity=".75"/><rect x="14" y="34" width="96" height="14" rx="7" fill="currentColor" opacity=".78"/><rect x="14" y="54" width="112" height="14" rx="7" fill="var(--bg)" opacity=".75"/><rect x="14" y="54" width="52" height="14" rx="7" fill="currentColor" opacity=".3"/>`,
     },
     {
-      tag: 'loan', tone: 'sky',
-      en: ['Loan & budget', 'Live sliders recalculate monthly payments, interest or group trip costs instantly.'],
-      ru: ['Ипотека и бюджет', 'Ползунки мгновенно пересчитывают платёж, переплату или бюджет поездки.'],
+      key: 'loan', tag: 'loan', img: 'w-loan', group: 'widgets',
+      en: ['Loan calculator', 'Interactive sliders for principal, term and interest rate.', 'Drag the years slider down by 5 years to see how much interest vanishes.'],
+      ru: ['Калькулятор ипотеки', 'Ползунки суммы, срока и процентной ставки с переплатой.', 'Сдвиньте срок на 5 лет меньше — сразу видно, как падает переплата.'],
       action: { prompt: { en: 'Calculate a mortgage loan of 240000 EUR', ru: 'Рассчитай ипотеку 240000 евро с ползунками' } },
-      svg: `<line x1="18" y1="24" x2="122" y2="24" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".22"/><line x1="18" y1="24" x2="78" y2="24" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="78" cy="24" r="6" fill="var(--bg)" stroke="currentColor" stroke-width="2"/><line x1="18" y1="45" x2="122" y2="45" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".22"/><line x1="18" y1="45" x2="54" y2="45" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="54" cy="45" r="6" fill="var(--bg)" stroke="currentColor" stroke-width="2"/><line x1="18" y1="64" x2="122" y2="64" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".22"/><line x1="18" y1="64" x2="98" y2="64" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="98" cy="64" r="6" fill="var(--bg)" stroke="currentColor" stroke-width="2"/>`,
     },
     {
-      tag: 'workout', tone: 'lilac',
-      en: ['Workout & rest', 'Tap set rings as you train — the rest timer starts itself automatically.'],
-      ru: ['Тренировка', 'Отмечайте кружки подходов — таймер отдыха включается сам.'],
+      key: 'workout', tag: 'workout', img: 'w-workout', group: 'widgets',
+      en: ['Workout & rest', 'Tick off set rings as you train — rest timer starts automatically.', 'Click any set ring to mark it done and trigger the 75 s rest countdown.'],
+      ru: ['Тренировка', 'Отмечайте кружки подходов — таймер отдыха запускается сам.', 'Кликните на любой кружок подхода — сразу пойдёт отсчёт отдыха 75 сек.'],
       action: { prompt: { en: 'Build a 35-minute kettlebell workout with rest timer', ru: 'Собери тренировку с гирей на 35 минут и таймер отдыха' } },
-      svg: `<rect x="16" y="18" width="46" height="5" rx="2.5" fill="currentColor" opacity=".68"/><circle cx="84" cy="20.5" r="7" fill="currentColor"/><circle cx="102" cy="20.5" r="7" fill="currentColor"/><circle cx="120" cy="20.5" r="7" stroke="currentColor" stroke-width="1.6" opacity=".45"/><rect x="16" y="40" width="40" height="5" rx="2.5" fill="currentColor" opacity=".52"/><circle cx="84" cy="42.5" r="7" fill="currentColor" opacity=".8"/><circle cx="102" cy="42.5" r="7" stroke="currentColor" stroke-width="1.6" opacity=".45"/><circle cx="120" cy="42.5" r="7" stroke="currentColor" stroke-width="1.6" opacity=".45"/><rect x="16" y="61" width="52" height="5" rx="2.5" fill="currentColor" opacity=".36"/><circle cx="84" cy="63.5" r="7" stroke="currentColor" stroke-width="1.6" opacity=".45"/><circle cx="102" cy="63.5" r="7" stroke="currentColor" stroke-width="1.6" opacity=".45"/>`,
     },
   ],
   drawings: [
     {
-      tag: 'route', tone: 'oat',
-      en: ['Trip itinerary', 'Day-by-day stops linked by walking, train or tram segments — clean and scannable.'],
-      ru: ['Маршрут поездки', 'Остановки по дням с переходами пешком, поездом или трамваем.'],
+      key: 'route', tag: 'route', img: 'd-route', group: 'drawings',
+      en: ['Trip itinerary', 'Day-by-day stops linked by walking, train or tram segments.', 'Clean SVG layout drawn live as the model writes — zero chart library.'],
+      ru: ['Маршрут поездки', 'Остановки по дням с переходами пешком, поездом или трамваем.', 'Чистая SVG-схема рисуется прямо во время ответа без сторонних библиотек.'],
       action: { openChat: 'demo-lisbon', mode: 'ghost', scrollTop: true },
-      svg: `<path d="M24 22 H92 C110 22 110 42 92 42 H48 C30 42 30 62 48 62 H116" stroke="currentColor" stroke-width="2" fill="none" stroke-dasharray="4 3" opacity=".55"/><circle cx="24" cy="22" r="6" fill="currentColor"/><circle cx="70" cy="22" r="4.5" fill="var(--bg)" stroke="currentColor" stroke-width="2"/><circle cx="70" cy="42" r="4.5" fill="var(--bg)" stroke="currentColor" stroke-width="2"/><circle cx="116" cy="62" r="6" fill="currentColor"/>`,
     },
     {
-      tag: 'candlestick', tone: 'sage',
-      en: ['Candlestick chart', 'OHLC candles, moving averages, volume bars and hover tooltips.'],
-      ru: ['Свечной график', 'Свечи OHLC, скользящие средние, объём и подсказки при наведении.'],
+      key: 'candlestick', tag: 'candlestick', img: 'd-candlestick', group: 'drawings',
+      en: ['Candlestick chart', 'OHLC candles, moving averages, volume bars and hover readouts.', 'Hover across any green or red candle to inspect open, high, low and close.'],
+      ru: ['Свечной график', 'Свечи OHLC, скользящая средняя MA 5, объёмы и подсказки.', 'Наведите на любую свечу, чтобы увидеть точные open / high / low / close.'],
       action: { prompt: { en: 'Show Bitcoin candlestick chart and trend', ru: 'Покажи свечной график биткоина и курс' } },
-      svg: `<line x1="24" y1="24" x2="24" y2="62" stroke="currentColor" stroke-width="1.5"/><rect x="19" y="34" width="10" height="20" rx="2" fill="currentColor" opacity=".45"/><line x1="46" y1="18" x2="46" y2="56" stroke="currentColor" stroke-width="1.5"/><rect x="41" y="28" width="10" height="18" rx="2" fill="currentColor"/><line x1="68" y1="26" x2="68" y2="60" stroke="currentColor" stroke-width="1.5"/><rect x="63" y="32" width="10" height="16" rx="2" fill="currentColor" opacity=".4"/><line x1="90" y1="14" x2="90" y2="50" stroke="currentColor" stroke-width="1.5"/><rect x="85" y="20" width="10" height="22" rx="2" fill="currentColor"/><line x1="112" y1="10" x2="112" y2="42" stroke="currentColor" stroke-width="1.5"/><rect x="107" y="15" width="10" height="18" rx="2" fill="currentColor"/>`,
     },
     {
-      tag: 'wireframe', tone: 'sky',
-      en: ['UI wireframe', 'Sketch desktop landings and mobile app screens from plain text in seconds.'],
-      ru: ['Макет интерфейса', 'Готовый набросок сайта или мобильного экрана за пару секунд.'],
+      key: 'wireframe', tag: 'wireframe', img: 'd-wireframe', group: 'drawings',
+      en: ['UI wireframe', 'Sketch desktop landings and mobile screens from plain text.', 'Great for aligning on structure before opening Figma or writing HTML.'],
+      ru: ['Макет интерфейса', 'Набросок сайта или мобильного экрана из пары строк текста.', 'Удобно быстро согласовать структуру до Figma и вёрстки.'],
       action: { prompt: { en: 'Draw a landing wireframe for a sourdough bakery', ru: 'Нарисуй макет лендинга для пекарни на закваске' } },
-      svg: `<rect x="12" y="8" width="116" height="64" rx="8" fill="var(--bg)" opacity=".78" stroke="currentColor" stroke-width="1.2" opacity=".4"/><rect x="20" y="15" width="24" height="4" rx="2" fill="currentColor" opacity=".6"/><rect x="98" y="14" width="22" height="6" rx="3" fill="currentColor" opacity=".3"/><rect x="20" y="27" width="54" height="20" rx="4" fill="currentColor" opacity=".18"/><rect x="80" y="27" width="40" height="20" rx="4" fill="currentColor" opacity=".32"/><rect x="20" y="53" width="30" height="12" rx="3" fill="currentColor" opacity=".14"/><rect x="55" y="53" width="30" height="12" rx="3" fill="currentColor" opacity=".14"/><rect x="90" y="53" width="30" height="12" rx="3" fill="currentColor" opacity=".14"/>`,
     },
     {
-      tag: 'sankey', tone: 'lilac',
-      en: ['Sankey flow', 'See where a monthly budget, traffic or energy actually flows.'],
-      ru: ['Потоки Sankey', 'Сразу видно, куда на самом деле уходит бюджет или трафик.'],
+      key: 'sankey', tag: 'sankey', img: 'd-sankey', group: 'drawings',
+      en: ['Sankey flow', 'See where a monthly budget, traffic or energy actually flows.', 'Hover any flow ribbon to trace a single income or expense stream.'],
+      ru: ['Потоки Sankey', 'Сразу видно, куда на самом деле уходит бюджет или трафик.', 'Наведите на любую ленту, чтобы подсветить отдельный поток.'],
       action: { prompt: { en: 'Draw a Sankey money flow for a monthly budget', ru: 'Нарисуй диаграмму Sankey куда уходит месячный бюджет' } },
-      svg: `<rect x="12" y="14" width="10" height="52" rx="3" fill="currentColor"/><path d="M22 24 C66 24 72 18 118 18" stroke="currentColor" stroke-width="12" opacity=".28" fill="none"/><path d="M22 42 C66 42 72 42 118 42" stroke="currentColor" stroke-width="10" opacity=".45" fill="none"/><path d="M22 58 C66 58 72 62 118 62" stroke="currentColor" stroke-width="7" opacity=".22" fill="none"/><rect x="118" y="11" width="10" height="16" rx="3" fill="currentColor" opacity=".65"/><rect x="118" y="34" width="10" height="17" rx="3" fill="currentColor" opacity=".82"/><rect x="118" y="57" width="10" height="12" rx="3" fill="currentColor" opacity=".45"/>`,
     },
     {
-      tag: 'invoice', tone: 'rose',
-      en: ['Verified invoice', '10 bookkeeping & tax kinds that check every line sum and flag mismatches.'],
-      ru: ['Проверка счёта', '10 бухгалтерских схем: пересчитывают строки, НДС и сразу подсвечивают ошибку.'],
+      key: 'invoice', tag: 'invoice', img: 'd-invoice', group: 'drawings',
+      en: ['Verified invoice', '10 bookkeeping kinds that check every line sum and tax automatically.', 'Every row and VAT percentage is verified by code — mismatches get flagged.'],
+      ru: ['Проверка счёта', '10 бухгалтерских схем с автопроверкой строк, налогов и итогов.', 'Приложение само пересчитывает каждую строку и НДС и отмечает расхождения.'],
       action: { openChat: 'demo-invoice', mode: 'ghost', scrollTop: true },
-      svg: `<rect x="26" y="6" width="88" height="68" rx="8" fill="var(--bg)" opacity=".82"/><rect x="36" y="16" width="34" height="5" rx="2.5" fill="currentColor" opacity=".75"/><circle cx="98" cy="18.5" r="6" fill="currentColor" opacity=".22"/><path d="m95 18.5 2 2 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="30" width="68" height="4" rx="2" fill="currentColor" opacity=".28"/><rect x="36" y="40" width="68" height="4" rx="2" fill="currentColor" opacity=".28"/><rect x="36" y="50" width="68" height="4" rx="2" fill="currentColor" opacity=".28"/><rect x="66" y="61" width="38" height="5" rx="2.5" fill="currentColor" opacity=".8"/>`,
     },
     {
-      tag: 'files', tone: 'oat',
-      en: ['Project tree', 'Real file icons, sizes & clickable paths instead of messy ASCII trees.'],
-      ru: ['Дерево файлов', 'Иконки, размеры и кликабельные пути вместо неудобного ASCII-дерева.'],
+      key: 'files', tag: 'files', img: 'd-files', group: 'drawings',
+      en: ['Project tree', 'Real file icons, sizes & clickable paths instead of ASCII trees.', 'Click any file row in the desktop app to open, copy path or launch terminal.'],
+      ru: ['Дерево файлов', 'Иконки файлов, размеры и кликабельные пути вместо ASCII-дерева.', 'В приложении по клику на строку можно открыть файл, скопировать путь или терминал.'],
       action: { prompt: { en: 'Show my project folder structure as a files diagram', ru: 'Покажи структуру папки проекта' } },
-      svg: `<rect x="14" y="10" width="112" height="14" rx="5" fill="var(--bg)" opacity=".8"/><rect x="24" y="15" width="38" height="4.5" rx="2" fill="currentColor" opacity=".75"/><rect x="26" y="29" width="100" height="12" rx="4" fill="var(--bg)" opacity=".65"/><rect x="36" y="33" width="46" height="4" rx="2" fill="currentColor" opacity=".45"/><rect x="26" y="45" width="100" height="12" rx="4" fill="var(--bg)" opacity=".65"/><rect x="36" y="49" width="38" height="4" rx="2" fill="currentColor" opacity=".45"/><rect x="14" y="61" width="112" height="11" rx="4" fill="var(--bg)" opacity=".55"/><rect x="24" y="65" width="42" height="3.5" rx="1.8" fill="currentColor" opacity=".32"/>`,
     },
     {
-      tag: 'radar', tone: 'sky',
-      en: ['Radar comparison', 'Compare two options across five criteria at a glance.'],
-      ru: ['Радар-сравнение', 'Сравнивайте два варианта по пяти осям с первого взгляда.'],
+      key: 'radar', tag: 'radar', img: 'd-radar', group: 'drawings',
+      en: ['Radar comparison', 'Compare two options across five criteria at a glance.', 'Hover points or legend labels to isolate either Mac mini M4 or MacBook Air.'],
+      ru: ['Радар-сравнение', 'Сравнивайте два варианта по пяти осям с первого взгляда.', 'Наведите на вершины или легенду, чтобы сравнить профили по осям.'],
       action: { openChat: 'demo-chat-compare', mode: 'chat', scrollTop: true },
-      svg: `<polygon points="70,10 106,30 94,68 46,68 34,30" stroke="currentColor" stroke-width="1.2" opacity=".3" fill="none"/><polygon points="70,22 92,34 85,58 55,58 48,34" stroke="currentColor" stroke-width="1" opacity=".2" fill="none"/><polygon points="70,15 100,32 82,62 50,58 44,32" fill="currentColor" opacity=".24" stroke="currentColor" stroke-width="1.6"/>`,
     },
     {
-      tag: 'plan', tone: 'sage',
-      en: ['Kanban & sprint', 'Columns, cards, schedules and weekly training boards.'],
-      ru: ['Доска задач', 'Колонки, карточки, расписания и планы релизов.'],
+      key: 'plan', tag: 'plan', img: 'd-plan', group: 'drawings',
+      en: ['Kanban & sprint', 'Columns, cards, schedules and weekly training boards.', 'Turns bullet-point plans into clean visual sprint columns automatically.'],
+      ru: ['Доска задач', 'Колонки, карточки, расписания и планы релизов.', 'Превращает длинный список задач в аккуратные колонки спринта.'],
       action: { openChat: 'demo-launch', mode: 'ghost', scrollTop: true },
-      svg: `<rect x="10" y="10" width="36" height="60" rx="7" fill="var(--bg)" opacity=".7"/><rect x="15" y="18" width="26" height="12" rx="4" fill="currentColor" opacity=".22"/><rect x="15" y="34" width="26" height="12" rx="4" fill="currentColor" opacity=".22"/><rect x="52" y="10" width="36" height="60" rx="7" fill="var(--bg)" opacity=".7"/><rect x="57" y="18" width="26" height="14" rx="4" fill="currentColor" opacity=".52"/><rect x="57" y="36" width="26" height="12" rx="4" fill="currentColor" opacity=".22"/><rect x="94" y="10" width="36" height="60" rx="7" fill="var(--bg)" opacity=".7"/><rect x="99" y="18" width="26" height="12" rx="4" fill="currentColor" opacity=".28"/>`,
     },
   ],
 };
 
+const BONUS_LIVE = {
+  clocks:    { group: 'widgets',  en: ['World clocks', 'Find overlap across time zones with a live ±12 h slider.', 'Drag the hour slider along the bottom to compare everyone’s local time.'], ru: ['Мировые часы', 'Подберите удобный час для созвона слайдером ±12 ч.', 'Подвигайте бегунок часов внизу — все города сдвинутся синхронно.'], action: { prompt: { en: 'Show Kyoto weather forecast and team time zones', ru: 'Покажи прогноз погоды в Киото и часовые пояса команды' } } },
+  currency:  { group: 'widgets',  en: ['Currency converter', 'Edit any number and every currency updates live.', 'Type a new amount or tap another base currency.'], ru: ['Конвертер валют', 'Меняйте сумму — все валюты пересчитываются мгновенно.', 'Введите другое число или выберите базовую валюту.'], action: { openChat: 'demo-invoice', mode: 'ghost', scrollTop: true } },
+  flight:    { group: 'widgets',  en: ['Flight tracker', 'Boarding-pass card with gate, terminal and live route progress.', 'Displays route arc, terminal, gate and baggage belt in one compact card.'], ru: ['Карточка рейса', 'Посадочный талон с прогрессом полёта, выходом и лентой багажа.', 'Выход, терминал, статус и остаток пути в одной аккуратной карточке.'], action: { prompt: { en: 'Check flight TP 571 status to Lisbon', ru: 'Покажи статус рейса TP 571 в Лиссабон' } } },
+  players:   { group: 'widgets',  en: ['Player radar', 'Compare athletes across 6 attributes with a live radar web.', 'Hover stats or toggle players to inspect strengths side by side.'], ru: ['Радар игроков', 'Сравнение спортсменов по 6 показателям на паутинке.', 'Наведите на показатели, чтобы сравнить Педри и Витинью.'], action: { openChat: 'demo-pitch', mode: 'ghost', scrollTop: true } },
+  budget:    { group: 'widgets',  en: ['Trip budget', 'Live category sliders calculating total and per-person share.', 'Drag any category slider or adjust the number of travellers.'], ru: ['Бюджет поездки', 'Ползунки по статьям с суммой на всех и на одного.', 'Подвигайте любой ползунок или измените число человек.'], action: { openChat: 'demo-lisbon', mode: 'ghost', scrollTop: true } },
+  spending:  { group: 'widgets',  en: ['Weekly spending', 'Visual expense breakdown against a weekly or monthly limit.', 'Inspect category shares relative to your €380 target.'], ru: ['Траты за неделю', 'Разбивка расходов по категориям относительно лимита.', 'Сразу видно долю каждой категории от лимита €380.'], action: { openChat: 'demo-rt-friday', mode: 'ghost', scrollTop: true } },
+  poll:      { group: 'widgets',  en: ['Quick poll', 'Click any option to vote and see bars animate live.', 'Cast a vote right inside the preview!'], ru: ['Быстрый опрос', 'Кликните по варианту — полоски голосов обновятся сразу.', 'Попробуйте проголосовать прямо здесь на стенде.'], action: { prompt: { en: 'Split a 148 EUR dinner bill for 5 and make a movie poll', ru: 'Раздели счёт за ужин 148 евро на 5 человек и сделай опрос про кино' } } },
+  market:    { group: 'widgets',  en: ['Market sparkline', 'Switch between 1D, 1W and 1M curves with hover values.', 'Switch timeframes or move your pointer along the price line.'], ru: ['Карточка курса', 'Переключайте 1D / 1W / 1M и ведите по кривой цены.', 'Попробуйте переключить таймфреймы вверху карточки.'], action: { prompt: { en: 'Show Bitcoin candlestick chart and trend', ru: 'Покажи свечной график биткоина и курс' } } },
+  countdown: { group: 'widgets',  en: ['Launch countdown', 'Tracks days left with a progress bar from start to release.', 'Great for trips, launches and deadlines.'], ru: ['Обратный отсчёт', 'Показывает остаток дней и полосу прогресса до даты.', 'Удобно для релизов, поездок и дедлайнов.'], action: { openChat: 'demo-launch', mode: 'ghost', scrollTop: true } },
+  metrics:   { group: 'drawings', en: ['Key metrics', 'Headline numbers with inline trend sparklines and status badges.', 'Compact morning brief snapshot drawn natively in SVG.'], ru: ['Ключевые метрики', 'Главные цифры со встроенными мини-графиками и статусами.', 'Компактная сводка для утренней рутины в чистом SVG.'], action: { openChat: 'demo-rt-morning', mode: 'ghost', scrollTop: true } },
+  parts:     { group: 'drawings', en: ['Parts & BOM', 'Hardware or desk upgrade list with fit badges and auto-total.', 'Checks compatibility tags and sums the whole build automatically.'], ru: ['Смета и детали', 'Список комплектующих с проверкой совместимости и итогом.', 'Подсвечивает статусы позиций и считает общую сумму.'], action: { openChat: 'demo-desk', mode: 'ghost', scrollTop: true } },
+};
+
 const EXTRA_KINDS = {
-  widgets: {
-    en: ['stopwatch', 'countdown', 'clocks', 'currency', 'units', 'compare', 'product', 'plans', 'route', 'flight', 'parcel', 'transit', 'nutrition', 'vitals', 'market', 'spending', 'checklist', 'build', 'poll', 'players'],
-    ru: ['секундомер', 'отсчёт', 'мировые часы', 'валюты', 'единицы', 'сравнение цен', 'история цены', 'тарифы', 'поездка', 'рейс', 'посылка', 'транспорт', 'КБЖУ', 'пульс/сон', 'рынок', 'траты', 'чек-лист', 'сборка CI', 'опрос', 'игроки'],
-  },
-  drawings: {
-    en: ['flowchart', 'sequence', 'state', 'xychart', 'pie', 'timeline', 'gantt', 'mindmap', 'quadrant', 'ER', 'class', 'gitGraph', 'treemap', 'metrics', 'bars', 'ranges', 'waterfall', 'heatmap', 'bracket', 'parts', 'gloss', 'statement', 't-accounts', 'reconcile', 'trial balance', 'tax'],
-    ru: ['блок-схема', 'sequence', 'состояния', 'графики XY', 'круговая', 'таймлайн', 'Гант', 'mindmap', 'квадрант', 'ER', 'классы', 'gitGraph', 'treemap', 'метрики', 'рейтинг', 'нормы', 'waterfall', 'календарь', 'сетка плей-офф', 'смета parts', 'разбор фраз', 'выписка', 'T-счета', 'сверка', 'ОСВ', 'налог'],
-  },
+  widgets: [
+    { key: 'clocks',    en: 'world clocks', ru: 'мировые часы' },
+    { key: 'currency',  en: 'currency',     ru: 'валюты' },
+    { key: 'flight',    en: 'flight',       ru: 'рейс' },
+    { key: 'players',   en: 'players',      ru: 'игроки' },
+    { key: 'budget',    en: 'budget',       ru: 'бюджет' },
+    { key: 'spending',  en: 'spending',     ru: 'траты' },
+    { key: 'poll',      en: 'poll',         ru: 'опрос' },
+    { key: 'market',    en: 'market',       ru: 'рынок' },
+    { key: 'countdown', en: 'countdown',    ru: 'отсчёт' },
+    { en: 'stopwatch',  ru: 'секундомер' },
+    { en: 'units',      ru: 'единицы' },
+    { en: 'compare',    ru: 'сравнение цен' },
+    { en: 'product',    ru: 'история цены' },
+    { en: 'plans',      ru: 'тарифы' },
+    { en: 'parcel',     ru: 'посылка' },
+    { en: 'transit',    ru: 'транспорт' },
+    { en: 'nutrition',  ru: 'КБЖУ' },
+    { en: 'vitals',     ru: 'пульс/сон' },
+    { en: 'checklist',  ru: 'чек-лист' },
+    { en: 'build',      ru: 'сборка CI' },
+  ],
+  drawings: [
+    { key: 'metrics',   en: 'metrics',       ru: 'метрики' },
+    { key: 'parts',     en: 'parts / BOM',   ru: 'смета parts' },
+    { en: 'flowchart',  ru: 'блок-схема' },
+    { en: 'sequence',   ru: 'sequence' },
+    { en: 'state',      ru: 'состояния' },
+    { en: 'xychart',    ru: 'графики XY' },
+    { en: 'pie',        ru: 'круговая' },
+    { en: 'timeline',   ru: 'таймлайн' },
+    { en: 'gantt',      ru: 'Гант' },
+    { en: 'mindmap',    ru: 'mindmap' },
+    { en: 'quadrant',   ru: 'квадрант' },
+    { en: 'ER',         ru: 'ER' },
+    { en: 'gitGraph',   ru: 'gitGraph' },
+    { en: 'waterfall',  ru: 'waterfall' },
+    { en: 'heatmap',    ru: 'календарь' },
+    { en: 'bracket',    ru: 'сетка плей-офф' },
+    { en: 'gloss',      ru: 'разбор фраз' },
+    { en: 'statement',  ru: 'выписка' },
+    { en: 't-accounts', ru: 'T-счета' },
+    { en: 'reconcile',  ru: 'сверка' },
+    { en: 'trial balance', ru: 'ОСВ' },
+    { en: 'tax',        ru: 'налог' },
+  ],
 };
 
 /* ---------------- State & Helpers ---------------- */
@@ -2055,6 +2446,8 @@ const EXTRA_KINDS = {
 let lang = root.lang === 'ru' ? 'ru' : 'en';
 let activeDeck = 'seeded';
 let activeVis = 'widgets';
+let activePreviewKey = 'pitch';
+const modeShots = { ghost: 'mode-ghost-notes', chat: 'mode-chat-multi' };
 let pickedTheme = visit.get('og.site.theme');
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
 
@@ -2062,10 +2455,23 @@ const t = (key, vars = {}) => (WORDS[lang]?.[key] || WORDS.en[key] || key)
   .replace(/\{(\w+)\}/g, (_, k) => (k in vars ? vars[k] : `{${k}}`));
 
 const resolveTheme = () => (pickedTheme === 'light' || pickedTheme === 'dark') ? pickedTheme : (systemDark.matches ? 'dark' : 'light');
+const previewImgSrc = base => `app/previews/${base}${resolveTheme() === 'dark' ? '-d' : ''}.jpg`;
+
+function syncModeShotImages() {
+  for (const side of ['ghost', 'chat']) {
+    const img = document.getElementById(`shot-${side}`);
+    if (img) img.src = previewImgSrc(modeShots[side]);
+  }
+}
 
 function paintTheme(notifyFrame = true) {
   const next = resolveTheme();
   root.dataset.theme = next;
+  syncModeShotImages();
+  for (const img of document.querySelectorAll('.tile-art img[data-img]')) {
+    img.src = previewImgSrc(img.dataset.img);
+  }
+  tellPreview({ key: activePreviewKey, lang, theme: next });
   if (notifyFrame) tellApp({ theme: next });
 }
 
@@ -2199,6 +2605,29 @@ let ready = false;
 let busy = false;
 let busyTimer = 0;
 let queued = null;
+let stageVisible = false;
+let introTriggered = false;
+
+function maybeStartIntro() {
+  if (introTriggered || !ready || !stageVisible || queued) return;
+  introTriggered = true;
+  tellApp({ playIntro: true });
+}
+
+if ('IntersectionObserver' in window) {
+  const stageObs = new IntersectionObserver(entries => {
+    for (const e of entries) {
+      if (e.isIntersecting) {
+        stageVisible = true;
+        stageObs.disconnect();
+        maybeStartIntro();
+      }
+    }
+  }, { threshold: 0.22 });
+  stageObs.observe(stage);
+} else {
+  stageVisible = true;
+}
 
 function tellApp(payload) {
   try { frame.contentWindow?.postMessage({ type: 'openghost-demo', ...payload }, '*'); } catch {}
@@ -2212,6 +2641,7 @@ function setBusy(on) {
 }
 
 function dispatchToDemo(payload, needsBusy = false) {
+  introTriggered = true;
   if (!ready) {
     queued = { payload, needsBusy };
     if (needsBusy) setBusy(true);
@@ -2231,6 +2661,7 @@ function unlockFrame() {
     dispatchToDemo(next.payload, next.needsBusy);
   } else {
     setBusy(false);
+    setTimeout(maybeStartIntro, 240);
   }
 }
 
@@ -2266,9 +2697,120 @@ document.getElementById('btn-tall').addEventListener('click', () => {
 
 document.getElementById('btn-reset').addEventListener('click', () => {
   ready = false;
+  introTriggered = false;
   stage.classList.remove('is-loaded');
   tellApp({ resetDemo: true });
 });
+
+/* ---------------- Live Widget/Drawing Playground Frame ---------------- */
+
+const previewFrame = document.getElementById('preview-frame');
+const playStage = document.getElementById('play-stage');
+let previewMounted = false;
+
+function findPreviewItem(key) {
+  for (const group of ['widgets', 'drawings']) {
+    const hit = VISUALS[group].find(item => item.key === key);
+    if (hit) return hit;
+  }
+  if (BONUS_LIVE[key]) return { key, tag: key, ...BONUS_LIVE[key] };
+  return VISUALS.widgets[0];
+}
+
+function tellPreview(payload) {
+  if (!previewFrame) return;
+  if (!previewMounted) {
+    previewMounted = true;
+    previewFrame.src = `app/preview.html?key=${encodeURIComponent(payload.key)}&lang=${encodeURIComponent(payload.lang)}&theme=${encodeURIComponent(payload.theme)}`;
+    return;
+  }
+  try { previewFrame.contentWindow?.postMessage({ type: 'og-preview', ...payload }, '*'); } catch {}
+}
+
+window.addEventListener('message', event => {
+  if (event.source === previewFrame?.contentWindow && event.data?.type === 'og-preview-size') {
+    const h = Number(event.data.height);
+    if (h >= 240 && h <= 640) playStage.style.height = `${Math.max(340, h)}px`;
+  }
+});
+
+function paintPlayground(syncFrame = true) {
+  const item = findPreviewItem(activePreviewKey);
+  const isDrawing = item.group === 'drawings';
+  const kindEl = document.getElementById('play-kind');
+  kindEl.textContent = `${isDrawing ? (lang === 'ru' ? 'рисунок' : 'drawing') : (lang === 'ru' ? 'виджет' : 'widget')} · ${item.tag}`;
+  kindEl.classList.toggle('is-drawing', isDrawing);
+  document.querySelector('#play-live span').textContent = t(isDrawing ? 'vis.svg' : 'vis.live');
+  document.getElementById('play-title').textContent = item[lang][0];
+  document.getElementById('play-desc').textContent = item[lang][1];
+  document.getElementById('play-tip').textContent = item[lang][2];
+
+  const allKeys = [...VISUALS.widgets, ...VISUALS.drawings].map(x => x.key);
+  const idx = allKeys.indexOf(item.key);
+  document.getElementById('play-count').textContent = idx >= 0 ? `${idx + 1} / ${allKeys.length}` : '★';
+
+  if (syncFrame) tellPreview({ key: item.key, lang, theme: resolveTheme() });
+}
+
+function launchActionInDemo(action) {
+  if (!action) return;
+  document.getElementById('demo').scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+  if (action.prompt) {
+    dispatchToDemo({ prompt: action.prompt[lang], mode: 'ghost', fresh: true }, true);
+  } else {
+    dispatchToDemo(action, false);
+  }
+}
+
+document.getElementById('play-prev').addEventListener('click', () => {
+  const all = [...VISUALS.widgets, ...VISUALS.drawings];
+  const idx = Math.max(0, all.findIndex(x => x.key === activePreviewKey));
+  const next = all[(idx - 1 + all.length) % all.length];
+  activePreviewKey = next.key;
+  if (next.group !== activeVis) activeVis = next.group;
+  renderVisuals();
+});
+
+document.getElementById('play-next').addEventListener('click', () => {
+  const all = [...VISUALS.widgets, ...VISUALS.drawings];
+  const idx = all.findIndex(x => x.key === activePreviewKey);
+  const next = all[(idx + 1) % all.length];
+  activePreviewKey = next.key;
+  if (next.group !== activeVis) activeVis = next.group;
+  renderVisuals();
+});
+
+document.getElementById('play-shuffle').addEventListener('click', () => {
+  const pool = [...VISUALS.widgets.map(x => x.key), ...VISUALS.drawings.map(x => x.key), ...Object.keys(BONUS_LIVE)].filter(k => k !== activePreviewKey);
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  const item = findPreviewItem(pick);
+  activePreviewKey = pick;
+  if (item.group !== activeVis) activeVis = item.group;
+  renderVisuals();
+});
+
+document.getElementById('play-open').addEventListener('click', () => {
+  launchActionInDemo(findPreviewItem(activePreviewKey).action);
+});
+
+/* ---------------- Official Provider Brand Marks ---------------- */
+
+const EXTRA_MARKS = {
+  globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.5 12h17M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18"/></svg>',
+  // Minimal Ollama llama head silhouette + LM Studio / llama.cpp crisp local glyphs
+  ollama: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 9.2V4.8c0-1 .7-1.8 1.5-1.8s1.4.8 1.4 1.8v2.7h1.2V4.8c0-1 .6-1.8 1.4-1.8s1.5.8 1.5 1.8v4.4c1.5.8 2.5 2.4 2.5 4.4v2.1c0 2.9-2.2 5.3-6 5.3s-6-2.4-6-5.3v-2.1c0-2 1-3.6 2.5-4.4Z"/><circle cx="10" cy="13.2" r="0.9" fill="currentColor" stroke="none"/><circle cx="14" cy="13.2" r="0.9" fill="currentColor" stroke="none"/><path d="M10.6 16.2c.4.4.9.6 1.4.6s1-.2 1.4-.6"/></svg>',
+  lmstudio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3.2"/><path d="M7.5 10v4.5h3M13 14.5V10l1.9 2.6L16.8 10v4.5"/></svg>',
+  llamacpp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3.2"/><path d="m7.8 9.5 2.8 2.5-2.8 2.5M12.5 14.5h4"/></svg>',
+};
+
+function paintBrands() {
+  const pm = window.ProviderMarks || {};
+  for (const el of document.querySelectorAll('[data-brand]')) {
+    const key = el.dataset.brand;
+    const svg = pm[key] || EXTRA_MARKS[key] || '';
+    if (svg) el.innerHTML = svg;
+  }
+}
 
 /* ---------------- Render Chips & Visual Tiles ---------------- */
 
@@ -2288,29 +2830,65 @@ function renderChips() {
 
 function renderVisuals() {
   const list = VISUALS[activeVis] || VISUALS.widgets;
-  document.getElementById('tiles').innerHTML = list.map((item, i) => `
-    <button type="button" class="tile" data-tone="${item.tone}" data-vis-i="${i}">
-      <div class="tile-art" aria-hidden="true">
-        <svg viewBox="0 0 140 80" fill="none">${item.svg}</svg>
+  document.getElementById('tiles').innerHTML = list.map(item => {
+    const active = item.key === activePreviewKey;
+    return `
+      <div class="tile${active ? ' is-active' : ''}" role="button" tabindex="0" data-vis-key="${esc(item.key)}">
+        <div class="tile-art">
+          <img src="${esc(previewImgSrc(item.img))}" data-img="${esc(item.img)}" alt="${esc(item[lang][0])}" loading="lazy">
+          <span class="tile-live-dot">${esc(active ? t('vis.previewing') : t('vis.try'))}</span>
+        </div>
+        <div class="tile-body">
+          <div class="tile-top">
+            <span class="tile-name">${esc(item[lang][0])}</span>
+            <span class="tile-tag">${esc(item.tag)}</span>
+          </div>
+          <p class="tile-desc">${esc(item[lang][1])}</p>
+          <div class="tile-foot">
+            <span class="tile-go">${esc(active ? t('vis.previewing') : t('vis.try'))} <span aria-hidden="true">${active ? '●' : '→'}</span></span>
+            <button type="button" class="tile-demo-link" data-demo-key="${esc(item.key)}">${esc(t('vis.inDemo'))}</button>
+          </div>
+        </div>
       </div>
-      <div class="tile-top">
-        <span class="tile-name">${esc(item[lang][0])}</span>
-        <span class="tile-tag">${esc(item.tag)}</span>
-      </div>
-      <p class="tile-desc">${esc(item[lang][1])}</p>
-      <span class="tile-go">${esc(t('vis.try'))} <span aria-hidden="true">→</span></span>
-    </button>
-  `).join('');
+    `;
+  }).join('');
 
   for (const btn of document.querySelectorAll('.visual-switch button')) {
     btn.setAttribute('aria-selected', String(btn.dataset.vis === activeVis));
   }
 
   const label = t(activeVis === 'widgets' ? 'vis.moreW' : 'vis.moreD');
-  const extras = EXTRA_KINDS[activeVis][lang];
+  const extras = EXTRA_KINDS[activeVis];
   document.getElementById('more-kinds').innerHTML = `<strong>${esc(label)}</strong>`
-    + extras.map(name => `<span class="kind-pill">${esc(name)}</span>`).join('');
+    + extras.map(item => item.key
+      ? `<button type="button" class="kind-pill is-live${item.key === activePreviewKey ? ' is-active' : ''}" data-bonus-key="${esc(item.key)}">${esc(item[lang])}</button>`
+      : `<span class="kind-pill">${esc(item[lang])}</span>`
+    ).join('');
+
+  paintPlayground(true);
 }
+
+function selectPreview(key, scrollIfHidden = false) {
+  const item = findPreviewItem(key);
+  activePreviewKey = item.key;
+  if (item.group !== activeVis) activeVis = item.group;
+  renderVisuals();
+  if (scrollIfHidden) {
+    const pg = document.getElementById('playground');
+    const r = pg.getBoundingClientRect();
+    if (r.top < 70 || r.bottom > window.innerHeight + 60) {
+      pg.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+    }
+  }
+}
+
+document.addEventListener('keydown', event => {
+  const tile = event.target.closest?.('[data-vis-key]');
+  if (tile && (event.key === 'Enter' || event.key === ' ')) {
+    event.preventDefault();
+    selectPreview(tile.dataset.visKey, true);
+  }
+});
 
 document.addEventListener('click', event => {
   const deckTab = event.target.closest('.deck-tab');
@@ -2336,19 +2914,48 @@ document.addEventListener('click', event => {
   const visTab = event.target.closest('.visual-switch button');
   if (visTab) {
     activeVis = visTab.dataset.vis;
+    const cur = findPreviewItem(activePreviewKey);
+    if (cur.group !== activeVis) activePreviewKey = VISUALS[activeVis][0].key;
     renderVisuals();
     return;
   }
 
-  const tile = event.target.closest('[data-vis-i]');
+  const demoLink = event.target.closest('[data-demo-key]');
+  if (demoLink) {
+    event.stopPropagation();
+    launchActionInDemo(findPreviewItem(demoLink.dataset.demoKey).action);
+    return;
+  }
+
+  const tile = event.target.closest('[data-vis-key]');
   if (tile) {
-    const item = (VISUALS[activeVis] || [])[Number(tile.dataset.visI)];
-    if (!item) return;
-    document.getElementById('demo').scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
-    if (item.action.prompt) {
-      dispatchToDemo({ prompt: item.action.prompt[lang], mode: 'ghost', fresh: true }, true);
-    } else {
-      dispatchToDemo(item.action, false);
+    selectPreview(tile.dataset.visKey, true);
+    return;
+  }
+
+  const bonus = event.target.closest('[data-bonus-key]');
+  if (bonus) {
+    selectPreview(bonus.dataset.bonusKey, true);
+    return;
+  }
+
+  const modeShotBtn = event.target.closest('[data-mode-shot]');
+  if (modeShotBtn) {
+    const side = modeShotBtn.dataset.modeShot;
+    const key = modeShotBtn.dataset.shotKey;
+    if (!side || !key || modeShots[side] === key) return;
+    modeShots[side] = key;
+    for (const b of document.querySelectorAll(`[data-mode-shot="${side}"]`)) {
+      b.setAttribute('aria-selected', String(b === modeShotBtn));
+    }
+    const img = document.getElementById(`shot-${side}`);
+    if (img) {
+      img.classList.add('is-fade');
+      setTimeout(() => {
+        img.src = previewImgSrc(key);
+        img.onload = () => img.classList.remove('is-fade');
+        setTimeout(() => img.classList.remove('is-fade'), 220);
+      }, 120);
     }
     return;
   }
@@ -2407,8 +3014,9 @@ for (const btn of document.querySelectorAll('#lang button')) {
     lang = btn.dataset.lang;
     store.set('og.site.lang', lang);
     paintWords();
-    // Mark frame as reloading so clicks made mid-reload queue cleanly.
+    // Mark frame as reloading so clicks made mid-reload queue cleanly; replay intro in new language.
     ready = false;
+    introTriggered = false;
     stage.classList.remove('is-loaded');
     tellApp({ lang });
   });
@@ -2462,6 +3070,10 @@ window.addEventListener('resize', () => placeKnob(true), { passive: true });
 /* ---------------- Boot ---------------- */
 
 paintWords();
+syncModeShotImages();
+paintBrands();
+document.addEventListener('DOMContentLoaded', paintBrands);
+window.addEventListener('load', paintBrands);
 placeKnob(true);
 document.fonts?.ready.then(() => placeKnob(true));
 animateHero();

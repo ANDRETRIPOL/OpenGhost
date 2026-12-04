@@ -108,24 +108,24 @@ function seed(lang = 'en', now = Date.now()) {
       { path: folderCode, name: ru ? 'Код' : 'Code', collapsed: false, added: now - 9 * DAY },
     ],
     chats: [
-      // ---- Ghost mode: Pinned (2) ----
+      // ---- Ghost mode: Pinned (2; Lisbon arrives via the live opening composer animation!) ----
       {
-        id: 'demo-lisbon',
-        title: ru ? 'Выходные в Лиссабоне' : 'Weekend in Lisbon',
+        id: 'demo-ramen',
+        title: ru ? 'Домашний рамен сёю' : 'Sunday shoyu ramen',
         folder: '',
-        space: ru ? 'Выходные в Лиссабоне' : 'Weekend in Lisbon',
-        created: now - 2 * DAY,
-        updated: now - 14 * MIN,
+        space: ru ? 'Домашний рамен сёю' : 'Sunday shoyu ramen',
+        created: now - 4 * DAY,
+        updated: now - 22 * MIN,
         pinned: true,
         named: true,
-        model: 'anthropic:claude-opus-5-5',
-        effort: 'high',
+        model: 'anthropic:claude-sonnet-5-5',
+        effort: 'medium',
         speed: 'standard',
         mode: 'ask',
         preview: {
-          text: ru ? 'Трамвай 28E в 07:15, маршрут без толп и погода на 3 дня' : 'Tram 28E at 07:15, calm 3-day walk & hourly forecast',
+          text: ru ? 'Масштаб на 4 порции + таймер для яйца 6:30' : 'Scaled for 4 bowls + ready-to-run 6:30 egg timer',
           mine: false,
-          photo: 'demo-photos/lisbon.jpg',
+          photo: 'demo-photos/ramen.jpg',
         },
       },
       {
@@ -187,26 +187,7 @@ function seed(lang = 'en', now = Date.now()) {
         },
       },
 
-      // ---- Ghost mode: Loose chats with photos (2) ----
-      {
-        id: 'demo-ramen',
-        title: ru ? 'Домашний рамен сёю' : 'Sunday shoyu ramen',
-        folder: '',
-        space: ru ? 'Домашний рамен сёю' : 'Sunday shoyu ramen',
-        created: now - 4 * DAY,
-        updated: now - 5 * HOUR,
-        pinned: false,
-        named: true,
-        model: 'anthropic:claude-sonnet-5-5',
-        effort: 'medium',
-        speed: 'standard',
-        mode: 'ask',
-        preview: {
-          text: ru ? 'Масштаб на 4 порции + таймер для яйца 6:30' : 'Scaled for 4 bowls + ready-to-run 6:30 egg timer',
-          mine: false,
-          photo: 'demo-photos/ramen.jpg',
-        },
-      },
+      // ---- Ghost mode: Loose chats with photos (1 + live Lisbon intro chat) ----
       {
         id: 'demo-coffee',
         title: ru ? 'Эфиопия в воронке V60' : 'Ethiopia V60 recipe',
@@ -1076,6 +1057,31 @@ function seed(lang = 'en', now = Date.now()) {
 // -----------------------------------------------------------------------------
 
 const SCENARIOS = [
+  // 0. Flagship Lisbon tram 28E (live opening animation with attached photo + per-file note!)
+  {
+    match: /lisbon|alfama|tram|sintra|лиссабон|алфам|трамва|синтр/i,
+    en: {
+      title: 'Weekend in Lisbon',
+      thinking: 'Spotted the Alfama Tram 28E curve and your note about catching empty morning light — checking sunrise, building a 3-day route and budget.',
+      reply: [
+        'Got your note on the photo — to catch **that exact empty morning light on Tram 28E**, board at `Martim Moniz` at **07:15** (by 09:30 the queue wraps the block). Here is the forecast, a 3-day route and a live budget for two:',
+        '```widget\n{"kind":"weather","place":"Lisbon","now":{"day":0,"hour":10},"days":[{"name":"Friday","hours":[15,15,14,14,14,14,15,16,18,20,22,23,24,25,25,25,24,23,21,19,18,17,16,16],"cond":"Sunny","wind":"14 km/h"},{"name":"Saturday","hours":[14,14,13,13,13,14,15,16,18,19,21,22,23,24,24,23,22,21,19,18,17,16,15,15],"cond":"Light breeze","wind":"19 km/h"},{"name":"Sunday","hours":[15,14,14,14,14,14,15,17,19,21,23,24,25,26,26,25,24,22,20,19,18,17,16,16],"cond":"Clear","wind":"11 km/h"}],"pills":[{"label":"Sunrise 07:12","tone":"day"},{"label":"Sunset 19:46","tone":"sunset"},{"label":"Ocean 18°","tone":"sea"}],"source":"Open-Meteo.com"}\n```',
+        '```mermaid\nroute\n  title Three calm days in Lisbon\n  Day 1 · Alfama & Baixa\n  Tram 28E (Martim Moniz) | 07:15 | Empty car up to Miradouro da Graça\n    walk | 18 min | quiet tiled stairways\n  Fábrica Coffee Roasters | 09:10 | Washed Kenya V60 & warm pastel de nata\n    walk | 22 min | across Chiado\n  Senhora do Monte | 19:15 | Softest sunset view over the Tagus\n  Day 2 · River & ceramics\n  Copenhagen Coffee Lab | 08:30 | Garden filter pour in Príncipe Real\n    tram 15E | 25 min | along the river\n  MAAT & Belém riverfront | 11:00 | Breezy walk skipping midday queues\n  Day 3 · Cliffs & Sintra\n  Quinta da Regaleira | 08:40 | First train from Rossio ahead of tour buses\n    train | 40 min | 28 km\n  Praia da Ursa | 15:30 | Wild Atlantic overlook\n```',
+        '```widget\n{"kind":"budget","title":"3-day Lisbon budget","currency":"EUR","people":2,"items":[{"name":"Boutique stay (2 nights)","amount":290,"min":160,"max":520,"step":10},{"name":"Filter coffee & dinners","amount":210,"min":120,"max":420,"step":10},{"name":"Trains, tram & ferry","amount":46,"min":20,"max":110,"step":2},{"name":"Tickets & azulejo tiles","amount":74,"min":20,"max":200,"step":5}]}\n```',
+      ],
+    },
+    ru: {
+      title: 'Выходные в Лиссабоне',
+      thinking: 'Вижу кадр с трамваем 28E в Алфаме и вашу подпись к фото про утренний свет без толп — собираю погоду, маршрут на 3 дня и бюджет.',
+      reply: [
+        'Учёл вашу подпись к фото — чтобы поймать **точно такой же мягкий свет без толп у трамвая 28E**, садитесь на `Martim Moniz` в **07:15** (к 09:30 там уже часовая очередь). Ниже погода, маршрут на 3 дня и бюджет на двоих:',
+        '```widget\n{"kind":"weather","place":"Лиссабон","now":{"day":0,"hour":10},"days":[{"name":"Пятница","hours":[15,15,14,14,14,14,15,16,18,20,22,23,24,25,25,25,24,23,21,19,18,17,16,16],"cond":"Ясно","wind":"14 км/ч"},{"name":"Суббота","hours":[14,14,13,13,13,14,15,16,18,19,21,22,23,24,24,23,22,21,19,18,17,16,15,15],"cond":"Лёгкий бриз","wind":"19 км/ч"},{"name":"Воскресенье","hours":[15,14,14,14,14,14,15,17,19,21,23,24,25,26,26,25,24,22,20,19,18,17,16,16],"cond":"Солнечно","wind":"11 км/ч"}],"pills":[{"label":"Рассвет 07:12","tone":"day"},{"label":"Закат 19:46","tone":"sunset"},{"label":"Океан 18°","tone":"sea"}],"source":"Open-Meteo.com"}\n```',
+        '```mermaid\nroute\n  title Спокойные 3 дня в Лиссабоне\n  День 1 · Алфама и Байша\n  Трамвай 28E (Martim Moniz) | 07:15 | Пустой вагон до смотровой Graça\n    пешком | 18 мин | тихие лестницы вниз\n  Fábrica Coffee Roasters | 09:10 | Кения V60 и тёплая паштел-де-ната\n    пешком | 22 мин | через площадь Шиаду\n  Miradouro da Senhora do Monte | 19:15 | Самый мягкий свет на закате\n  День 2 · Река и керамика\n  Copenhagen Coffee Lab | 08:30 | Утренний фильтр в саду Принсипи-Реал\n    трамвай 15E | 25 мин | вдоль Тежу\n  MAAT и набережная Белен | 11:00 | Прогулка у воды без очередей\n  День 3 · Океан и Синтра\n  Синтра (Quinta da Regaleira) | 08:40 | Первый поезд с Rossio, пока нет автобусов\n    поезд | 40 мин | 28 км\n  Praia da Ursa | 15:30 | Утёсы и закатный ветер\n```',
+        '```widget\n{"kind":"budget","title":"Бюджет на 3 дня","currency":"EUR","people":2,"items":[{"name":"Отель в Принсипи-Реал (2 ночи)","amount":290,"min":160,"max":520,"step":10},{"name":"Кофе, завтраки и ужины","amount":210,"min":120,"max":420,"step":10},{"name":"Поезда, трамвай и паром","amount":46,"min":20,"max":110,"step":2},{"name":"Билеты и керамика домой","amount":74,"min":20,"max":200,"step":5}]}\n```',
+      ],
+    },
+  },
+
   // 1. Weekend indie project (flagship 3-model live Chat showcase!)
   {
     match: /weekend|pet.?project|indie|app.?idea|brainstorm|стартап|пет.?проект|иде.*приложен|выходн.*проект|мозгов/i,
@@ -1263,7 +1269,7 @@ const SCENARIOS = [
 
   // 6. Weather + World clocks
   {
-    match: /weather|forecast|tokyo|kyoto|lisbon|london|time.?zone|clock|погод|прогноз|токио|киото|лиссабон|лондон|часов|пояс/i,
+    match: /weather|forecast|tokyo|kyoto|london|time.?zone|clock|погод|прогноз|токио|киото|лондон|часов|пояс/i,
     en: {
       title: 'Kyoto weather & clocks',
       thinking: 'Putting together a scrubbable hourly forecast alongside a time-zone slider.',

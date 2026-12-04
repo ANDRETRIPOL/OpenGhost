@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpenGhost Visual Preview</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="blocks.css">
+  <link rel="stylesheet" href="blocks-pitch.css">
+  <link rel="stylesheet" href="blocks-code.css">
+  <link rel="stylesheet" href="blocks-text.css">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow-x: hidden;
+      overflow-y: auto;
+      background: transparent !important;
+      -webkit-overflow-scrolling: touch;
+    }
+    html[data-theme="light"] {
+      --chat-bg: rgb(250, 247, 241);
+    }
+    html[data-theme="dark"] {
+      --chat-bg: rgb(31, 31, 33);
+    }
+    body.is-shot {
+      overflow: hidden;
+      background: var(--chat-bg) !important;
+    }
+    .pv-wrap {
+      min-height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 22px;
+      box-sizing: border-box;
+    }
+    body.is-shot .pv-wrap {
+      padding: 18px;
+      align-items: flex-start;
+    }
+    .pv-stage {
+      width: 100%;
+      max-width: 620px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .pv-stage > * {
+      width: 100%;
+      max-width: 100%;
+      margin-inline: auto !important;
+    }
+    .pv-stage.is-swap {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    .pv-stage > :first-child { margin-top: 0 !important; }
+    .pv-stage > :last-child { margin-bottom: 0 !important; }
+    /* Keep diagram toolbars subtle inside compact preview cards */
+    body.is-shot .dg-tools { display: none !important; }
+    body.is-shot .pv-stage { max-width: 620px; }
+    /* Soft fade for crisp preview framing when a widget has custom margins */
+    .pv-stage .markdown { font-size: 14.5px; }
+  </style>
+  <script src="preview-boot.js"></script>
+</head>
+<body>
+  <div class="pv-wrap">
+    <div id="pv-stage" class="pv-stage markdown"></div>
+  </div>
+
+  <script src="i18n-it.js"></script>
+  <script src="i18n-fr.js"></script>
+  <script src="i18n-pt.js"></script>
+  <script src="i18n-ru.js"></script>
+  <script src="i18n-zh.js"></script>
+  <script src="i18n.js"></script>
+  <script src="glyphs.js"></script>
+  <script src="file-kinds.js"></script>
+  <script src="tex.js"></script>
+  <script src="highlight.js"></script>
+  <script src="markdown.js"></script>
+  <script src="diagram.js"></script>
+  <script src="blocks.js"></script>
+  <script src="blocks-pitch.js"></script>
+  <script src="blocks-code.js"></script>
+  <script src="blocks-text.js"></script>
+  <script src="diagram-books.js"></script>
+  <script src="stream-view.js"></script>
+  <script src="preview.js"></script>
+</body>
+</html>
