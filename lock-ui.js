@@ -563,7 +563,7 @@ class LockCard {
   window.addEventListener('resize', () => this.close(true));
   scroller?.addEventListener('scroll', () => this.close(), { passive: true });
   // The title's face is found among the system's fonts ahead of time, so the first card doesn't wait for it.
-  requestIdleCallback(() => document.fonts?.load('560 34px "OpenGhost Display"').catch(() => {}));
+  (window.requestIdleCallback || (fn => setTimeout(fn, 60)))(() => document.fonts?.load('560 34px "OpenGhost Display"').catch(() => {}));
   // The veil keeps covering the stage when its words take more or less room.
   new ResizeObserver(() => { if (this.id) this.frost(); }).observe(this.body);
  }

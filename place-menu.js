@@ -62,9 +62,9 @@ class PlaceMenu extends RowMenu {
 
  run(name) {
   const { place, gone } = this.current, api = window.openghost;
-  if (name === 'open') api.openPath(place).then(gone).catch(() => {});
-  else if (name === 'copy') api.copyPath(place).catch(() => {});
-  else if (name === 'terminal') api.terminalAt(place).then(gone).catch(() => {});
+  if (name === 'open') api?.openPath?.(place).then(gone).catch(() => {});
+  else if (name === 'copy') (api?.copyPath ? api.copyPath(place) : navigator.clipboard?.writeText?.(place) || Promise.resolve()).catch(() => {});
+  else if (name === 'terminal') api?.terminalAt?.(place).then(gone).catch(() => {});
  }
 }
 

@@ -1,0 +1,144 @@
+/* Website demo polish & WebKit/Safari compatibility layer (loaded last inside _site/app/index.html).
+   Imitates calm Windows 11 Mica / frosted acrylic glass behind the sidebar instead of a flat opaque blue tint,
+   pairs harmoniously with the default Light (paper + navy) and Dark (graphite + bone) themes,
+   and keeps Safari / iPadOS crisp without scroll-fade or anchor-positioning glitches. */
+
+:root,
+[data-theme="dark"] {
+  --app-bg: rgb(19, 20, 23);
+  --frame:
+    radial-gradient(62% 68% at 0% 0%, rgba(102, 118, 146, 0.34), rgba(84, 98, 124, 0.14) 44%, transparent 74%),
+    radial-gradient(54% 58% at 14% 52%, rgba(86, 108, 102, 0.22), rgba(70, 88, 84, 0.08) 46%, transparent 74%),
+    radial-gradient(60% 66% at 0% 100%, rgba(126, 108, 118, 0.28), rgba(96, 82, 92, 0.1) 46%, transparent 74%),
+    radial-gradient(48% 54% at 96% 14%, rgba(92, 104, 124, 0.14), transparent 70%),
+    linear-gradient(145deg, rgb(24, 26, 31) 0%, rgb(18, 19, 22) 55%, rgb(22, 21, 25) 100%);
+  --row-hover-bg: rgba(255, 255, 255, 0.062);
+  --row-active-bg: rgba(255, 255, 255, 0.105);
+  --row-active-lift: inset 0 0.5px 0 rgba(255, 255, 255, 0.15), 0 2px 8px -2px rgba(0, 0, 0, 0.42), 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+  --card-lift: 0 0 0 0.5px rgba(255, 255, 255, 0.075), 0 18px 46px -18px rgba(0, 0, 0, 0.68);
+  --demo-glass-tint: linear-gradient(162deg, rgba(255, 255, 255, 0.058) 0%, rgba(255, 255, 255, 0.018) 48%, rgba(255, 255, 255, 0.036) 100%);
+  --demo-glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.095), inset 1px 0 0 rgba(255, 255, 255, 0.045), inset -1px 0 0 rgba(255, 255, 255, 0.03);
+  --demo-glass-peek: rgba(23, 24, 28, 0.9);
+  --demo-grain-opacity: 0.042;
+  --demo-pre-bg: rgba(255, 255, 255, 0.045);
+  --demo-pre-border: rgba(255, 255, 255, 0.09);
+}
+
+[data-theme="light"] {
+  --app-bg: rgb(232, 231, 227);
+  --frame:
+    radial-gradient(64% 70% at 0% 0%, rgba(182, 200, 224, 0.72), rgba(196, 210, 230, 0.34) 44%, transparent 74%),
+    radial-gradient(52% 56% at 14% 48%, rgba(194, 214, 203, 0.58), rgba(208, 222, 214, 0.24) 48%, transparent 76%),
+    radial-gradient(62% 66% at 0% 100%, rgba(231, 212, 200, 0.68), rgba(236, 222, 212, 0.3) 46%, transparent 74%),
+    radial-gradient(46% 52% at 96% 18%, rgba(212, 220, 232, 0.44), transparent 72%),
+    linear-gradient(148deg, rgb(237, 237, 234) 0%, rgb(228, 229, 227) 52%, rgb(235, 231, 226) 100%);
+  --row-hover-bg: rgba(255, 255, 255, 0.5);
+  --row-active-bg: rgba(255, 255, 255, 0.8);
+  --row-active-lift: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 3px rgba(34, 44, 62, 0.08), 0 0 0 0.5px rgba(34, 44, 62, 0.07);
+  --card-lift: 0 0 0 0.5px rgba(42, 48, 60, 0.09), 0 16px 42px -20px rgba(34, 42, 58, 0.16);
+  --demo-glass-tint: linear-gradient(162deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.28) 48%, rgba(248, 246, 242, 0.4) 100%);
+  --demo-glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.82), inset 1px 0 0 rgba(255, 255, 255, 0.48), inset -1px 0 0 rgba(34, 44, 62, 0.04);
+  --demo-glass-peek: rgba(238, 237, 234, 0.9);
+  --demo-grain-opacity: 0.028;
+  --demo-pre-bg: rgba(34, 44, 62, 0.042);
+  --demo-pre-border: rgba(34, 44, 62, 0.095);
+}
+
+/* Soft acrylic micro-grain over the diffused Mica window backing. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: var(--demo-grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 128px 128px;
+}
+
+.app {
+  z-index: 1;
+}
+
+/* Frosted glass pane backing the left sidebar (like Windows 11 Mica Alt / acrylic). */
+.sidebar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--demo-glass-tint);
+  box-shadow: var(--demo-glass-edge);
+  -webkit-backdrop-filter: blur(28px) saturate(138%);
+  backdrop-filter: blur(28px) saturate(138%);
+  transition: opacity 0.28s ease;
+}
+
+.app.is-sidebar-collapsed:not(.is-sidebar-peek):not(.is-sidebar-floating) .sidebar::before {
+  opacity: 0;
+}
+
+/* When peeking over the chat on narrow iPad / phone screens, keep text effortless to read. */
+.app.is-sidebar-peek .sidebar::before,
+.app.is-sidebar-floating .sidebar::before {
+  background: var(--demo-glass-peek);
+  border-right: 0.5px solid rgba(127, 134, 148, 0.22);
+}
+
+/* Crisp tabular alignment for monospace tables inside per-chat Notes. */
+.notepad .notepad-editor pre,
+.notepad .notepad-card pre {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.55;
+  padding: 9px 11px;
+  margin: 8px 0;
+  border-radius: 9px;
+  background: var(--demo-pre-bg);
+  border: 0.5px solid var(--demo-pre-border);
+  overflow-x: auto;
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Slightly sharper preview frames on sidebar chat thumbnails. */
+.chat-photo {
+  box-shadow: 0 0 0 0.5px rgba(127, 134, 148, 0.22);
+}
+
+/* ---- Safari / iPadOS WebKit compatibility ---- */
+
+.lang-menu {
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+}
+
+.thread,
+.chats-scroll,
+.notepad .notepad-scroll {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* On Safari < 26, animation-timeline: scroll() is unsupported so the fade animation stays at end frame at scrollTop=0. */
+@supports not (animation-timeline: scroll()) {
+  .chats:has(> .chats-scrollbar.is-scrollable) > .chats-scroll {
+    animation: none !important;
+    --chats-fade-top: 0px;
+    --chats-fade-bottom: 0px;
+  }
+  .notepad .notepad-pane:has(> .notepad-scrollbar.is-scrollable) > .notepad-scroll {
+    animation: none !important;
+    --notepad-fade-top: 0px;
+    --notepad-fade-bottom: 0px;
+  }
+}
+
+/* Fallback positioning for popovers that use CSS Anchor Positioning on Safari < 26. */
+html.demo-no-anchor .effort-panel:popover-open,
+html.demo-no-anchor .dock:popover-open,
+html.demo-no-anchor .note-panel:popover-open {
+  position: fixed !important;
+  position-anchor: auto !important;
+  position-area: none !important;
+  margin: 0 !important;
+}

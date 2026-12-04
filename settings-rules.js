@@ -945,7 +945,7 @@ class RulesSettings {
   if (action === 'revise') return this.revise();
   if (event.target.closest('.rules-send')) return this.ask();
   if (action === 'claude') return this.fromClaude();
-  if (action === 'folder') return (this.scope === 'project' && this.projectData?.file ? Promise.resolve(this.projectData.file) : window.openghost?.rules?.file()).then(file => file && window.openghost.revealFolder(file.replace(/[\\/][^\\/]+$/, '')));
+  if (action === 'folder') return Promise.resolve(this.scope === 'project' && this.projectData?.file ? this.projectData.file : window.openghost?.rules?.file?.()).then(file => file && window.openghost?.revealFolder?.(file.replace(/[\\/][^\\/]+$/, '')));
   if (action === 'back') return this.editing?.draft ? this.close(null) : this.keep();
   if (action === 'done' || action === 'turnOn') return this.keep();
   if (action === 'discard') return this.close(null);

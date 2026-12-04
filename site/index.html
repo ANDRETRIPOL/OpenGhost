@@ -1,1501 +1,2103 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="OpenGhost">
-<meta property="og:title" content="OpenGhost — the AI agent that shows you">
-<meta property="og:description" content="A free, open desktop AI agent for Windows, macOS and Linux. It runs commands, edits files, browses the web and answers with charts, schemes and photos. Works with Claude, ChatGPT, DeepSeek, OpenRouter and local models.">
+<meta property="og:title" content="OpenGhost — calm AI workspace with live widgets &amp; drawings">
+<meta property="og:description" content="A free, open desktop AI workspace for Windows, macOS and Linux. Run Ghost agent mode or compare up to four models side by side in Chat, with 30 interactive widgets, 53 drawings, notes, memory, routines and local models.">
 <meta property="og:url" content="https://andretripol.github.io/OpenGhost/">
-<meta property="og:image" content="https://andretripol.github.io/OpenGhost/media/visual.jpg">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#eef1f6" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#111216" media="(prefers-color-scheme: dark)">
-<title>OpenGhost</title>
-<meta name="description" content="OpenGhost is a free, open desktop AI agent for Windows, macOS and Linux that answers with charts, schemes and photos. Try the real app in your browser.">
+<meta property="og:image" content="https://andretripol.github.io/OpenGhost/app/desktop/icon.png">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#18191c" media="(prefers-color-scheme: dark)">
+<title>OpenGhost — Calm AI workspace</title>
+<meta name="description" content="OpenGhost is a free, open desktop AI workspace for Windows, macOS and Linux with Ghost agent mode, multi-model Chat, 30 live widgets and 53 drawings. Try the real app right in your browser.">
 <link rel="icon" href="app/desktop/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500..700&family=Inter:opsz,wght@14..32,400..650&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;450;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <script>
-// Before the first paint: the theme, the language, and whether the opening plays.
+// Resolve theme & language before first paint so the page never flashes.
 (() => {
   const root = document.documentElement;
-  // Inside another site's frame, animation frames can be timed from the outer page's start; every frame gets this page's own time.
-  const raf = window.requestAnimationFrame.bind(window);
-  window.requestAnimationFrame = callback => raf(() => callback(performance.now()));
-  const read = (store, key) => { try { return window[store].getItem(key); } catch { return null; } };
-  const host = root.getAttribute('data-theme');
+  const read = (kind, key) => { try { return window[kind].getItem(key); } catch { return null; } };
   const picked = read('sessionStorage', 'og.site.theme');
-  root.dataset.theme = picked === 'light' || picked === 'dark' ? picked : host === 'light' || host === 'dark' ? host : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  window.__hostTheme = host === 'light' || host === 'dark' ? host : '';
+  const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = picked === 'light' || picked === 'dark' ? picked : (dark ? 'dark' : 'light');
   const lang = read('localStorage', 'og.site.lang');
-  root.lang = lang === 'ru' || lang === 'en' ? lang : /^(ru|be|uk|kk)\b/i.test(navigator.language || '') ? 'ru' : 'en';
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) root.classList.add('is-splash');
-  // The app's ghost asks for its label in the app's words; the website has one word for it.
-  window.I18n = { t: () => 'OpenGhost' };
+  root.lang = lang === 'ru' || lang === 'en' ? lang : (/^(ru|be|uk|kk)\b/i.test(navigator.language || '') ? 'ru' : 'en');
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    root.classList.add('is-still');
+  }
 })();
 </script>
 <style>
-:root {
+/* ==========================================================================
+   OpenGhost Website — Calm, Gentle, Technological Pastel Design System
+   Zero neons, zero bright accents, zero harsh shadows, crisp WebKit support.
+   ========================================================================== */
+
+:root,
+[data-theme="light"] {
   color-scheme: light;
-  /* Ground: the app's own light, falling from the left corners onto a cool paper. */
-  --bg: rgb(238, 241, 246);
-  --haze-1: rgba(198, 213, 236, 0.95);
-  --haze-2: rgba(212, 208, 240, 0.85);
-  --haze-3: rgba(246, 232, 214, 0.55);
-  --haze-4: rgba(255, 255, 255, 0.8);
-  /* Ink, from what you read first to what only frames it. */
-  --ink-rgb: 12, 15, 22;
-  --ink-1: rgba(var(--ink-rgb), 0.92);
-  --ink-2: rgba(var(--ink-rgb), 0.64);
-  --ink-soft: rgba(var(--ink-rgb), 0.46);
-  --ink-3: rgba(var(--ink-rgb), 0.58);
-  --ink-4: rgba(var(--ink-rgb), 0.12);
-  --line: rgba(var(--ink-rgb), 0.08);
-  /* The one solid colour: the app's black pill, white on the dark theme. */
-  --solid-rgb: 23, 23, 23;
-  --on-solid: rgb(255, 255, 255);
-  /* Light that means "live" or "here": focus, the version dot. */
-  --glow-rgb: 92, 118, 230;
-  /* Surfaces of glass. */
-  --pane: linear-gradient(180deg, rgba(255, 255, 255, 0.74), rgba(255, 255, 255, 0.5));
-  --pane-rim: linear-gradient(155deg, rgba(255, 255, 255, 1), rgba(255, 255, 255, 0.35) 30%, rgba(30, 48, 88, 0.09) 62%, rgba(255, 255, 255, 0.9));
-  --pane-shade: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 1px rgba(30, 48, 88, 0.04);
-  --pane-drop: 0 1px 2px rgba(30, 48, 88, 0.05), 0 22px 50px -26px rgba(30, 48, 88, 0.28);
-  --pane-blur: blur(22px) saturate(1.6);
-  /* The app's glass buttons, as they are in the app. */
-  --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.55) 55%, rgba(255, 255, 255, 0.7));
-  --glass-rim: linear-gradient(155deg, rgba(255, 255, 255, 1), rgba(0, 0, 0, 0.1) 32%, rgba(0, 0, 0, 0.06) 62%, rgba(255, 255, 255, 0.8));
-  --glass-shade: inset 0 1px 1px rgba(255, 255, 255, 0.9), inset 0 -1px 2px rgba(0, 0, 0, 0.06);
-  --glass-drop: 0 3px 10px rgba(0, 0, 0, 0.1);
-  --glass-backdrop: blur(10px) saturate(1.5) brightness(1.03);
-  /* The drawing engine's palette, for the small drawings. */
-  --t1: 72, 133, 223;
-  --t2: 202, 103, 25;
-  --t3: 9, 148, 133;
-  --t4: 128, 84, 226;
-  --up: 22, 138, 70;
-  --down: 214, 48, 40;
-  --shot-filter: none;
-  /* What the app's opening reads. */
-  --chat-bg: var(--bg);
-  --composer-accent-rgb: 23, 23, 23;
-  --splash-night: rgb(243, 244, 250);
-  --splash-mist-deep: rgb(200, 203, 230);
-  --splash-mist-lit: rgb(255, 255, 255);
-  --splash-glow: rgb(124, 116, 228);
-  --splash-core: rgb(88, 80, 204);
-  --splash-mist-alpha: 0.75;
-  --splash-glow-alpha: 0.42;
-  --splash-trail: 0.9;
-  --splash-motes: 0;
-  --splash-shade: 0.07;
-  --splash-aura: rgba(166, 186, 242, 0.4);
-  --splash-glow-rgb: 92, 118, 230;
+  --bg: #f6f4ef;
+  --bg-deep: #eeebe4;
+  --wash-sky: rgba(190, 207, 228, 0.44);
+  --wash-sage: rgba(196, 217, 205, 0.38);
+  --wash-oat: rgba(232, 216, 203, 0.42);
+  --wash-lilac: rgba(212, 206, 228, 0.30);
 
-  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --display: "Inter Tight", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
-  --ease: cubic-bezier(0.32, 0.72, 0, 1);
-  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --gutter: clamp(16px, 4vw, 40px);
-  --wide: 1180px;
-  --measure: 62ch;
+  --surface: rgba(255, 254, 251, 0.76);
+  --surface-strong: rgba(255, 254, 252, 0.92);
+  --surface-soft: rgba(246, 244, 239, 0.72);
+  --nav-bg: rgba(250, 248, 244, 0.78);
+  --border: rgba(42, 52, 70, 0.085);
+  --border-strong: rgba(42, 52, 70, 0.14);
+  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.88);
+
+  --ink: #20252f;
+  --ink-2: #545d6d;
+  --ink-3: #7d8594;
+
+  /* Calm signature denim-navy matching the Light demo's "navy" bubbles */
+  --accent: #314262;
+  --accent-hover: #263552;
+  --accent-fg: #f4f6fa;
+  --accent-soft: rgba(49, 66, 98, 0.08);
+
+  /* Quiet pastel surfaces for icons, pills & visual cards */
+  --tint-sky: #e7edf5;
+  --tint-sky-ink: #3c5270;
+  --tint-sage: #e6efe9;
+  --tint-sage-ink: #395947;
+  --tint-oat: #f2eae1;
+  --tint-oat-ink: #6a523c;
+  --tint-lilac: #ede9f3;
+  --tint-lilac-ink: #53466b;
+  --tint-rose: #f3e9ea;
+  --tint-rose-ink: #6e4a4f;
+
+  --dot-ok: #7ea38b;
+  --shadow-soft: 0 1px 2px rgba(32, 39, 54, 0.03), 0 16px 40px -24px rgba(32, 39, 54, 0.14);
+  --shadow-stage: 0 1px 3px rgba(32, 39, 54, 0.04), 0 30px 72px -34px rgba(32, 39, 54, 0.18), 0 0 0 1px rgba(42, 52, 70, 0.08);
+  --chrome-bg: linear-gradient(180deg, rgba(246, 244, 239, 0.94), rgba(239, 237, 232, 0.88));
+  --chrome-dot: rgba(42, 52, 70, 0.16);
+  --veil-bg: #f1efe9;
+  --grain: 0.022;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: rgb(17, 18, 22);
-    --haze-1: rgba(62, 76, 112, 0.55);
-    --haze-2: rgba(64, 58, 104, 0.48);
-    --haze-3: rgba(38, 72, 84, 0.3);
-    --haze-4: rgba(120, 140, 200, 0.08);
-    --ink-rgb: 255, 255, 255;
-    --ink-1: rgba(var(--ink-rgb), 0.93);
-    --ink-2: rgba(var(--ink-rgb), 0.66);
-    --ink-soft: rgba(var(--ink-rgb), 0.44);
-    --ink-3: rgba(var(--ink-rgb), 0.52);
-    --ink-4: rgba(var(--ink-rgb), 0.13);
-    --line: rgba(var(--ink-rgb), 0.09);
-    --solid-rgb: 250, 250, 250;
-    --on-solid: rgb(15, 15, 15);
-    --glow-rgb: 150, 172, 255;
-    --pane: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.03));
-    --pane-rim: linear-gradient(155deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.08) 32%, rgba(255, 255, 255, 0.03) 62%, rgba(255, 255, 255, 0.18));
-    --pane-shade: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -1px 1px rgba(0, 0, 0, 0.2);
-    --pane-drop: 0 1px 2px rgba(0, 0, 0, 0.3), 0 24px 56px -24px rgba(0, 0, 0, 0.75);
-    --pane-blur: blur(22px) saturate(1.4);
-    --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02) 55%, rgba(255, 255, 255, 0.05));
-    --glass-rim: linear-gradient(155deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.14) 32%, rgba(255, 255, 255, 0.05) 62%, rgba(255, 255, 255, 0.38));
-    --glass-shade: inset 0 1px 1px rgba(255, 255, 255, 0.22), inset 0 -1px 2px rgba(0, 0, 0, 0.25);
-    --glass-drop: 0 3px 10px rgba(0, 0, 0, 0.35);
-    --glass-backdrop: blur(10px) saturate(1.6) brightness(1.08);
-    --t1: 96, 156, 240;
-    --t2: 232, 132, 52;
-    --t3: 38, 186, 166;
-    --t4: 160, 126, 255;
-    --up: 110, 205, 140;
-    --down: 255, 115, 105;
-    --shot-filter: brightness(0.92);
-    --composer-accent-rgb: 250, 250, 250;
-    --splash-night: rgb(13, 14, 22);
-    --splash-mist-deep: rgb(26, 30, 48);
-    --splash-mist-lit: rgb(150, 168, 240);
-    --splash-glow: rgb(150, 170, 255);
-    --splash-core: rgb(232, 238, 255);
-    --splash-mist-alpha: 0.55;
-    --splash-glow-alpha: 0.5;
-    --splash-trail: 0.35;
-    --splash-motes: 1;
-    --splash-shade: 0.5;
-    --splash-aura: rgba(86, 104, 172, 0.34);
-    --splash-glow-rgb: 150, 172, 255;
-  }
-}
-
-:root[data-theme="dark"] {
+[data-theme="dark"] {
   color-scheme: dark;
-  --bg: rgb(17, 18, 22);
-  --haze-1: rgba(62, 76, 112, 0.55);
-  --haze-2: rgba(64, 58, 104, 0.48);
-  --haze-3: rgba(38, 72, 84, 0.3);
-  --haze-4: rgba(120, 140, 200, 0.08);
-  --ink-rgb: 255, 255, 255;
-  --ink-1: rgba(var(--ink-rgb), 0.93);
-  --ink-2: rgba(var(--ink-rgb), 0.66);
-  --ink-soft: rgba(var(--ink-rgb), 0.44);
-  --ink-3: rgba(var(--ink-rgb), 0.52);
-  --ink-4: rgba(var(--ink-rgb), 0.13);
-  --line: rgba(var(--ink-rgb), 0.09);
-  --solid-rgb: 250, 250, 250;
-  --on-solid: rgb(15, 15, 15);
-  --glow-rgb: 150, 172, 255;
-  --pane: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.03));
-  --pane-rim: linear-gradient(155deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.08) 32%, rgba(255, 255, 255, 0.03) 62%, rgba(255, 255, 255, 0.18));
-  --pane-shade: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -1px 1px rgba(0, 0, 0, 0.2);
-  --pane-drop: 0 1px 2px rgba(0, 0, 0, 0.3), 0 24px 56px -24px rgba(0, 0, 0, 0.75);
-  --pane-blur: blur(22px) saturate(1.4);
-  --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02) 55%, rgba(255, 255, 255, 0.05));
-  --glass-rim: linear-gradient(155deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.14) 32%, rgba(255, 255, 255, 0.05) 62%, rgba(255, 255, 255, 0.38));
-  --glass-shade: inset 0 1px 1px rgba(255, 255, 255, 0.22), inset 0 -1px 2px rgba(0, 0, 0, 0.25);
-  --glass-drop: 0 3px 10px rgba(0, 0, 0, 0.35);
-  --glass-backdrop: blur(10px) saturate(1.6) brightness(1.08);
-  --t1: 96, 156, 240;
-  --t2: 232, 132, 52;
-  --t3: 38, 186, 166;
-  --t4: 160, 126, 255;
-  --up: 110, 205, 140;
-  --down: 255, 115, 105;
-  --shot-filter: brightness(0.92);
-  --composer-accent-rgb: 250, 250, 250;
-  --splash-night: rgb(13, 14, 22);
-  --splash-mist-deep: rgb(26, 30, 48);
-  --splash-mist-lit: rgb(150, 168, 240);
-  --splash-glow: rgb(150, 170, 255);
-  --splash-core: rgb(232, 238, 255);
-  --splash-mist-alpha: 0.55;
-  --splash-glow-alpha: 0.5;
-  --splash-trail: 0.35;
-  --splash-motes: 1;
-  --splash-shade: 0.5;
-  --splash-aura: rgba(86, 104, 172, 0.34);
-  --splash-glow-rgb: 150, 172, 255;
+  --bg: #17181b;
+  --bg-deep: #121316;
+  --wash-sky: rgba(118, 138, 168, 0.14);
+  --wash-sage: rgba(108, 136, 122, 0.11);
+  --wash-oat: rgba(166, 144, 124, 0.10);
+  --wash-lilac: rgba(138, 128, 162, 0.11);
+
+  --surface: rgba(31, 33, 38, 0.72);
+  --surface-strong: rgba(37, 39, 45, 0.88);
+  --surface-soft: rgba(255, 255, 255, 0.035);
+  --nav-bg: rgba(25, 27, 31, 0.78);
+  --border: rgba(236, 232, 224, 0.085);
+  --border-strong: rgba(236, 232, 224, 0.15);
+  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+  --ink: #ebe7df;
+  --ink-2: #a4a9b3;
+  --ink-3: #767c87;
+
+  /* Calm warm bone ivory matching the Dark demo's "bone" bubbles */
+  --accent: #e3dccf;
+  --accent-hover: #efe9de;
+  --accent-fg: #1c1d20;
+  --accent-soft: rgba(227, 220, 207, 0.11);
+
+  --tint-sky: rgba(154, 178, 210, 0.12);
+  --tint-sky-ink: #c1d3e8;
+  --tint-sage: rgba(154, 188, 168, 0.12);
+  --tint-sage-ink: #bfd7c8;
+  --tint-oat: rgba(212, 190, 164, 0.12);
+  --tint-oat-ink: #e0cfb9;
+  --tint-lilac: rgba(182, 170, 206, 0.12);
+  --tint-lilac-ink: #d2c8e2;
+  --tint-rose: rgba(208, 174, 178, 0.12);
+  --tint-rose-ink: #e0c4c8;
+
+  --dot-ok: #8fb59c;
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.25), 0 18px 44px -26px rgba(0, 0, 0, 0.55);
+  --shadow-stage: 0 2px 6px rgba(0, 0, 0, 0.35), 0 36px 84px -32px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --chrome-bg: linear-gradient(180deg, rgba(33, 35, 40, 0.94), rgba(27, 29, 33, 0.9));
+  --chrome-dot: rgba(235, 231, 223, 0.18);
+  --veil-bg: #1c1d21;
+  --grain: 0.032;
 }
 
-/* ———————————————————— Base ———————————————————— */
-
-* { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: border-box; }
 
 html {
-  background: var(--bg);
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
+  background: var(--bg);
 }
+html.is-still { scroll-behavior: auto; }
 
 body {
   margin: 0;
+  min-height: 100vh;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 15.5px;
+  line-height: 1.62;
+  color: var(--ink);
   background: var(--bg);
-  color: var(--ink-1);
-  font: 400 16px/1.55 var(--font);
-  font-optical-sizing: auto;
-  letter-spacing: -0.006em;
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-  overflow-x: clip;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+  transition: background-color 0.55s cubic-bezier(0.22, 1, 0.36, 1), color 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-a { color: inherit; }
-img { display: block; max-width: 100%; }
-button { font: inherit; color: inherit; }
+/* Soft drifting pastel atmosphere behind the entire page (GPU-cheap, zero neon). */
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(56% 48% at 12% 8%, var(--wash-sky), transparent 72%),
+    radial-gradient(48% 44% at 88% 12%, var(--wash-oat), transparent 70%),
+    radial-gradient(52% 48% at 78% 58%, var(--wash-sage), transparent 74%),
+    radial-gradient(50% 46% at 18% 82%, var(--wash-lilac), transparent 74%);
+  transition: opacity 0.6s ease;
+}
+.ambient::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: var(--grain);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
 
-::selection { background: rgba(var(--glow-rgb), 0.22); }
-
-:focus-visible {
-  outline: 2px solid rgba(var(--glow-rgb), 0.75);
-  outline-offset: 3px;
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+button:focus-visible, a:focus-visible {
+  outline: 2px solid var(--tint-sky-ink);
+  outline-offset: 2px;
 }
 
 .wrap {
-  width: 100%;
-  max-width: calc(var(--wide) + var(--gutter) * 2);
+  width: min(1140px, calc(100% - 40px));
   margin-inline: auto;
-  padding-inline: var(--gutter);
+}
+.wrap-wide {
+  width: min(1240px, calc(100% - 32px));
+  margin-inline: auto;
 }
 
-/* The sky behind everything: the app's soft light, drifting slowly. */
-.sky {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-  background: var(--bg);
-}
-
-.sky i {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(40px);
-  will-change: transform;
-}
-
-.sky .a { width: 80vmax; height: 70vmax; left: -28vmax; top: -30vmax; background: radial-gradient(closest-side, var(--haze-1), transparent); animation: drift-a 46s ease-in-out infinite alternate; }
-.sky .b { width: 70vmax; height: 64vmax; left: -24vmax; bottom: -34vmax; background: radial-gradient(closest-side, var(--haze-2), transparent); animation: drift-b 52s ease-in-out infinite alternate; }
-.sky .c { width: 60vmax; height: 56vmax; right: -26vmax; top: 16vh; background: radial-gradient(closest-side, var(--haze-3), transparent); animation: drift-c 60s ease-in-out infinite alternate; }
-.sky .d { width: 40vmax; height: 30vmax; left: 30vw; top: -12vmax; background: radial-gradient(closest-side, var(--haze-4), transparent); animation: drift-a 40s ease-in-out infinite alternate-reverse; }
-
-@keyframes drift-a { to { transform: translate3d(8vmax, 6vmax, 0) scale(1.08); } }
-@keyframes drift-b { to { transform: translate3d(10vmax, -6vmax, 0) scale(0.94); } }
-@keyframes drift-c { to { transform: translate3d(-8vmax, 10vmax, 0) scale(1.1); } }
-
-/* ———————————————————— Type ———————————————————— */
-
-.display {
-  margin: 0;
-  font-family: var(--display);
-  font-size: clamp(46px, 7.4vw, 96px);
-  font-weight: 640;
-  line-height: 0.98;
-  letter-spacing: -0.045em;
-  text-wrap: balance;
-}
-
-.h2 {
-  margin: 0;
-  font-family: var(--display);
-  font-size: clamp(34px, 4.8vw, 60px);
-  font-weight: 640;
-  line-height: 1.02;
-  letter-spacing: -0.04em;
-  text-wrap: balance;
-}
-
-.display .soft, .h2 .soft { color: var(--ink-soft); }
-
-/* Cyrillic sets wider than Latin: it is tracked less tightly. */
-:lang(ru) .display { letter-spacing: -0.034em; }
-:lang(ru) .h2 { letter-spacing: -0.03em; }
-:lang(ru) .h3, :lang(ru) .tile-name { letter-spacing: -0.012em; }
-
-.h3 {
-  margin: 0;
-  font-family: var(--display);
-  font-size: 21px;
-  font-weight: 620;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-}
-
-.lead {
-  margin: 0;
-  max-width: var(--measure);
-  color: var(--ink-2);
-  font-size: clamp(17px, 1.45vw, 19.5px);
-  line-height: 1.55;
-  letter-spacing: -0.011em;
-  text-wrap: pretty;
-}
-
-.body {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 15.5px;
-  line-height: 1.55;
-  text-wrap: pretty;
-}
-
-.small {
-  margin: 0;
-  color: var(--ink-3);
-  font-size: 13.5px;
-  line-height: 1.5;
-}
-
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  color: var(--ink-3);
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.eyebrow::before {
-  content: "";
-  width: 18px;
-  height: 1px;
-  background: currentColor;
-  opacity: 0.6;
-}
-
-.mono { font-family: var(--mono); font-size: 0.92em; letter-spacing: 0; }
-
-/* ———————————————————— Glass ———————————————————— */
-
-.pane {
-  position: relative;
-  isolation: isolate;
-  border-radius: 24px;
-  background: var(--pane);
-  box-shadow: var(--pane-shade), var(--pane-drop);
-  -webkit-backdrop-filter: var(--pane-blur);
-  backdrop-filter: var(--pane-blur);
-}
-
-.pane::after, .glass::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  padding: 1px;
-  border-radius: inherit;
-  background: var(--pane-rim);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  pointer-events: none;
-}
-
-/* The app's glass button: a lens that bends what is behind it (liquid-glass.js), with the same rim and shade. */
-.glass {
-  position: relative;
-  isolation: isolate;
-  border: 0;
-  border-radius: 999px;
-  background: var(--glass-fill);
-  box-shadow: var(--glass-shade), var(--glass-drop);
-  -webkit-backdrop-filter: var(--glass-lens,) var(--glass-backdrop);
-  backdrop-filter: var(--glass-lens,) var(--glass-backdrop);
-}
-
-.glass::after { background: var(--glass-rim); }
-
-/* ———————————————————— Buttons ———————————————————— */
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  height: 50px;
-  padding: 0 24px;
-  border: 0;
-  border-radius: 999px;
-  font-size: 15.5px;
-  font-weight: 560;
-  letter-spacing: -0.01em;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: transform 0.5s var(--spring), box-shadow 0.4s var(--ease), background-color 0.3s ease, opacity 0.3s ease;
-}
-
-.btn:active { transform: scale(0.97); transition-duration: 0.12s; }
-
-.btn svg { width: 18px; height: 18px; flex: none; }
-
-.btn-solid {
-  background: rgb(var(--solid-rgb));
-  color: var(--on-solid);
-  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08), 0 10px 26px -10px rgba(var(--solid-rgb), 0.55);
-}
-
-.btn-solid:hover { transform: translateY(-1px); box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08), 0 16px 34px -12px rgba(var(--solid-rgb), 0.6); }
-
-.btn-glass { color: var(--ink-1); }
-.btn-glass:hover { transform: translateY(-1px); }
-
-.btn-small { height: 38px; padding: 0 16px; font-size: 14px; }
-
-.btn .sub {
-  color: inherit;
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 400;
-  opacity: 0.6;
-}
-
-/* ———————————————————— Navigation ———————————————————— */
+/* ---------------- Floating Calm Header ---------------- */
 
 .nav {
   position: fixed;
-  z-index: 50;
-  top: calc(env(safe-area-inset-top, 0px) + 14px);
+  top: 16px;
   left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  width: min(1140px, calc(100% - 28px));
   display: flex;
   align-items: center;
-  gap: 4px;
-  width: min(calc(100% - 2 * var(--gutter)), 980px);
-  height: 56px;
-  padding: 0 8px 0 16px;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 8px 7px 14px;
   border-radius: 999px;
-  transform: translateX(-50%);
-  transition: height 0.5s var(--ease), width 0.6s var(--ease), box-shadow 0.4s ease;
+  background: var(--nav-bg);
+  border: 1px solid var(--border);
+  box-shadow: var(--rim), 0 8px 28px -18px rgba(24, 32, 48, 0.16);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
+  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.45s ease, border-color 0.45s ease, box-shadow 0.45s ease;
 }
-
-.nav.is-tight { height: 50px; width: min(calc(100% - 2 * var(--gutter)), 900px); }
+.nav.is-tight {
+  width: min(940px, calc(100% - 24px));
+  box-shadow: var(--rim), 0 12px 34px -18px rgba(24, 32, 48, 0.22);
+}
 
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  margin-right: auto;
-  font-family: var(--display);
-  font-size: 16.5px;
-  font-weight: 640;
-  letter-spacing: -0.025em;
-  text-decoration: none;
+  font-family: "Inter Tight", "Inter", sans-serif;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+.brand svg {
+  width: 22px;
+  height: 22px;
+  display: block;
 }
 
-.brand ghost-thinking { width: 22px; height: 24px; --ghost-rgb: var(--composer-accent-rgb); --ghost-eye: var(--bg); }
-
-.nav-links { display: flex; gap: 2px; }
-
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 .nav-links a {
-  padding: 8px 13px;
+  padding: 6px 12px;
   border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 450;
   color: var(--ink-2);
-  font-size: 14px;
-  font-weight: 500;
-  text-decoration: none;
-  transition: color 0.2s ease, background-color 0.2s ease;
+  transition: color 0.3s ease, background-color 0.3s ease;
+}
+.nav-links a:hover {
+  color: var(--ink);
+  background: var(--accent-soft);
 }
 
-.nav-links a:hover { color: var(--ink-1); background: rgba(var(--ink-rgb), 0.05); }
-
-.nav-tools { display: flex; align-items: center; gap: 6px; margin-left: 10px; }
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 
 .seg {
   position: relative;
-  display: inline-flex;
+  display: inline-grid;
+  grid-auto-flow: column;
   padding: 3px;
   border-radius: 999px;
-  background: rgba(var(--ink-rgb), 0.06);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
 }
-
-.seg button {
-  position: relative;
-  z-index: 1;
-  min-width: 38px;
-  height: 30px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ink-3);
-  font-family: var(--mono);
-  font-size: 11.5px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  transition: color 0.25s ease;
-}
-
-.seg button[aria-pressed="true"] { color: var(--ink-1); }
-
 .seg .knob {
   position: absolute;
   top: 3px;
   bottom: 3px;
   left: 3px;
-  width: 38px;
   border-radius: 999px;
-  background: var(--glass-fill);
-  box-shadow: var(--glass-shade), 0 1px 3px rgba(0, 0, 0, 0.12);
-  transition: transform 0.55s var(--ease), width 0.55s var(--ease);
+  background: var(--surface-strong);
+  box-shadow: 0 1px 2px rgba(24, 32, 48, 0.08), 0 0 0 0.5px var(--border);
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), width 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
 }
-
-.icon-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  padding: 0;
-  cursor: pointer;
-  transition: transform 0.5s var(--spring);
+.seg button {
+  position: relative;
+  z-index: 1;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--ink-2);
+  transition: color 0.3s ease;
 }
+.seg button[aria-pressed="true"] { color: var(--ink); }
 
-.icon-btn:active { transform: scale(0.92); }
-.icon-btn svg { width: 18px; height: 18px; }
-.icon-btn .moon { display: none; }
-:root[data-theme="dark"] .icon-btn .sun { display: none; }
-:root[data-theme="dark"] .icon-btn .moon { display: block; }
-
-/* ———————————————————— Opening (the app's splash.js) ———————————————————— */
-
-.splash { display: none; }
-
-.is-splash .splash {
-  --splash-size: 112px;
-  position: fixed;
-  z-index: 1000;
-  inset: 0;
-  display: block;
-  overflow: hidden;
+.icon-pill {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  color: var(--ink-2);
+  transition: color 0.3s ease, background-color 0.3s ease, border-color 0.3s ease;
 }
+.icon-pill:hover { color: var(--ink); background: var(--surface-strong); border-color: var(--border-strong); }
+.icon-pill svg { width: 16px; height: 16px; }
+[data-theme="light"] .ico-sun { display: none; }
+[data-theme="dark"] .ico-moon { display: none; }
 
-.splash.is-opening { pointer-events: none; }
-.is-splash .app { will-change: transform, opacity; }
-.is-splash .welcome { visibility: hidden; }
-.is-splash .nav { opacity: 0; }
-
-.splash-bg { position: absolute; inset: 0; overflow: hidden; background: var(--chat-bg); }
-
-.splash-aura {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 1200px;
-  height: 1200px;
-  margin: -600px 0 0 -600px;
-  background: radial-gradient(closest-side, var(--splash-aura), transparent);
-  opacity: 0;
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  transition: background-color 0.35s ease, color 0.35s ease, border-color 0.35s ease, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
 }
+.btn svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.btn:active { transform: scale(0.98); }
 
-.splash-mist { position: absolute; inset: 0; width: 100%; height: 100%; }
-
-.splash-fly {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: var(--splash-size);
-  height: calc(var(--splash-size) * 70 / 64);
-  margin: calc(var(--splash-size) * -35 / 64) 0 0 calc(var(--splash-size) / -2);
-  opacity: 0;
+.btn-sm { height: 34px; padding: 0 14px; font-size: 13px; }
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-fg);
+  box-shadow: 0 8px 22px -12px rgba(32, 44, 70, 0.38);
 }
+.btn-primary:hover { background: var(--accent-hover); transform: translateY(-1px); }
+.btn-primary .sub { opacity: 0.72; font-weight: 400; font-size: 13px; }
 
-.splash-ghost, .splash-ghost-body, .splash ghost-thinking { width: 100%; height: 100%; }
-.splash ghost-thinking { --ghost-rgb: var(--composer-accent-rgb); --ghost-eye: var(--chat-bg); }
-
-.splash-word {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  color: rgb(var(--composer-accent-rgb));
-  font-family: var(--display);
-  font-size: 48px;
-  font-weight: 640;
-  line-height: 1;
-  letter-spacing: -0.035em;
-  white-space: pre;
-  transform: translateY(-54%);
-  text-shadow: 0 0 34px rgba(var(--splash-glow-rgb), 0.2);
-  visibility: hidden;
+.btn-soft {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--rim);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
 }
+.btn-soft:hover { background: var(--surface-strong); transform: translateY(-1px); }
 
-.splash-word.is-set { visibility: visible; }
-.splash-haze span { color: transparent; text-shadow: 0 0 10px rgb(var(--composer-accent-rgb)); }
-.splash-word span { display: inline-block; opacity: 0; }
-
-/* ———————————————————— Hero ———————————————————— */
+/* ---------------- Hero ---------------- */
 
 .hero {
-  display: grid;
-  justify-items: center;
-  gap: 28px;
-  padding-block: calc(env(safe-area-inset-top, 0px) + 150px) 64px;
+  padding: 132px 0 54px;
   text-align: center;
 }
 
-.welcome { width: 84px; height: 92px; }
-.welcome-flight, .welcome ghost-thinking { width: 100%; height: 100%; }
-.welcome ghost-thinking { --ghost-rgb: var(--composer-accent-rgb); --ghost-eye: var(--bg); }
+.hero-ghost {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--rim), var(--shadow-soft);
+  animation: gentleFloat 6.5s ease-in-out infinite;
+}
+.hero-ghost svg { width: 28px; height: 28px; }
+html.is-still .hero-ghost { animation: none; }
 
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  height: 34px;
-  padding: 0 14px 0 12px;
-  color: var(--ink-2);
-  font-size: 13.5px;
-  font-weight: 500;
-  text-decoration: none;
+@keyframes gentleFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
 }
 
-.badge .dot {
+.release-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 13px 5px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--rim);
+  transition: border-color 0.35s ease, color 0.35s ease, background-color 0.35s ease;
+}
+.release-pill:hover { color: var(--ink); border-color: var(--border-strong); background: var(--surface-strong); }
+.release-pill .dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: rgb(var(--glow-rgb));
-  box-shadow: 0 0 0 4px rgba(var(--glow-rgb), 0.16);
+  background: var(--dot-ok);
 }
 
-.badge .ver { color: var(--ink-1); font-family: var(--mono); font-size: 12.5px; }
-.badge .sep { width: 1px; height: 14px; background: var(--ink-4); }
+.hero-title {
+  margin: 22px auto 0;
+  max-width: 21ch;
+  font-family: "Inter Tight", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: clamp(2.45rem, 5.2vw, 4rem);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.032em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.hero-title .muted-line {
+  display: block;
+  color: var(--ink-2);
+  font-weight: 400;
+}
+.hero-title .word {
+  display: inline-block;
+  will-change: opacity, transform;
+}
 
-.hero .display { max-width: 15ch; }
-.hero .lead { max-width: 56ch; }
+.hero-lead {
+  margin: 22px auto 0;
+  max-width: 56ch;
+  font-size: clamp(1rem, 1.45vw, 1.125rem);
+  line-height: 1.65;
+  color: var(--ink-2);
+  font-weight: 400;
+}
 
-.hero-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 6px; }
-.hero-meta { margin-top: -6px; }
+.hero-actions {
+  margin-top: 30px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
 
-.word { display: inline-block; }
+.hero-facts {
+  margin-top: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 18px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.hero-facts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+}
+.hero-facts span + span::before {
+  content: "";
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
 
-/* ———————————————————— Sections ———————————————————— */
+/* ---------------- Live Interactive Demo Section ---------------- */
 
-section { scroll-margin-top: 90px; }
+.demo-section {
+  padding: 18px 0 92px;
+  scroll-margin-top: 88px;
+}
 
-.section { padding-block: clamp(80px, 11vw, 140px) 0; }
+.demo-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
 
-.section-head { display: grid; gap: 18px; justify-items: start; max-width: 900px; margin-bottom: 44px; }
-.section-head .lead { max-width: 64ch; }
-.section-head.center { justify-items: center; margin-inline: auto; text-align: center; }
-
-/* ———————————————————— Demo ———————————————————— */
+.deck-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--rim);
+}
+.deck-tab {
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+  transition: background-color 0.35s ease, color 0.35s ease, box-shadow 0.35s ease;
+}
+.deck-tab:hover { color: var(--ink); }
+.deck-tab[aria-selected="true"] {
+  background: var(--tint-sky);
+  color: var(--tint-sky-ink);
+}
+.deck-tab[data-deck="chat"][aria-selected="true"] {
+  background: var(--tint-lilac);
+  color: var(--tint-lilac-ink);
+}
+.deck-tab[data-deck="ask"][aria-selected="true"] {
+  background: var(--tint-sage);
+  color: var(--tint-sage-ink);
+}
 
 .chips {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
-  margin: 0 auto 26px;
-  max-width: 900px;
+  gap: 7px;
+  max-width: 980px;
 }
-
 .chip {
-  height: 38px;
-  padding: 0 16px;
-  color: var(--ink-1);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: transform 0.5s var(--spring), opacity 0.3s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--rim);
+  transition: background-color 0.3s ease, border-color 0.3s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
 }
+.chip:hover:not(:disabled) {
+  background: var(--surface-strong);
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+.chip:disabled { opacity: 0.55; cursor: progress; }
+.chip .chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.chip[data-tone="sky"] .chip-dot { background: var(--tint-sky-ink); opacity: 0.65; }
+.chip[data-tone="sage"] .chip-dot { background: var(--tint-sage-ink); opacity: 0.65; }
+.chip[data-tone="oat"] .chip-dot { background: var(--tint-oat-ink); opacity: 0.65; }
+.chip[data-tone="lilac"] .chip-dot { background: var(--tint-lilac-ink); opacity: 0.65; }
+.chip[data-tone="rose"] .chip-dot { background: var(--tint-rose-ink); opacity: 0.65; }
 
-.chip:hover { transform: translateY(-1px); }
-.chip:active { transform: scale(0.96); transition-duration: 0.12s; }
-.chip:disabled { opacity: 0.5; cursor: progress; transform: none; }
-
-.stage-wrap { perspective: 1800px; }
-
-.window {
-  position: relative;
+/* Frame: crisp 1:1 native iframe pixels (NO scale(), NO rotateX() — 100% WebKit/iPadOS safe). */
+.stage-shell {
   border-radius: 22px;
-  padding: 7px;
-  transform-origin: 50% 0%;
-  will-change: transform;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--rim), var(--shadow-stage);
+  transition: background-color 0.45s ease, border-color 0.45s ease;
 }
 
-.window-bar {
+.stage-chrome {
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 30px;
-  padding: 0 10px 5px;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 12px 10px;
+  font-size: 12px;
   color: var(--ink-3);
-  font-size: 12.5px;
-  font-weight: 500;
 }
-
-.window-bar .dots { display: flex; gap: 6px; }
-.window-bar .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-4); }
-.window-bar .title { position: absolute; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 7px; }
-.window-bar .title svg { width: 13px; height: 14px; }
-.window-bar .live { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
-.window-bar .live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--up)); box-shadow: 0 0 0 3px rgba(var(--up), 0.16); }
+.chrome-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.chrome-dots {
+  display: inline-flex;
+  gap: 6px;
+}
+.chrome-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--chrome-dot);
+  display: block;
+}
+.chrome-title {
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.chrome-note {
+  color: var(--ink-3);
+}
+.chrome-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.chrome-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  transition: color 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
+}
+.chrome-btn:hover { color: var(--ink); background: var(--surface-strong); border-color: var(--border-strong); }
+.chrome-btn svg { width: 12px; height: 12px; }
 
 .stage {
   position: relative;
-  overflow: hidden;
+  width: 100%;
+  height: clamp(600px, 78vh, 770px);
   border-radius: 16px;
-  background: var(--bg);
-  box-shadow: 0 0 0 1px var(--line);
+  overflow: hidden;
+  background: var(--veil-bg);
+  border: 1px solid var(--border);
+}
+.stage-shell.is-tall .stage {
+  height: clamp(720px, 88vh, 920px);
 }
 
-.stage iframe {
+#app-frame {
   display: block;
+  width: 100%;
+  height: 100%;
   border: 0;
-  transform-origin: 0 0;
   background: transparent;
-  opacity: 0;
-  transition: opacity 0.8s ease;
 }
 
-.stage.is-loaded iframe { opacity: 1; }
-
-.stage-wait {
+.stage-veil {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
-  color: var(--ink-3);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: var(--veil-bg);
+  color: var(--ink-2);
   font-size: 13.5px;
-  transition: opacity 0.5s ease;
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.65s ease;
+}
+.stage-veil svg {
+  width: 30px;
+  height: 30px;
+  opacity: 0.72;
+  animation: gentleFloat 3s ease-in-out infinite;
+}
+.stage.is-loaded .stage-veil {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
-.stage.is-loaded .stage-wait { opacity: 0; pointer-events: none; }
+.demo-hint {
+  margin: 14px auto 0;
+  text-align: center;
+  max-width: 68ch;
+  font-size: 13px;
+  color: var(--ink-3);
+}
 
-.demo-note { margin: 18px auto 0; text-align: center; }
+/* ---------------- Section Rhythm ---------------- */
 
-/* ———————————————————— Drawings ———————————————————— */
+section.band {
+  padding: 86px 0;
+  scroll-margin-top: 76px;
+}
 
-.tiles {
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px 32px;
+  margin-bottom: 38px;
+}
+.section-head-center {
+  text-align: center;
+  max-width: 62ch;
+  margin: 0 auto 44px;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 500;
+  background: var(--tint-sky);
+  color: var(--tint-sky-ink);
+  margin-bottom: 14px;
+}
+.eyebrow.is-sage { background: var(--tint-sage); color: var(--tint-sage-ink); }
+.eyebrow.is-lilac { background: var(--tint-lilac); color: var(--tint-lilac-ink); }
+.eyebrow.is-oat { background: var(--tint-oat); color: var(--tint-oat-ink); }
+
+.h2 {
+  margin: 0;
+  font-family: "Inter Tight", "Inter", sans-serif;
+  font-size: clamp(1.85rem, 3.4vw, 2.75rem);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.028em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.section-sub {
+  margin: 12px 0 0;
+  max-width: 54ch;
+  font-size: 15.5px;
+  color: var(--ink-2);
+}
+.section-head-center .section-sub { margin-inline: auto; }
+
+.stat-pair {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 12px 20px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--rim);
+}
+.stat-pair .num {
+  font-family: "Inter Tight", "Inter", sans-serif;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.stat-pair .lbl {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  margin-top: 3px;
+}
+.stat-div {
+  width: 1px;
+  height: 30px;
+  background: var(--border);
+}
+
+/* ---------------- Visuals: 30 Widgets & 53 Drawings ---------------- */
+
+.visual-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.visual-switch {
+  display: inline-flex;
+  padding: 4px;
+  gap: 4px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--rim);
+}
+.visual-switch button {
+  padding: 7px 16px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+.visual-switch button[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.visual-note {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.tile-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
 
 .tile {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  min-height: 210px;
-  padding: 18px 18px 16px;
-  border: 0;
-  border-radius: 22px;
+  display: flex;
+  flex-direction: column;
   text-align: left;
-  cursor: pointer;
-  transition: transform 0.6s var(--spring), box-shadow 0.4s var(--ease);
+  padding: 18px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--rim), var(--shadow-soft);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.35s ease, border-color 0.35s ease;
+}
+.tile:hover {
+  transform: translateY(-3px);
+  background: var(--surface-strong);
+  border-color: var(--border-strong);
 }
 
-.tile:hover { transform: translateY(-3px); }
-.tile:active { transform: scale(0.98); transition-duration: 0.12s; }
-
-.glyph { width: 100%; height: auto; aspect-ratio: 120 / 72; margin-bottom: 12px; overflow: visible; }
-.glyph .ink { stroke: var(--ink-3); }
-.glyph .faint { stroke: var(--ink-4); }
-.glyph .fill-faint { fill: var(--ink-4); }
-.glyph .fill-ink { fill: var(--ink-1); }
-.glyph .fill-soft { fill: var(--ink-soft); }
-.glyph [data-draw] { stroke-dasharray: 1; stroke-dashoffset: 1; }
-.is-in .glyph [data-draw] { animation: draw 1.4s var(--ease) forwards; animation-delay: var(--d, 0.15s); }
-@keyframes draw { to { stroke-dashoffset: 0; } }
-
-.tile-name { font-family: var(--display); font-size: 18px; font-weight: 620; letter-spacing: -0.02em; color: var(--ink-1); }
-.tile-hint { color: var(--ink-2); font-size: 14px; line-height: 1.45; }
-.tile-go {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 10px;
-  color: var(--ink-3);
-  font-family: var(--mono);
-  font-size: 11.5px;
-  letter-spacing: 0.04em;
-  transition: color 0.25s ease, gap 0.4s var(--ease);
-}
-
-.tile:hover .tile-go { color: var(--ink-1); gap: 10px; }
-
-/* ———————————————————— Features ———————————————————— */
-
-.bento {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.card {
-  display: grid;
-  align-content: start;
-  gap: 10px;
-  padding: 26px;
-  overflow: hidden;
-}
-
-.card.span-6 { grid-column: span 6; }
-.card.span-4 { grid-column: span 4; }
-.card.span-3 { grid-column: span 3; }
-.card.span-2 { grid-column: span 2; }
-
-.card .shot {
-  margin: 14px -26px -26px;
-  border-top: 1px solid var(--line);
-  overflow: hidden;
-}
-
-.card .shot img { width: 100%; height: auto; filter: var(--shot-filter); }
-
-.card.split { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr); align-items: center; gap: 30px; padding-right: 0; padding-bottom: 0; padding-top: 0; }
-.card.split .copy { display: grid; gap: 10px; padding-block: 34px; align-self: start; }
-.card.split .shot { margin: 30px 0 0; border-top: 0; border-left: 1px solid var(--line); border-top-left-radius: 14px; align-self: end; }
-
-.card .num {
-  color: var(--ink-3);
-  font-family: var(--mono);
-  font-size: 11.5px;
-  letter-spacing: 0.06em;
-}
-
-.modes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.modes span { padding: 5px 11px; border-radius: 999px; background: rgba(var(--ink-rgb), 0.05); color: var(--ink-2); font-size: 13px; font-weight: 500; }
-
-/* ———————————————————— Models ———————————————————— */
-
-.models { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
-
-.models .card { padding: 30px; }
-
-.chipset { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
-
-.chipset span {
-  display: inline-flex;
-  align-items: center;
-  height: 32px;
-  padding: 0 13px;
-  border-radius: 999px;
-  background: rgba(var(--ink-rgb), 0.05);
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--ink-1);
-  font-size: 13.5px;
-  font-weight: 500;
-}
-
-.chipset.mono span { font-family: var(--mono); font-size: 12.5px; font-weight: 400; color: var(--ink-2); }
-
-.steps { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; counter-reset: step; }
-
-.steps li {
-  display: grid;
-  grid-template-columns: 26px 1fr;
-  gap: 12px;
-  align-items: baseline;
-  color: var(--ink-2);
-  font-size: 15px;
-  counter-increment: step;
-}
-
-.steps li::before {
-  content: counter(step);
+.tile-art {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 13px;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: rgba(var(--ink-rgb), 0.06);
-  color: var(--ink-1);
-  font-family: var(--mono);
-  font-size: 11.5px;
-  transform: translateY(-1px);
+  margin-bottom: 14px;
+  overflow: hidden;
+  background: var(--tint-sky);
+  color: var(--tint-sky-ink);
 }
+.tile[data-tone="sage"] .tile-art { background: var(--tint-sage); color: var(--tint-sage-ink); }
+.tile[data-tone="oat"] .tile-art { background: var(--tint-oat); color: var(--tint-oat-ink); }
+.tile[data-tone="lilac"] .tile-art { background: var(--tint-lilac); color: var(--tint-lilac-ink); }
+.tile[data-tone="rose"] .tile-art { background: var(--tint-rose); color: var(--tint-rose-ink); }
+.tile-art svg { width: 88%; height: 82%; display: block; }
 
-.steps code {
+.tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tile-name {
+  font-family: "Inter Tight", "Inter", sans-serif;
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  color: var(--ink);
+}
+.tile-tag {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10.5px;
+  color: var(--ink-3);
   padding: 2px 7px;
-  border-radius: 7px;
-  background: rgba(var(--ink-rgb), 0.06);
-  color: var(--ink-1);
-  font-family: var(--mono);
-  font-size: 13px;
-}
-
-.card .tag {
-  justify-self: start;
-  padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(var(--glow-rgb), 0.12);
-  color: rgb(var(--glow-rgb));
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
 }
+.tile-desc {
+  margin: 6px 0 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  flex: 1;
+}
+.tile-go {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: color 0.3s ease, gap 0.35s ease;
+}
+.tile:hover .tile-go { color: var(--ink); gap: 8px; }
 
-/* ———————————————————— Download ———————————————————— */
-
-.platforms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-
-.platform { display: grid; gap: 6px; padding: 26px; }
-.platform .h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.platform .file { color: var(--ink-3); font-family: var(--mono); font-size: 12px; word-break: break-all; }
-.platform .btn { margin-top: 18px; width: 100%; }
-.platform.is-mine { box-shadow: var(--pane-shade), var(--pane-drop), 0 0 0 1.5px rgba(var(--glow-rgb), 0.45); }
-.platform .yours { color: rgb(var(--glow-rgb)); font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
-
-.news { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 30px; align-items: start; margin-top: 14px; padding: 30px; }
-.news ul { display: grid; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
-.news li { position: relative; padding-left: 20px; color: var(--ink-2); font-size: 15px; line-height: 1.5; }
-.news li::before { content: ""; position: absolute; left: 2px; top: 0.62em; width: 6px; height: 6px; border-radius: 50%; background: var(--ink-4); }
-.news .links { display: grid; gap: 8px; justify-items: stretch; min-width: 210px; }
-
-/* ———————————————————— Footer ———————————————————— */
-
-.footer { padding-block: clamp(90px, 12vw, 150px) calc(env(safe-area-inset-bottom, 0px) + 40px); }
-
-.footer-in {
+.more-kinds {
+  margin-top: 22px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+.more-kinds strong {
+  color: var(--ink-2);
+  font-weight: 500;
+  margin-right: 4px;
+}
+.kind-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+/* ---------------- Modes: Ghost vs Chat ---------------- */
+
+.modes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
-  padding-top: 26px;
-  border-top: 1px solid var(--line);
+  margin-bottom: 18px;
 }
 
-.footer .brand { margin: 0; }
-.footer nav { display: flex; flex-wrap: wrap; gap: 4px 18px; }
-.footer nav a { color: var(--ink-2); font-size: 14px; text-decoration: none; }
-.footer nav a:hover { color: var(--ink-1); }
-
-/* ———————————————————— Motion ———————————————————— */
-
-.rise { opacity: 0; transform: translateY(18px); filter: blur(8px); }
-.rise.is-in { opacity: 1; transform: none; filter: none; transition: opacity 0.9s var(--ease), transform 1s var(--ease), filter 0.9s var(--ease); transition-delay: var(--delay, 0s); }
-
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  .sky i { animation: none; }
-  .rise { opacity: 1; transform: none; filter: none; }
-  .glyph [data-draw] { stroke-dashoffset: 0; animation: none !important; }
-  .window { transform: none !important; }
+.mode-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 28px;
+  border-radius: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--rim), var(--shadow-soft);
+  overflow: hidden;
+}
+.mode-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 140px;
+  pointer-events: none;
+  opacity: 0.55;
+}
+.mode-card.is-ghost::before {
+  background: radial-gradient(80% 100% at 15% 0%, var(--tint-sage), transparent 76%);
+}
+.mode-card.is-chat::before {
+  background: radial-gradient(80% 100% at 85% 0%, var(--tint-lilac), transparent 76%);
 }
 
-/* ———————————————————— Narrow screens ———————————————————— */
+.mode-badge {
+  position: relative;
+  align-self: flex-start;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 500;
+  margin-bottom: 14px;
+}
+.is-ghost .mode-badge { background: var(--tint-sage); color: var(--tint-sage-ink); }
+.is-chat .mode-badge { background: var(--tint-lilac); color: var(--tint-lilac-ink); }
 
-@media (max-width: 980px) {
+.mode-card h3 {
+  position: relative;
+  margin: 0;
+  font-family: "Inter Tight", "Inter", sans-serif;
+  font-size: 23px;
+  font-weight: 500;
+  letter-spacing: -0.022em;
+}
+.mode-card p {
+  position: relative;
+  margin: 10px 0 20px;
+  font-size: 14.5px;
+  color: var(--ink-2);
+  max-width: 48ch;
+}
+
+.mode-diagram {
+  position: relative;
+  border-radius: 16px;
+  padding: 16px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+.mode-diagram svg { width: 100%; height: auto; display: block; }
+
+.mode-list {
+  list-style: none;
+  margin: 0 0 22px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 13.8px;
+  color: var(--ink-2);
+  flex: 1;
+}
+.mode-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.mode-list li::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  transform: translateY(-2px);
+}
+.is-ghost .mode-list li::before { background: var(--tint-sage-ink); opacity: 0.65; }
+.is-chat .mode-list li::before { background: var(--tint-lilac-ink); opacity: 0.65; }
+
+.mode-cta {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 15px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  background: var(--surface-strong);
+  border: 1px solid var(--border-strong);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease;
+}
+.mode-cta:hover { transform: translateY(-1px); }
+
+/* ---------------- Editorial Feature Bento (No screenshots!) ---------------- */
+
+.bento {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.card {
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--rim), var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: background-color 0.35s ease, border-color 0.35s ease;
+}
+.card:hover { background: var(--surface-strong); border-color: var(--border-strong); }
+
+.card-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--tint-sky);
+  color: var(--tint-sky-ink);
+}
+.card[data-tone="sage"] .card-ico { background: var(--tint-sage); color: var(--tint-sage-ink); }
+.card[data-tone="oat"] .card-ico { background: var(--tint-oat); color: var(--tint-oat-ink); }
+.card[data-tone="lilac"] .card-ico { background: var(--tint-lilac); color: var(--tint-lilac-ink); }
+.card[data-tone="rose"] .card-ico { background: var(--tint-rose); color: var(--tint-rose-ink); }
+.card-ico svg { width: 19px; height: 19px; }
+
+.card h3 {
+  margin: 0;
+  font-family: "Inter Tight", "Inter", sans-serif;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.58;
+  color: var(--ink-2);
+}
+
+/* ---------------- Models & Local AI ---------------- */
+
+.providers-panel {
+  padding: 34px;
+  border-radius: 26px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--rim), var(--shadow-soft);
+  display: grid;
+  grid-template-columns: 1.05fr 1.25fr;
+  gap: 32px;
+  align-items: center;
+}
+.provider-groups {
+  display: grid;
+  gap: 18px;
+}
+.prov-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-3);
+  margin-bottom: 9px;
+}
+.prov-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.prov-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 500;
+  background: var(--surface-strong);
+  border: 1px solid var(--border);
+  color: var(--ink);
+}
+.prov-chip small {
+  font-weight: 400;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+/* ---------------- Download & What's New ---------------- */
+
+.platforms {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.platform {
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--rim), var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.platform.is-mine {
+  background: var(--surface-strong);
+  border-color: var(--border-strong);
+  background-image: radial-gradient(90% 90% at 100% 0%, var(--tint-sky), transparent 72%);
+}
+.platform-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.platform h3 {
+  margin: 0;
+  font-family: "Inter Tight", "Inter", sans-serif;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+}
+.yours {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  background: var(--tint-sage);
+  color: var(--tint-sage-ink);
+}
+.platform-desc { margin: 0; font-size: 13.8px; color: var(--ink-2); }
+.platform-file {
+  margin: 4px 0 14px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  word-break: break-all;
+  flex: 1;
+}
+
+.news-card {
+  margin-top: 16px;
+  padding: 24px 28px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--rim);
+}
+.news-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.news-head h3 {
+  margin: 0;
+  font-family: "Inter Tight", "Inter", sans-serif;
+  font-size: 16.5px;
+  font-weight: 600;
+}
+.news-link {
+  font-size: 13px;
+  color: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.news-link:hover { color: var(--ink); }
+.news-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 9px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.news-list li {
+  position: relative;
+  padding-left: 16px;
+}
+.news-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.68em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--tint-sky-ink);
+  opacity: 0.55;
+}
+
+/* ---------------- Footer ---------------- */
+
+.footer {
+  padding: 36px 0 56px;
+  border-top: 1px solid var(--border);
+  margin-top: 32px;
+}
+.footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.footer-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+.footer-links a:hover { color: var(--ink); }
+
+/* ---------------- Calm Reveal Animations ---------------- */
+
+.rise {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0s),
+              transform 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0s);
+}
+.rise.is-in,
+html.is-still .rise {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------------- Responsive (iPad & Phone) ---------------- */
+
+@media (max-width: 1040px) {
+  .tile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .providers-panel { grid-template-columns: 1fr; padding: 26px; }
+  .stage { height: clamp(580px, 74vh, 720px); }
+}
+
+@media (max-width: 820px) {
   .nav-links { display: none; }
-  .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .card.span-4, .card.span-3, .card.span-2 { grid-column: span 6; }
-  .card.split { grid-template-columns: 1fr; padding: 26px 26px 0; gap: 0; }
-  .card.split .copy { padding-block: 0; }
-  .card.split .shot { margin: 22px -26px 0; border-left: 0; border-top: 1px solid var(--line); border-radius: 0; }
-  .models { grid-template-columns: 1fr; }
+  .modes-grid { grid-template-columns: 1fr; }
+  .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .platforms { grid-template-columns: 1fr; }
-  .news { grid-template-columns: 1fr; }
+  .chrome-note { display: none; }
+  .hero { padding: 112px 0 42px; }
+  section.band { padding: 64px 0; }
 }
 
-@media (max-width: 640px) {
-  .nav { padding: 0 6px 0 14px; height: 52px; }
-  .nav .nav-download { display: none; }
-  .hero { padding-top: calc(env(safe-area-inset-top, 0px) + 116px); gap: 22px; }
-  .welcome { width: 68px; height: 74px; }
-  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .tile { min-height: 0; padding: 14px; border-radius: 18px; }
-  .tile-name { font-size: 16px; }
-  .tile-hint { font-size: 13px; }
-  .card { padding: 22px; }
-  .card .shot { margin: 12px -22px -22px; }
-  .card.split { padding: 22px 22px 0; }
-  .card.split .shot { margin: 18px -22px 0; }
-  .window { padding: 5px; border-radius: 18px; }
-  .window-bar .title { display: none; }
-  .stage { border-radius: 13px; }
-  .hero-cta .btn { width: 100%; }
-  .hero-cta { width: 100%; max-width: 360px; }
+@media (max-width: 580px) {
+  .wrap { width: calc(100% - 28px); }
+  .wrap-wide { width: calc(100% - 16px); }
+  .tile-grid { grid-template-columns: 1fr; }
+  .bento { grid-template-columns: 1fr; }
+  .nav .btn-primary { display: none; }
+  .stage-shell { padding: 4px; border-radius: 18px; }
+  .stage { height: clamp(540px, 76vh, 660px); border-radius: 14px; }
+  .mode-card { padding: 22px; }
+  .stat-pair { width: 100%; justify-content: space-around; }
 }
 </style>
 </head>
 <body>
-<div class="splash" aria-hidden="true">
-  <div class="splash-bg"><div class="splash-aura"></div><canvas class="splash-mist"></canvas></div>
-  <div class="splash-fly"><div class="splash-ghost"><div class="splash-ghost-body"><ghost-thinking></ghost-thinking></div></div></div>
-  <div class="splash-word">OpenGhost</div>
-</div>
-<script src="app/splash-mist.js"></script>
+<div class="ambient" aria-hidden="true"></div>
 
-<div class="sky" aria-hidden="true"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i></div>
+<header class="nav" id="nav">
+  <a class="brand" href="#top" aria-label="OpenGhost">
+    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <path d="M16 4C10.2 4 6 8.3 6 14.3v11.1c0 .9 1 1.4 1.7.9l2.7-2.1c.5-.4 1.2-.4 1.7 0l2.9 2.2c.6.4 1.4.4 2 0l2.9-2.2c.5-.4 1.2-.4 1.7 0l2.7 2.1c.7.5 1.7 0 1.7-.9V14.3C26 8.3 21.8 4 16 4Z" fill="currentColor"/>
+      <circle cx="12.6" cy="14.2" r="1.6" fill="var(--bg)"/>
+      <circle cx="19.4" cy="14.2" r="1.6" fill="var(--bg)"/>
+    </svg>
+    <span>OpenGhost</span>
+  </a>
 
-<header class="nav glass" id="nav">
-  <a class="brand" href="#top" aria-label="OpenGhost"><ghost-thinking></ghost-thinking><span>OpenGhost</span></a>
-  <nav class="nav-links" aria-label="Sections">
+  <nav class="nav-links" aria-label="Main">
     <a href="#demo" data-t="nav.demo">Demo</a>
-    <a href="#drawings" data-t="nav.drawings">Drawings</a>
-    <a href="#features" data-t="nav.features">Features</a>
+    <a href="#visuals" data-t="nav.visuals">Widgets</a>
+    <a href="#modes" data-t="nav.modes">Modes</a>
     <a href="#models" data-t="nav.models">Models</a>
     <a href="#download" data-t="nav.download">Download</a>
   </nav>
-  <div class="nav-tools">
+
+  <div class="nav-right">
     <div class="seg" id="lang" role="group" aria-label="Language">
       <span class="knob" aria-hidden="true"></span>
       <button type="button" data-lang="en" aria-pressed="true">EN</button>
       <button type="button" data-lang="ru" aria-pressed="false">RU</button>
     </div>
-    <button type="button" class="icon-btn glass" id="theme" data-t-aria="theme" aria-label="Switch theme">
-      <svg class="sun" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="3.6"/><path d="M10 1.8v1.9M10 16.3v1.9M1.8 10h1.9M16.3 10h1.9M4.2 4.2l1.35 1.35M14.45 14.45l1.35 1.35M4.2 15.8l1.35-1.35M14.45 5.55l1.35-1.35"/></svg>
-      <svg class="moon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M16.6 12.4A7 7 0 0 1 7.6 3.4a7 7 0 1 0 9 9z"/></svg>
+    <button type="button" class="icon-pill" id="theme" data-t-aria="theme.toggle" aria-label="Switch theme">
+      <svg class="ico-moon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 11.8A6.8 6.8 0 0 1 8.2 3.5a7 7 0 1 0 8.3 8.3Z"/></svg>
+      <svg class="ico-sun" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="3.4"/><path d="M10 2.5v1.8M10 15.7v1.8M2.5 10h1.8M15.7 10h1.8M4.7 4.7l1.3 1.3M14 14l1.3 1.3M15.3 4.7 14 6M6 14l-1.3 1.3"/></svg>
     </button>
-    <a class="btn btn-solid btn-small nav-download" href="#download" data-t="nav.get">Download</a>
+    <a class="btn btn-primary btn-sm" href="#download" data-t="nav.get">Download</a>
   </div>
 </header>
 
-<div class="app" id="top">
-<main class="main is-empty">
+<main id="top">
+  <!-- Hero -->
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-ghost" data-hero>
+        <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <path d="M16 4C10.2 4 6 8.3 6 14.3v11.1c0 .9 1 1.4 1.7.9l2.7-2.1c.5-.4 1.2-.4 1.7 0l2.9 2.2c.6.4 1.4.4 2 0l2.9-2.2c.5-.4 1.2-.4 1.7 0l2.7 2.1c.7.5 1.7 0 1.7-.9V14.3C26 8.3 21.8 4 16 4Z" fill="currentColor"/>
+          <circle cx="12.5" cy="14.3" r="1.65" fill="var(--bg)"/>
+          <circle cx="19.5" cy="14.3" r="1.65" fill="var(--bg)"/>
+        </svg>
+      </div>
 
-  <section class="hero wrap" aria-labelledby="hero-title">
-    <div class="welcome" aria-hidden="true"><div class="welcome-flight"><ghost-thinking></ghost-thinking></div></div>
-    <a class="badge glass" href="#download" data-hero>
-      <span class="dot" aria-hidden="true"></span>
-      <span class="ver" data-version>v1.6.0</span>
-      <span class="sep" aria-hidden="true"></span>
-      <span data-t="hero.badge">Free and open source</span>
-    </a>
-    <h1 class="display" id="hero-title" data-hero-title>
-      <span data-t="hero.title1">The AI agent</span><br><span class="soft" data-t="hero.title2">that shows you.</span>
-    </h1>
-    <p class="lead" data-hero data-t="hero.lead">OpenGhost runs commands, edits files and works on the web in a browser of its own. And it answers with charts, schemes, routes and photos, right in the chat.</p>
-    <div class="hero-cta" data-hero>
-      <a class="btn btn-solid" id="hero-download" href="#download">
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10M5.5 8.8 10 13.2l4.5-4.4M4 16.5h12"/></svg>
-        <span id="hero-download-text">Download</span>
-      </a>
-      <a class="btn btn-glass glass" href="#demo" data-t="hero.try">Try it right here</a>
+      <div data-hero>
+        <a class="release-pill" href="#download">
+          <span class="dot" aria-hidden="true"></span>
+          <span data-version>v1.6.0</span>
+          <span aria-hidden="true">·</span>
+          <span data-t="hero.pill">Open source · MIT</span>
+        </a>
+      </div>
+
+      <h1 class="hero-title" data-hero-title>
+        <span data-t="hero.h1a">Calm AI workspace</span>
+        <span class="muted-line" data-t="hero.h1b">that shows the answer.</span>
+      </h1>
+
+      <p class="hero-lead" data-hero data-t="hero.lead">
+        A free desktop workspace pairing a full agent (Ghost) with multi-model conversations (Chat). Get live interactive widgets, drawings, persistent notes, routines and local privacy — using your own API keys or Ollama.
+      </p>
+
+      <div class="hero-actions" data-hero>
+        <a class="btn btn-primary" id="hero-download" href="#download">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.2v9.6M5.8 8.8 10 13l4.2-4.2M4 16.5h12"/></svg>
+          <span id="hero-download-text">Download</span>
+        </a>
+        <a class="btn btn-soft" href="#demo">
+          <span data-t="hero.try">Try live right here</span>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4.5v11M5.8 11.3 10 15.5l4.2-4.2"/></svg>
+        </a>
+      </div>
+
+      <div class="hero-facts" data-hero>
+        <span data-t="hero.f1">Windows · macOS · Linux</span>
+        <span data-t="hero.f2">30 live widgets &amp; 53 drawings</span>
+        <span data-t="hero.f3">Zero telemetry · runs locally</span>
+      </div>
     </div>
-    <p class="small hero-meta" data-hero data-t="hero.meta">Windows · macOS · Linux · MIT license</p>
   </section>
 
-  <section class="section wrap" id="demo" aria-labelledby="demo-title">
-    <div class="section-head center">
-      <p class="eyebrow rise" data-t="demo.eyebrow">Live demo</p>
-      <h2 class="h2 rise" id="demo-title"><span data-t="demo.title1">This is the real app.</span><br><span class="soft" data-t="demo.title2">Pick a model and ask.</span></h2>
-    </div>
-    <div class="chips rise" id="chips" role="group" data-t-aria="demo.try" aria-label="Questions to try"></div>
-    <div class="stage-wrap rise">
-      <div class="window pane" id="window">
-        <div class="window-bar" aria-hidden="true">
-          <span class="dots"><i></i><i></i><i></i></span>
-          <span class="title"><svg viewBox="-3 -5 64 70"><path fill="currentColor" d="M0 29A29 29 0 0 1 58 29L58 57A2.5 2.5 0 0 1 53 57A6 6 0 0 0 41 57A3 3 0 0 1 35 57A6 6 0 0 0 23 57A3 3 0 0 1 17 57A6 6 0 0 0 5 57A2.5 2.5 0 0 1 0 57Z"/></svg>OpenGhost</span>
-          <span class="live" data-t="demo.live">Live</span>
+  <!-- Live Interactive Demo -->
+  <section class="demo-section" id="demo">
+    <div class="wrap-wide">
+      <div class="demo-controls rise is-in">
+        <div class="deck-tabs" role="tablist" aria-label="Demo presets">
+          <button type="button" class="deck-tab" data-deck="seeded" role="tab" aria-selected="true" data-t="deck.seeded">Ready chats</button>
+          <button type="button" class="deck-tab" data-deck="chat" role="tab" aria-selected="false" data-t="deck.chat">Chat · Multi-model</button>
+          <button type="button" class="deck-tab" data-deck="ask" role="tab" aria-selected="false" data-t="deck.ask">Ask live</button>
         </div>
+        <div class="chips" id="chips"></div>
+      </div>
+
+      <div class="stage-shell" id="stage-shell">
+        <div class="stage-chrome">
+          <div class="chrome-left">
+            <span class="chrome-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="chrome-title">OpenGhost <span data-version>v1.6.0</span></span>
+            <span class="chrome-note" data-t="demo.note">Live browser demo · pre-written local replies, no API key needed</span>
+          </div>
+          <div class="chrome-actions">
+            <button type="button" class="chrome-btn" id="btn-tall" data-t-aria="demo.expand">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2.5H2.5V6M10 13.5h3.5V10M13.5 6V2.5H10M2.5 10v3.5H6"/></svg>
+              <span data-t="demo.expand">Taller</span>
+            </button>
+            <button type="button" class="chrome-btn" id="btn-reset" data-t-aria="demo.reset">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.4-3.45"/><path d="M13 3v3h-3"/></svg>
+              <span data-t="demo.reset">Reset</span>
+            </button>
+          </div>
+        </div>
+
         <div class="stage" id="stage">
-          <div class="stage-wait" data-t="demo.loading">Opening the app…</div>
-          <iframe id="app-frame" title="OpenGhost demo" allow="clipboard-write" inert></iframe>
+          <div class="stage-veil" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none"><path d="M16 4C10.2 4 6 8.3 6 14.3v11.1c0 .9 1 1.4 1.7.9l2.7-2.1c.5-.4 1.2-.4 1.7 0l2.9 2.2c.6.4 1.4.4 2 0l2.9-2.2c.5-.4 1.2-.4 1.7 0l2.7 2.1c.7.5 1.7 0 1.7-.9V14.3C26 8.3 21.8 4 16 4Z" fill="currentColor"/><circle cx="12.5" cy="14.3" r="1.6" fill="var(--veil-bg)"/><circle cx="19.5" cy="14.3" r="1.6" fill="var(--veil-bg)"/></svg>
+            <span data-t="demo.loading">Opening live workspace…</span>
+          </div>
+          <iframe id="app-frame" title="OpenGhost live interactive demo" inert></iframe>
+        </div>
+      </div>
+
+      <p class="demo-hint" data-t="demo.hint">
+        Click the Lisbon tram photo to inspect it, open Notes in the top-right corner to see saved tables &amp; checklists, drag players on the 4-3-3 pitch, or switch to Chat in the sidebar to compare and fuse 3 models.
+      </p>
+    </div>
+  </section>
+
+  <!-- Widgets & Drawings Showcase -->
+  <section class="band" id="visuals">
+    <div class="wrap">
+      <div class="section-head rise">
+        <div>
+          <span class="eyebrow" data-t="vis.eyebrow">Interactive widgets &amp; drawings</span>
+          <h2 class="h2" data-t="vis.title">Not just walls of text.</h2>
+          <p class="section-sub" data-t="vis.sub">
+            When you ask for a timer, forecast, recipe, bill split, code trace or football trap, OpenGhost renders a live widget you can drag, tick and tweak. For structure, charts and bookkeeping, it draws crisp SVG schemes.
+          </p>
+        </div>
+        <div class="stat-pair" aria-label="Visual format counts">
+          <div>
+            <div class="num">30</div>
+            <div class="lbl" data-t="vis.statW">live widgets</div>
+          </div>
+          <div class="stat-div" aria-hidden="true"></div>
+          <div>
+            <div class="num">53</div>
+            <div class="lbl" data-t="vis.statD">SVG drawings</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="visual-bar rise">
+        <div class="visual-switch" role="tablist" aria-label="Visual category">
+          <button type="button" data-vis="widgets" role="tab" aria-selected="true" data-t="vis.tabW">Widgets (30)</button>
+          <button type="button" data-vis="drawings" role="tab" aria-selected="false" data-t="vis.tabD">Drawings (53)</button>
+        </div>
+        <span class="visual-note" data-t="vis.click">Click any card to run it in the live demo above</span>
+      </div>
+
+      <div class="tile-grid" id="tiles"></div>
+      <div class="more-kinds rise" id="more-kinds"></div>
+    </div>
+  </section>
+
+  <!-- Two Modes + Feature Bento -->
+  <section class="band" id="modes">
+    <div class="wrap">
+      <div class="section-head-center rise">
+        <span class="eyebrow is-lilac" data-t="modes.eyebrow">Two modes, one calm window</span>
+        <h2 class="h2" data-t="modes.title">Switch between agent and chat in a click.</h2>
+        <p class="section-sub" data-t="modes.sub">
+          Everything you need for hands-on work lives in Ghost. Everything you want for fast thinking, comparing models and fusing ideas lives in Chat.
+        </p>
+      </div>
+
+      <div class="modes-grid">
+        <article class="mode-card is-ghost rise">
+          <span class="mode-badge">Ghost</span>
+          <h3 data-t="mode.ghost.t">Hands-on desktop agent</h3>
+          <p data-t="mode.ghost.p">Works inside project folders, edits files, runs terminal commands, browses live web pages and remembers what matters across chats.</p>
+          <div class="mode-diagram" aria-hidden="true">
+            <svg viewBox="0 0 420 112" fill="none">
+              <rect x="8" y="14" width="94" height="84" rx="11" fill="var(--surface-strong)" stroke="var(--border-strong)"/>
+              <rect x="20" y="28" width="46" height="6" rx="3" fill="var(--tint-sage-ink)" opacity="0.45"/>
+              <rect x="20" y="42" width="68" height="5" rx="2.5" fill="var(--ink-3)" opacity="0.28"/>
+              <rect x="20" y="54" width="54" height="5" rx="2.5" fill="var(--ink-3)" opacity="0.28"/>
+              <rect x="20" y="68" width="62" height="16" rx="6" fill="var(--tint-sage)"/>
+              <path d="M110 56h26" stroke="var(--tint-sage-ink)" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.6"/>
+              <rect x="142" y="14" width="136" height="84" rx="11" fill="var(--surface-strong)" stroke="var(--border-strong)"/>
+              <rect x="156" y="28" width="76" height="14" rx="7" fill="var(--tint-sky)"/>
+              <rect x="156" y="50" width="108" height="34" rx="8" fill="var(--tint-sage)" opacity="0.7"/>
+              <path d="M168 72l16-11 14 7 22-14 14 9" stroke="var(--tint-sage-ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M286 56h26" stroke="var(--tint-sage-ink)" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.6"/>
+              <rect x="318" y="14" width="94" height="84" rx="11" fill="var(--surface-strong)" stroke="var(--border-strong)"/>
+              <circle cx="332" cy="27" r="2.5" fill="var(--ink-3)" opacity="0.4"/>
+              <circle cx="341" cy="27" r="2.5" fill="var(--ink-3)" opacity="0.4"/>
+              <rect x="328" y="38" width="74" height="22" rx="6" fill="var(--tint-oat)"/>
+              <rect x="328" y="67" width="48" height="5" rx="2.5" fill="var(--ink-3)" opacity="0.32"/>
+              <rect x="328" y="78" width="64" height="5" rx="2.5" fill="var(--ink-3)" opacity="0.22"/>
+            </svg>
+          </div>
+          <ul class="mode-list">
+            <li data-t="mode.ghost.l1">Organised folders, pinned chats &amp; photo previews</li>
+            <li data-t="mode.ghost.l2">Built-in browser with live in-chat preview card &amp; hand-off</li>
+            <li data-t="mode.ghost.l3">Per-chat Notes, long-term Memory, Routines &amp; Calendar</li>
+          </ul>
+          <button type="button" class="mode-cta" data-action="open-ghost">
+            <span data-t="mode.ghost.btn">Explore Ghost in demo</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </article>
+
+        <article class="mode-card is-chat rise" style="--delay:0.08s">
+          <span class="mode-badge">Chat</span>
+          <h3 data-t="mode.chat.t">2 to 4 models side by side</h3>
+          <p data-t="mode.chat.p">Ask Claude, GPT, DeepSeek or a local model at the exact same time — each with its own reasoning effort. Pick the best reply, or fuse their strongest parts into one.</p>
+          <div class="mode-diagram" aria-hidden="true">
+            <svg viewBox="0 0 420 112" fill="none">
+              <rect x="10" y="12" width="122" height="58" rx="10" fill="var(--surface-strong)" stroke="var(--border-strong)"/>
+              <circle cx="24" cy="26" r="5" fill="var(--tint-oat-ink)" opacity="0.45"/>
+              <rect x="35" y="23" width="52" height="5" rx="2.5" fill="var(--ink-2)" opacity="0.45"/>
+              <rect x="20" y="38" width="98" height="5" rx="2.5" fill="var(--ink-3)" opacity="0.26"/>
+              <rect x="20" y="49" width="76" height="5" rx="2.5" fill="var(--tint-lilac-ink)" opacity="0.45"/>
+
+              <rect x="149" y="12" width="122" height="58" rx="10" fill="var(--surface-strong)" stroke="var(--border-strong)"/>
+              <circle cx="163" cy="26" r="5" fill="var(--tint-sage-ink)" opacity="0.45"/>
+              <rect x="174" y="23" width="46" height="5" rx="2.5" fill="var(--ink-2)" opacity="0.45"/>
+              <rect x="159" y="38" width="90" height="5" rx="2.5" fill="var(--tint-lilac-ink)" opacity="0.45"/>
+              <rect x="159" y="49" width="102" height="5" rx="2.5" fill="var(--ink-3)" opacity="0.26"/>
+
+              <rect x="288" y="12" width="122" height="58" rx="10" fill="var(--surface-strong)" stroke="var(--border-strong)"/>
+              <circle cx="302" cy="26" r="5" fill="var(--tint-sky-ink)" opacity="0.45"/>
+              <rect x="313" y="23" width="58" height="5" rx="2.5" fill="var(--ink-2)" opacity="0.45"/>
+              <rect x="298" y="38" width="100" height="5" rx="2.5" fill="var(--ink-3)" opacity="0.26"/>
+              <rect x="298" y="49" width="84" height="5" rx="2.5" fill="var(--ink-3)" opacity="0.26"/>
+
+              <path d="M71 70c0 12 72 8 139 14M210 70v14M349 70c0 12-72 8-139 14" stroke="var(--tint-lilac-ink)" stroke-width="1.4" opacity="0.55" stroke-linecap="round"/>
+              <rect x="136" y="84" width="148" height="20" rx="10" fill="var(--tint-lilac)" stroke="var(--border)"/>
+              <rect x="168" y="92" width="84" height="4.5" rx="2.2" fill="var(--tint-lilac-ink)" opacity="0.72"/>
+            </svg>
+          </div>
+          <ul class="mode-list">
+            <li data-t="mode.chat.l1">Unpicked variants are cleanly discarded from memory</li>
+            <li data-t="mode.chat.l2">Highlight favourite sentences &amp; fuse them into one answer</li>
+            <li data-t="mode.chat.l3">“Compare with…” summons a second opinion under any reply</li>
+          </ul>
+          <button type="button" class="mode-cta" data-action="open-chat">
+            <span data-t="mode.chat.btn">Try 3 models in demo</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </article>
+      </div>
+
+      <div class="bento">
+        <article class="card rise" data-tone="oat">
+          <div class="card-ico" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3" width="13" height="14" rx="2.5"/><path d="M7 7.5h6M7 10.5h6M7 13.5h3.5"/></svg>
+          </div>
+          <h3 data-t="feat.notes.t">Live Notes &amp; Memory</h3>
+          <p data-t="feat.notes.p">Every chat keeps its own notes with checklists, coloured highlights and aligned tables. Long-term memory remembers preferences across chats — always visible and editable.</p>
+        </article>
+
+        <article class="card rise" data-tone="sky" style="--delay:0.05s">
+          <div class="card-ico" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="6.8"/><path d="M10 6.4v3.8l2.6 1.6"/></svg>
+          </div>
+          <h3 data-t="feat.routines.t">Routines &amp; Calendar</h3>
+          <p data-t="feat.routines.p">Schedule quiet daily briefings or Friday wrap-ups right inside their own chats. Track events and tasks in the built-in calendar connected directly to the agent.</p>
+        </article>
+
+        <article class="card rise" data-tone="sage" style="--delay:0.1s">
+          <div class="card-ico" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="4" width="14.4" height="12" rx="2.5"/><path d="M10 4v12"/></svg>
+          </div>
+          <h3 data-t="feat.split.t">Split View, Quick &amp; Mini</h3>
+          <p data-t="feat.split.p">Work in two chats side by side, snap a region of your screen from anywhere with Quick Chat, or ask a tiny side question in Mini Chat without breaking flow.</p>
+        </article>
+
+        <article class="card rise" data-tone="lilac">
+          <div class="card-ico" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.8 4.2 5.3v4.4c0 3.7 2.5 6.4 5.8 7.5 3.3-1.1 5.8-3.8 5.8-7.5V5.3L10 2.8Z"/><path d="m7.6 10.1 1.7 1.7 3.2-3.4"/></svg>
+          </div>
+          <h3 data-t="feat.perms.t">Three permission levels</h3>
+          <p data-t="feat.perms.p">Choose Ask, Auto or Full per chat. Custom rules let you whitelist safe commands, protect sensitive paths and stay calmly in control.</p>
+        </article>
+
+        <article class="card rise" data-tone="rose" style="--delay:0.05s">
+          <div class="card-ico" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4.2" y="9" width="11.6" height="8" rx="2.3"/><path d="M6.8 9V6.6a3.2 3.2 0 0 1 6.4 0V9"/></svg>
+          </div>
+          <h3 data-t="feat.privacy.t">Private &amp; locked on disk</h3>
+          <p data-t="feat.privacy.p">API keys are encrypted by your OS keychain. Lock any chat behind a password with ChatLock. Zero tracking, zero accounts, MIT open source.</p>
+        </article>
+
+        <article class="card rise" data-tone="oat" style="--delay:0.1s">
+          <div class="card-ico" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="6.8"/><path d="M3.5 10h13M10 3.3a10 10 0 0 1 0 13.4M10 3.3a10 10 0 0 0 0 13.4"/></svg>
+          </div>
+          <h3 data-t="feat.look.t">Paper, glass &amp; 6 languages</h3>
+          <p data-t="feat.look.p">Curated grounds (paper, linen, graphite, ink), frosted native glass on Windows &amp; macOS, custom wallpapers and full UI in EN, RU, FR, IT, PT and ZH.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Models & Local AI -->
+  <section class="band" id="models">
+    <div class="wrap">
+      <div class="providers-panel rise">
+        <div>
+          <span class="eyebrow is-sage" data-t="mod.eyebrow">Bring your own models</span>
+          <h2 class="h2" data-t="mod.title">Cloud speed or fully offline.</h2>
+          <p class="section-sub" data-t="mod.sub">
+            Connect directly to the providers you already use — no middleman markup. OpenGhost tracks per-model context windows, supports prompt caching and handles automatic compaction quietly in the background.
+          </p>
+        </div>
+
+        <div class="provider-groups">
+          <div>
+            <div class="prov-label" data-t="mod.cloud">Cloud APIs &amp; subscriptions</div>
+            <div class="prov-list">
+              <span class="prov-chip">Anthropic <small>Claude</small></span>
+              <span class="prov-chip">OpenAI <small>ChatGPT / API</small></span>
+              <span class="prov-chip">DeepSeek <small>Chat &amp; Reasoner</small></span>
+              <span class="prov-chip">OpenRouter <small>200+ models</small></span>
+              <span class="prov-chip">GitHub Copilot</span>
+              <span class="prov-chip">OpenCode <small>&amp; Go</small></span>
+              <span class="prov-chip" data-t="mod.custom">Custom OpenAI API</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="prov-label" data-t="mod.local">Local &amp; private</div>
+            <div class="prov-list">
+              <span class="prov-chip">Ollama</span>
+              <span class="prov-chip">LM Studio</span>
+              <span class="prov-chip">llama.cpp</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
-    <p class="small demo-note rise" data-t="demo.note">The interface is the app's own code. Replies are written in advance, so nothing leaves this page.</p>
   </section>
 
-  <section class="section wrap" id="drawings" aria-labelledby="drawings-title">
-    <div class="section-head">
-      <p class="eyebrow rise" data-t="drawings.eyebrow">Drawing engine</p>
-      <h2 class="h2 rise" id="drawings-title"><span data-t="drawings.title1">43 kinds of drawings.</span><br><span class="soft" data-t="drawings.title2">Each made for its subject.</span></h2>
-      <p class="lead rise" data-t="drawings.lead">No Mermaid, no chart library. OpenGhost reads what the model writes and draws it while the reply is still coming in: live, answering the pointer, editable where it stands.</p>
-    </div>
-    <div class="tiles" id="tiles"></div>
-  </section>
-
-  <section class="section wrap" id="features" aria-labelledby="features-title">
-    <div class="section-head">
-      <p class="eyebrow rise" data-t="features.eyebrow">Desktop agent</p>
-      <h2 class="h2 rise" id="features-title"><span data-t="features.title1">It does the work.</span><br><span class="soft" data-t="features.title2">On your computer, in your accounts.</span></h2>
-    </div>
-    <div class="bento">
-      <article class="card pane span-6 split rise">
-        <div class="copy">
-          <span class="num">01</span>
-          <h3 class="h3" data-t="f.visual.t">It shows what it explains</h3>
-          <p class="body" data-t="f.visual.d">A scheme with the detail in it, a chart for every curve, the key numbers as metrics. Photos and videos when a thing is better seen than described.</p>
-        </div>
-        <div class="shot"><img src="media/visual.jpg" alt="OpenGhost answering with a mind map and a donut chart" loading="lazy" width="2254" height="1503"></div>
-      </article>
-      <article class="card pane span-4 rise">
-        <span class="num">02</span>
-        <h3 class="h3" data-t="f.browser.t">A browser with its own cursor</h3>
-        <p class="body" data-t="f.browser.d">The agent opens pages, clicks, types and reads in a panel beside the chat, signed in where you are. Mini chat runs a second agent next to the first.</p>
-        <div class="shot"><img src="media/mini.jpg" alt="Mini chat over a conversation, the browser beside it" loading="lazy" width="1917" height="1260"></div>
-      </article>
-      <article class="card pane span-2 rise" style="--delay: 0.08s">
-        <span class="num">03</span>
-        <h3 class="h3" data-t="f.quick.t">Quick chat, from anywhere</h3>
-        <p class="body" data-t="f.quick.d">Alt+Space brings up a full agent over whatever is on screen. Esc, and it is gone.</p>
-        <div class="shot"><img src="media/quick.jpg" alt="Quick chat over the desktop" loading="lazy" width="760" height="910"></div>
-      </article>
-      <article class="card pane span-3 rise">
-        <span class="num">04</span>
-        <h3 class="h3" data-t="f.notes.t">Notes it keeps an eye on</h3>
-        <p class="body" data-t="f.notes.d">Ask it to write something down. When a conversation comes to it, the agent brings it up by itself, and never acts on a note alone.</p>
-        <div class="shot"><img src="media/notes.jpg" alt="A request about three Reddit posts and the note the agent wrote" loading="lazy" width="1914" height="1255"></div>
-      </article>
-      <article class="card pane span-3 rise" style="--delay: 0.08s">
-        <span class="num">05</span>
-        <h3 class="h3" data-t="f.memory.t">It remembers you</h3>
-        <p class="body" data-t="f.memory.d">Tell it once, in any chat. Instructions and files for every chat, and a memory you can read, change or switch off.</p>
-        <div class="shot"><img src="media/general.jpg" alt="The General page of the settings" loading="lazy" width="1918" height="1258"></div>
-      </article>
-      <article class="card pane span-2 rise">
-        <span class="num">06</span>
-        <h3 class="h3" data-t="f.modes.t">Three ways to let it act</h3>
-        <p class="body" data-t="f.modes.d">You decide how far it goes before it asks.</p>
-        <div class="modes"><span data-t="f.modes.ask">Ask</span><span data-t="f.modes.auto">Auto</span><span data-t="f.modes.full">Full access</span></div>
-      </article>
-      <article class="card pane span-2 rise" style="--delay: 0.06s">
-        <span class="num">07</span>
-        <h3 class="h3" data-t="f.keys.t">Keys stay on this computer</h3>
-        <p class="body" data-t="f.keys.d">Encrypted by the operating system. Any chat can be locked with a password, with real encryption.</p>
-      </article>
-      <article class="card pane span-2 rise" style="--delay: 0.12s">
-        <span class="num">08</span>
-        <h3 class="h3" data-t="f.scratch.t">Written from scratch</h3>
-        <p class="body" data-t="f.scratch.d">No UI framework, no Markdown library, no Mermaid, no agent framework. Every part is its own code.</p>
-      </article>
-      <article class="card pane span-6 split rise">
-        <div class="copy">
-          <span class="num">09</span>
-          <h3 class="h3" data-t="f.look.t">Make it yours</h3>
-          <p class="body" data-t="f.look.d">Light, dark or the system's theme, the size of the interface, and the colour of your messages and of the chat. In English, Italian, French and Russian.</p>
-        </div>
-        <div class="shot"><img src="media/appearance.jpg" alt="The Appearance page of the settings" loading="lazy" width="1915" height="1257"></div>
-      </article>
-    </div>
-  </section>
-
-  <section class="section wrap" id="models" aria-labelledby="models-title">
-    <div class="section-head">
-      <p class="eyebrow rise" data-t="models.eyebrow">Models</p>
-      <h2 class="h2 rise" id="models-title"><span data-t="models.title1">Every model you use.</span><br><span class="soft" data-t="models.title2">Or none in the cloud at all.</span></h2>
-    </div>
-    <div class="models">
-      <article class="card pane rise">
-        <h3 class="h3" data-t="models.cloud.t">In the cloud</h3>
-        <p class="body" data-t="models.cloud.d">Sign in with ChatGPT, or add a key for OpenAI, Claude, DeepSeek or OpenRouter. The models come from each provider's own list, so a new one shows up by itself.</p>
-        <div class="chipset"><span>Claude</span><span>ChatGPT</span><span>OpenAI API</span><span>DeepSeek</span><span>OpenRouter</span><span data-t="models.custom">Any OpenAI-compatible API</span></div>
-        <div class="chipset mono"><span>claude-opus-5-5</span><span>claude-sonnet-5-5</span><span>gpt-5.2</span><span>deepseek-reasoner</span><span>gemini-3-pro</span><span>grok-4</span><span>kimi-k2</span></div>
-      </article>
-      <article class="card pane rise" style="--delay: 0.08s">
-        <span class="tag" data-t="models.local.tag">Fully local</span>
-        <h3 class="h3" data-t="models.local.t">On your computer</h3>
-        <p class="body" data-t="models.local.d">Give it the address of Ollama, LM Studio or llama.cpp, and the models you have pulled show up in the picker, with the context size set for you. No account, and nothing leaves the machine.</p>
-        <ol class="steps">
-          <li><span><span data-t="models.local.s1">Pull a model:</span> <code>ollama pull qwen3:30b</code></span></li>
-          <li><span><span data-t="models.local.s2">Open</span> <code data-t="models.local.path">Settings → Providers → Local</code></span></li>
-          <li><span data-t="models.local.s3">Pick it in the chat, next to Claude and GPT.</span></li>
-        </ol>
-        <div class="chipset mono"><span>gpt-oss:20b</span><span>qwen3:30b</span><span>gemma3:27b</span><span>deepseek-r1:14b</span><span>llama3.1:8b</span><span>mistral-small3.2</span></div>
-      </article>
-    </div>
-  </section>
-
-  <section class="section wrap" id="download" aria-labelledby="download-title">
-    <div class="section-head">
-      <p class="eyebrow rise" data-t="download.eyebrow">Download</p>
-      <h2 class="h2 rise" id="download-title"><span data-download-title>OpenGhost 1.6.0.</span><br><span class="soft" data-t="download.title2">Free, for every desktop.</span></h2>
-    </div>
-    <div class="platforms" id="platforms"></div>
-    <article class="news pane rise">
-      <div>
-        <h3 class="h3" data-news-title>What's new in 1.6.0</h3>
-        <ul id="news"></ul>
+  <!-- Download & What's New -->
+  <section class="band" id="download">
+    <div class="wrap">
+      <div class="section-head-center rise">
+        <span class="eyebrow is-oat" data-t="dl.eyebrow">Free &amp; open source</span>
+        <h2 class="h2" data-download-title>Download OpenGhost 1.6.0</h2>
+        <p class="section-sub" data-t="dl.sub">
+          Native installers for Windows, macOS and Linux. Always pulled directly from GitHub Releases.
+        </p>
       </div>
-      <div class="links">
-        <a class="btn btn-glass glass btn-small" id="all-releases" href="https://github.com/ANDRETRIPOL/OpenGhost/releases" target="_blank" rel="noopener" data-t="download.all">All releases</a>
-        <a class="btn btn-glass glass btn-small" href="https://github.com/ANDRETRIPOL/OpenGhost#build-it-yourself" target="_blank" rel="noopener" data-t="download.source">Build from source</a>
-        <a class="btn btn-glass glass btn-small" href="https://github.com/sponsors/ANDRETRIPOL" target="_blank" rel="noopener" data-t="download.sponsor">Sponsor the project</a>
-      </div>
-    </article>
-  </section>
 
+      <div class="platforms" id="platforms"></div>
+
+      <div class="news-card rise">
+        <div class="news-head">
+          <h3 data-news-title>What’s new in 1.6.0</h3>
+          <a class="news-link" id="all-releases" href="https://github.com/andretripol/OpenGhost/releases" target="_blank" rel="noopener">
+            <span data-t="dl.all">All releases on GitHub</span>
+            <span aria-hidden="true">→</span>
+          </a>
+        </div>
+        <ul class="news-list" id="news"></ul>
+      </div>
+    </div>
+  </section>
 </main>
 
-<footer class="footer wrap">
-  <div class="footer-in">
-    <a class="brand" href="#top"><ghost-thinking></ghost-thinking><span>OpenGhost</span></a>
-    <p class="small" data-t="footer.line">Free and open source, under the MIT license.</p>
-    <nav aria-label="Links">
-      <a href="https://github.com/ANDRETRIPOL/OpenGhost" target="_blank" rel="noopener">GitHub</a>
-      <a href="https://github.com/ANDRETRIPOL/OpenGhost/releases" target="_blank" rel="noopener" data-t="footer.releases">Releases</a>
-      <a href="https://discord.gg/FPfeqjEDNA" target="_blank" rel="noopener">Discord</a>
-      <a href="https://github.com/sponsors/ANDRETRIPOL" target="_blank" rel="noopener" data-t="footer.sponsor">Sponsor</a>
-    </nav>
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M16 4C10.2 4 6 8.3 6 14.3v11.1c0 .9 1 1.4 1.7.9l2.7-2.1c.5-.4 1.2-.4 1.7 0l2.9 2.2c.6.4 1.4.4 2 0l2.9-2.2c.5-.4 1.2-.4 1.7 0l2.7 2.1c.7.5 1.7 0 1.7-.9V14.3C26 8.3 21.8 4 16 4Z" fill="currentColor"/>
+        <circle cx="12.6" cy="14.2" r="1.6" fill="var(--bg)"/>
+        <circle cx="19.4" cy="14.2" r="1.6" fill="var(--bg)"/>
+      </svg>
+      <span>OpenGhost</span>
+    </div>
+    <span data-t="footer.note">MIT License · Built with plain JS &amp; CSS, zero tracking.</span>
+    <div class="footer-links">
+      <a href="https://github.com/andretripol/OpenGhost" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/andretripol/OpenGhost/releases" target="_blank" rel="noopener" data-t="footer.releases">Releases</a>
+      <a href="https://github.com/andretripol/OpenGhost/issues" target="_blank" rel="noopener" data-t="footer.issues">Issues</a>
+    </div>
   </div>
 </footer>
-</div>
 
-<script src="app/ghost-thinking.js"></script>
-<script src="app/liquid-glass.js"></script>
 <script>
 (() => {
 'use strict';
 
+const REPO = 'andretripol/OpenGhost';
+const FALLBACK = '1.6.0';
 const root = document.documentElement;
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const REPO = 'ANDRETRIPOL/OpenGhost';
+const still = root.classList.contains('is-still');
+
 const store = {
-  get: key => { try { return localStorage.getItem(key); } catch { return null; } },
-  set: (key, value) => { try { localStorage.setItem(key, value); } catch {} },
+  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
 };
-// A theme picked by hand holds for this visit; the next one follows the computer again.
 const visit = {
-  get: key => { try { return sessionStorage.getItem(key); } catch { return null; } },
-  set: (key, value) => { try { sessionStorage.setItem(key, value); } catch {} },
+  get: k => { try { return sessionStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { sessionStorage.setItem(k, v); } catch {} },
 };
 
-/* ———————————————— Words ———————————————— */
+/* ---------------- Bilingual Copy ---------------- */
 
-const T = {
+const WORDS = {
   en: {
-    'nav.demo': 'Demo', 'nav.drawings': 'Drawings', 'nav.features': 'Features', 'nav.models': 'Models', 'nav.download': 'Download', 'nav.get': 'Download',
-    theme: 'Switch theme',
-    'hero.badge': 'Free and open source',
-    'hero.title1': 'The AI agent', 'hero.title2': 'that shows you.',
-    'hero.lead': 'OpenGhost runs commands, edits files and works on the web in a browser of its own. And it answers with charts, schemes, routes and photos, right in the chat.',
-    'hero.download': 'Download for {os}', 'hero.desktop': 'Get it for your desktop',
-    'hero.try': 'Try it right here',
-    'hero.meta': 'Windows · macOS · Linux · MIT license',
-    'demo.eyebrow': 'Live demo', 'demo.title1': 'This is the real app.', 'demo.title2': 'Pick a model and ask.',
-    'demo.try': 'Questions to try', 'demo.live': 'Live', 'demo.loading': 'Opening the app…',
-    'demo.note': 'The interface is the app\'s own code. Replies are written in advance, so nothing leaves this page.',
-    'drawings.eyebrow': 'Drawing engine', 'drawings.title1': '43 kinds of drawings.', 'drawings.title2': 'Each made for its subject.',
-    'drawings.lead': 'No Mermaid, no chart library. OpenGhost reads what the model writes and draws it while the reply is still coming in: live, answering the pointer, editable where it stands.',
-    'drawings.ask': 'Ask in the demo',
-    'features.eyebrow': 'Desktop agent', 'features.title1': 'It does the work.', 'features.title2': 'On your computer, in your accounts.',
-    'f.visual.t': 'It shows what it explains', 'f.visual.d': 'A scheme with the detail in it, a chart for every curve, the key numbers as metrics. Photos and videos when a thing is better seen than described.',
-    'f.browser.t': 'A browser with its own cursor', 'f.browser.d': 'The agent opens pages, clicks, types and reads in a panel beside the chat, signed in where you are. Mini chat runs a second agent next to the first.',
-    'f.quick.t': 'Quick chat, from anywhere', 'f.quick.d': 'Alt+Space brings up a full agent over whatever is on screen. Esc, and it is gone.',
-    'f.notes.t': 'Notes it keeps an eye on', 'f.notes.d': 'Ask it to write something down. When a conversation comes to it, the agent brings it up by itself, and never acts on a note alone.',
-    'f.memory.t': 'It remembers you', 'f.memory.d': 'Tell it once, in any chat. Instructions and files for every chat, and a memory you can read, change or switch off.',
-    'f.modes.t': 'Three ways to let it act', 'f.modes.d': 'You decide how far it goes before it asks.', 'f.modes.ask': 'Ask', 'f.modes.auto': 'Auto', 'f.modes.full': 'Full access',
-    'f.keys.t': 'Keys stay on this computer', 'f.keys.d': 'Encrypted by the operating system. Any chat can be locked with a password, with real encryption.',
-    'f.scratch.t': 'Written from scratch', 'f.scratch.d': 'No UI framework, no Markdown library, no Mermaid, no agent framework. Every part is its own code.',
-    'f.look.t': 'Make it yours', 'f.look.d': 'Light, dark or the system\'s theme, the size of the interface, and the colour of your messages and of the chat. In English, Italian, French and Russian.',
-    'models.eyebrow': 'Models', 'models.title1': 'Every model you use.', 'models.title2': 'Or none in the cloud at all.',
-    'models.cloud.t': 'In the cloud', 'models.cloud.d': 'Sign in with ChatGPT, or add a key for OpenAI, Claude, DeepSeek or OpenRouter. The models come from each provider\'s own list, so a new one shows up by itself.',
-    'models.custom': 'Any OpenAI-compatible API',
-    'models.local.tag': 'Fully local', 'models.local.t': 'On your computer',
-    'models.local.d': 'Give it the address of Ollama, LM Studio or llama.cpp, and the models you have pulled show up in the picker, with the context size set for you. No account, and nothing leaves the machine.',
-    'models.local.s1': 'Pull a model:', 'models.local.s2': 'Open', 'models.local.path': 'Settings → Providers → Local', 'models.local.s3': 'Pick it in the chat, next to Claude and GPT.',
-    'download.eyebrow': 'Download', 'download.title1': 'OpenGhost {v}.', 'download.title2': 'Free, for every desktop.',
-    'download.win': 'Installer · Windows 10 and 11', 'download.mac': 'Disk image · Apple silicon and Intel', 'download.linux': 'Archive · x64',
-    'download.get': 'Download', 'download.yours': 'Your system', 'download.new': 'What\'s new in {v}',
-    'download.all': 'All releases', 'download.source': 'Build from source', 'download.sponsor': 'Sponsor the project',
-    'footer.line': 'Free and open source, under the MIT license.', 'footer.releases': 'Releases', 'footer.sponsor': 'Sponsor',
+    'nav.demo': 'Demo',
+    'nav.visuals': 'Widgets',
+    'nav.modes': 'Modes',
+    'nav.models': 'Models',
+    'nav.download': 'Download',
+    'nav.get': 'Download',
+    'theme.toggle': 'Switch colour theme',
+    'hero.pill': 'Open source · MIT',
+    'hero.h1a': 'Calm AI workspace',
+    'hero.h1b': 'that shows the answer.',
+    'hero.lead': 'A free desktop workspace pairing a hands-on agent (Ghost) with multi-model conversations (Chat). Live interactive widgets, drawings, persistent notes, routines and local privacy — using your own keys or Ollama.',
+    'hero.download': 'Download for {os}',
+    'hero.desktop': 'Download for desktop',
+    'hero.try': 'Try live right here',
+    'hero.f1': 'Windows · macOS · Linux',
+    'hero.f2': '30 live widgets & 53 drawings',
+    'hero.f3': 'Zero telemetry · runs locally',
+    'deck.seeded': 'Ready chats',
+    'deck.chat': 'Chat · Multi-model',
+    'deck.ask': 'Ask live',
+    'demo.note': 'Real app in your browser · local pre-written replies, no API key needed',
+    'demo.expand': 'Taller',
+    'demo.shrink': 'Compact',
+    'demo.reset': 'Reset',
+    'demo.loading': 'Opening live workspace…',
+    'demo.hint': 'Click the Lisbon tram photo to inspect it, open Notes in the top-left corner to see tables & checklists, drag players on the 4-3-3 pitch, or switch to Chat in the sidebar to compare and fuse 3 models.',
+    'vis.eyebrow': 'Interactive widgets & drawings',
+    'vis.title': 'Not just walls of text.',
+    'vis.sub': 'Ask for a timer, forecast, recipe, bill split, code trace or football trap — OpenGhost renders a live widget you can drag, tick and tweak. For schemes, charts and bookkeeping, it draws crisp SVG diagrams.',
+    'vis.statW': 'live widgets',
+    'vis.statD': 'SVG drawings',
+    'vis.tabW': 'Widgets (30)',
+    'vis.tabD': 'Drawings (53)',
+    'vis.click': 'Click any card to run it in the live demo above',
+    'vis.try': 'Try in demo',
+    'vis.moreW': 'Also included:',
+    'vis.moreD': 'Also included (+10 auto-verified bookkeeping kinds):',
+    'modes.eyebrow': 'Two modes, one calm window',
+    'modes.title': 'Switch between agent and chat in a click.',
+    'modes.sub': 'Hands-on work lives in Ghost. Fast thinking, parallel model comparisons and fusing the best ideas live in Chat.',
+    'mode.ghost.t': 'Hands-on desktop agent',
+    'mode.ghost.p': 'Works inside project folders, edits files, runs terminal commands, browses live pages and remembers what matters across chats.',
+    'mode.ghost.l1': 'Organised folders, pinned chats & photo previews',
+    'mode.ghost.l2': 'Built-in browser with live in-chat preview card & hand-off',
+    'mode.ghost.l3': 'Per-chat Notes, long-term Memory, Routines & Calendar',
+    'mode.ghost.btn': 'Explore Ghost in demo',
+    'mode.chat.t': '2 to 4 models side by side',
+    'mode.chat.p': 'Ask Claude, GPT, DeepSeek or a local model at once — each with its own effort. Keep the winning answer, or fuse their strongest parts into one.',
+    'mode.chat.l1': 'Unpicked variants are cleanly dropped from memory',
+    'mode.chat.l2': 'Highlight favourite lines & fuse them into one answer',
+    'mode.chat.l3': '“Compare with…” summons a second opinion under any reply',
+    'mode.chat.btn': 'Try 3 models in demo',
+    'feat.notes.t': 'Live Notes & Memory',
+    'feat.notes.p': 'Every chat keeps its own notes with checklists, coloured highlights and aligned tables. Long-term memory remembers preferences across chats — always visible and editable.',
+    'feat.routines.t': 'Routines & Calendar',
+    'feat.routines.p': 'Schedule quiet daily briefings or Friday wrap-ups right inside their own chats. Track events and tasks in the built-in calendar connected straight to the agent.',
+    'feat.split.t': 'Split View, Quick & Mini',
+    'feat.split.p': 'Put two chats side by side, ask about any screen area via Quick Chat, or branch a tiny side question in Mini Chat without cluttering your thread.',
+    'feat.perms.t': 'Three permission levels',
+    'feat.perms.p': 'Pick Ask, Auto or Full per chat. Custom rules let you allow safe commands, guard sensitive paths and stay calmly in control.',
+    'feat.privacy.t': 'Private & locked on disk',
+    'feat.privacy.p': 'API keys are encrypted by your OS keychain. Protect any chat behind a password with ChatLock. Zero tracking, zero accounts, MIT open source.',
+    'feat.look.t': 'Paper, glass & 6 languages',
+    'feat.look.p': 'Curated grounds (paper, linen, graphite, ink), frosted native glass on Windows & macOS, custom wallpapers and UI in EN, RU, FR, IT, PT and ZH.',
+    'mod.eyebrow': 'Bring your own models',
+    'mod.title': 'Cloud speed or fully offline.',
+    'mod.sub': 'Connect directly to the providers you already use — no markup. OpenGhost tracks per-model context windows, caches prompts and compacts long threads automatically.',
+    'mod.cloud': 'Cloud APIs & subscriptions',
+    'mod.local': 'Local & private',
+    'mod.custom': 'Custom OpenAI API',
+    'dl.eyebrow': 'Free & open source',
+    'dl.title': 'Download OpenGhost {v}',
+    'dl.sub': 'Native installers for Windows, macOS and Linux — pulled directly from GitHub Releases.',
+    'dl.win': 'Windows 10 / 11 · x64 installer',
+    'dl.mac': 'macOS 13+ · Apple Silicon & Intel',
+    'dl.linux': 'Linux · x64 archive',
+    'dl.yours': 'Your system',
+    'dl.get': 'Download',
+    'dl.new': 'What’s new in {v}',
+    'dl.all': 'All releases on GitHub',
+    'footer.note': 'MIT License · Built with plain JS & CSS, zero tracking.',
+    'footer.releases': 'Releases',
+    'footer.issues': 'Issues',
   },
   ru: {
-    'nav.demo': 'Демо', 'nav.drawings': 'Графика', 'nav.features': 'Возможности', 'nav.models': 'Модели', 'nav.download': 'Скачать', 'nav.get': 'Скачать',
-    theme: 'Сменить тему',
-    'hero.badge': 'Бесплатно и с открытым кодом',
-    'hero.title1': 'ИИ-агент,', 'hero.title2': 'который показывает.',
-    'hero.lead': 'OpenGhost выполняет команды, правит файлы и работает в интернете в собственном браузере. А отвечает графиками, схемами, маршрутами и фото прямо в чате.',
-    'hero.download': 'Скачать для {os}', 'hero.desktop': 'Скачать на компьютер',
+    'nav.demo': 'Демо',
+    'nav.visuals': 'Виджеты',
+    'nav.modes': 'Режимы',
+    'nav.models': 'Модели',
+    'nav.download': 'Скачать',
+    'nav.get': 'Скачать',
+    'theme.toggle': 'Сменить тему',
+    'hero.pill': 'Открытый код · MIT',
+    'hero.h1a': 'Спокойный ИИ-дом,',
+    'hero.h1b': 'где ответы можно потрогать.',
+    'hero.lead': 'Бесплатное десктоп-приложение, где агент Ghost и мультимодельный Chat живут в одном тихом окне. Живые виджеты, рисунки, заметки с таблицами, рутины и приватность — с вашими ключами или Ollama.',
+    'hero.download': 'Скачать для {os}',
+    'hero.desktop': 'Скачать на компьютер',
     'hero.try': 'Попробовать прямо здесь',
-    'hero.meta': 'Windows · macOS · Linux · лицензия MIT',
-    'demo.eyebrow': 'Живое демо', 'demo.title1': 'Это настоящее приложение.', 'demo.title2': 'Выберите модель и спросите.',
-    'demo.try': 'Вопросы для проверки', 'demo.live': 'Вживую', 'demo.loading': 'Открываем приложение…',
-    'demo.note': 'Интерфейс — собственный код приложения. Ответы написаны заранее, поэтому ничего не уходит с этой страницы.',
-    'drawings.eyebrow': 'Движок графики', 'drawings.title1': '43 вида рисунков.', 'drawings.title2': 'Каждый — под свою тему.',
-    'drawings.lead': 'Без Mermaid и без библиотек графиков. OpenGhost читает, что пишет модель, и рисует прямо во время ответа: графики живые, отзываются на курсор и правятся на месте.',
-    'drawings.ask': 'Спросить в демо',
-    'features.eyebrow': 'Агент на компьютере', 'features.title1': 'Он делает работу.', 'features.title2': 'На вашем компьютере, в ваших аккаунтах.',
-    'f.visual.t': 'Показывает, о чём говорит', 'f.visual.d': 'Схема со всеми деталями, график на каждую кривую, главные числа — метриками. Фото и видео, когда вещь лучше увидеть, чем описать.',
-    'f.browser.t': 'Браузер со своим курсором', 'f.browser.d': 'Агент открывает страницы, кликает, печатает и читает в панели рядом с чатом — там, где вы уже вошли. Мини-чат запускает второго агента рядом с первым.',
-    'f.quick.t': 'Быстрый чат откуда угодно', 'f.quick.d': 'Alt+Space вызывает полноценного агента поверх любого окна. Esc — и его нет.',
-    'f.notes.t': 'Заметки, о которых он помнит', 'f.notes.d': 'Попросите что-то записать. Когда разговор дойдёт до этого, агент сам напомнит — и никогда не действует по заметке без вас.',
-    'f.memory.t': 'Он вас помнит', 'f.memory.d': 'Расскажите один раз, в любом чате. Инструкции и файлы для всех чатов и память, которую можно прочитать, изменить или выключить.',
-    'f.modes.t': 'Три режима доступа', 'f.modes.d': 'Вы решаете, как далеко он заходит, прежде чем спросить.', 'f.modes.ask': 'Спрашивать', 'f.modes.auto': 'Авто', 'f.modes.full': 'Полный доступ',
-    'f.keys.t': 'Ключи остаются у вас', 'f.keys.d': 'Зашифрованы операционной системой. Любой чат можно закрыть паролем — с настоящим шифрованием.',
-    'f.scratch.t': 'Написан с нуля', 'f.scratch.d': 'Ни UI-фреймворка, ни библиотеки Markdown, ни Mermaid, ни фреймворка агентов. Каждая часть — свой код.',
-    'f.look.t': 'Настройте под себя', 'f.look.d': 'Светлая, тёмная или системная тема, размер интерфейса, цвет ваших сообщений и фона чата. На английском, итальянском, французском и русском.',
-    'models.eyebrow': 'Модели', 'models.title1': 'Любая ваша модель.', 'models.title2': 'Или вообще без облака.',
-    'models.cloud.t': 'В облаке', 'models.cloud.d': 'Войдите через ChatGPT или добавьте ключ OpenAI, Claude, DeepSeek или OpenRouter. Модели берутся из списка самого провайдера — новая появится сама.',
-    'models.custom': 'Любой API, совместимый с OpenAI',
-    'models.local.tag': 'Полностью локально', 'models.local.t': 'На вашем компьютере',
-    'models.local.d': 'Укажите адрес Ollama, LM Studio или llama.cpp — и скачанные модели появятся в меню, а размер контекста приложение подберёт само. Без аккаунта, ничего не покидает компьютер.',
-    'models.local.s1': 'Скачайте модель:', 'models.local.s2': 'Откройте', 'models.local.path': 'Настройки → Провайдеры → Локальные', 'models.local.s3': 'Выберите её в чате, рядом с Claude и GPT.',
-    'download.eyebrow': 'Скачать', 'download.title1': 'OpenGhost {v}.', 'download.title2': 'Бесплатно, для любого компьютера.',
-    'download.win': 'Установщик · Windows 10 и 11', 'download.mac': 'Образ диска · Apple silicon и Intel', 'download.linux': 'Архив · x64',
-    'download.get': 'Скачать', 'download.yours': 'Ваша система', 'download.new': 'Что нового в {v}',
-    'download.all': 'Все релизы', 'download.source': 'Собрать из исходников', 'download.sponsor': 'Поддержать проект',
-    'footer.line': 'Бесплатно и с открытым кодом, лицензия MIT.', 'footer.releases': 'Релизы', 'footer.sponsor': 'Поддержать',
+    'hero.f1': 'Windows · macOS · Linux',
+    'hero.f2': '30 живых виджетов и 53 рисунка',
+    'hero.f3': 'Без телеметрии · всё локально',
+    'deck.seeded': 'Готовые чаты',
+    'deck.chat': 'Chat · несколько моделей',
+    'deck.ask': 'Спросить вживую',
+    'demo.note': 'Настоящее приложение в браузере · заготовленные ответы без API-ключа',
+    'demo.expand': 'Выше',
+    'demo.shrink': 'Компактнее',
+    'demo.reset': 'Сбросить',
+    'demo.loading': 'Открываю живое демо…',
+    'demo.hint': 'Нажмите на фото трамвая в Лиссабоне, откройте «Заметки» слева вверху (в каждом чате есть таблицы и чек-листы), подвигайте игроков на поле 4-3-3 или переключитесь на Chat, чтобы сравнить и объединить 3 модели.',
+    'vis.eyebrow': 'Живые виджеты и рисунки',
+    'vis.title': 'Не просто простыни текста.',
+    'vis.sub': 'Попросите таймер, прогноз, рецепт, делёжку счёта, разбор кода или футбольную тактику — OpenGhost соберёт интерактивный виджет. Для схем, графиков и бухгалтерии нарисует аккуратную SVG-диаграмму.',
+    'vis.statW': 'живых виджетов',
+    'vis.statD': 'вида рисунков',
+    'vis.tabW': 'Виджеты (30)',
+    'vis.tabD': 'Рисунки (53)',
+    'vis.click': 'Нажмите на любую карточку — она сразу откроется в демо выше',
+    'vis.try': 'Запустить в демо',
+    'vis.moreW': 'А ещё есть:',
+    'vis.moreD': 'А ещё (+10 бухгалтерских схем с автопроверкой сумм):',
+    'modes.eyebrow': 'Два режима в одном окне',
+    'modes.title': 'Агент и лёгкий чат в один клик.',
+    'modes.sub': 'Всё для работы с файлами, папками и браузером — в Ghost. Быстрые вопросы, ответы нескольких моделей рядом и сборка лучшего — в Chat.',
+    'mode.ghost.t': 'Десктоп-агент для реальных задач',
+    'mode.ghost.p': 'Работает в папках проектов, правит файлы, запускает команды, сам открывает сайты и помнит важные детали между чатами.',
+    'mode.ghost.l1': 'Папки, закреплённые чаты и миниатюры фотографий',
+    'mode.ghost.l2': 'Встроенный браузер с живой карточкой прямо в чате',
+    'mode.ghost.l3': 'Заметки в каждом чате, память, рутины и календарь',
+    'mode.ghost.btn': 'Открыть Ghost в демо',
+    'mode.chat.t': 'От 2 до 4 моделей рядом',
+    'mode.chat.p': 'Отправьте вопрос сразу в Claude, GPT, DeepSeek или локальную модель — у каждой своё усилие. Выберите лучший ответ или соберите их сильные части в один.',
+    'mode.chat.l1': 'Невыбранные варианты полностью удаляются из памяти',
+    'mode.chat.l2': 'Выделите удачные фразы — кнопка соберёт ответ вокруг них',
+    'mode.chat.l3': '«Сравнить с…» зовёт вторую модель под любым ответом',
+    'mode.chat.btn': 'Попробовать 3 модели',
+    'feat.notes.t': 'Заметки и память',
+    'feat.notes.p': 'У каждого чата свои заметки с чек-листами, цветными маркерами и таблицами. Долгая память хранит ваши привычки — всё открыто и редактируется.',
+    'feat.routines.t': 'Рутины и календарь',
+    'feat.routines.p': 'Утренние брифинги и пятничные итоги запускаются по расписанию в своих чатах. Встроенный календарь связан с агентом и задачами.',
+    'feat.split.t': 'Split View, Quick и Mini',
+    'feat.split.p': 'Два чата рядом, быстрый вопрос по куску экрана из любого окна (Quick Chat) и мини-чат для коротких уточнений без засорения истории.',
+    'feat.perms.t': 'Три уровня свободы',
+    'feat.perms.p': 'Выбирайте Ask, Auto или Full для каждого чата. Свои правила позволяют разрешать безопасные команды и беречь важные папки.',
+    'feat.privacy.t': 'Приватность и замок',
+    'feat.privacy.p': 'Ключи шифруются хранилищем системы. Любой чат можно закрыть паролем (ChatLock). Никакой телеметрии, аккаунтов и скрытых серверов.',
+    'feat.look.t': 'Бумага, стекло и 6 языков',
+    'feat.look.p': 'Спокойные фоны (бумага, лён, графит), нативное матовое стекло на Windows и macOS, свои обои и интерфейс на EN, RU, FR, IT, PT и ZH.',
+    'mod.eyebrow': 'Любые модели на выбор',
+    'mod.title': 'Облако или полностью офлайн.',
+    'mod.sub': 'Подключайтесь напрямую к провайдерам без наценок. OpenGhost сам следит за окном контекста каждой модели, кеширует промпты и мягко сжимает длинные чаты.',
+    'mod.cloud': 'Облачные API и подписки',
+    'mod.local': 'Локально и приватно',
+    'mod.custom': 'Свой OpenAI-совместимый API',
+    'dl.eyebrow': 'Бесплатно и с открытым кодом',
+    'dl.title': 'Скачать OpenGhost {v}',
+    'dl.sub': 'Установщики для Windows, macOS и Linux — всегда свежая версия прямо с GitHub Releases.',
+    'dl.win': 'Windows 10 / 11 · установщик x64',
+    'dl.mac': 'macOS 13+ · Apple Silicon и Intel',
+    'dl.linux': 'Linux · архив x64',
+    'dl.yours': 'Ваша система',
+    'dl.get': 'Скачать',
+    'dl.new': 'Что нового в {v}',
+    'dl.all': 'Все релизы на GitHub',
+    'footer.note': 'Лицензия MIT · Написано на чистом JS и CSS, без трекинга.',
+    'footer.releases': 'Релизы',
+    'footer.issues': 'Задачи и идеи',
   },
 };
 
-// What the visitor can ask the demo, in both languages: a short label for the chip and the question itself.
-const ASK = {
-  en: {
-    neural: ['Neural networks', 'How does a neural network learn?'],
-    bitcoin: ['Bitcoin chart', 'Show a Bitcoin chart'],
-    startup: ['Startup money', 'Where does a startup\'s money go?'],
-    landing: ['Coffee shop site', 'Design a landing page for a coffee shop'],
-    spanish: ['Spanish verbs', 'Teach me Spanish verbs'],
-    rome: ['3 days in Rome', 'Plan three days in Rome'],
-    pc: ['Gaming PC', 'Build a gaming PC for $1,500'],
-    internet: ['How a site opens', 'What happens when I open a website?'],
-    food: ['Meals for today', 'What should I eat today?'],
-    workout: ['Training plan', 'Make me a training plan'],
-    tournament: ['FIFA bracket', 'Make a bracket for our office FIFA tournament'],
-    folder: ['Project folder', 'Show my project folder'],
-  },
-  ru: {
-    neural: ['Нейросети', 'Как учится нейросеть?'],
-    bitcoin: ['График биткоина', 'Покажи график биткоина'],
-    startup: ['Деньги стартапа', 'Куда уходят деньги стартапа?'],
-    landing: ['Сайт кофейни', 'Сделай лендинг для кофейни'],
-    spanish: ['Испанские глаголы', 'Научи испанским глаголам'],
-    rome: ['3 дня в Риме', 'Спланируй 3 дня в Риме'],
-    pc: ['Игровой ПК', 'Собери игровой ПК за $1500'],
-    internet: ['Как открывается сайт', 'Что происходит, когда я открываю сайт?'],
-    food: ['Меню на день', 'Что мне съесть сегодня?'],
-    workout: ['План тренировок', 'Составь план тренировок'],
-    tournament: ['Сетка FIFA', 'Сетка турнира по FIFA в офисе'],
-    folder: ['Папка проекта', 'Покажи папку проекта'],
-  },
-};
-const CHIPS = ['neural', 'bitcoin', 'startup', 'landing', 'spanish', 'rome', 'pc', 'internet'];
-
-// The drawing kinds on show, each with the question that makes the demo draw it, and a small drawing of its own.
-const KINDS = [
-  { key: 'bitcoin', en: ['Candles', 'Price history with a moving average'], ru: ['Свечи', 'История цены со скользящей средней'] },
-  { key: 'startup', en: ['Sankey', 'Where money or traffic flows'], ru: ['Санки', 'Куда текут деньги или трафик'] },
-  { key: 'pc', en: ['Radar', 'Options set against criteria'], ru: ['Радар', 'Варианты по нескольким критериям'] },
-  { key: 'landing', en: ['Wireframe', 'A page, drawn before it is built'], ru: ['Вайрфрейм', 'Страница до того, как её сверстали'] },
-  { key: 'rome', en: ['Route', 'A trip by days, with the way between'], ru: ['Маршрут', 'Поездка по дням, с дорогой между точками'] },
-  { key: 'food', en: ['Nutrition', 'A day of meals against the goal'], ru: ['Питание', 'Меню на день против цели'] },
-  { key: 'internet', en: ['Sequence', 'Who says what to whom'], ru: ['Последовательность', 'Кто, что и кому отвечает'] },
-  { key: 'tournament', en: ['Bracket', 'A knockout, round by round'], ru: ['Сетка', 'Плей-офф по раундам'] },
-  { key: 'spanish', en: ['Gloss', 'A sentence taken apart'], ru: ['Разбор', 'Предложение по словам'] },
-  { key: 'workout', en: ['Heatmap', 'A value for every day'], ru: ['Тепловая карта', 'Значение на каждый день'] },
-  { key: 'neural', en: ['Curves', 'Runs set against each other'], ru: ['Кривые', 'Несколько запусков на одном графике'] },
-  { key: 'folder', en: ['Files', 'A folder and what takes the space'], ru: ['Файлы', 'Папка и что занимает место'] },
-];
-
-const tone = (n, a = 1) => `rgba(var(--t${n}), ${a})`;
-const GLYPHS = {
-  bitcoin: () => {
-    const c = [[50, 42, 38, 54], [42, 46, 40, 50], [46, 36, 33, 48], [36, 40, 32, 44], [40, 30, 26, 42], [30, 34, 28, 38], [34, 24, 20, 36], [24, 18, 14, 28], [18, 22, 15, 26]];
-    return c.map(([o, cl, h, l], i) => {
-      const x = 14 + i * 11.5, up = cl < o, color = up ? 'rgb(var(--up))' : 'rgb(var(--down))';
-      return `<line x1="${x}" y1="${h}" x2="${x}" y2="${l}" stroke="${color}" stroke-width="1.2"/><rect x="${x - 3.2}" y="${Math.min(o, cl)}" width="6.4" height="${Math.max(1.5, Math.abs(o - cl))}" rx="1" fill="${color}"/>`;
-    }).join('') + `<path d="M14 48 C 32 46, 46 40, 62 34 S 92 22, 106 20" fill="none" stroke="${tone(4)}" stroke-width="1.4" pathLength="1" data-draw/><line x1="6" y1="64" x2="114" y2="64" class="faint" stroke-width="1"/>`;
-  },
-  startup: () => `<g fill="${tone(3, 0.2)}"><path d="M12 8 C35 8,35 12,58 12 L58 40 C35 40,35 38,12 38Z"/><path d="M12 44 C35 44,35 40,58 40 L58 54 C35 54,35 58,12 58Z"/><path d="M62 12 C85 12,85 4,108 4 L108 26 C85 26,85 34,62 34Z"/><path d="M62 34 C85 34,85 31,108 31 L108 42 C85 42,85 45,62 45Z"/><path d="M62 45 C85 45,85 47,108 47 L108 54 C85 54,85 50,62 50Z"/><path d="M62 50 C85 50,85 59,108 59 L108 64 C85 64,85 54,62 54Z"/></g><g fill="${tone(3)}"><rect x="8" y="8" width="4" height="30" rx="1"/><rect x="8" y="44" width="4" height="14" rx="1"/><rect x="58" y="12" width="4" height="42" rx="1"/><rect x="108" y="4" width="4" height="22" rx="1"/><rect x="108" y="31" width="4" height="11" rx="1"/><rect x="108" y="47" width="4" height="7" rx="1"/><rect x="108" y="59" width="4" height="5" rx="1"/></g>`,
-  pc: () => {
-    const hex = r => [[0, -1], [0.866, -0.5], [0.866, 0.5], [0, 1], [-0.866, 0.5], [-0.866, -0.5]].map(([x, y]) => `${60 + x * r},${36 + y * r}`).join(' ');
-    const curve = vs => [[0, -1], [0.866, -0.5], [0.866, 0.5], [0, 1], [-0.866, 0.5], [-0.866, -0.5]].map(([x, y], i) => `${60 + x * 30 * vs[i]},${36 + y * 30 * vs[i]}`).join(' ');
-    return `<polygon points="${hex(30)}" fill="none" class="faint" stroke-width="1"/><polygon points="${hex(20)}" fill="none" class="faint" stroke-width="1"/><polygon points="${hex(10)}" fill="none" class="faint" stroke-width="1"/>`
-      + `<polygon points="${curve([0.85, 0.8, 1, 0.6, 0.9, 0.7])}" fill="${tone(1, 0.14)}" stroke="${tone(1)}" stroke-width="1.4" stroke-linejoin="round"/>`
-      + `<polygon points="${curve([0.95, 0.65, 0.75, 0.85, 0.65, 0.8])}" fill="${tone(2, 0.1)}" stroke="${tone(2)}" stroke-width="1.4" stroke-linejoin="round"/>`
-      + `<polygon points="${curve([0.5, 0.5, 0.55, 0.6, 0.7, 1])}" fill="${tone(3, 0.1)}" stroke="${tone(3)}" stroke-width="1.4" stroke-linejoin="round"/>`;
-  },
-  landing: () => `<rect x="8" y="5" width="104" height="62" rx="5" fill="none" class="ink" stroke-width="1.1"/><line x1="8" y1="14" x2="112" y2="14" class="faint" stroke-width="1"/><circle cx="14" cy="9.5" r="1.4" class="fill-faint"/><circle cx="19" cy="9.5" r="1.4" class="fill-faint"/><circle cx="24" cy="9.5" r="1.4" class="fill-faint"/>`
-    + `<rect x="16" y="22" width="38" height="5" rx="2" class="fill-ink"/><rect x="16" y="30" width="30" height="5" rx="2" class="fill-ink"/><rect x="16" y="38" width="34" height="2.5" rx="1" class="fill-soft"/><rect x="16" y="45" width="16" height="7" rx="3.5" class="fill-ink"/>`
-    + `<rect x="64" y="21" width="40" height="31" rx="3" class="fill-faint"/><path d="M70 46 l8 -9 6 6 4 -4 10 7" fill="none" class="ink" stroke-width="1.1" stroke-linejoin="round"/><rect x="16" y="57" width="26" height="5" rx="2" class="fill-faint"/><rect x="47" y="57" width="26" height="5" rx="2" class="fill-faint"/><rect x="78" y="57" width="26" height="5" rx="2" class="fill-faint"/>`,
-  rome: () => `<path d="M14 56 C 28 22, 50 66, 62 36 S 94 12, 106 20" fill="none" stroke="${tone(1)}" stroke-width="1.6" stroke-dasharray="3 4" stroke-linecap="round"/>`
-    + [[14, 56], [62, 36], [106, 20]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="6" fill="${tone(1, 0.16)}"/><circle cx="${x}" cy="${y}" r="3.4" fill="${tone(1)}"/><text x="${x}" y="${y + 17}" text-anchor="middle" font-family="var(--mono)" font-size="7" fill="var(--ink-3)">${i + 1}</text>`).join(''),
-  food: () => {
-    const ring = (r, part, n, w) => `<circle cx="34" cy="36" r="${r}" fill="none" class="faint" stroke-width="${w}"/><circle cx="34" cy="36" r="${r}" fill="none" stroke="${tone(n)}" stroke-width="${w}" stroke-linecap="round" pathLength="100" stroke-dasharray="${part} 100" transform="rotate(-90 34 36)"/>`;
-    const bar = (y, part, n) => `<rect x="72" y="${y}" width="40" height="4" rx="2" class="fill-faint"/><rect x="72" y="${y}" width="${40 * part}" height="4" rx="2" fill="${tone(n)}"/>`;
-    return ring(27, 92, 1, 5.5) + ring(19, 78, 2, 5.5) + ring(11, 88, 3, 5.5) + bar(20, 0.96, 1) + bar(34, 0.82, 2) + bar(48, 0.9, 3);
-  },
-  internet: () => `<rect x="10" y="4" width="28" height="10" rx="3" class="fill-faint"/><rect x="82" y="4" width="28" height="10" rx="3" class="fill-faint"/><line x1="24" y1="14" x2="24" y2="68" class="faint" stroke-width="1" stroke-dasharray="2 3"/><line x1="96" y1="14" x2="96" y2="68" class="faint" stroke-width="1" stroke-dasharray="2 3"/>`
-    + [[24, 96, 24, false], [96, 24, 36, true], [24, 96, 48, false], [96, 24, 60, true]].map(([a, b, y, back], i) => `<line x1="${a}" y1="${y}" x2="${b + (back ? 4 : -4)}" y2="${y}" stroke="${tone(back ? 3 : 1)}" stroke-width="1.4" ${back ? 'stroke-dasharray="3 3"' : ''}/><path d="M${b} ${y} l${back ? 6 : -6} -3.5 v7z" fill="${tone(back ? 3 : 1)}"/>`).join(''),
-  tournament: () => {
-    const box = (x, y, w, on) => `<rect x="${x}" y="${y}" width="${w}" height="9" rx="2.5" ${on ? `fill="${tone(4, 0.18)}" stroke="${tone(4)}" stroke-width="1"` : 'class="fill-faint"'}/>`;
-    return box(6, 6, 30, 0) + box(6, 20, 30, 0) + box(6, 40, 30, 0) + box(6, 54, 30, 0) + box(46, 13, 30, 0) + box(46, 47, 30, 0) + box(86, 30, 28, 1)
-      + `<path d="M36 10.5 H41 V24.5 H36 M41 17.5 H46 M36 44.5 H41 V58.5 H36 M41 51.5 H46 M76 17.5 H81 V51.5 H76 M81 34.5 H86" fill="none" class="ink" stroke-width="1"/>`;
-  },
-  spanish: () => {
-    const cols = [[8, 20], [32, 12], [48, 26], [78, 16], [98, 14]];
-    return cols.map(([x, w], i) => `<rect x="${x}" y="12" width="${w}" height="5" rx="2" class="fill-ink"/><line x1="${x}" y1="23" x2="${x + w}" y2="23" stroke="${i === 1 ? tone(6 - 4) : 'var(--ink-4)'}" stroke-width="${i === 1 ? 2 : 1}"/><rect x="${x}" y="29" width="${w * 0.8}" height="3.5" rx="1.5" class="fill-soft"/><rect x="${x}" y="37" width="${w * 0.65}" height="3" rx="1.5" class="fill-faint"/>`).join('')
-      + `<rect x="8" y="52" width="86" height="3.5" rx="1.5" class="fill-soft"/><rect x="8" y="60" width="54" height="3.5" rx="1.5" class="fill-faint"/>`;
-  },
-  workout: () => '',
-  neural: () => `<rect x="12" y="6" width="16" height="56" fill="var(--ink-4)" opacity="0.6"/><line x1="12" y1="62" x2="112" y2="62" class="faint" stroke-width="1"/><line x1="12" y1="6" x2="12" y2="62" class="faint" stroke-width="1"/>`
-    + `<path d="M12 12 C 30 40, 50 52, 110 56" fill="none" stroke="${tone(1)}" stroke-width="1.6" pathLength="1" data-draw style="--d: .2s"/><path d="M12 12 C 22 24, 32 8, 46 20 S 68 6, 82 16 S 100 4, 110 8" fill="none" stroke="${tone(2)}" stroke-width="1.6" pathLength="1" data-draw style="--d: .35s"/><path d="M12 12 C 24 28, 40 32, 110 33" fill="none" stroke="${tone(3)}" stroke-width="1.6" pathLength="1" data-draw style="--d: .5s"/><line x1="92" y1="6" x2="92" y2="62" class="ink" stroke-width="1" stroke-dasharray="2 2.5"/>`,
-  folder: () => `<path d="M10 16 h11 l4 4 h17 a2 2 0 0 1 2 2 v24 a2 2 0 0 1 -2 2 h-30 a2 2 0 0 1 -2 -2 v-28 a2 2 0 0 1 2 -2z" fill="${tone(1, 0.16)}" stroke="${tone(1)}" stroke-width="1.2" stroke-linejoin="round"/>`
-    + [[12, 0.9, 2], [26, 0.62, 3], [40, 0.4, 4], [54, 0.22, 1]].map(([y, part, n]) => `<rect x="54" y="${y}" width="7" height="9" rx="1.5" fill="none" class="ink" stroke-width="1"/><rect x="66" y="${y + 1}" width="26" height="3" rx="1.5" class="fill-soft"/><rect x="66" y="${y + 6}" width="44" height="2.5" rx="1.25" class="fill-faint"/><rect x="66" y="${y + 6}" width="${44 * part}" height="2.5" rx="1.25" fill="${tone(n)}"/>`).join(''),
+const NOTES = {
+  en: [
+    'Several models at once in Chat: two to four answer side by side, each with its own effort; pick the best and the rest leave memory.',
+    'Fuse the best: combine the strongest parts of every reply into one coherent answer, preserving interactive widgets and drawings; mark passages to build around.',
+    'Compare with…: summon a second model under any one-model Chat reply and keep the winner.',
+    'Live browser card in the chat: when the side panel is closed, follow what the agent does in real time and take over whenever you like.',
+    'Refinements: selection menu dismisses cleanly on outside clicks; widgets stay neatly inside narrow compare cards.',
+  ],
+  ru: [
+    'Несколько моделей сразу в Chat: от 2 до 4 отвечают рядом, у каждой своё усилие; выберите лучший ответ, остальные уйдут из памяти.',
+    'Собрать лучшее: одна модель сводит сильные части всех ответов в один, сохраняя виджеты и рисунки; отмеченные фрагменты становятся основой.',
+    'Сравнить с…: под ответом одной модели в Chat можно позвать вторую и оставить лучший вариант.',
+    'Браузер прямо в чате: при скрытой панели живая карточка показывает работу агента, а управление можно забрать и вернуть в любой момент.',
+    'Полировка: меню выделения закрывается кликом мимо текста; виджеты аккуратно умещаются в узких карточках сравнения.',
+  ],
 };
 
-// The heatmap is ten weeks of small squares, made here rather than written out.
-GLYPHS.workout = () => {
-  let out = '', seed = 11;
-  const random = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-  for (let w = 0; w < 12; w++) for (let d = 0; d < 7; d++) {
-    const rest = d === 6 || (w === 5 && d < 5), level = rest ? 0 : 0.2 + random() * 0.8;
-    out += `<rect x="${8 + w * 8.8}" y="${4 + d * 9}" width="7" height="7" rx="1.6" fill="${level ? tone(2, level.toFixed(2)) : 'var(--ink-4)'}"/>`;
-  }
-  return out;
+/* ---------------- Demo Preset Decks ---------------- */
+
+const DECKS = {
+  seeded: [
+    { tone: 'oat',   en: 'Lisbon · photo + widgets', ru: 'Лиссабон · фото + виджеты', msg: { openChat: 'demo-lisbon', mode: 'ghost', openNotes: false, scrollTop: true } },
+    { tone: 'sky',   en: 'Open Notes & table',       ru: 'Заметки с таблицей',        msg: { openChat: 'demo-lisbon', mode: 'ghost', openNotes: true, openNoteItem: true, scrollTop: true } },
+    { tone: 'sage',  en: '4-3-3 interactive pitch',  ru: 'Живое поле 4-3-3',          msg: { openChat: 'demo-pitch', mode: 'ghost', openNotes: false, scrollTop: true } },
+    { tone: 'rose',  en: 'Ramen · photo + timer',    ru: 'Рамен · фото + таймер',     msg: { openChat: 'demo-ramen', mode: 'ghost', openNotes: false, scrollTop: true } },
+    { tone: 'lilac', en: 'Code step tracer',         ru: 'Код по шагам',              msg: { openChat: 'demo-code', mode: 'ghost', openNotes: false, scrollTop: true } },
+    { tone: 'oat',   en: 'Desk setup folder',        ru: 'Папка · апгрейд стола',     msg: { openChat: 'demo-desk', mode: 'ghost', openNotes: false, scrollTop: true } },
+    { tone: 'sky',   en: 'Morning routine',          ru: 'Утренняя рутина',           msg: { openChat: 'demo-rt-morning', mode: 'ghost', openNotes: false, scrollTop: true } },
+    { tone: 'sage',  en: 'Calendar',                 ru: 'Календарь',                 msg: { openCalendar: true } },
+  ],
+  chat: [
+    { tone: 'lilac', en: '3 models side by side',    ru: '3 модели рядом',            msg: { openChat: 'demo-chat-multi', mode: 'chat', openNotes: false, scrollTop: true } },
+    { tone: 'sky',   en: 'Fuse the 3 replies now',   ru: 'Объединить 3 ответа',       msg: { openChat: 'demo-chat-multi', mode: 'chat', triggerFuse: true }, busy: true },
+    { tone: 'sage',  en: 'Fused email + tone card',  ru: 'Собранное письмо + тон',    msg: { openChat: 'demo-chat-fused', mode: 'chat', openNotes: false, scrollTop: true } },
+    { tone: 'oat',   en: 'Stream 3 models live',     ru: 'Запустить 3 модели вживую', enPrompt: 'Pitch a tiny fun weekend indie app idea', ruPrompt: 'Предложи идею маленького пет-проекта на выходные', multi: true, busy: true },
+    { tone: 'rose',  en: 'Compare Mac mini vs Air',  ru: 'Сравнить Mac mini и Air',   msg: { openChat: 'demo-chat-compare', mode: 'chat', openNotes: false, scrollTop: true } },
+  ],
+  ask: [
+    { tone: 'sky',   en: 'Kyoto weather & clocks',   ru: 'Погода в Киото и пояса',    enPrompt: 'Show Kyoto weather forecast and team time zones', ruPrompt: 'Покажи прогноз погоды в Киото и часовые пояса команды', busy: true },
+    { tone: 'lilac', en: 'Rewrite a coffee message', ru: 'Переписать сообщение',      enPrompt: 'Rewrite a polite message to move coffee to Thursday', ruPrompt: 'Перепиши вежливо сообщение о переносе кофе на четверг', busy: true },
+    { tone: 'oat',   en: 'Split dinner & movie poll',ru: 'Счёт за ужин + опрос',      enPrompt: 'Split a 148 EUR dinner bill for 5 and make a movie poll', ruPrompt: 'Раздели счёт за ужин 148 евро на 5 человек и сделай опрос про кино', busy: true },
+    { tone: 'sage',  en: 'BTC candles & trend',      ru: 'Свечи BTC и тренд',         enPrompt: 'Show Bitcoin candlestick chart and trend', ruPrompt: 'Покажи свечной график биткоина и курс', busy: true },
+    { tone: 'rose',  en: 'Cacio e pepe timer',       ru: 'Таймер и рецепт пасты',     enPrompt: 'Set a pasta timer and give me a cacio e pepe recipe', ruPrompt: 'Поставь таймер на пасту и дай рецепт качо-э-пепе', busy: true },
+    { tone: 'sky',   en: 'Mortgage slider',          ru: 'Калькулятор ипотеки',       enPrompt: 'Calculate a mortgage loan of 240000 EUR', ruPrompt: 'Рассчитай ипотеку 240000 евро с ползунками', busy: true },
+    { tone: 'sage',  en: 'Flight TP 571 card',       ru: 'Карточка рейса TP 571',     enPrompt: 'Check flight TP 571 status to Lisbon', ruPrompt: 'Покажи статус рейса TP 571 в Лиссабон', busy: true },
+    { tone: 'oat',   en: '35-min workout',           ru: 'Тренировка с таймером',     enPrompt: 'Build a 35-minute kettlebell workout with rest timer', ruPrompt: 'Собери тренировку с гирей на 35 минут и таймер отдыха', busy: true },
+  ],
 };
+
+/* ---------------- Showcase Cards (Widgets + Drawings) ---------------- */
+
+const VISUALS = {
+  widgets: [
+    {
+      tag: 'pitch', tone: 'sage',
+      en: ['Tactics pitch', 'Drag players, run step-by-step traps for football, hockey, basketball & rugby.'],
+      ru: ['Тактика на поле', 'Двигайте игроков и запускайте шаги для футбола, хоккея, баскета и регби.'],
+      action: { openChat: 'demo-pitch', mode: 'ghost', scrollTop: true },
+      svg: `<rect x="8" y="6" width="124" height="68" rx="6" stroke="currentColor" stroke-width="1.5" opacity=".55"/><line x1="70" y1="6" x2="70" y2="74" stroke="currentColor" stroke-width="1.2" opacity=".4"/><circle cx="70" cy="40" r="11" stroke="currentColor" stroke-width="1.2" opacity=".4"/><path d="M40 24 Q58 20 84 18" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3"/><circle cx="40" cy="24" r="5" fill="currentColor"/><circle cx="52" cy="46" r="5" fill="currentColor" opacity=".8"/><circle cx="84" cy="18" r="4.5" stroke="currentColor" stroke-width="1.8" fill="var(--bg)"/><circle cx="96" cy="34" r="4.5" stroke="currentColor" stroke-width="1.8" fill="var(--bg)"/>`,
+    },
+    {
+      tag: 'code', tone: 'lilac',
+      en: ['Code step tracer', 'Watch variables and memory update line by line with built-in mini-quizzes.'],
+      ru: ['Код по шагам', 'Ячейки памяти и переменные меняются на каждой строке, плюс мини-тест.'],
+      action: { openChat: 'demo-code', mode: 'ghost', scrollTop: true },
+      svg: `<rect x="8" y="8" width="76" height="64" rx="8" fill="var(--bg)" opacity=".72"/><rect x="16" y="18" width="42" height="5" rx="2.5" fill="currentColor" opacity=".35"/><rect x="12" y="29" width="68" height="12" rx="4" fill="currentColor" opacity=".16"/><rect x="16" y="33" width="52" height="4.5" rx="2.2" fill="currentColor"/><rect x="16" y="48" width="38" height="5" rx="2.5" fill="currentColor" opacity=".3"/><rect x="16" y="59" width="46" height="5" rx="2.5" fill="currentColor" opacity=".25"/><rect x="92" y="14" width="40" height="22" rx="6" fill="var(--bg)" opacity=".82"/><text x="112" y="29" text-anchor="middle" font-size="11" font-family="monospace" fill="currentColor">11</text><rect x="92" y="44" width="40" height="22" rx="6" fill="var(--bg)" opacity=".82"/><text x="112" y="59" text-anchor="middle" font-size="10" font-family="monospace" fill="currentColor" opacity=".7">x=7</text>`,
+    },
+    {
+      tag: 'text', tone: 'rose',
+      en: ['Tone rewrite card', 'Smoothly shift any email or message between natural, shorter and warmer tones.'],
+      ru: ['Карточка текста', 'Плавно переключайте тон письма — естественнее, короче или теплее — и копируйте.'],
+      action: { prompt: { en: 'Rewrite a polite message to move coffee to Thursday', ru: 'Перепиши вежливо сообщение о переносе кофе на четверг' } },
+      svg: `<rect x="12" y="8" width="116" height="44" rx="9" fill="var(--bg)" opacity=".78"/><rect x="22" y="19" width="84" height="5" rx="2.5" fill="currentColor" opacity=".72"/><rect x="22" y="30" width="94" height="4.5" rx="2.2" fill="currentColor" opacity=".38"/><rect x="22" y="40" width="62" height="4.5" rx="2.2" fill="currentColor" opacity=".38"/><rect x="12" y="58" width="38" height="14" rx="7" fill="currentColor"/><rect x="55" y="58" width="34" height="14" rx="7" fill="currentColor" opacity=".22"/><rect x="94" y="58" width="34" height="14" rx="7" fill="currentColor" opacity=".22"/>`,
+    },
+    {
+      tag: 'weather', tone: 'sky',
+      en: ['Hourly weather', 'Scrub across 24-hour temperature bars with wind, sunrise and ocean pills.'],
+      ru: ['Почасовая погода', 'Проведите по столбикам на 24 часа: температура, ветер, рассвет и закат.'],
+      action: { prompt: { en: 'Show Kyoto weather forecast and team time zones', ru: 'Покажи прогноз погоды в Киото и часовые пояса команды' } },
+      svg: `<circle cx="30" cy="22" r="9" fill="currentColor" opacity=".7"/><rect x="16" y="48" width="9" height="22" rx="4.5" fill="currentColor" opacity=".28"/><rect x="30" y="42" width="9" height="28" rx="4.5" fill="currentColor" opacity=".42"/><rect x="44" y="34" width="9" height="36" rx="4.5" fill="currentColor" opacity=".62"/><rect x="58" y="28" width="9" height="42" rx="4.5" fill="currentColor" opacity=".88"/><rect x="72" y="30" width="9" height="40" rx="4.5" fill="currentColor" opacity=".75"/><rect x="86" y="38" width="9" height="32" rx="4.5" fill="currentColor" opacity=".52"/><rect x="100" y="46" width="9" height="24" rx="4.5" fill="currentColor" opacity=".36"/><rect x="114" y="52" width="9" height="18" rx="4.5" fill="currentColor" opacity=".26"/>`,
+    },
+    {
+      tag: 'recipe', tone: 'oat',
+      en: ['Recipe & timer', 'Scale servings live with − / + alongside a real countdown timer that rings in background.'],
+      ru: ['Рецепт и таймер', 'Масштабируйте порции кнопками − / + и запускайте фоновый таймер со звуком.'],
+      action: { openChat: 'demo-ramen', mode: 'ghost', scrollTop: true },
+      svg: `<circle cx="40" cy="40" r="24" stroke="currentColor" stroke-width="2" opacity=".25"/><path d="M40 16 A24 24 0 1 1 19 52" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><text x="40" y="44" text-anchor="middle" font-size="11" font-family="monospace" fill="currentColor">6:30</text><rect x="78" y="22" width="48" height="5" rx="2.5" fill="currentColor" opacity=".68"/><rect x="78" y="35" width="38" height="5" rx="2.5" fill="currentColor" opacity=".36"/><rect x="78" y="48" width="44" height="5" rx="2.5" fill="currentColor" opacity=".36"/><rect x="78" y="59" width="26" height="5" rx="2.5" fill="currentColor" opacity=".24"/>`,
+    },
+    {
+      tag: 'split', tone: 'sage',
+      en: ['Bill split & poll', 'Divide dinner with tip presets and settle the movie or café choice in one tap.'],
+      ru: ['Счёт и опрос', 'Разделите ужин с чаевыми и проголосуйте за фильм или место в один клик.'],
+      action: { prompt: { en: 'Split a 148 EUR dinner bill for 5 and make a movie poll', ru: 'Раздели счёт за ужин 148 евро на 5 человек и сделай опрос про кино' } },
+      svg: `<rect x="14" y="14" width="112" height="14" rx="7" fill="var(--bg)" opacity=".75"/><rect x="14" y="14" width="76" height="14" rx="7" fill="currentColor" opacity=".45"/><rect x="14" y="34" width="112" height="14" rx="7" fill="var(--bg)" opacity=".75"/><rect x="14" y="34" width="96" height="14" rx="7" fill="currentColor" opacity=".78"/><rect x="14" y="54" width="112" height="14" rx="7" fill="var(--bg)" opacity=".75"/><rect x="14" y="54" width="52" height="14" rx="7" fill="currentColor" opacity=".3"/>`,
+    },
+    {
+      tag: 'loan', tone: 'sky',
+      en: ['Loan & budget', 'Live sliders recalculate monthly payments, interest or group trip costs instantly.'],
+      ru: ['Ипотека и бюджет', 'Ползунки мгновенно пересчитывают платёж, переплату или бюджет поездки.'],
+      action: { prompt: { en: 'Calculate a mortgage loan of 240000 EUR', ru: 'Рассчитай ипотеку 240000 евро с ползунками' } },
+      svg: `<line x1="18" y1="24" x2="122" y2="24" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".22"/><line x1="18" y1="24" x2="78" y2="24" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="78" cy="24" r="6" fill="var(--bg)" stroke="currentColor" stroke-width="2"/><line x1="18" y1="45" x2="122" y2="45" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".22"/><line x1="18" y1="45" x2="54" y2="45" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="54" cy="45" r="6" fill="var(--bg)" stroke="currentColor" stroke-width="2"/><line x1="18" y1="64" x2="122" y2="64" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".22"/><line x1="18" y1="64" x2="98" y2="64" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="98" cy="64" r="6" fill="var(--bg)" stroke="currentColor" stroke-width="2"/>`,
+    },
+    {
+      tag: 'workout', tone: 'lilac',
+      en: ['Workout & rest', 'Tap set rings as you train — the rest timer starts itself automatically.'],
+      ru: ['Тренировка', 'Отмечайте кружки подходов — таймер отдыха включается сам.'],
+      action: { prompt: { en: 'Build a 35-minute kettlebell workout with rest timer', ru: 'Собери тренировку с гирей на 35 минут и таймер отдыха' } },
+      svg: `<rect x="16" y="18" width="46" height="5" rx="2.5" fill="currentColor" opacity=".68"/><circle cx="84" cy="20.5" r="7" fill="currentColor"/><circle cx="102" cy="20.5" r="7" fill="currentColor"/><circle cx="120" cy="20.5" r="7" stroke="currentColor" stroke-width="1.6" opacity=".45"/><rect x="16" y="40" width="40" height="5" rx="2.5" fill="currentColor" opacity=".52"/><circle cx="84" cy="42.5" r="7" fill="currentColor" opacity=".8"/><circle cx="102" cy="42.5" r="7" stroke="currentColor" stroke-width="1.6" opacity=".45"/><circle cx="120" cy="42.5" r="7" stroke="currentColor" stroke-width="1.6" opacity=".45"/><rect x="16" y="61" width="52" height="5" rx="2.5" fill="currentColor" opacity=".36"/><circle cx="84" cy="63.5" r="7" stroke="currentColor" stroke-width="1.6" opacity=".45"/><circle cx="102" cy="63.5" r="7" stroke="currentColor" stroke-width="1.6" opacity=".45"/>`,
+    },
+  ],
+  drawings: [
+    {
+      tag: 'route', tone: 'oat',
+      en: ['Trip itinerary', 'Day-by-day stops linked by walking, train or tram segments — clean and scannable.'],
+      ru: ['Маршрут поездки', 'Остановки по дням с переходами пешком, поездом или трамваем.'],
+      action: { openChat: 'demo-lisbon', mode: 'ghost', scrollTop: true },
+      svg: `<path d="M24 22 H92 C110 22 110 42 92 42 H48 C30 42 30 62 48 62 H116" stroke="currentColor" stroke-width="2" fill="none" stroke-dasharray="4 3" opacity=".55"/><circle cx="24" cy="22" r="6" fill="currentColor"/><circle cx="70" cy="22" r="4.5" fill="var(--bg)" stroke="currentColor" stroke-width="2"/><circle cx="70" cy="42" r="4.5" fill="var(--bg)" stroke="currentColor" stroke-width="2"/><circle cx="116" cy="62" r="6" fill="currentColor"/>`,
+    },
+    {
+      tag: 'candlestick', tone: 'sage',
+      en: ['Candlestick chart', 'OHLC candles, moving averages, volume bars and hover tooltips.'],
+      ru: ['Свечной график', 'Свечи OHLC, скользящие средние, объём и подсказки при наведении.'],
+      action: { prompt: { en: 'Show Bitcoin candlestick chart and trend', ru: 'Покажи свечной график биткоина и курс' } },
+      svg: `<line x1="24" y1="24" x2="24" y2="62" stroke="currentColor" stroke-width="1.5"/><rect x="19" y="34" width="10" height="20" rx="2" fill="currentColor" opacity=".45"/><line x1="46" y1="18" x2="46" y2="56" stroke="currentColor" stroke-width="1.5"/><rect x="41" y="28" width="10" height="18" rx="2" fill="currentColor"/><line x1="68" y1="26" x2="68" y2="60" stroke="currentColor" stroke-width="1.5"/><rect x="63" y="32" width="10" height="16" rx="2" fill="currentColor" opacity=".4"/><line x1="90" y1="14" x2="90" y2="50" stroke="currentColor" stroke-width="1.5"/><rect x="85" y="20" width="10" height="22" rx="2" fill="currentColor"/><line x1="112" y1="10" x2="112" y2="42" stroke="currentColor" stroke-width="1.5"/><rect x="107" y="15" width="10" height="18" rx="2" fill="currentColor"/>`,
+    },
+    {
+      tag: 'wireframe', tone: 'sky',
+      en: ['UI wireframe', 'Sketch desktop landings and mobile app screens from plain text in seconds.'],
+      ru: ['Макет интерфейса', 'Готовый набросок сайта или мобильного экрана за пару секунд.'],
+      action: { prompt: { en: 'Draw a landing wireframe for a sourdough bakery', ru: 'Нарисуй макет лендинга для пекарни на закваске' } },
+      svg: `<rect x="12" y="8" width="116" height="64" rx="8" fill="var(--bg)" opacity=".78" stroke="currentColor" stroke-width="1.2" opacity=".4"/><rect x="20" y="15" width="24" height="4" rx="2" fill="currentColor" opacity=".6"/><rect x="98" y="14" width="22" height="6" rx="3" fill="currentColor" opacity=".3"/><rect x="20" y="27" width="54" height="20" rx="4" fill="currentColor" opacity=".18"/><rect x="80" y="27" width="40" height="20" rx="4" fill="currentColor" opacity=".32"/><rect x="20" y="53" width="30" height="12" rx="3" fill="currentColor" opacity=".14"/><rect x="55" y="53" width="30" height="12" rx="3" fill="currentColor" opacity=".14"/><rect x="90" y="53" width="30" height="12" rx="3" fill="currentColor" opacity=".14"/>`,
+    },
+    {
+      tag: 'sankey', tone: 'lilac',
+      en: ['Sankey flow', 'See where a monthly budget, traffic or energy actually flows.'],
+      ru: ['Потоки Sankey', 'Сразу видно, куда на самом деле уходит бюджет или трафик.'],
+      action: { prompt: { en: 'Draw a Sankey money flow for a monthly budget', ru: 'Нарисуй диаграмму Sankey куда уходит месячный бюджет' } },
+      svg: `<rect x="12" y="14" width="10" height="52" rx="3" fill="currentColor"/><path d="M22 24 C66 24 72 18 118 18" stroke="currentColor" stroke-width="12" opacity=".28" fill="none"/><path d="M22 42 C66 42 72 42 118 42" stroke="currentColor" stroke-width="10" opacity=".45" fill="none"/><path d="M22 58 C66 58 72 62 118 62" stroke="currentColor" stroke-width="7" opacity=".22" fill="none"/><rect x="118" y="11" width="10" height="16" rx="3" fill="currentColor" opacity=".65"/><rect x="118" y="34" width="10" height="17" rx="3" fill="currentColor" opacity=".82"/><rect x="118" y="57" width="10" height="12" rx="3" fill="currentColor" opacity=".45"/>`,
+    },
+    {
+      tag: 'invoice', tone: 'rose',
+      en: ['Verified invoice', '10 bookkeeping & tax kinds that check every line sum and flag mismatches.'],
+      ru: ['Проверка счёта', '10 бухгалтерских схем: пересчитывают строки, НДС и сразу подсвечивают ошибку.'],
+      action: { openChat: 'demo-invoice', mode: 'ghost', scrollTop: true },
+      svg: `<rect x="26" y="6" width="88" height="68" rx="8" fill="var(--bg)" opacity=".82"/><rect x="36" y="16" width="34" height="5" rx="2.5" fill="currentColor" opacity=".75"/><circle cx="98" cy="18.5" r="6" fill="currentColor" opacity=".22"/><path d="m95 18.5 2 2 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="30" width="68" height="4" rx="2" fill="currentColor" opacity=".28"/><rect x="36" y="40" width="68" height="4" rx="2" fill="currentColor" opacity=".28"/><rect x="36" y="50" width="68" height="4" rx="2" fill="currentColor" opacity=".28"/><rect x="66" y="61" width="38" height="5" rx="2.5" fill="currentColor" opacity=".8"/>`,
+    },
+    {
+      tag: 'files', tone: 'oat',
+      en: ['Project tree', 'Real file icons, sizes & clickable paths instead of messy ASCII trees.'],
+      ru: ['Дерево файлов', 'Иконки, размеры и кликабельные пути вместо неудобного ASCII-дерева.'],
+      action: { prompt: { en: 'Show my project folder structure as a files diagram', ru: 'Покажи структуру папки проекта' } },
+      svg: `<rect x="14" y="10" width="112" height="14" rx="5" fill="var(--bg)" opacity=".8"/><rect x="24" y="15" width="38" height="4.5" rx="2" fill="currentColor" opacity=".75"/><rect x="26" y="29" width="100" height="12" rx="4" fill="var(--bg)" opacity=".65"/><rect x="36" y="33" width="46" height="4" rx="2" fill="currentColor" opacity=".45"/><rect x="26" y="45" width="100" height="12" rx="4" fill="var(--bg)" opacity=".65"/><rect x="36" y="49" width="38" height="4" rx="2" fill="currentColor" opacity=".45"/><rect x="14" y="61" width="112" height="11" rx="4" fill="var(--bg)" opacity=".55"/><rect x="24" y="65" width="42" height="3.5" rx="1.8" fill="currentColor" opacity=".32"/>`,
+    },
+    {
+      tag: 'radar', tone: 'sky',
+      en: ['Radar comparison', 'Compare two options across five criteria at a glance.'],
+      ru: ['Радар-сравнение', 'Сравнивайте два варианта по пяти осям с первого взгляда.'],
+      action: { openChat: 'demo-chat-compare', mode: 'chat', scrollTop: true },
+      svg: `<polygon points="70,10 106,30 94,68 46,68 34,30" stroke="currentColor" stroke-width="1.2" opacity=".3" fill="none"/><polygon points="70,22 92,34 85,58 55,58 48,34" stroke="currentColor" stroke-width="1" opacity=".2" fill="none"/><polygon points="70,15 100,32 82,62 50,58 44,32" fill="currentColor" opacity=".24" stroke="currentColor" stroke-width="1.6"/>`,
+    },
+    {
+      tag: 'plan', tone: 'sage',
+      en: ['Kanban & sprint', 'Columns, cards, schedules and weekly training boards.'],
+      ru: ['Доска задач', 'Колонки, карточки, расписания и планы релизов.'],
+      action: { openChat: 'demo-launch', mode: 'ghost', scrollTop: true },
+      svg: `<rect x="10" y="10" width="36" height="60" rx="7" fill="var(--bg)" opacity=".7"/><rect x="15" y="18" width="26" height="12" rx="4" fill="currentColor" opacity=".22"/><rect x="15" y="34" width="26" height="12" rx="4" fill="currentColor" opacity=".22"/><rect x="52" y="10" width="36" height="60" rx="7" fill="var(--bg)" opacity=".7"/><rect x="57" y="18" width="26" height="14" rx="4" fill="currentColor" opacity=".52"/><rect x="57" y="36" width="26" height="12" rx="4" fill="currentColor" opacity=".22"/><rect x="94" y="10" width="36" height="60" rx="7" fill="var(--bg)" opacity=".7"/><rect x="99" y="18" width="26" height="12" rx="4" fill="currentColor" opacity=".28"/>`,
+    },
+  ],
+};
+
+const EXTRA_KINDS = {
+  widgets: {
+    en: ['stopwatch', 'countdown', 'clocks', 'currency', 'units', 'compare', 'product', 'plans', 'route', 'flight', 'parcel', 'transit', 'nutrition', 'vitals', 'market', 'spending', 'checklist', 'build', 'poll', 'players'],
+    ru: ['секундомер', 'отсчёт', 'мировые часы', 'валюты', 'единицы', 'сравнение цен', 'история цены', 'тарифы', 'поездка', 'рейс', 'посылка', 'транспорт', 'КБЖУ', 'пульс/сон', 'рынок', 'траты', 'чек-лист', 'сборка CI', 'опрос', 'игроки'],
+  },
+  drawings: {
+    en: ['flowchart', 'sequence', 'state', 'xychart', 'pie', 'timeline', 'gantt', 'mindmap', 'quadrant', 'ER', 'class', 'gitGraph', 'treemap', 'metrics', 'bars', 'ranges', 'waterfall', 'heatmap', 'bracket', 'parts', 'gloss', 'statement', 't-accounts', 'reconcile', 'trial balance', 'tax'],
+    ru: ['блок-схема', 'sequence', 'состояния', 'графики XY', 'круговая', 'таймлайн', 'Гант', 'mindmap', 'квадрант', 'ER', 'классы', 'gitGraph', 'treemap', 'метрики', 'рейтинг', 'нормы', 'waterfall', 'календарь', 'сетка плей-офф', 'смета parts', 'разбор фраз', 'выписка', 'T-счета', 'сверка', 'ОСВ', 'налог'],
+  },
+};
+
+/* ---------------- State & Helpers ---------------- */
 
 let lang = root.lang === 'ru' ? 'ru' : 'en';
-const t = (key, vars) => {
-  const text = T[lang][key] ?? T.en[key] ?? key;
-  return vars ? text.replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? '') : text;
-};
+let activeDeck = 'seeded';
+let activeVis = 'widgets';
+let pickedTheme = visit.get('og.site.theme');
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
 
-/* ———————————————— Theme ———————————————— */
+const t = (key, vars = {}) => (WORDS[lang]?.[key] || WORDS.en[key] || key)
+  .replace(/\{(\w+)\}/g, (_, k) => (k in vars ? vars[k] : `{${k}}`));
 
-// What the theme is: picked here or in the app, else the viewer's, else the computer's.
-const system = matchMedia('(prefers-color-scheme: dark)');
-let picked = ['light', 'dark'].includes(visit.get('og.site.theme')) ? visit.get('og.site.theme') : '';
-let host = window.__hostTheme || '';
-let written = root.dataset.theme;
-const resolve = () => picked || host || (system.matches ? 'dark' : 'light');
+const resolveTheme = () => (pickedTheme === 'light' || pickedTheme === 'dark') ? pickedTheme : (systemDark.matches ? 'dark' : 'light');
 
-function paint() {
-  const theme = resolve();
-  if (root.dataset.theme !== theme) { written = theme; root.dataset.theme = theme; }
-  tellApp({ theme });
+function paintTheme(notifyFrame = true) {
+  const next = resolveTheme();
+  root.dataset.theme = next;
+  if (notifyFrame) tellApp({ theme: next });
 }
 
-new MutationObserver(() => {
-  const now = root.getAttribute('data-theme');
-  if (now === written) return;
-  host = now === 'light' || now === 'dark' ? now : '';
-  paint();
-}).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-system.addEventListener('change', paint);
-
+systemDark.addEventListener?.('change', () => paintTheme(true));
 document.getElementById('theme').addEventListener('click', () => {
-  picked = resolve() === 'dark' ? 'light' : 'dark';
-  visit.set('og.site.theme', picked);
-  const change = () => paint();
-  if (!still && document.startViewTransition) document.startViewTransition(change);
-  else change();
+  pickedTheme = resolveTheme() === 'dark' ? 'light' : 'dark';
+  visit.set('og.site.theme', pickedTheme);
+  paintTheme(true);
 });
 
-/* ———————————————— Release ———————————————— */
+/* ---------------- Release Loader ---------------- */
 
-const FALLBACK = '1.6.0';
 const assetsFor = version => ({
   win: { name: `OpenGhost-${version}-Setup.exe`, url: `https://github.com/${REPO}/releases/download/v${version}/OpenGhost-${version}-Setup.exe` },
   mac: { name: `OpenGhost-${version}-mac.dmg`, url: `https://github.com/${REPO}/releases/download/v${version}/OpenGhost-${version}-mac.dmg` },
   linux: { name: `OpenGhost-${version}-linux.tar.gz`, url: `https://github.com/${REPO}/releases/download/v${version}/OpenGhost-${version}-linux.tar.gz` },
 });
-const NOTES = {
-  en: [
-    'Several models at once in Chat: two to four answer one question side by side, each with its own effort; choose the best and the rest go.',
-    'Fuse the best: one model builds one answer from the strongest parts of all of them, drawings and widgets included; mark passages to build around.',
-    'Compare with…: under a reply in a one-model chat, ask another model the same question and keep the better answer.',
-    'The browser in the chat: with the panel closed, a live window shows what the agent does; take the browser over and hand it back.',
-    'Fixes: the selection menu closes with a click beside the text; widgets stay inside narrow cards.',
-  ],
-  ru: [
-    'Несколько моделей сразу в Chat: от двух до четырёх отвечают рядом на один вопрос, у каждой своё усилие; выберите лучший ответ, остальные уйдут.',
-    'Собрать лучшее: одна модель сводит сильные части всех ответов в один, с рисунками и виджетами; отмеченные куски станут его основой.',
-    'Сравнить с…: под ответом в чате с одной моделью можно спросить другую модель о том же и оставить лучший ответ.',
-    'Браузер прямо в чате: при закрытой панели живое окошко показывает, что делает агент; браузер можно забрать и вернуть.',
-    'Исправления: меню выделения закрывается кликом мимо текста; виджеты не вылезают из узких карточек.',
-  ],
-};
-let release = { version: FALLBACK, assets: assetsFor(FALLBACK), page: `https://github.com/${REPO}/releases/tag/v${FALLBACK}`, notes: null };
 
-// A release as GitHub gives it: from its API, or from release.json, which the site's workflow writes on every release.
+let release = {
+  version: FALLBACK,
+  assets: assetsFor(FALLBACK),
+  page: `https://github.com/${REPO}/releases/tag/v${FALLBACK}`,
+  notes: null,
+};
+
 function readRelease(data) {
   const version = String(data?.tag_name || '').replace(/^v/i, '');
   if (data?.draft || !/^\d+\.\d+\.\d+$/.test(version)) return null;
   const list = (Array.isArray(data.assets) ? data.assets : []).filter(a => a?.state === 'uploaded');
-  if (![/\.exe$/i, /\.dmg$/i, /\.(AppImage|tar\.gz|deb)$/i].every(test => list.some(a => test.test(a.name)))) return null;
-  const find = (test, prefer) => list.filter(a => test.test(a.name)).sort((a, b) => prefer.test(b.name) - prefer.test(a.name))[0];
+  if (![/\.exe$/i, /\.dmg$/i, /\.(AppImage|tar\.gz|deb)$/i].every(rx => list.some(a => rx.test(a.name)))) return null;
+  const find = (rx, prefer) => list.filter(a => rx.test(a.name)).sort((a, b) => prefer.test(b.name) - prefer.test(a.name))[0];
   const asset = a => a && { name: a.name, url: a.browser_download_url, size: a.size };
   const guess = assetsFor(version);
-  const notes = String(data.body || '').split('\n').map(line => line.match(/^\s*[-*]\s+(.+)/)?.[1]).filter(Boolean).map(line => line.replace(/\*\*|`|\[([^\]]+)\]\([^)]+\)/g, '$1')).slice(0, 5);
+  const notes = String(data.body || '')
+    .split('\n')
+    .map(l => l.match(/^\s*[-*]\s+(.+)/)?.[1])
+    .filter(Boolean)
+    .map(l => l.replace(/\*\*|`|\[([^\]]+)\]\([^)]+\)/g, '$1'))
+    .slice(0, 5);
   return {
     version,
     page: data.html_url || `https://github.com/${REPO}/releases/tag/v${version}`,
@@ -1509,91 +2111,262 @@ function readRelease(data) {
 }
 
 function pickRelease(data) {
-  const releases = (Array.isArray(data) ? data : [data]).map(readRelease).filter(Boolean);
-  releases.sort((a, b) => {
+  const arr = (Array.isArray(data) ? data : [data]).map(readRelease).filter(Boolean);
+  arr.sort((a, b) => {
     const x = a.version.split('.').map(Number), y = b.version.split('.').map(Number);
     for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return y[i] - x[i];
     return 0;
   });
-  return releases[0] || null;
+  return arr[0] || null;
 }
 
 async function loadRelease() {
-  for (const source of [`https://api.github.com/repos/${REPO}/releases?per_page=20`, 'release.json']) {
+  for (const url of ['release.json', `https://api.github.com/repos/${REPO}/releases?per_page=20`]) {
     try {
-      const response = await fetch(source, { cache: 'no-store', headers: source.startsWith('http') ? { Accept: 'application/vnd.github+json' } : {} });
-      if (!response.ok) continue;
-      const found = pickRelease(await response.json());
+      const res = await fetch(url, { cache: 'no-store', headers: url.startsWith('http') ? { Accept: 'application/vnd.github+json' } : {} });
+      if (!res.ok) continue;
+      const found = pickRelease(await res.json());
       if (found) { release = found; break; }
     } catch {}
   }
   paintRelease();
 }
 
-const ua = navigator.userAgent, platform = (navigator.userAgentData?.platform || navigator.platform || '').toLowerCase();
-const mobile = /android|iphone|ipad|ipod/i.test(ua) || (navigator.maxTouchPoints > 1 && /mac/.test(platform) && !/macintosh.*chrome/i.test(ua) && 'ontouchend' in document);
-const OS = mobile ? null : /win/.test(platform) || /windows/i.test(ua) ? 'win' : /mac/.test(platform) || /mac os/i.test(ua) ? 'mac' : /linux|x11|cros/.test(platform + ua.toLowerCase()) ? 'linux' : null;
+const ua = navigator.userAgent || '';
+const plat = (navigator.userAgentData?.platform || navigator.platform || '').toLowerCase();
+const isMobile = /android|iphone|ipad|ipod/i.test(ua) || (navigator.maxTouchPoints > 1 && /mac/.test(plat) && 'ontouchend' in document);
+const OS = isMobile ? null : (/win/.test(plat) || /windows/i.test(ua) ? 'win' : /mac/.test(plat) || /mac os/i.test(ua) ? 'mac' : /linux|x11|cros/.test(plat + ua.toLowerCase()) ? 'linux' : null);
 const OS_NAME = { win: 'Windows', mac: 'macOS', linux: 'Linux' };
-const mb = bytes => bytes ? `${Math.round(bytes / 1048576)} MB` : '';
+const fmtMb = bytes => bytes ? `${Math.round(bytes / 1048576)} MB` : '';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function paintRelease() {
   const v = release.version;
   for (const el of document.querySelectorAll('[data-version]')) el.textContent = `v${v}`;
-  document.querySelector('[data-download-title]').textContent = t('download.title1', { v });
-  document.querySelector('[data-news-title]').textContent = t('download.new', { v });
+  document.querySelector('[data-download-title]').textContent = t('dl.title', { v });
+  document.querySelector('[data-news-title]').textContent = t('dl.new', { v });
   document.getElementById('all-releases').href = `https://github.com/${REPO}/releases`;
-  const hero = document.getElementById('hero-download'), text = document.getElementById('hero-download-text');
+
+  const heroBtn = document.getElementById('hero-download');
+  const heroTxt = document.getElementById('hero-download-text');
   if (OS) {
     const a = release.assets[OS];
-    hero.href = a.url;
-    hero.target = '_blank';
-    hero.rel = 'noopener';
-    text.innerHTML = `${t('hero.download', { os: OS_NAME[OS] })}<span class="sub"> ${mb(a.size) || `v${v}`}</span>`;
+    heroBtn.href = a.url;
+    heroBtn.target = '_blank';
+    heroBtn.rel = 'noopener';
+    heroTxt.innerHTML = `${esc(t('hero.download', { os: OS_NAME[OS] }))} <span class="sub">${esc(fmtMb(a.size) || `v${v}`)}</span>`;
   } else {
-    hero.href = '#download';
-    hero.removeAttribute('target');
-    text.textContent = t('hero.desktop');
+    heroBtn.href = '#download';
+    heroBtn.removeAttribute('target');
+    heroTxt.textContent = t('hero.desktop');
   }
+
   const order = OS ? [OS, ...['win', 'mac', 'linux'].filter(k => k !== OS)] : ['win', 'mac', 'linux'];
-  document.getElementById('platforms').innerHTML = order.map((k, i) => {
-    const a = release.assets[k], mine = k === OS;
-    return `<article class="platform pane rise is-in${mine ? ' is-mine' : ''}" style="--delay:${i * 0.06}s">
-      <h3 class="h3"><span>${OS_NAME[k]}</span>${mine ? `<span class="yours">${t('download.yours')}</span>` : ''}</h3>
-      <p class="small">${t(`download.${k}`)}</p>
-      <p class="file">${a.name}${a.size ? ` · ${mb(a.size)}` : ''}</p>
-      <a class="btn ${mine ? 'btn-solid' : 'btn-glass glass'}" href="${a.url}" target="_blank" rel="noopener">
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10M5.5 8.8 10 13.2l4.5-4.4M4 16.5h12"/></svg>${t('download.get')}</a>
+  document.getElementById('platforms').innerHTML = order.map(k => {
+    const a = release.assets[k];
+    const mine = k === OS;
+    return `<article class="platform${mine ? ' is-mine' : ''}">
+      <div class="platform-head">
+        <h3>${OS_NAME[k]}</h3>
+        ${mine ? `<span class="yours">${esc(t('dl.yours'))}</span>` : ''}
+      </div>
+      <p class="platform-desc">${esc(t(`dl.${k}`))}</p>
+      <p class="platform-file">${esc(a.name)}${a.size ? ` · ${esc(fmtMb(a.size))}` : ''}</p>
+      <a class="btn ${mine ? 'btn-primary' : 'btn-soft'}" href="${esc(a.url)}" target="_blank" rel="noopener">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.2v9.6M5.8 8.8 10 13l4.2-4.2M4 16.5h12"/></svg>
+        <span>${esc(t('dl.get'))}</span>
+      </a>
     </article>`;
   }).join('');
-  const notes = release.notes && lang === 'en' ? release.notes : NOTES[lang];
-  document.getElementById('news').innerHTML = notes.map(line => `<li>${line.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])}</li>`).join('');
-  lens(document.querySelectorAll('#platforms .glass'));
+
+  const notes = (release.notes && lang === 'en') ? release.notes : NOTES[lang];
+  document.getElementById('news').innerHTML = notes.map(line => `<li>${esc(line)}</li>`).join('');
 }
 
-/* ———————————————— Language ———————————————— */
+/* ---------------- Demo Frame Bridge ---------------- */
 
-function paintWords() {
-  root.lang = lang;
-  for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);
-  for (const el of document.querySelectorAll('[data-t-aria]')) el.setAttribute('aria-label', t(el.dataset.tAria));
-  for (const button of document.querySelectorAll('#lang button')) button.setAttribute('aria-pressed', String(button.dataset.lang === lang));
-  placeKnob();
-  splitTitle();
-  document.getElementById('chips').innerHTML = CHIPS.map(key => `<button type="button" class="chip glass" data-ask="${key}">${ASK[lang][key][0]}</button>`).join('');
-  document.getElementById('tiles').innerHTML = KINDS.map((kind, i) => `<button type="button" class="tile pane rise" data-ask="${kind.key}" style="--delay:${(i % 4) * 0.06}s">
-      <svg class="glyph" viewBox="0 0 120 72" aria-hidden="true">${GLYPHS[kind.key]()}</svg>
-      <span class="tile-name">${kind[lang][0]}</span>
-      <span class="tile-hint">${kind[lang][1]}</span>
-      <span class="tile-go">${t('drawings.ask')} <span aria-hidden="true">→</span></span>
-    </button>`).join('');
-  lens(document.querySelectorAll('#chips .glass'));
-  watch(document.querySelectorAll('#tiles .rise'));
-  paintRelease();
+const frame = document.getElementById('app-frame');
+const stage = document.getElementById('stage');
+const shell = document.getElementById('stage-shell');
+let ready = false;
+let busy = false;
+let busyTimer = 0;
+let queued = null;
+
+function tellApp(payload) {
+  try { frame.contentWindow?.postMessage({ type: 'openghost-demo', ...payload }, '*'); } catch {}
+}
+
+function setBusy(on) {
+  busy = on;
+  clearTimeout(busyTimer);
+  if (on) busyTimer = setTimeout(() => setBusy(false), 18000);
+  for (const el of document.querySelectorAll('#chips .chip')) el.disabled = on;
+}
+
+function dispatchToDemo(payload, needsBusy = false) {
+  if (!ready) {
+    queued = { payload, needsBusy };
+    if (needsBusy) setBusy(true);
+    return;
+  }
+  if (needsBusy) setBusy(true);
+  tellApp(payload);
+}
+
+function unlockFrame() {
+  stage.classList.add('is-loaded');
+  frame.inert = false;
+  ready = true;
+  if (queued) {
+    const next = queued;
+    queued = null;
+    dispatchToDemo(next.payload, next.needsBusy);
+  } else {
+    setBusy(false);
+  }
+}
+
+window.addEventListener('message', event => {
+  if (event.source !== frame.contentWindow || event.data?.type !== 'openghost-app') return;
+  const data = event.data;
+  if (data.ready) {
+    setTimeout(unlockFrame, 180);
+    if ((data.lang === 'en' || data.lang === 'ru') && data.lang !== lang) {
+      lang = data.lang;
+      store.set('og.site.lang', lang);
+      paintWords();
+    }
+  }
+  if ((data.theme === 'light' || data.theme === 'dark') && data.theme !== resolveTheme()) {
+    pickedTheme = data.theme;
+    visit.set('og.site.theme', pickedTheme);
+    paintTheme(false);
+  }
+  if (data.event === 'done') setBusy(false);
+});
+
+// Load the real app immediately — zero fullscreen WebGL curtain blocking Safari/iPadOS.
+frame.addEventListener('load', () => {
+  setTimeout(() => { if (!ready) unlockFrame(); }, 1800);
+});
+frame.src = `app/index.html?lang=${encodeURIComponent(lang)}&theme=${encodeURIComponent(resolveTheme())}`;
+
+document.getElementById('btn-tall').addEventListener('click', () => {
+  const tall = shell.classList.toggle('is-tall');
+  document.querySelector('#btn-tall span').textContent = t(tall ? 'demo.shrink' : 'demo.expand');
+});
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+  ready = false;
+  stage.classList.remove('is-loaded');
+  tellApp({ resetDemo: true });
+});
+
+/* ---------------- Render Chips & Visual Tiles ---------------- */
+
+function renderChips() {
+  const list = DECKS[activeDeck] || DECKS.seeded;
+  document.getElementById('chips').innerHTML = list.map((item, i) => `
+    <button type="button" class="chip" data-tone="${item.tone}" data-deck-i="${i}">
+      <span class="chip-dot" aria-hidden="true"></span>
+      <span>${esc(item[lang])}</span>
+    </button>
+  `).join('');
+  for (const btn of document.querySelectorAll('.deck-tab')) {
+    btn.setAttribute('aria-selected', String(btn.dataset.deck === activeDeck));
+  }
   setBusy(busy);
 }
 
-function placeKnob(instant) {
-  const seg = document.getElementById('lang'), knob = seg.querySelector('.knob'), on = seg.querySelector('[aria-pressed="true"]');
+function renderVisuals() {
+  const list = VISUALS[activeVis] || VISUALS.widgets;
+  document.getElementById('tiles').innerHTML = list.map((item, i) => `
+    <button type="button" class="tile" data-tone="${item.tone}" data-vis-i="${i}">
+      <div class="tile-art" aria-hidden="true">
+        <svg viewBox="0 0 140 80" fill="none">${item.svg}</svg>
+      </div>
+      <div class="tile-top">
+        <span class="tile-name">${esc(item[lang][0])}</span>
+        <span class="tile-tag">${esc(item.tag)}</span>
+      </div>
+      <p class="tile-desc">${esc(item[lang][1])}</p>
+      <span class="tile-go">${esc(t('vis.try'))} <span aria-hidden="true">→</span></span>
+    </button>
+  `).join('');
+
+  for (const btn of document.querySelectorAll('.visual-switch button')) {
+    btn.setAttribute('aria-selected', String(btn.dataset.vis === activeVis));
+  }
+
+  const label = t(activeVis === 'widgets' ? 'vis.moreW' : 'vis.moreD');
+  const extras = EXTRA_KINDS[activeVis][lang];
+  document.getElementById('more-kinds').innerHTML = `<strong>${esc(label)}</strong>`
+    + extras.map(name => `<span class="kind-pill">${esc(name)}</span>`).join('');
+}
+
+document.addEventListener('click', event => {
+  const deckTab = event.target.closest('.deck-tab');
+  if (deckTab) {
+    activeDeck = deckTab.dataset.deck;
+    renderChips();
+    return;
+  }
+
+  const chip = event.target.closest('[data-deck-i]');
+  if (chip) {
+    const item = (DECKS[activeDeck] || [])[Number(chip.dataset.deckI)];
+    if (!item) return;
+    if (item.msg) {
+      dispatchToDemo(item.msg, !!item.busy);
+    } else {
+      const prompt = lang === 'ru' ? item.ruPrompt : item.enPrompt;
+      dispatchToDemo({ prompt, multi: !!item.multi, mode: item.multi ? 'chat' : 'ghost', fresh: !item.multi }, true);
+    }
+    return;
+  }
+
+  const visTab = event.target.closest('.visual-switch button');
+  if (visTab) {
+    activeVis = visTab.dataset.vis;
+    renderVisuals();
+    return;
+  }
+
+  const tile = event.target.closest('[data-vis-i]');
+  if (tile) {
+    const item = (VISUALS[activeVis] || [])[Number(tile.dataset.visI)];
+    if (!item) return;
+    document.getElementById('demo').scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+    if (item.action.prompt) {
+      dispatchToDemo({ prompt: item.action.prompt[lang], mode: 'ghost', fresh: true }, true);
+    } else {
+      dispatchToDemo(item.action, false);
+    }
+    return;
+  }
+
+  const modeBtn = event.target.closest('[data-action]');
+  if (modeBtn) {
+    document.getElementById('demo').scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+    if (modeBtn.dataset.action === 'open-ghost') {
+      activeDeck = 'seeded';
+      renderChips();
+      dispatchToDemo({ openChat: 'demo-lisbon', mode: 'ghost', scrollTop: true }, false);
+    } else if (modeBtn.dataset.action === 'open-chat') {
+      activeDeck = 'chat';
+      renderChips();
+      dispatchToDemo({ openChat: 'demo-chat-multi', mode: 'chat', scrollTop: true }, false);
+    }
+  }
+});
+
+/* ---------------- Language Switcher ---------------- */
+
+function placeKnob(instant = false) {
+  const seg = document.getElementById('lang');
+  const knob = seg.querySelector('.knob');
+  const on = seg.querySelector('[aria-pressed="true"]');
   if (!on) return;
   if (instant) knob.style.transition = 'none';
   knob.style.width = `${on.offsetWidth}px`;
@@ -1601,190 +2374,92 @@ function placeKnob(instant) {
   if (instant) { void knob.offsetWidth; knob.style.transition = ''; }
 }
 
-for (const button of document.querySelectorAll('#lang button')) {
-  button.addEventListener('click', () => {
-    if (button.dataset.lang === lang) return;
-    lang = button.dataset.lang;
+function splitHeroWords() {
+  for (const part of document.querySelectorAll('[data-hero-title] [data-t]')) {
+    const txt = part.textContent || '';
+    part.innerHTML = txt.split(/(\s+)/).map(w => w.trim() ? `<span class="word">${esc(w)}</span>` : w).join('');
+  }
+}
+
+function paintWords() {
+  root.lang = lang;
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);
+  for (const el of document.querySelectorAll('[data-t-aria]')) el.setAttribute('aria-label', t(el.dataset.tAria));
+  for (const btn of document.querySelectorAll('#lang button')) btn.setAttribute('aria-pressed', String(btn.dataset.lang === lang));
+  document.querySelector('#btn-tall span').textContent = t(shell.classList.contains('is-tall') ? 'demo.shrink' : 'demo.expand');
+  splitHeroWords();
+  placeKnob();
+  renderChips();
+  renderVisuals();
+  paintRelease();
+}
+
+for (const btn of document.querySelectorAll('#lang button')) {
+  btn.addEventListener('click', () => {
+    if (btn.dataset.lang === lang) return;
+    lang = btn.dataset.lang;
     store.set('og.site.lang', lang);
     paintWords();
+    // Mark frame as reloading so clicks made mid-reload queue cleanly.
+    ready = false;
+    stage.classList.remove('is-loaded');
     tellApp({ lang });
   });
 }
 
-// The headline comes in word by word, like the name in the app's opening.
-function splitTitle() {
-  for (const part of document.querySelectorAll('[data-hero-title] [data-t]')) {
-    part.innerHTML = part.textContent.split(/(\s+)/).map(word => word.trim() ? `<span class="word">${word}</span>` : word).join('');
-  }
+/* ---------------- Calm Entrance & Scroll Motion ---------------- */
+
+function animateHero() {
+  if (still || typeof Element.prototype.animate !== 'function') return;
+  document.querySelectorAll('[data-hero-title] .word').forEach((word, i) => {
+    word.animate(
+      [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 920, delay: 90 + i * 75, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
+    );
+  });
+  document.querySelectorAll('[data-hero]').forEach((el, i) => {
+    el.animate(
+      [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 880, delay: 140 + i * 95, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
+    );
+  });
 }
 
-/* ———————————————— Glass ———————————————— */
+const observer = ('IntersectionObserver' in window && !still)
+  ? new IntersectionObserver(entries => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        e.target.classList.add('is-in');
+        observer.unobserve(e.target);
+      }
+    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.05 })
+  : null;
 
-// The app's lens bends what is behind a glass button, where the browser can draw it.
-const canBend = window.LiquidGlass && CSS.supports('backdrop-filter', 'url(#a) blur(1px)') && !/firefox/i.test(ua) && !/^((?!chrome|android).)*safari/i.test(ua);
-function lens(elements) {
-  if (!canBend) return;
-  for (const el of elements) {
-    if (el.dataset.lens) continue;
-    el.dataset.lens = '1';
-    new LiquidGlass(el, { zoom: 1.08, edge: 5, band: 6 });
-  }
+for (const el of document.querySelectorAll('.rise')) {
+  if (observer) observer.observe(el);
+  else el.classList.add('is-in');
 }
-
-/* ———————————————— The demo ———————————————— */
-
-const frame = document.getElementById('app-frame');
-const stage = document.getElementById('stage');
-const windowEl = document.getElementById('window');
-const BASE = { width: 1200, height: 760 };
-let ready = false, queued = null, busy = false, busyTimer = 0;
-
-function fit() {
-  const width = stage.clientWidth;
-  if (width < 720) {
-    const height = Math.min(700, Math.max(560, Math.round(innerHeight * 0.78)));
-    Object.assign(frame.style, { width: `${width}px`, height: `${height}px`, transform: 'none' });
-    stage.style.height = `${height}px`;
-    return;
-  }
-  const scale = Math.min(1, width / BASE.width), inner = scale < 1 ? BASE.width : width;
-  Object.assign(frame.style, { width: `${inner}px`, height: `${BASE.height}px`, transform: scale < 1 ? `scale(${scale})` : 'none' });
-  stage.style.height = `${Math.round(BASE.height * scale)}px`;
-}
-new ResizeObserver(fit).observe(stage);
-fit();
-
-function tellApp(message) {
-  try { frame.contentWindow?.postMessage({ type: 'openghost-demo', ...message }, '*'); } catch {}
-}
-
-function setBusy(on) {
-  busy = on;
-  clearTimeout(busyTimer);
-  if (on) busyTimer = setTimeout(() => setBusy(false), 20000);
-  for (const chip of document.querySelectorAll('.chip')) chip.disabled = on;
-}
-
-function ask(key) {
-  const prompt = ASK[lang][key]?.[1];
-  if (!prompt) return;
-  if (!ready) { queued = key; setBusy(true); return; }
-  setBusy(true);
-  tellApp({ prompt });
-}
-
-document.addEventListener('click', event => {
-  const button = event.target.closest('[data-ask]');
-  if (!button) return;
-  if (button.classList.contains('tile')) document.getElementById('demo').scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
-  ask(button.dataset.ask);
-});
-
-addEventListener('message', event => {
-  if (event.source !== frame.contentWindow || event.data?.type !== 'openghost-app') return;
-  const data = event.data;
-  if (data.ready) {
-    stage.classList.add('is-loaded');
-    setTimeout(() => {
-      // The app was inert while it opened, so its message field could not take the focus and pull the page down to it.
-      frame.inert = false;
-      ready = true;
-      if (queued) { const key = queued; queued = null; ask(key); } else setBusy(false);
-    }, 500);
-    // A language picked in the app's own settings becomes the website's too.
-    if ((data.lang === 'en' || data.lang === 'ru') && data.lang !== lang) {
-      lang = data.lang;
-      store.set('og.site.lang', lang);
-      paintWords();
-    }
-  }
-  // A theme picked in the app's own settings becomes the website's too.
-  if ((data.theme === 'light' || data.theme === 'dark') && data.theme !== resolve()) {
-    picked = data.theme;
-    visit.set('og.site.theme', picked);
-    paint();
-  }
-  if (data.event === 'done') setBusy(false);
-});
-
-function openApp() {
-  if (frame.src) return;
-  // Should the app never say it is ready, it is let free a moment after it has loaded.
-  frame.addEventListener('load', () => setTimeout(() => { frame.inert = false; stage.classList.add('is-loaded'); }, 2500), { once: true });
-  frame.src = `app/index.html?lang=${lang}&theme=${resolve()}`;
-}
-
-// The window lies back a little as it comes up the page and settles flat once it is in view.
-function tilt() {
-  if (still) return;
-  const box = windowEl.getBoundingClientRect(), h = innerHeight;
-  const p = Math.min(1, Math.max(0, (h - box.top) / (h * 0.75)));
-  const ease = 1 - (1 - p) ** 3;
-  windowEl.style.transform = p >= 1 ? 'none' : `rotateX(${(1 - ease) * 16}deg) scale(${0.94 + ease * 0.06}) translateY(${(1 - ease) * 40}px)`;
-}
-
-/* ———————————————— Motion ———————————————— */
-
-const seen = new IntersectionObserver(entries => {
-  for (const entry of entries) {
-    if (!entry.isIntersecting) continue;
-    entry.target.classList.add('is-in');
-    seen.unobserve(entry.target);
-  }
-}, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
-function watch(elements) { for (const el of elements) still ? el.classList.add('is-in') : seen.observe(el); }
 
 const nav = document.getElementById('nav');
-let ticking = false;
-addEventListener('scroll', () => {
-  if (ticking) return;
-  ticking = true;
+let scrollTick = false;
+window.addEventListener('scroll', () => {
+  if (scrollTick) return;
+  scrollTick = true;
   requestAnimationFrame(() => {
-    ticking = false;
-    nav.classList.toggle('is-tight', scrollY > 30);
-    tilt();
+    scrollTick = false;
+    nav.classList.toggle('is-tight', window.scrollY > 40);
   });
 }, { passive: true });
+window.addEventListener('resize', () => placeKnob(true), { passive: true });
 
-function heroIn() {
-  if (still) return;
-  const words = document.querySelectorAll('[data-hero-title] .word');
-  words.forEach((word, i) => word.animate(
-    [{ opacity: 0, transform: 'translateY(0.32em)', filter: 'blur(12px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
-    { duration: 900, delay: 60 + i * 70, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' }));
-  document.querySelectorAll('[data-hero]').forEach((el, i) => el.animate(
-    [{ opacity: 0, transform: 'translateY(14px)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
-    { duration: 850, delay: 260 + i * 90, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'backwards' }));
-  nav.animate([{ opacity: 0, transform: 'translate(-50%, -14px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 800, delay: 200, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'backwards' });
-}
-
-/* ———————————————— Start ———————————————— */
+/* ---------------- Boot ---------------- */
 
 paintWords();
 placeKnob(true);
 document.fonts?.ready.then(() => placeKnob(true));
-watch(document.querySelectorAll('.rise:not(.tile)'));
-lens(document.querySelectorAll('.nav .glass, .hero .glass, .news .glass'));
-tilt();
+animateHero();
 loadRelease();
-
-// The opening: the app's own (splash.js), with the website as the app. Its ghost lands where the hero's ghost stands.
-const splash = document.querySelector('.splash');
-if (root.classList.contains('is-splash') && splash) {
-  new MutationObserver((_, observer) => {
-    if (!splash.classList.contains('is-opening')) return;
-    observer.disconnect();
-    heroIn();
-  }).observe(splash, { attributes: true, attributeFilter: ['class'] });
-  addEventListener('splashend', openApp, { once: true });
-  // Should the opening never end (a script that failed), the page opens anyway.
-  setTimeout(() => { if (root.classList.contains('is-splash')) { root.classList.remove('is-splash'); splash.remove(); heroIn(); openApp(); } }, 9000);
-} else {
-  heroIn();
-  openApp();
-}
 })();
 </script>
-<script src="app/splash.js"></script>
 </body>
 </html>
