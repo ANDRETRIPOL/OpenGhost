@@ -30,6 +30,8 @@
   root.lang = lang === 'ru' || lang === 'en' ? lang : (/^(ru|be|uk|kk)\b/i.test(navigator.language || '') ? 'ru' : 'en');
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     root.classList.add('is-still');
+  } else {
+    root.classList.add('is-splash');
   }
   // Needed by app/ghost-thinking.js for its accessible label outside the iframe.
   window.I18n = { t: () => 'OpenGhost' };
@@ -96,6 +98,22 @@
   --chrome-dot: rgba(42, 52, 70, 0.16);
   --veil-bg: #f1efe9;
   --grain: 0.022;
+
+  /* Calm pastel mist palette for the opening splash (app/splash.js + splash-mist.js) */
+  --chat-bg: rgb(246, 244, 239);
+  --composer-accent-rgb: 32, 37, 47;
+  --splash-night: rgb(240, 242, 247);
+  --splash-mist-deep: rgb(208, 217, 229);
+  --splash-mist-lit: rgb(255, 254, 250);
+  --splash-glow: rgb(116, 140, 174);
+  --splash-core: rgb(49, 66, 98);
+  --splash-mist-alpha: 0.72;
+  --splash-glow-alpha: 0.36;
+  --splash-trail: 0.85;
+  --splash-motes: 0;
+  --splash-shade: 0.06;
+  --splash-aura: rgba(162, 182, 208, 0.42);
+  --splash-glow-rgb: 98, 122, 160;
 }
 
 [data-theme="dark"] {
@@ -146,6 +164,22 @@
   --chrome-dot: rgba(235, 231, 223, 0.18);
   --veil-bg: #1c1d21;
   --grain: 0.032;
+
+  /* Calm graphite mist palette for the opening splash */
+  --chat-bg: rgb(23, 24, 27);
+  --composer-accent-rgb: 235, 231, 223;
+  --splash-night: rgb(17, 19, 23);
+  --splash-mist-deep: rgb(33, 38, 48);
+  --splash-mist-lit: rgb(164, 178, 202);
+  --splash-glow: rgb(146, 168, 198);
+  --splash-core: rgb(232, 228, 220);
+  --splash-mist-alpha: 0.54;
+  --splash-glow-alpha: 0.44;
+  --splash-trail: 0.36;
+  --splash-motes: 0.85;
+  --splash-shade: 0.46;
+  --splash-aura: rgba(112, 130, 162, 0.30);
+  --splash-glow-rgb: 146, 168, 198;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -361,6 +395,68 @@ button:focus-visible, a:focus-visible {
   backdrop-filter: blur(14px);
 }
 .btn-soft:hover { background: var(--surface-strong); transform: translateY(-1px); }
+
+/* ---------------- Opening Splash (app/splash.js + splash-mist.js) ---------------- */
+
+.splash { display: none; }
+.is-splash .splash {
+  --splash-size: clamp(78px, 16vw, 110px);
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+}
+.splash.is-opening { pointer-events: none; }
+.is-splash .app { will-change: transform, opacity; }
+.is-splash .welcome { visibility: hidden; }
+.is-splash:not(.is-splash-opening) .nav { opacity: 0; pointer-events: none; }
+.is-splash-opening .nav { transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+
+.splash-bg { position: absolute; inset: 0; overflow: hidden; background: var(--chat-bg); }
+.splash-aura {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1200px;
+  height: 1200px;
+  margin: -600px 0 0 -600px;
+  background: radial-gradient(closest-side, var(--splash-aura), transparent);
+  opacity: 0;
+}
+.splash-mist { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.splash-fly {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--splash-size);
+  height: calc(var(--splash-size) * 70 / 64);
+  margin: calc(var(--splash-size) * -35 / 64) 0 0 calc(var(--splash-size) / -2);
+  opacity: 0;
+}
+.splash-ghost, .splash-ghost-body, .splash ghost-thinking { width: 100%; height: 100%; }
+.splash ghost-thinking { --ghost-rgb: var(--composer-accent-rgb); --ghost-eye: var(--chat-bg); }
+
+.splash-word {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: rgb(var(--composer-accent-rgb));
+  font-family: var(--font-display);
+  font-size: clamp(32px, 6.2vw, 48px);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.032em;
+  white-space: pre;
+  transform: translateY(-54%);
+  text-shadow: 0 0 32px rgba(var(--splash-glow-rgb), 0.16);
+  visibility: hidden;
+}
+.splash-word.is-set { visibility: visible; }
+.splash-haze span { color: transparent; text-shadow: 0 0 10px rgb(var(--composer-accent-rgb)); }
+.splash-word span { display: inline-block; opacity: 0; }
+.welcome-flight { width: 100%; height: 100%; display: grid; place-items: center; }
 
 /* ---------------- Hero ---------------- */
 
@@ -1613,6 +1709,13 @@ html.is-still .rise {
 </style>
 </head>
 <body>
+<div class="splash" aria-hidden="true">
+  <div class="splash-bg"><div class="splash-aura"></div><canvas class="splash-mist"></canvas></div>
+  <div class="splash-fly"><div class="splash-ghost"><div class="splash-ghost-body"><ghost-thinking></ghost-thinking></div></div></div>
+  <div class="splash-word">OpenGhost</div>
+</div>
+<script src="app/splash-mist.js"></script>
+
 <div class="ambient" aria-hidden="true"></div>
 
 <header class="nav" id="nav">
@@ -1647,12 +1750,12 @@ html.is-still .rise {
   </div>
 </header>
 
-<main id="top">
+<main id="top" class="app main is-empty">
   <!-- Hero -->
   <section class="hero">
     <div class="wrap">
-      <div class="hero-mark" data-hero aria-hidden="true">
-        <ghost-thinking></ghost-thinking>
+      <div class="hero-mark welcome" aria-hidden="true">
+        <div class="welcome-flight"><ghost-thinking></ghost-thinking></div>
       </div>
 
       <div data-hero>
@@ -2609,7 +2712,7 @@ let stageVisible = false;
 let introTriggered = false;
 
 function maybeStartIntro() {
-  if (introTriggered || !ready || !stageVisible || queued) return;
+  if (introTriggered || !ready || !stageVisible || queued || root.classList.contains('is-splash')) return;
   introTriggered = true;
   tellApp({ playIntro: true });
 }
@@ -2684,11 +2787,13 @@ window.addEventListener('message', event => {
   if (data.event === 'done') setBusy(false);
 });
 
-// Load the real app immediately — zero fullscreen WebGL curtain blocking Safari/iPadOS.
-frame.addEventListener('load', () => {
-  setTimeout(() => { if (!ready) unlockFrame(); }, 1800);
-});
-frame.src = `app/index.html?lang=${encodeURIComponent(lang)}&theme=${encodeURIComponent(resolveTheme())}`;
+function openApp() {
+  if (frame.getAttribute('src')) return;
+  frame.addEventListener('load', () => {
+    setTimeout(() => { if (!ready) unlockFrame(); }, 2200);
+  }, { once: true });
+  frame.src = `app/index.html?lang=${encodeURIComponent(lang)}&theme=${encodeURIComponent(resolveTheme())}`;
+}
 
 document.getElementById('btn-tall').addEventListener('click', () => {
   const tall = shell.classList.toggle('is-tall');
@@ -3076,9 +3181,42 @@ document.addEventListener('DOMContentLoaded', paintBrands);
 window.addEventListener('load', paintBrands);
 placeKnob(true);
 document.fonts?.ready.then(() => placeKnob(true));
-animateHero();
 loadRelease();
+
+const splashEl = document.querySelector('.splash');
+if (root.classList.contains('is-splash') && splashEl) {
+  let heroShown = false;
+  const revealHero = () => {
+    if (heroShown) return;
+    heroShown = true;
+    root.classList.add('is-splash-opening');
+    animateHero();
+  };
+  const endSplash = () => {
+    root.classList.remove('is-splash', 'is-splash-opening');
+    if (splashEl.isConnected) splashEl.remove();
+    revealHero();
+    openApp();
+    maybeStartIntro();
+  };
+  if ('MutationObserver' in window) {
+    new MutationObserver((_, obs) => {
+      if (!splashEl.classList.contains('is-opening')) return;
+      obs.disconnect();
+      revealHero();
+    }).observe(splashEl, { attributes: true, attributeFilter: ['class'] });
+  }
+  window.addEventListener('splashend', endSplash, { once: true });
+  // Failsafe so Safari/iPadOS or a blocked script can never stay behind the splash.
+  setTimeout(() => {
+    if (root.classList.contains('is-splash')) endSplash();
+  }, 9000);
+} else {
+  animateHero();
+  openApp();
+}
 })();
 </script>
+<script src="app/splash.js"></script>
 </body>
 </html>
