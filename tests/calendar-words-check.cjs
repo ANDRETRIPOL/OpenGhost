@@ -56,6 +56,23 @@ module.exports = check => {
  check('2小时后检查烤箱', pick('2小时后检查烤箱'), { title: '检查烤箱', kind: 'task', date: '2026-11-24', time: '17:40' });
  check('工作日早上9点站会持续15分钟', pick('工作日早上9点站会持续15分钟'), { title: '站会', kind: 'event', date: '2026-11-25', time: '09:00', dur: 15, rule: { freq: 'weekly', byday: [1, 2, 3, 4, 5].map(day => ({ n: 0, day })) } });
  check('下周五下午2点看牙医 #健康', pick('下周五下午2点看牙医 #健康'), { title: '看牙医', kind: 'task', date: '2026-12-04', time: '14:00', tag: '健康' });
+ // Ukrainian.
+ check('завтра о 9 пробіжка', pick('завтра о 9 пробіжка'), { title: 'Пробіжка', kind: 'task', date: '2026-11-25', time: '09:00' });
+ check('вечеря з Петром о 7 вечора', pick('вечеря з Петром о 7 вечора'), { title: 'Вечеря з Петром', kind: 'event', date: '2026-11-24', time: '19:00', dur: 60 });
+ check('A Ukrainian tag keeps its apostrophe', pick('дзвінок мамі в пт 18:30 #сім\'я'), { title: 'Дзвінок мамі', kind: 'event', date: '2026-11-27', time: '18:30', dur: 60, tag: 'сім\'я' });
+ check('наступної п\'ятниці', pick('стоматолог наступної п\'ятниці о 14:00'), { title: 'Стоматолог', kind: 'task', date: '2026-12-04', time: '14:00' });
+ check('з 10 до 11:30 у четвер', pick('зустріч з Анною з 10 до 11:30 у четвер'), { title: 'Зустріч з Анною', kind: 'event', date: '2026-11-26', time: '10:00', dur: 90 });
+ check('3 грудня', pick('день народження Лізи 3 грудня'), { title: 'День народження Лізи', kind: 'task', date: '2026-12-03' });
+ check('по понеділках і середах', pick('басейн по понеділках і середах о 19'), { title: 'Басейн', kind: 'task', date: '2026-11-25', time: '19:00', rule: { freq: 'weekly', byday: [{ n: 0, day: 1 }, { n: 0, day: 3 }] } });
+ check('щодня', pick('Віджимання ×100 щодня о 8'), { title: 'Віджимання ×100', kind: 'task', date: '2026-11-25', time: '08:00', rule: { freq: 'daily' } });
+ check('по буднях на 15 хвилин', pick('планірка по буднях о 9:30 на 15 хвилин'), { title: 'Планірка', kind: 'event', date: '2026-11-25', time: '09:30', dur: 15, rule: { freq: 'weekly', byday: [1, 2, 3, 4, 5].map(day => ({ n: 0, day })) } });
+ check('нагадай за 30 хвилин', pick('стоматолог завтра о 14:30 нагадай за 30 хвилин'), { title: 'Стоматолог', kind: 'task', date: '2026-11-25', time: '14:30', remind: 30 });
+ check('через 2 години', pick('перевірити духовку через 2 години'), { title: 'Перевірити духовку', kind: 'task', date: '2026-11-24', time: '17:40' });
+ check('кожні 2 тижні', pick('прибирання кожні 2 тижні'), { title: 'Прибирання', kind: 'task', date: '2026-11-24', rule: { freq: 'weekly', interval: 2 } });
+ check('у середу ввечері', pick('зустріч у середу ввечері'), { title: 'Зустріч', kind: 'event', date: '2026-11-25', time: '19:00', dur: 60 });
+ check('«о» with no Ukrainian letter, the app speaking Ukrainian', (() => { globalThis.I18n = { lang: 'uk' }; try { return pick('по пн, ср, пт о 7 зарядка'); } finally { delete globalThis.I18n; } })(), { title: 'Зарядка', kind: 'task', date: '2026-11-25', time: '07:00', rule: MWF });
+ check('Russian «о 2 вариантах» is no time', pick('поговорить о 2 вариантах в 5'), { title: 'Поговорить о 2 вариантах', kind: 'task', date: '2026-11-25', time: '05:00' });
+ check('Russian «2 грудки» is no month', pick('купить 2 грудки'), { title: 'Купить 2 грудки', kind: 'task' });
  // Marks for the field.
  check('Spans mark what was read', W.read('завтра в 9 пробежка', { now }).spans.map(s => s.what), ['date', 'time']);
 };

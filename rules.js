@@ -625,7 +625,7 @@ async function writeRule(system, user, complete) {
  return { error: last?.error || 'no rule', rule: last?.rule || null };
 }
 
-const LANGUAGES = { en: 'English', ru: 'Russian', fr: 'French', it: 'Italian', pt: 'Portuguese', zh: 'Chinese' };
+const LANGUAGES = { en: 'English', ru: 'Russian', fr: 'French', it: 'Italian', pt: 'Portuguese', uk: 'Ukrainian', zh: 'Chinese' };
 const said = lang => `The user's language: ${LANGUAGES[lang] || 'English'}; write the name and every text in it.`;
 // The user's real folders (Windows keeps the desktop in OneDrive under a name in its language), so a rule on «the DS
 // folder on the desktop» names the folder that is there.

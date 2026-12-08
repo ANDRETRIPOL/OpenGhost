@@ -43,6 +43,13 @@ const STRINGS = {
   'menu.back': 'Назад', 'menu.forward': 'Вперёд', 'menu.reload': 'Обновить', 'menu.inspect': 'Просмотреть код',
   'cal.now': 'Сейчас', 'cal.in': 'Через {n} мин', 'cal.inHours': 'Через {n} ч', 'cal.today': 'Сегодня', 'cal.tomorrow': 'Завтра', 'cal.allDay': 'Весь день',
  },
+ uk: {
+  'tray.open': 'Відкрити OpenGhost', 'tray.quick': 'Швидкий чат', 'tray.quit': 'Вийти з OpenGhost',
+  'menu.openLink': 'Відкрити посилання в новій вкладці', 'menu.copyLink': 'Копіювати адресу посилання', 'menu.openImage': 'Відкрити картинку в новій вкладці', 'menu.copyImage': 'Копіювати картинку',
+  'menu.cut': 'Вирізати', 'menu.copy': 'Копіювати', 'menu.paste': 'Вставити', 'menu.selectAll': 'Виділити все',
+  'menu.back': 'Назад', 'menu.forward': 'Вперед', 'menu.reload': 'Оновити', 'menu.inspect': 'Переглянути код',
+  'cal.now': 'Зараз', 'cal.in': 'За {n} хв', 'cal.inHours': 'За {n} год', 'cal.today': 'Сьогодні', 'cal.tomorrow': 'Завтра', 'cal.allDay': 'Увесь день',
+ },
  zh: {
   'tray.open': '打开 OpenGhost', 'tray.quick': '快速聊天', 'tray.quit': '退出 OpenGhost',
   'menu.openLink': '在新标签页中打开链接', 'menu.copyLink': '复制链接地址', 'menu.openImage': '在新标签页中打开图片', 'menu.copyImage': '复制图片',

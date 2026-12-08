@@ -1059,11 +1059,11 @@ const NotePill = {
 // points, "> " a quote; **bold**, *italic*, ~~struck out~~ and ==words== in a colour (==green:words== for a given one).
 // The colours by their names, as a model may write them in the user's language.
 const TONE_NAMES = Object.fromEntries(Object.entries({
- lilac: 'lilac purple violet сиреневый фиолетовый лиловый viola lilla violet mauve',
- pink: 'pink rose red розовый красный rosa rosso rouge',
- orange: 'orange yellow оранжевый желтый arancione giallo jaune',
- green: 'green зеленый verde vert',
- blue: 'blue синий голубой blu azzurro bleu',
+ lilac: 'lilac purple violet сиреневый фиолетовый лиловый бузковий фіолетовий viola lilla violet mauve',
+ pink: 'pink rose red розовый красный рожевий червоний rosa rosso rouge',
+ orange: 'orange yellow оранжевый желтый помаранчевий жовтий arancione giallo jaune',
+ green: 'green зеленый зелений verde vert',
+ blue: 'blue синий голубой синій блакитний blu azzurro bleu',
 }).flatMap(([tone, names]) => names.split(' ').map(name => [name, tone])));
 const NoteFormat = {
  inline(line) {

@@ -17,7 +17,7 @@ function loadI18n() {
   document: { documentElement: { lang: 'en' } },
  };
  vm.createContext(sandbox);
- for (const file of ['i18n.js', 'i18n-ru.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-pt.js', 'i18n-zh.js']) {
+ for (const file of ['i18n.js', 'i18n-ru.js', 'i18n-uk.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-pt.js', 'i18n-zh.js']) {
   vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), sandbox, { filename: file });
  }
  return sandbox.window.I18n;
@@ -361,7 +361,7 @@ async function main() {
  // 7. i18n parity for OpenCode keys across all 6 locales
  const I18n = loadI18n();
  const requiredKeys = ['usage.name.opencode-go', 'usage.name.opencode', 'settings.opencode-go.key', 'settings.opencode-go.hint', 'settings.opencode.key', 'settings.opencode.hint'];
- for (const lang of ['en', 'ru', 'it', 'fr', 'pt', 'zh']) {
+ for (const lang of ['en', 'ru', 'uk', 'it', 'fr', 'pt', 'zh']) {
   I18n.set(lang);
   for (const key of requiredKeys) {
    assert.ok(I18n.has(key), `Missing ${key} in ${lang}`);

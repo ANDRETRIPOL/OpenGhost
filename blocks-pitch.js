@@ -20,6 +20,9 @@ const WORDS = {
  ru: { you: 'Ты', us: 'Наши', them: 'Соперник', attack: 'атака', offside: 'офсайд', cut: 'перехват', m: 'м', need: 'нужно {a}–{b}', step: 'Шаг {n} из {m}', start: 'Начало', reset: 'Сбросить', ask: 'Спросить агента', redo: 'Разобрать {f}', madeFor: 'Фазы разобраны для {f}.', against: 'против', play: 'Запустить', pause: 'Пауза', formation: 'Схема',
   moved: 'Я передвинул игроков {where} «{title}», фаза «{phase}»: {list}. Что это меняет и как теперь играть?', movedOne: '{team} {who} → x {x}, y {y}', ours: 'наш', theirs: 'их', redoAsk: 'Покажи то же самое для схемы {us} против {them}.', compare: 'Сравнить', best: 'лучше', per: 'за 90 мин',
   onPitch: 'на поле', onRink: 'на площадке', onCourt: 'на площадке', onField: 'на поле', outOfPlay: 'вне игры', ballLine: 'линия мяча', forward: 'вперёд', three: '3 очка', two: '2 очка', open: 'свободен', guarded: 'под опекой' },
+ uk: { you: 'Ти', us: 'Наші', them: 'Суперник', attack: 'атака', offside: 'офсайд', cut: 'перехоплення', m: 'м', need: 'треба {a}–{b}', step: 'Крок {n} з {m}', start: 'Початок', reset: 'Скинути', ask: 'Запитати агента', redo: 'Розібрати {f}', madeFor: 'Фази розібрано для {f}.', against: 'проти', play: 'Запустити', pause: 'Пауза', formation: 'Схема',
+  moved: 'Я пересунув гравців {where} «{title}», фаза «{phase}»: {list}. Що це змінює і як тепер грати?', movedOne: '{team} {who} → x {x}, y {y}', ours: 'наш', theirs: 'їхній', redoAsk: 'Покажи те саме для схеми {us} проти {them}.', compare: 'Порівняти', best: 'краще', per: 'за 90 хв',
+  onPitch: 'на полі', onRink: 'на майданчику', onCourt: 'на майданчику', onField: 'на полі', outOfPlay: 'поза грою', ballLine: 'лінія м’яча', forward: 'вперед', three: '3 очки', two: '2 очки', open: 'вільний', guarded: 'під опікою' },
  en: { you: 'You', us: 'Us', them: 'Opponent', attack: 'attack', offside: 'offside', cut: 'cut out', m: 'm', need: 'aim {a}–{b}', step: 'Step {n} of {m}', start: 'Start', reset: 'Reset', ask: 'Ask the agent', redo: 'Explain {f}', madeFor: 'The phases are for {f}.', against: 'vs', play: 'Play', pause: 'Pause', formation: 'Formation',
   moved: 'I moved players {where} “{title}”, phase “{phase}”: {list}. What does it change and how should we play now?', movedOne: '{team} {who} → x {x}, y {y}', ours: 'our', theirs: 'their', redoAsk: 'Show the same for {us} against {them}.', compare: 'Compare', best: 'better', per: 'per 90',
   onPitch: 'on the pitch', onRink: 'on the rink', onCourt: 'on the court', onField: 'on the field', outOfPlay: 'offside', ballLine: 'ball line', forward: 'forward', three: '3 pts', two: '2 pts', open: 'open', guarded: 'guarded' },
@@ -39,7 +42,7 @@ const WORDS = {
 const lang = () => (window.I18n?.lang && WORDS[I18n.lang] ? I18n.lang : 'en');
 const say = (key, vars = {}) => String(WORDS[lang()][key] ?? WORDS.en[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
 // A name made plain for matching: "Zone 2-3", "зона 2–3" and "zone23" are one.
-const plain = s => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9+\u4e00-\u9fff]/g, '');
+const plain = s => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-яіїєґ0-9+\u4e00-\u9fff]/g, '');
 
 // ── Football. The pitch is 105 × 68 m: x from our goal (0) to theirs (105), y from our left touchline (0) to our
 // right (68). It is drawn with our goal on the left, so our left touchline is at the top.
@@ -175,7 +178,7 @@ const SPORTS = {
    '1-3-1': { G: [4.6, 15], RD: [20.5, 15], LW: [29, 5.5], LD: [28, 15], RW: [29, 24.5], C: [37, 15] },
    'box+1': { G: [4.6, 15], LD: [7.4, 11.6], RD: [7.4, 18.4], LW: [13.5, 10.5], RW: [13.5, 19.5], C: [7.5, 25] },
   },
-  names: { 'box+1': { ru: 'Коробка + 1', en: 'Box + 1', it: 'Box + 1', fr: 'Box + 1', pt: 'Box + 1', zh: '菱形+1' } },
+  names: { 'box+1': { ru: 'Коробка + 1', uk: 'Коробка + 1', en: 'Box + 1', it: 'Box + 1', fr: 'Box + 1', pt: 'Box + 1', zh: '菱形+1' } },
   alias: { box: 'box+1', коробка: 'box+1', коробка1: 'box+1', boxplus1: 'box+1', boxplusone: 'box+1' },
   ru: { G: 'ВР', LD: 'ЛЗ', RD: 'ПЗ', LW: 'ЛН', C: 'ЦН', RW: 'ПН' },
   from: { GK: 'G', ВРТ: 'G', LF: 'LW', RF: 'RW', CF: 'C', Ц: 'C', ЦЕНТР: 'C', ЦЕНТРФОРВАРД: 'C', ЛК: 'LW', ПК: 'RW' },
@@ -191,17 +194,17 @@ const SPORTS = {
    man: { PG: [7.9, 7.5], SG: [5.8, 3.4], SF: [5.8, 11.6], PF: [2.5, 12.6], C: [2.5, 2.4] },
   },
   names: {
-   '5-out': { ru: '5 снаружи', en: '5-out', it: '5 fuori', fr: '5 dehors', pt: '5 abertos', zh: '五外站位' },
-   '4-out-1-in': { ru: '4 снаружи, 1 внутри', en: '4-out 1-in', it: '4 fuori 1 dentro', fr: '4 dehors 1 dedans', pt: '4 abertos, 1 dentro', zh: '四外一内' },
-   horns: { ru: 'Рога', en: 'Horns', it: 'Horns', fr: 'Horns', pt: 'Horns', zh: '牛角战术' },
-   'zone-2-3': { ru: 'Зона 2-3', en: 'Zone 2-3', it: 'Zona 2-3', fr: 'Zone 2-3', pt: 'Zona 2-3', zh: '2-3 联防' },
-   'zone-3-2': { ru: 'Зона 3-2', en: 'Zone 3-2', it: 'Zona 3-2', fr: 'Zone 3-2', pt: 'Zona 3-2', zh: '3-2 联防' },
-   'zone-1-3-1': { ru: 'Зона 1-3-1', en: 'Zone 1-3-1', it: 'Zona 1-3-1', fr: 'Zone 1-3-1', pt: 'Zona 1-3-1', zh: '1-3-1 联防' },
-   man: { ru: 'Личная опека', en: 'Man-to-man', it: 'A uomo', fr: 'Individuelle', pt: 'Individual', zh: '人盯人' },
+   '5-out': { ru: '5 снаружи', uk: '5 ззовні', en: '5-out', it: '5 fuori', fr: '5 dehors', pt: '5 abertos', zh: '五外站位' },
+   '4-out-1-in': { ru: '4 снаружи, 1 внутри', uk: '4 ззовні, 1 всередині', en: '4-out 1-in', it: '4 fuori 1 dentro', fr: '4 dehors 1 dedans', pt: '4 abertos, 1 dentro', zh: '四外一内' },
+   horns: { ru: 'Рога', uk: 'Роги', en: 'Horns', it: 'Horns', fr: 'Horns', pt: 'Horns', zh: '牛角战术' },
+   'zone-2-3': { ru: 'Зона 2-3', uk: 'Зона 2-3', en: 'Zone 2-3', it: 'Zona 2-3', fr: 'Zone 2-3', pt: 'Zona 2-3', zh: '2-3 联防' },
+   'zone-3-2': { ru: 'Зона 3-2', uk: 'Зона 3-2', en: 'Zone 3-2', it: 'Zona 3-2', fr: 'Zone 3-2', pt: 'Zona 3-2', zh: '3-2 联防' },
+   'zone-1-3-1': { ru: 'Зона 1-3-1', uk: 'Зона 1-3-1', en: 'Zone 1-3-1', it: 'Zona 1-3-1', fr: 'Zone 1-3-1', pt: 'Zona 1-3-1', zh: '1-3-1 联防' },
+   man: { ru: 'Личная опека', uk: 'Персональна опіка', en: 'Man-to-man', it: 'A uomo', fr: 'Individuelle', pt: 'Individual', zh: '人盯人' },
   },
-  alias: { 23: 'zone-2-3', 32: 'zone-3-2', 131: 'zone-1-3-1', '5out': '5-out', fiveout: '5-out', '41': '4-out-1-in', '4out': '4-out-1-in', личная: 'man', личка: 'man', персональная: 'man', mantoman: 'man', man2man: 'man', manman: 'man', individuelle: 'man', auomo: 'man' },
-  ru: { PG: 'РЗ', SG: 'АЗ', SF: 'ЛФ', PF: 'ТФ', C: 'Ц' },
-  from: { 1: 'PG', 2: 'SG', 3: 'SF', 4: 'PF', 5: 'C', ЦЕНТРОВОЙ: 'C', РАЗЫГРЫВАЮЩИЙ: 'PG' },
+  alias: { 23: 'zone-2-3', 32: 'zone-3-2', 131: 'zone-1-3-1', '5out': '5-out', fiveout: '5-out', '41': '4-out-1-in', '4out': '4-out-1-in', личная: 'man', личка: 'man', персональная: 'man', персональна: 'man', особиста: 'man', mantoman: 'man', man2man: 'man', manman: 'man', individuelle: 'man', auomo: 'man' },
+  ru: { PG: 'РЗ', SG: 'АЗ', SF: 'ЛФ', PF: 'ТФ', C: 'Ц' }, uk: { PF: 'ВФ' },
+  from: { 1: 'PG', 2: 'SG', 3: 'SF', 4: 'PF', 5: 'C', ЦЕНТРОВОЙ: 'C', РАЗЫГРЫВАЮЩИЙ: 'PG', ВФ: 'PF' },
   disc: [0.42, 7.5, 10.5], lane: 0.7, nudge: 1.1, near: 0 },
  rugby: { L: 100, H: 70, x0: -8, x1: 108, def: 'attack', ground: rugbyGround, rule: 'rugby', where: 'onField', numbered: true,
   forms: {
@@ -213,16 +216,16 @@ const SPORTS = {
   // A lineout is on one touchline for both teams: theirs faces ours there, turned along the field only.
   flipX: new Set(['lineout']),
   names: {
-   attack: { ru: 'Атака', en: 'Attack', it: 'Attacco', fr: 'Attaque', pt: 'Ataque', zh: '进攻' },
-   defence: { ru: 'Защита', en: 'Defence', it: 'Difesa', fr: 'Défense', pt: 'Defesa', zh: '防守' },
-   scrum: { ru: 'Схватка', en: 'Scrum', it: 'Mischia', fr: 'Mêlée', pt: 'Scrum', zh: '争球' },
-   lineout: { ru: 'Коридор', en: 'Lineout', it: 'Touche', fr: 'Touche', pt: 'Lateral', zh: '界外争球' },
+   attack: { ru: 'Атака', uk: 'Атака', en: 'Attack', it: 'Attacco', fr: 'Attaque', pt: 'Ataque', zh: '进攻' },
+   defence: { ru: 'Защита', uk: 'Захист', en: 'Defence', it: 'Difesa', fr: 'Défense', pt: 'Defesa', zh: '防守' },
+   scrum: { ru: 'Схватка', uk: 'Сутичка', en: 'Scrum', it: 'Mischia', fr: 'Mêlée', pt: 'Scrum', zh: '争球' },
+   lineout: { ru: 'Коридор', uk: 'Коридор', en: 'Lineout', it: 'Touche', fr: 'Touche', pt: 'Lateral', zh: '界外争球' },
   },
-  alias: { defense: 'defence', лайнаут: 'lineout', аут: 'lineout', mele: 'scrum', melee: 'scrum', схватки: 'scrum', touche: 'lineout' },
+  alias: { defense: 'defence', лайнаут: 'lineout', аут: 'lineout', mele: 'scrum', melee: 'scrum', схватки: 'scrum', сутичка: 'scrum', touche: 'lineout' },
   ru: {}, from: { LH: '1', LP: '1', HK: '2', HO: '2', TH: '3', TP: '3', LK: '4', FL: '6', BF: '6', OF: '7', N8: '8', SH: '9', FH: '10', IC: '12', OC: '13', LW: '11', RW: '14', FB: '15' },
   disc: [1.1, 5.5, 8], lane: 1.4, nudge: 2.6, near: 3 },
 };
-const SPORT_NAMES = { football: ['football', 'soccer', 'футбол', 'calcio', 'foot', 'fifa', 'futebol', '足球'], hockey: ['hockey', 'icehockey', 'хоккей', 'nhl', 'khl', 'кхл', 'нхл', 'hockeysurglace', 'hoquei', '冰球'], basketball: ['basketball', 'basket', 'баскетбол', 'nba', 'нба', 'pallacanestro', 'basquete', 'basquetebol', '篮球'], rugby: ['rugby', 'регби', 'rugbyunion', 'rugbyxv', 'rugbi', '橄榄球'] };
+const SPORT_NAMES = { football: ['football', 'soccer', 'футбол', 'calcio', 'foot', 'fifa', 'futebol', '足球'], hockey: ['hockey', 'icehockey', 'хоккей', 'хокей', 'nhl', 'khl', 'кхл', 'нхл', 'hockeysurglace', 'hoquei', '冰球'], basketball: ['basketball', 'basket', 'баскетбол', 'nba', 'нба', 'pallacanestro', 'basquete', 'basquetebol', '篮球'], rugby: ['rugby', 'регби', 'регбі', 'rugbyunion', 'rugbyxv', 'rugbi', '橄榄球'] };
 const sportOf = text => { const n = plain(text); return SPORTS[Object.keys(SPORT_NAMES).find(id => SPORT_NAMES[id].includes(n)) || 'football']; };
 
 // What a sport's widget reads the agent's words with: its formations, its roles, places on its ground.
@@ -251,7 +254,8 @@ function kit(S) {
   for (const word of up.split(/[^A-ZА-ЯЕ0-9]+/)) if (hit(word)) return hit(word);
   return up;
  };
- const roleName = role => (S.numbered ? `${lang() === 'ru' ? '№' : '#'}${role}` : (lang() === 'ru' ? S.ru?.[role] : null) || role);
+ const cyr = () => lang() === 'ru' || lang() === 'uk';
+ const roleName = role => (S.numbered ? `${cyr() ? '№' : '#'}${role}` : (cyr() ? S[lang()]?.[role] ?? S.ru?.[role] : null) || role);
  const label = key => S.names?.[key]?.[lang()] || S.names?.[key]?.en || key;
  const pt = v => Array.isArray(v) && v.length >= 2 && v.every(n => Number.isFinite(Number(n))) ? [clamp(Number(v[0]), S.x0, S.x1), clamp(Number(v[1]), 0, H)] : null;
  // A player as the agent wrote it: [x, y], or {at: [x, y], name, rating}.

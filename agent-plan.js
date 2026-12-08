@@ -29,7 +29,7 @@ const PLAN = {
  // waited for.
  idle: new Set(['plan', 'record', 'memory', 'notepad', 'routine', 'calendar', 'skill']),
  // What says nothing of what was seen.
- hollow: /^(it\s+)?(is\s+)?(done|ok(ay)?|finished|complete(d)?|works?|working|fine|ready|yes|готово|сделано|выполнено|работает|всё работает|fatto|finito|fait|terminé|ça marche)[.!]*$/i,
+ hollow: /^(it\s+)?(is\s+)?(done|ok(ay)?|finished|complete(d)?|works?|working|fine|ready|yes|готово|сделано|выполнено|работает|всё работает|зроблено|виконано|працює|все працює|fatto|finito|fait|terminé|ça marche)[.!]*$/i,
  head: 'The plan now:',
 };
 

@@ -43,7 +43,7 @@ const CALC_SIMPLE = /^(\s*)([+\-−–×xхX*·÷]?)(\s*)(\d+(?:[.,]\d+)?)$/;
 const SHEET = { lines: 80, width: 110 };
 const SHEET_LABEL = /^([^\s:=][^:=]{0,28}?)[ \t]*:[ \t]+(\S.*)$/;
 const SHEET_CODE = /[{}<>;`\\[\]|]|[\u2500-\u259f]/;
-const SHEET_TOTAL = /^(?:итог|всего|сумма|total|sum|result|ответ|answer)/i;
+const SHEET_TOTAL = /^(?:итог|всего|сумма|разом|усього|всього|підсумок|відповідь|total|sum|result|ответ|answer)/i;
 const SHEET_EXPR = /\d\s*(?:[=+×÷·≈*]|\s[−–-]\s|\s[xх]\s)\s*[$€£¥₽]?\d|=\s*[$€£¥₽]?\d/;
 const SHEET_OP = /\s([=+×÷·≈−–*/-]|[xх](?=\s+[$€£¥₽]?\d))\s+/g;
 const QUOTIENT = /^(.+?\d)\s*\/\s*(\d[\d.,]*)\s*=\s*(\d[\d.,]*)(?:\s*(?:→|->|=>)\s*(.+))?$/;

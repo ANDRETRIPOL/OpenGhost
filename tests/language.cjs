@@ -20,11 +20,13 @@ function start({ languages, kept = {}, desktop = true, browser = [] }) {
  const window = desktop ? { openghost: { languages } } : {};
  const context = { window, localStorage, navigator: { languages: browser }, document: { querySelectorAll: () => [], documentElement: {} } };
  vm.createContext(context);
- for (const file of ['i18n-it.js', 'i18n-fr.js', 'i18n-pt.js', 'i18n-ru.js', 'i18n-zh.js', 'i18n.js']) vm.runInContext(read(file), context);
+ for (const file of ['i18n-it.js', 'i18n-fr.js', 'i18n-pt.js', 'i18n-ru.js', 'i18n-uk.js', 'i18n-zh.js', 'i18n.js']) vm.runInContext(read(file), context);
  return { lang: context.window.I18n.lang, kept: store.get('openghost.lang') ?? null };
 }
 
 check('The first start on a Russian computer speaks Russian and keeps it', start({ languages: ['ru-UA', 'en-US'] }), { lang: 'ru', kept: 'ru' });
+check('The first start on a Ukrainian computer speaks Ukrainian and keeps it', start({ languages: ['uk-UA', 'en-US'] }), { lang: 'uk', kept: 'uk' });
+check('Ukrainian before Russian picks Ukrainian', start({ languages: ['uk', 'ru-RU'] }), { lang: 'uk', kept: 'uk' });
 check('The first start on a Portuguese computer speaks Portuguese and keeps it', start({ languages: ['pt-BR', 'en-US'] }), { lang: 'pt', kept: 'pt' });
 check('European Portuguese selects Portuguese too', start({ languages: ['pt-PT'] }), { lang: 'pt', kept: 'pt' });
 check('The first start on a Chinese computer speaks Chinese and keeps it', start({ languages: ['zh-CN', 'en-US'] }), { lang: 'zh', kept: 'zh' });
@@ -36,6 +38,25 @@ check('Someone who used the app before and never picked one keeps English', star
 check('A language picked in the settings stands', start({ languages: ['ru-RU'], kept: { 'openghost.lang': 'it' } }), { lang: 'it', kept: 'it' });
 check('No languages passed (a harness window) is English', start({ languages: [] }), { lang: 'en', kept: 'en' });
 check('Outside the app the browser\'s languages are asked', start({ desktop: false, browser: ['it-IT', 'en'] }), { lang: 'it', kept: 'it' });
+
+// Ukrainian says every word Russian says, with the same {names} filled in as the English.
+{
+ const context = { window: {} };
+ vm.createContext(context);
+ for (const file of ['i18n-ru.js', 'i18n-uk.js']) vm.runInContext(read(file), context);
+ const { ru, uk } = context.window.I18nMore;
+ // The English words as the page says them: a page that speaks English, asked for each word with nothing filled in.
+ const page = { window: { openghost: { languages: [] } }, localStorage: { length: 0, getItem: () => null, setItem() {} }, navigator: { languages: [] }, document: { querySelectorAll: () => [], documentElement: {} } };
+ vm.createContext(page);
+ vm.runInContext(read('i18n.js'), page);
+ const english = page.window.I18n;
+ const names = text => (String(text).match(/\{\w+\}/g) || []).sort().join();
+ check('Ukrainian has every word Russian has', Object.keys(ru).filter(key => !(key in uk)), []);
+ // A count's «one» form is 21 and 31 too in Ukrainian, so it may say {n} where the English says «1».
+ const oneForm = key => key.endsWith('.one') && names(uk[key]) === '{n}' && !names(english.t(key));
+ check('Ukrainian fills in the same names as English', Object.keys(uk).filter(key => english.has(key) && names(uk[key]) !== names(english.t(key)) && !oneForm(key)), []);
+ check('Ukrainian words have no Russian-only letters', Object.keys(uk).filter(key => /[ыэъё]/i.test(uk[key])), []);
+}
 
 const failed = results.filter(item => !item.pass);
 for (const item of results) console.log(`${item.pass ? 'ok  ' : 'FAIL'} ${item.name}${item.pass ? '' : `\n     got      ${JSON.stringify(item.actual)}\n     expected ${JSON.stringify(item.expected)}`}`);

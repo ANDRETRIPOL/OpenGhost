@@ -18,7 +18,7 @@ function check(name, value) {
 // 1. Structural & i18n parity checks across all 6 languages.
 {
  const keys = ['browser.live', 'browser.live.open', 'browser.live.starting', 'deed.browserWait'];
- const files = ['i18n.js', 'i18n-ru.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-pt.js', 'i18n-zh.js'];
+ const files = ['i18n.js', 'i18n-ru.js', 'i18n-uk.js', 'i18n-it.js', 'i18n-fr.js', 'i18n-pt.js', 'i18n-zh.js'];
  for (const file of files) {
   const src = read(file);
   for (const key of keys) {

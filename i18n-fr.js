@@ -299,6 +299,7 @@
  'lang.fr': 'Français',
  'lang.pt': 'Portugais',
  'lang.ru': 'Russe',
+ 'lang.uk': 'Ukrainien',
  'lang.zh': 'Chinois',
  'settings.about': 'À propos',
  'about.text': 'Une application de bureau pour discuter et travailler avec des modèles d’IA : un agent pour vos fichiers et vos commandes, avec son propre navigateur.',

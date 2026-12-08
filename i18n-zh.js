@@ -302,6 +302,7 @@
  'lang.fr': '法语',
  'lang.pt': '葡萄牙语',
  'lang.ru': '俄语',
+ 'lang.uk': '乌克兰语',
  'lang.zh': '简体中文',
  'settings.about': '关于',
  'about.text': '一款用于与 AI 模型对话和协作的桌面应用：可处理你的文件与命令，并内置专属浏览器。',

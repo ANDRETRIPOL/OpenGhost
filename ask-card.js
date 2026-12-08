@@ -22,7 +22,7 @@ const TICK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-
 
 // The mark the model ends the label of its own choice with, in whatever language it wrote it: the card shows it as a
 // small mark of its own, in the app's language.
-const RECOMMENDED = /\s*[(\uFF08]\s*(recommended|рекоменд[а-яё]*|recommand[ée]e?s?|consigliat[oaie])\s*[)\uFF09]\s*$/i;
+const RECOMMENDED = /\s*[(\uFF08]\s*(recommended|рекоменд[а-яёіїєґ]*|recommand[ée]e?s?|consigliat[oaie])\s*[)\uFF09]\s*$/i;
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const element = (tag, className, text) => { const el = Object.assign(document.createElement(tag), { className }); if (text != null) el.textContent = text; return el; };
@@ -37,7 +37,7 @@ function clean(raw) {
   const question = words(item?.question), header = words(item?.header).slice(0, LIMITS.header);
   const options = (Array.isArray(item?.options) ? item.options : []).map(option => typeof option === 'string' ? { label: words(option), description: '' } : { label: words(option?.label), description: words(option?.description) })
    .map(option => RECOMMENDED.test(option.label) ? { ...option, label: option.label.replace(RECOMMENDED, ''), recommended: true } : option)
-   .filter(option => option.label && !/^(other|друг(ое|ой|ая|ие)|autres?|altr[oaie])(?!\p{L})/iu.test(option.label)).slice(0, LIMITS.options);
+   .filter(option => option.label && !/^(other|друг(ое|ой|ая|ие)|інш(е|ий|а|і)|autres?|altr[oaie])(?!\p{L})/iu.test(option.label)).slice(0, LIMITS.options);
   return { question: question || header, header, options, multi: !!(item?.multiSelect ?? item?.multiple) };
  }).filter(item => item.question && item.options.length >= 2);
 }

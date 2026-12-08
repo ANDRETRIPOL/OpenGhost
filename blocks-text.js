@@ -23,6 +23,7 @@ const inOut = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
 
 const WORDS = {
  ru: { copy: 'Скопировать', copied: 'Скопировано', from: 'оригинал', natural: 'Естественнее' },
+ uk: { copy: 'Скопіювати', copied: 'Скопійовано', from: 'оригінал', natural: 'Природніше' },
  en: { copy: 'Copy', copied: 'Copied', from: 'original', natural: 'More natural' },
  it: { copy: 'Copia', copied: 'Copiato', from: 'originale', natural: 'Più naturale' },
  fr: { copy: 'Copier', copied: 'Copié', from: 'original', natural: 'Plus naturel' },

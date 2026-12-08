@@ -302,6 +302,7 @@ const STRINGS = {
   'lang.fr': 'French',
   'lang.pt': 'Portuguese',
   'lang.ru': 'Russian',
+  'lang.uk': 'Ukrainian',
   'lang.zh': 'Chinese',
   'settings.about': 'About',
   'about.text': 'A desktop app for chatting and working with AI models: an agent for your files and commands, with a browser of its own.',
@@ -1609,7 +1610,7 @@ const STRINGS = {
 
 // The languages the app speaks, each under its own name. English is written here; the others come from files of their
 // own (i18n-it.js and the like), read before this one. A word a language lacks is said in English.
-const NAMES = { en: 'English', it: 'Italiano', fr: 'Français', pt: 'Português', ru: 'Русский', zh: '简体中文' };
+const NAMES = { en: 'English', it: 'Italiano', fr: 'Français', pt: 'Português', ru: 'Русский', uk: 'Українська', zh: '简体中文' };
 const KEY = 'openghost.lang';
 Object.assign(STRINGS, window.I18nMore);
 const saved = (() => { try { return localStorage.getItem(KEY); } catch { return null; } })();

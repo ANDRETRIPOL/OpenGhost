@@ -236,10 +236,10 @@ function account(items, key, order, x, y, text, max, cls = 'dg-row-name') {
 /* Invoice: any bill of sale, whatever a country calls it */
 
 const INVOICE = /^(number|no|date|from|seller|supplier|issuer|to|buyer|customer|client|period|due|status|total|payable|tax|withheld|withholding|discount)(?:\s*:\s*|\s+)(.*)$/;
-const INCLUDED = /^(?:included|incl\.?|inclus[oa]?|incluido|включ\S*|в т\.\s?ч\.?|compris|inclus|inkl\.?|enthalten)$/iu;
+const INCLUDED = /^(?:included|incl\.?|inclus[oa]?|incluido|включ\S*|в т\.\s?ч\.?|у т\.\s?ч\.?|compris|inclus|inkl\.?|enthalten)$/iu;
 const PAID = /^(?:paid|pago|paga|оплач\S*|payée?|pagat[oa]|bezahlt|liquidad[oa])/iu;
-const VOID = /^(?:cancel+ed|void|cancelad[oa]|отмен\S*|аннулир\S*|annulée?|annullat[oa]|storniert|anulad[oa]|overdue|vencid[oa]|просроч\S*|en retard|scadut[oa]|überfällig)/iu;
-const UNSURE = /^(?:not verified|unverified|não verificad[oa]|no verificad[oa]|не провер\S*|non vérifiée?|non verificat[oa]|ungeprüft|pending|pendente|pendiente)/iu;
+const VOID = /^(?:cancel+ed|void|cancelad[oa]|отмен\S*|аннулир\S*|скасов\S*|анульов\S*|annulée?|annullat[oa]|storniert|anulad[oa]|overdue|vencid[oa]|просроч\S*|en retard|scadut[oa]|überfällig)/iu;
+const UNSURE = /^(?:not verified|unverified|não verificad[oa]|no verificad[oa]|не провер\S*|не перевір\S*|non vérifiée?|non verificat[oa]|ungeprüft|pending|pendente|pendiente)/iu;
 const moodOf = text => PAID.test(text) ? 'good' : VOID.test(text) ? 'bad' : UNSURE.test(text) ? 'warn' : 'open';
 
 function parseInvoice(lines) {
@@ -413,7 +413,7 @@ function invoiceScene(data, tones, { width }) {
 /* Bank statement: every line and where it went */
 
 const DESTS = [
- ['booked', /^(?:(?:already|já|ya|déjà|già|уже|bereits)\s+)?(?:booked|posted|existing|recorded|done|already|проведен\S*|учтен\S*|есть|lançad[oa]|contabilizad[oa]|registrad[oa]|comptabilisée?|enregistrée?|registrat[oa]|contabilizzat[oa]|gebucht)/iu],
+ ['booked', /^(?:(?:already|já|ya|déjà|già|уже|bereits)\s+)?(?:booked|posted|existing|recorded|done|already|проведен\S*|учтен\S*|есть|врахован\S*|lançad[oa]|contabilizad[oa]|registrad[oa]|comptabilisée?|enregistrée?|registrat[oa]|contabilizzat[oa]|gebucht)/iu],
  ['new', /^(?:new|entry|to book|to post|новая|новый|нов\S*|(?:нужно\s+)?провести|(?:a\s+)?lançar|contabilizar|registrar|nov[oa]|nuev[oa]|nouvelle?|à comptabiliser|nuov[oa]|da registrare|neu|zu buchen)/iu],
  ['transfer', /^(?:transfer|own|перевод\S*|между сво\S*|transferência|transferencia|virement|giroconto|trasferimento|umbuchung)/iu],
  ['advance', /^(?:advance|prepaid|prepayment|аванс\S*|предоплат\S*|adiantamento|anticipo|acompte|avance|vorauszahlung|anzahlung)/iu],

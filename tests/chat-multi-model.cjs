@@ -567,7 +567,7 @@ async function main() {
  // 17. All 6 locales contain every new multi.* key + effort.fast.short
  const i18nCtx = { window: {}, localStorage: { getItem: () => 'en', setItem() {}, length: 1 }, navigator: { languages: ['en'] }, document: { documentElement: {} } };
  vm.createContext(i18nCtx);
- for (const f of ['i18n-it.js', 'i18n-fr.js', 'i18n-pt.js', 'i18n-ru.js', 'i18n-zh.js', 'i18n.js']) vm.runInContext(read(f), i18nCtx);
+ for (const f of ['i18n-it.js', 'i18n-fr.js', 'i18n-pt.js', 'i18n-ru.js', 'i18n-uk.js', 'i18n-zh.js', 'i18n.js']) vm.runInContext(read(f), i18nCtx);
  const requiredKeys = [
   'effort.fast.short', 'multi.roster', 'multi.add', 'multi.add.hint', 'multi.add.more', 'multi.add.row',
   'multi.remove', 'multi.limit', 'multi.stage.count', 'multi.pick', 'multi.picked', 'multi.pick.hint',
@@ -576,7 +576,7 @@ async function main() {
   'multi.second', 'multi.second.hint', 'multi.fuse', 'multi.fuse.hint', 'multi.fuse.kept', 'multi.fuse.kept.hint',
   'multi.fuse.failed', 'multi.fused', 'multi.collect.clear', 'select.keep',
  ];
- for (const lang of ['it', 'fr', 'pt', 'ru', 'zh']) {
+ for (const lang of ['it', 'fr', 'pt', 'ru', 'uk', 'zh']) {
   const dict = i18nCtx.window.I18nMore[lang];
   const missing = requiredKeys.filter(k => typeof dict[k] !== 'string' || !dict[k].trim());
   check(`Locale ${lang} defines all ${requiredKeys.length} multi-model keys`, missing.length === 0);

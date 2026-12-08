@@ -301,7 +301,7 @@ function rowCells(line) {
 
 // The name a row of a sum goes by when a model writes the sum out itself. The word ends where its letters do: \b
 // knows only Latin letters and would not see the end of a Russian word.
-const TOTAL_WORD = /^(total|sum|subtotal|result|итого|итог|всего)(?![\p{L}\d])/iu;
+const TOTAL_WORD = /^(total|sum|subtotal|result|итого|итог|всего|разом|усього|всього|підсумок)(?![\p{L}\d])/iu;
 // A row is the sum when that word is all of its name, or when the word opens the name and the number beside it is
 // the sum indeed: `Total fat` on a food label is a row like any other.
 function sumRow(label, value, sum) {
@@ -310,8 +310,10 @@ function sumRow(label, value, sum) {
 }
 
 // What the line of a sum is called when the model asked for it with the bare word: the word as written, set with
-// a capital; but `total` among rows written in Russian is said in Russian, like the rows.
-const sumName = (word, lines) => /^total$/i.test(word) && /[а-яё]/i.test(lines.join(' ')) ? 'Итого' : word[0].toUpperCase() + word.slice(1);
+// a capital; but `total` among rows written in Russian is said in Russian, like the rows, and in Ukrainian among
+// Ukrainian rows (a letter only Ukrainian has, or Cyrillic rows while the app speaks Ukrainian and none only Russian has).
+const cyrillicTotal = text => /[іїєґ]/i.test(text) || (globalThis.I18n?.lang === 'uk' && !/[ыэъё]/i.test(text)) ? 'Разом' : 'Итого';
+const sumName = (word, lines) => /^total$/i.test(word) && /[а-яёіїєґ]/i.test(lines.join(' ')) ? cyrillicTotal(lines.join(' ')) : word[0].toUpperCase() + word.slice(1);
 
 // A value with its unit, written the way the numbers of a drawing are: 11 600 ₽, $1 200, 38,4 s, 12%, −4.
 const withUnit = (value, before, after) => `${value < 0 ? '−' : ''}${before}${format(Math.abs(value))}${after ? (/^[%°]/.test(after) ? after : ` ${after}`) : ''}`;
@@ -2808,7 +2810,7 @@ const GLYPHS = {
  sheet: 'M-6-9h7.5l4.5 4.5v13.5h-12zM1.5-9v4.5h4.5M-3 1h6M-3 4.5h6',
 };
 const WF_ICONS = ['spark', 'bolt', 'shield', 'chart', 'heart', 'clock', 'star', 'check'];
-const WF_AREA = /(comment|message|question|details|коммент|сообщ|вопрос|описан|задач|пожелан|текст)/i;
+const WF_AREA = /(comment|message|question|details|коммент|сообщ|вопрос|описан|задач|пожелан|текст|коментар|повідомл|питанн|опис|завданн|побажан)/i;
 
 function wfItem(text) {
  const s = cleanLabel(text), at = s.search(/:\s/);
@@ -2999,8 +3001,8 @@ function wireframeScene(page, tones, { width }) {
   },
   plan: {
    split(item) {
-    const featured = /(\*|★)\s*$|\((popular|популяр|хит|best|рекоменд)[^)]*\)\s*$/i.test(item.title);
-    const name = item.title.replace(/\s*(\*+|★)\s*$|\s*\((popular|популяр|хит|best|рекоменд)[^)]*\)\s*$/i, '').trim();
+    const featured = /(\*|★)\s*$|\((popular|популяр|хит|хіт|best|рекоменд)[^)]*\)\s*$/i.test(item.title);
+    const name = item.title.replace(/\s*(\*+|★)\s*$|\s*\((popular|популяр|хит|хіт|best|рекоменд)[^)]*\)\s*$/i, '').trim();
     const parts = item.desc.split(/\s*[·|;]\s*|,\s+/).map(part => part.trim()).filter(Boolean);
     return { featured, name, price: parts[0] || '', features: parts.slice(1) };
    },
@@ -3356,7 +3358,7 @@ const FV_KINDS = [
 const FV_FOLDER = 'gray';
 const FV_UNITS = { b: 1, byte: 1, bytes: 1, k: 1e3, kb: 1e3, kib: 1024, m: 1e6, mb: 1e6, mib: 1048576, g: 1e9, gb: 1e9, gib: 1073741824, t: 1e12, tb: 1e12, tib: 1099511627776, 'б': 1, 'байт': 1, 'кб': 1e3, 'мб': 1e6, 'гб': 1e9, 'тб': 1e12 };
 const FV_SIZE = /^(\d{1,3}(?:[ \u00a0,']\d{3})+|\d+(?:[.,]\d+)?)\s*([a-zа-яё]{0,5})\.?$/i;
-const FV_COUNT = /^(\d[\d \u00a0,]*)\s*(files?|items?|folders?|entries|objects?|файл\S*|элемент\S*|объект\S*|папк\S*)$/i;
+const FV_COUNT = /^(\d[\d \u00a0,]*)\s*(files?|items?|folders?|entries|objects?|файл\S*|элемент\S*|объект\S*|папк\S*|елемент\S*|об['’]єкт\S*|тек[аи]\S*)$/i;
 
 function fvSize(text) {
  const m = FV_SIZE.exec(text.trim()), unit = (m?.[2] || 'b').toLowerCase();
@@ -3744,7 +3746,7 @@ function parseMetrics(lines) {
    const run = cell.split(/[\s,;]+/).filter(Boolean).map(number);
    // good or bad in a cell of its own says which way the change is welcome; it is not a note to print.
    if (/^(?:good|bad|warn)$/i.test(cell)) mood = cell.toLowerCase();
-   else if (!tile.target && (m = /^(?:of|out of|from|из|\/)\s*(.+)$/i.exec(cell)) && amount(m[1])) tile.target = { value: amount(m[1]).value, text: unquote(cell) };
+   else if (!tile.target && (m = /^(?:of|out of|from|из|з|із|\/)\s*(.+)$/i.exec(cell)) && amount(m[1])) tile.target = { value: amount(m[1]).value, text: unquote(cell) };
    else if (!tile.trend && run.length >= 3 && run.every(Number.isFinite)) tile.trend = run;
    else if (!tile.change && (m = /^([+\-−–▲▼↑↓])\s*(.*?)(?:\s+(good|bad))?$/i.exec(cell)) && /\d/.test(m[2])) tile.change = { text: `${'+▲↑'.includes(m[1]) ? '+' : '−'}${m[2]}`, mood: (m[3] || '').toLowerCase() };
    else tile.note = tile.note ? `${tile.note} · ${unquote(cell)}` : unquote(cell);
@@ -3825,8 +3827,8 @@ function metricsScene(data, tones, { width }) {
 // Values against what is normal for them. A row is a name, the value and the range: 130-170, or <5.2, or >30.
 // A bound may be said in words, up to 15 or не менее 4,2; the longer sayings come first, so that `не более` is
 // not read as `более`.
-const BOUND_HIGH = /^(?:<=?|≤|до|не более|не больше|не выше|менее|меньше|ниже|макс\.?|max\.?|under|below|up to|at most|less than|no more than|not more than)\s*(.+)$/i;
-const BOUND_LOW = /^(?:>=?|≥|от|не менее|не меньше|не ниже|более|больше|выше|мин\.?|min\.?|over|above|from|at least|more than|no less than|not less than)\s*(.+)$/i;
+const BOUND_HIGH = /^(?:<=?|≤|до|не более|не больше|не выше|менее|меньше|ниже|не більше|не вище|менше|нижче|макс\.?|max\.?|under|below|up to|at most|less than|no more than|not more than)\s*(.+)$/i;
+const BOUND_LOW = /^(?:>=?|≥|от|не менее|не меньше|не ниже|более|больше|выше|від|не менше|не нижче|більше|вище|мін\.?|мин\.?|min\.?|over|above|from|at least|more than|no less than|not less than)\s*(.+)$/i;
 const RANGE = /^([+\-−]?\d[\d.,]*?)\s*(?:-|–|—|\.{2,}|\s(?:to|до)\s)\s*([+\-−]?\d[\d.,]*)(?![\d.,])/i;
 
 function parseRanges(lines) {
@@ -4012,7 +4014,7 @@ function parseSteps(lines) {
   base ??= indent;
   const last = data.steps[data.steps.length - 1];
   if (indent > base && last) {
-   const warn = /^(?:!+|⚠️?|warning:|caution:|внимание:|осторожно:)\s*/i.exec(line);
+   const warn = /^(?:!+|⚠️?|warning:|caution:|внимание:|осторожно:|увага:|обережно:)\s*/i.exec(line);
    last.notes.push({ text: cleanLabel(line.slice(warn ? warn[0].length : 0)), warn: !!warn });
    continue;
   }
@@ -4077,7 +4079,7 @@ function parseWaterfall(lines) {
    if ((m = /^title(?:\s*:\s*|\s+)(.+)$/i.exec(line))) { data.title = unquote(m[1]); continue; }
    if ((m = /^unit(?:\s*:\s*|\s+)(.+)$/i.exec(line))) { data.unit = unquote(m[1]); continue; }
   }
-  const cells = rowCells(line), total = /^(?:=|total|sum|subtotal|итого|итог|всего)\s*(.*)$/i.exec(cells[1] || '');
+  const cells = rowCells(line), total = /^(?:=|total|sum|subtotal|итого|итог|всего|разом|усього|всього|підсумок)\s*(.*)$/i.exec(cells[1] || '');
   const a = amount(total ? total[1] : cells[1] || '');
   if (cells[0] && (a || total)) data.rows.push({ label: unquote(cells[0]), value: a ? a.value : null, total: !!total, signed: !!a?.signed });
   if (cells[0] && a) units.add(a.before || a.after);
@@ -4282,7 +4284,7 @@ function sankeyScene(data, tones, { width }) {
 
 // A value for every day, drawn as a calendar, or a table of rows and columns whose cells are numbers or marks.
 // Days are lines of `2026-09-01 | 45`; a table starts with `cols A, B, C` and goes on with `Row | 1 | 0 | 3`.
-const MARK_ON = /^(?:x|х|✓|✔|✅|☑|v|yes|y|да|true|on|\+|●|•|★)$/i, MARK_OFF = /^(?:-|–|—|−|✗|✘|✕|×|❌|☐|○|no|n|нет|false|off|·|)$/i;
+const MARK_ON = /^(?:x|х|✓|✔|✅|☑|v|yes|y|да|так|true|on|\+|●|•|★)$/i, MARK_OFF = /^(?:-|–|—|−|✗|✘|✕|×|❌|☐|○|no|n|нет|ні|false|off|·|)$/i;
 // An emoji is often followed by a sign that asks for its coloured form; a mark is told without it.
 const EMOJI_FORM = new RegExp(String.fromCharCode(0xfe0f), 'g');
 
@@ -4792,14 +4794,14 @@ function bracketScene(data, tones, { width }) {
 // Food: what a day or a dish gives. A row named for energy is the total, rows named for protein, fat and carbs are
 // what it is made of, each with `of N` for the goal; any other row with calories is a meal or a dish, which may
 // carry what it gives of the three after a bar: 18 / 12 / 58, or P 18 · F 12 · C 58.
-const ENERGY = /^(?:калори|энерги|ккал|calor|energy|kcal)/iu;
+const ENERGY = /^(?:калори|энерги|калорі|енергі|ккал|calor|energy|kcal)/iu;
 const KCAL = /ккал|kcal|cal(?![\p{L}])/iu;
 const MACROS = [
- ['protein', /^(?:белк|protein|prot(?![\p{L}])|б(?![\p{L}]))/iu, 4, 's1'],
+ ['protein', /^(?:белк|білк|protein|prot(?![\p{L}])|б(?![\p{L}]))/iu, 4, 's1'],
  ['fat', /^(?:жир|fat|ж(?![\p{L}]))/iu, 9, 's2'],
- ['carbs', /^(?:углевод|carb|у(?![\p{L}]))/iu, 4, 's3'],
+ ['carbs', /^(?:углевод|вуглевод|carb|у(?![\p{L}]))/iu, 4, 's3'],
 ];
-const GOAL = /^(?:of|out of|from|из|\/|goal|цель|норма)\s*:?\s*(.+)$/i;
+const GOAL = /^(?:of|out of|from|из|з|із|\/|goal|цель|ціль|мета|норма)\s*:?\s*(.+)$/i;
 
 function macroSplit(text) {
  const named = {};
@@ -4921,7 +4923,7 @@ function nutritionScene(data, tones, { width }) {
 
 // What a thing is, at a glance: a paper, a car, a product. A row is a name and what it is; `file` opens the list
 // with the file itself, its pages and its size. good, bad or warn after a value puts a mark of that colour by it.
-const MOOD = /^(good|bad|warn|ok|хорошо|плохо|внимание)$/i, MOODS = { good: 'good', ok: 'good', хорошо: 'good', bad: 'bad', плохо: 'bad', warn: 'warn', внимание: 'warn' };
+const MOOD = /^(good|bad|warn|ok|хорошо|плохо|внимание|добре|погано|увага)$/i, MOODS = { good: 'good', ok: 'good', хорошо: 'good', добре: 'good', bad: 'bad', плохо: 'bad', погано: 'bad', warn: 'warn', внимание: 'warn', увага: 'warn' };
 
 function parseFacts(lines) {
  const data = { title: '', file: null, rows: [] };
@@ -4985,7 +4987,7 @@ const STATE = [
  ['ask', /^(?:\[\s*\?\s*\]|[❓?])\s*/u, 'ask'],
  ['open', /^(?:\[\s*\]|[☐○])\s*/u, ''],
 ];
-const STATE_WORD = { good: 'good', ok: 'good', yes: 'good', да: 'good', bad: 'bad', no: 'bad', нет: 'bad', warn: 'warn', warning: 'warn', unknown: 'ask', open: 'open' };
+const STATE_WORD = { good: 'good', ok: 'good', yes: 'good', да: 'good', так: 'good', bad: 'bad', no: 'bad', нет: 'bad', ні: 'bad', warn: 'warn', warning: 'warn', unknown: 'ask', open: 'open' };
 
 function parseChecklist(lines) {
  const data = { title: '', rows: [] };
@@ -5071,7 +5073,7 @@ function parseChanges(lines) {
   else if (rest.length >= 2) { [was, now] = rest; rest = rest.slice(2); }
   else continue;
   const mood = rest.find(cell => MOOD.test(cell));
-  data.rows.push({ label: unquote(cells[0]), was: minus(unquote(was.replace(/^(?:было|was|from)\s+/i, ''))), now: minus(unquote(now.replace(/^(?:стало|now|to)\s+/i, ''))), note: rest.filter(cell => !MOOD.test(cell)).map(unquote).join(' · '), mood: mood ? MOODS[mood.toLowerCase()] : '' });
+  data.rows.push({ label: unquote(cells[0]), was: minus(unquote(was.replace(/^(?:было|було|was|from)\s+/i, ''))), now: minus(unquote(now.replace(/^(?:стало|now|to)\s+/i, ''))), note: rest.filter(cell => !MOOD.test(cell)).map(unquote).join(' · '), mood: mood ? MOODS[mood.toLowerCase()] : '' });
  }
  return data.rows.length ? data : null;
 }

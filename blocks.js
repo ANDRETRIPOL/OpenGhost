@@ -38,6 +38,27 @@ const WORDS = {
   of: '{n} из {all}', retry: 'Починить', running: 'идёт', passedStep: 'готово', failed: 'упало', waiting: 'ждёт',
   choose: 'Выбрать', votes: '{n} голосов',
  },
+ uk: {
+  pause: 'Пауза', resume: 'Далі', reset: 'Скинути', plusMinute: '+1 хв', done: 'Готово', ringsAt: 'сигнал о {time}', rang: 'час вийшов о {time}',
+  start: 'Старт', stop: 'Стоп', lap: 'Коло', laps: 'Кола', best: 'найкраще', worst: 'найгірше',
+  days: 'дн', hours: 'год', minutes: 'хв', seconds: 'с', passed: 'минуло', left: 'лишилося',
+  shift: 'Зсунути час', now: 'зараз', later: 'за {n} год', earlier: '{n} год тому',
+  people: 'Людей', tip: 'Чайові', perPerson: 'з кожного', total: 'разом', tipOf: 'чайові {sum}',
+  over: 'понад бюджет', leftOf: 'Лишається {left} з {budget}', overBy: 'Дорожче за бюджет на {sum}', budget: 'бюджет {sum}', perUnit: '{sum} за {unit}',
+  low: 'мінімум', high: 'максимум', usual: 'зазвичай', cheaper: 'Зараз дешевше, ніж зазвичай, на {p}%', dearer: 'Зараз дорожче, ніж зазвичай, на {p}%', same: 'Зараз звичайна ціна',
+  each: 'на людину', amount: 'Сума', term: 'Строк', rate: 'Ставка', years: 'р.', monthly: 'на місяць', overpay: 'переплата {sum}', body: 'борг', interest: 'відсотки',
+  month: 'Місяць', year: 'Рік', perMonth: '{sum} на місяць', save: 'вигода {p}%', chosen: 'Вибрано',
+  oneWay: 'В один бік', roundTrip: 'Туди й назад', depart: 'Виїзд', arrive: 'приїзд {time}', fuel: 'пальне ≈ {sum}', fuelL: 'пальне ≈ {l} л',
+  inAir: 'у дорозі', landed: 'приземлився', boarding: 'посадка', gate: 'вихід', terminal: 'термінал', theirTime: 'за місцевим часом',
+  copy: 'Скопіювати номер', copied: 'Скопійовано', eta: 'очікується {when}', history: 'Історія',
+  inMin: 'за {n} хв', km: 'км', nowGo: 'відправляється', next: 'далі',
+  servings: 'Порцій', kcal: 'ккал', protein: 'білки', fat: 'жири', carbs: 'вуглеводи', eaten: 'з’їдено {n} з {goal}',
+  sets: '{done} з {all} підходів', rest: 'відпочинок {s} с',
+  normal: 'норма {lo}–{hi}', notAdvice: 'Не інвестиційна порада', windKmh: 'вітер {v} км/год',
+  share: '{p}% витрат', spent: 'витрачено {sum}', budgetLeft: 'лишилося {sum}', budgetOver: 'перевитрата {sum}',
+  of: '{n} з {all}', retry: 'Полагодити', running: 'триває', passedStep: 'готово', failed: 'впало', waiting: 'чекає',
+  choose: 'Вибрати', votes: 'голосів: {n}',
+ },
  en: {
   pause: 'Pause', resume: 'Resume', reset: 'Reset', plusMinute: '+1 min', done: 'Done', ringsAt: 'rings at {time}', rang: 'time was up at {time}',
   start: 'Start', stop: 'Stop', lap: 'Lap', laps: 'Laps', best: 'best', worst: 'worst',
@@ -253,7 +274,7 @@ function settle(messages) {
 
 
 const lang = () => (window.I18n?.lang && WORDS[I18n.lang] ? I18n.lang : 'en');
-const locale = () => ({ ru: 'ru-RU', it: 'it-IT', fr: 'fr-FR', pt: 'pt-BR', zh: 'zh-CN' }[window.I18n?.lang] || 'en-US');
+const locale = () => ({ ru: 'ru-RU', uk: 'uk-UA', it: 'it-IT', fr: 'fr-FR', pt: 'pt-BR', zh: 'zh-CN' }[window.I18n?.lang] || 'en-US');
 const say = (key, vars = {}) => String(WORDS[lang()][key] ?? WORDS.en[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -272,7 +293,7 @@ const hm = date => new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: 
 const lab = text => `<span class="bk-t">${esc(text)}</span>`;
 const plural = (n, forms) => {
  if (!Array.isArray(forms)) return String(forms ?? '');
- if (lang() !== 'ru') return forms[n === 1 ? 0 : forms.length - 1];
+ if (lang() !== 'ru' && lang() !== 'uk') return forms[n === 1 ? 0 : forms.length - 1];
  const a = Math.abs(n) % 100, b = a % 10;
  return forms[a > 10 && a < 20 ? 2 : b === 1 ? 0 : b >= 2 && b <= 4 ? 1 : 2] ?? forms.at(-1);
 };
