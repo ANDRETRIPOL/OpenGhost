@@ -133,6 +133,13 @@ body::after {
   transform: scale(0.92);
   transition: transform 0.14s ease;
 }
+/* The agent wrote a note: the notes' button is pointed at and pressed, as a hand would. */
+.notes-pill.demo-hover {
+  background: linear-gradient(rgba(var(--fg-rgb), 0.06), rgba(var(--fg-rgb), 0.06)), var(--glass-fill);
+}
+.notes-pill.demo-press {
+  scale: 0.94;
+}
 
 /* ---- Safari / iPadOS WebKit compatibility ---- */
 

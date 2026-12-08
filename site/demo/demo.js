@@ -82,8 +82,10 @@ if (!Array.prototype.with) {
 (() => {
 'use strict';
 
-const VERSION = '6';
-const LANGS = ['en', 'ru', 'it', 'fr', 'pt', 'zh'];
+const VERSION = '7';
+const LANGS = ['en', 'ru', 'uk', 'it', 'fr', 'pt', 'zh'];
+// The chat the opening intro made, so a replay or a new visit never leaves a second copy of it.
+const INTRO_KEY = 'openghost.demo.intro';
 const KEYS = {
   anthropic: 'anthropic.apiKey',
   openai: 'openai.apiKey',
@@ -133,11 +135,13 @@ if (location.search) {
   try { history.replaceState(null, '', location.pathname + location.hash); } catch {}
 }
 
-const seedLangOf = code => (code === 'ru' ? 'ru' : 'en');
+const seedLangOf = code => (code === 'ru' || code === 'uk' ? code : 'en');
 const activeUiLang = () => {
   const saved = store.get('openghost.lang');
   if (LANGS.includes(saved)) return saved;
-  return /^(ru|be|uk|kk)\b/i.test(navigator.language || '') ? 'ru' : 'en';
+  const system = navigator.language || '';
+  if (/^uk\b/i.test(system)) return 'uk';
+  return /^(ru|be|kk)\b/i.test(system) ? 'ru' : 'en';
 };
 
 // Seed or re-localize the demo workspace while keeping any user-created chats intact when switching languages.
@@ -148,14 +152,15 @@ function seedWorkspace(langCode, { force = false } = {}) {
   const data = api.seed(seedLang, Date.now());
 
   if (force) {
-    // Clear older demo keys cleanly.
+    // Start from a clean workspace: every chat of an earlier visit goes, the intro's included, so none piles up.
     try {
       for (const k of Object.keys(localStorage)) {
-        if (k.startsWith('openghost:chats/demo-') || k.startsWith('openghost:notes/demo-') || k.startsWith('openghost:drafts/demo-')) {
+        if (k.startsWith('openghost:chats/') || k.startsWith('openghost:notes/') || k.startsWith('openghost:drafts/')) {
           localStorage.removeItem(k);
         }
       }
     } catch {}
+    store.drop(INTRO_KEY);
     store.drop('openghost.catalog');
     store.set('openghost.model', FIRST_MODEL);
     store.set('openghost.workspace', 'ghost');
@@ -197,7 +202,14 @@ function seedWorkspace(langCode, { force = false } = {}) {
 }
 
 const uiLang = activeUiLang();
-if (store.get('openghost.demo') !== VERSION) {
+// A new visit (a new tab, or the site opened again later) always starts from the seeded workspace; a reload within
+// the visit, such as a language switch, keeps what the visitor made.
+let newVisit = false;
+try {
+  newVisit = !sessionStorage.getItem('openghost.demo.visit');
+  sessionStorage.setItem('openghost.demo.visit', '1');
+} catch {}
+if (newVisit || store.get('openghost.demo') !== VERSION) {
   seedWorkspace(uiLang, { force: true });
 } else if (store.get('openghost.demo.lang') !== seedLangOf(uiLang)) {
   seedWorkspace(uiLang, { force: false });
@@ -491,6 +503,19 @@ function lastRealUser(messages = []) {
   return '';
 }
 
+// How many steps of the reply are already written: the tool calls made since the user's message.
+function stepsTaken(messages = []) {
+  let at = -1;
+  for (let k = messages.length - 1; k >= 0; k--) {
+    if (messages[k]?.role !== 'user') continue;
+    const raw = textOf(messages[k].content).trim();
+    if (raw && !isAppNote(raw)) { at = k; break; }
+  }
+  let taken = 0;
+  for (let k = at + 1; k < messages.length; k++) if (messages[k]?.role === 'assistant' && messages[k].tool_calls?.length) taken++;
+  return taken;
+}
+
 function lastAssistant(messages = []) {
   for (let k = messages.length - 1; k >= 0; k--) {
     if (messages[k]?.role !== 'assistant') continue;
@@ -500,11 +525,17 @@ function lastAssistant(messages = []) {
   return '';
 }
 
+// The language of a message: Ukrainian letters say Ukrainian, Russian ones Russian; Cyrillic with neither follows the
+// interface, as does a message with no letters at all.
 function langOf(text = '') {
-  if (/[Ѐ-ӿ]/.test(text)) return 'ru';
-  if (!/[a-z]/i.test(text) && store.get('openghost.lang') === 'ru') return 'ru';
+  const ui = store.get('openghost.lang');
+  if (/[ієїґІЄЇҐ]/.test(text)) return 'uk';
+  if (/[Ѐ-ӿ]/.test(text)) return /[ыэъёЫЭЪЁ]/.test(text) || ui !== 'uk' ? 'ru' : 'uk';
+  if (!/[a-z]/i.test(text) && (ui === 'ru' || ui === 'uk')) return ui;
   return 'en';
 }
+
+const say = (lang, en, ru, uk) => (lang === 'uk' ? uk : lang === 'ru' ? ru : en);
 
 function findScenario(text = '') {
   const { SCENARIOS, FALLBACK } = window.DemoScenarios;
@@ -527,21 +558,22 @@ function personaKey(config = {}, session = '') {
 function buildDynamicFuse(fuseRaw, lang, scenario) {
   const answers = [...fuseRaw.matchAll(/<answer\s+n="\d+">\s*([\s\S]*?)\s*<\/answer>/gi)].map(m => m[1].trim()).filter(Boolean);
   const kept = (fuseRaw.match(/<kept>\s*([\s\S]*?)\s*<\/kept>/i)?.[1] || '').trim();
-  const isRu = lang === 'ru';
 
   if (scenario?.fuse) {
     const base = Array.isArray(scenario.fuse.reply) ? scenario.fuse.reply.join('\n\n') : String(scenario.fuse.reply || '');
     if (kept) {
-      const lead = isRu
-        ? `> ${kept.replace(/\n+/g, ' ').slice(0, 260)}\n\n*Собрано вокруг отмеченного вами фрагмента — добавил сильные аргументы и детали из остальных ответов.*`
-        : `> ${kept.replace(/\n+/g, ' ').slice(0, 260)}\n\n*Built around the passage you marked, with the sharpest details woven in from the other models.*`;
+      const quote = `> ${kept.replace(/\n+/g, ' ').slice(0, 260)}`;
+      const lead = say(lang,
+        `${quote}\n\n*Built around the passage you marked, with the sharpest details woven in from the other models.*`,
+        `${quote}\n\n*Собрано вокруг отмеченного вами фрагмента — добавил сильные аргументы и детали из остальных ответов.*`,
+        `${quote}\n\n*Зібрано навколо позначеного вами фрагмента — додав сильні аргументи й деталі з інших відповідей.*`);
       return {
-        thinking: scenario.fuse.thinking || (isRu ? 'Беру отмеченный фрагмент за основу и объединяю сильные части всех ответов без повторов.' : 'Centering the marked passage and combining the strongest points without repetition.'),
+        thinking: scenario.fuse.thinking || say(lang, 'Centering the marked passage and combining the strongest points without repetition.', 'Беру отмеченный фрагмент за основу и объединяю сильные части всех ответов без повторов.', 'Беру позначений фрагмент за основу й об’єдную сильні частини всіх відповідей без повторів.'),
         content: `${lead}\n\n${base}`,
       };
     }
     return {
-      thinking: scenario.fuse.thinking || (isRu ? 'Сравниваю варианты, убираю дубли и собираю один цельный ответ.' : 'Weighing each answer, trimming overlap, and merging into one crisp reply.'),
+      thinking: scenario.fuse.thinking || say(lang, 'Weighing each answer, trimming overlap, and merging into one crisp reply.', 'Сравниваю варианты, убираю дубли и собираю один цельный ответ.', 'Порівнюю варіанти, прибираю повтори й збираю одну цілісну відповідь.'),
       content: base,
     };
   }
@@ -565,24 +597,27 @@ function buildDynamicFuse(fuseRaw, lang, scenario) {
   }
 
   const out = [];
+  const n = answers.length || 2;
   if (kept) {
-    out.push(isRu
-      ? `### Опора на выбранный фрагмент\n\n> ${kept.replace(/\n+/g, '\n> ')}`
-      : `### Anchored on your highlight\n\n> ${kept.replace(/\n+/g, '\n> ')}`);
+    const quote = `> ${kept.replace(/\n+/g, '\n> ')}`;
+    out.push(say(lang, `### Anchored on your highlight\n\n${quote}`, `### Опора на выбранный фрагмент\n\n${quote}`, `### Опора на вибраний фрагмент\n\n${quote}`));
   }
-  out.push(isRu
-    ? `**Объединённый вывод из ${answers.length || 2} моделей** — без повторов, только ключевое:`
-    : `**Combined take from ${answers.length || 2} models** — overlap removed, strongest parts kept:`);
+  out.push(say(lang,
+    `**Combined take from ${n} models** — overlap removed, strongest parts kept:`,
+    `**Объединённый вывод из ${n} моделей** — без повторов, только ключевое:`,
+    `**Об’єднаний висновок із ${n} моделей** — без повторів, лише головне:`));
   if (points.length) out.push(points.slice(0, 5).map(p => `- ${p}`).join('\n'));
   if (fences.length) out.push(fences.join('\n\n'));
-  out.push(isRu
-    ? `*Если хотите развить один из углов — просто напишите, продолжим уже от этого ответа.*`
-    : `*Want to zoom in on one angle? Ask away and the thread continues cleanly from this single reply.*`);
+  out.push(say(lang,
+    `*Want to zoom in on one angle? Ask away and the thread continues cleanly from this single reply.*`,
+    `*Если хотите развить один из углов — просто напишите, продолжим уже от этого ответа.*`,
+    `*Хочете розвинути один із кутів — просто напишіть, продовжимо вже від цієї відповіді.*`));
 
   return {
-    thinking: isRu
-      ? `Сопоставляю ${answers.length || 2} ответа, сохраняю виджеты и формулирую единую версию.`
-      : `Comparing ${answers.length || 2} answers, keeping interactive visuals, and writing one unified reply.`,
+    thinking: say(lang,
+      `Comparing ${n} answers, keeping interactive visuals, and writing one unified reply.`,
+      `Сопоставляю ${n} ответа, сохраняю виджеты и формулирую единую версию.`,
+      `Зіставляю ${n} відповіді, зберігаю віджети й формулюю єдину версію.`),
     content: out.join('\n\n'),
   };
 }
@@ -609,7 +644,6 @@ function buildAlternativeReply(scenario, lang, key, slotNum, config, priorAssist
 
   // Distinct second/third model perspectives when a scenario only defines one primary reply.
   const modelName = config?.name || config?.model || 'Model';
-  const isRu = lang === 'ru';
   const stripped = base.replace(/```(?:widget|mermaid|mmd)[\s\S]*?```/g, '').trim();
   const sentences = stripped.split(/\n\n+/).map(s => s.trim()).filter(Boolean);
   const lead = sentences[0] || '';
@@ -617,19 +651,21 @@ function buildAlternativeReply(scenario, lang, key, slotNum, config, priorAssist
 
   if (key === 'gpt' || (slotNum === 2 && !variants)) {
     return {
-      thinking: isRu ? 'Смотрю прагматично: как получить 80% результата самым коротким путём.' : 'Taking a pragmatic angle: shortest path to 80% of the result.',
-      content: isRu
-        ? `**Короткий практичный план** *(взгляд ${modelName})*\n\nЕсли не усложнять, я бы разбил задачу на три быстрых шага:\n\n1. **Сначала главное** — зафиксируйте один измеримый критерий успеха до начала.\n2. **Соберите черновик за 15 минут** — проверьте идею на минимальном варианте, прежде чем шлифовать детали.\n3. **Оставьте запас** — заложите +20% буфера по времени или бюджету на сюрпризы.\n\n${lead ? `Что касается сути: ${lead}` : ''}\n\n*Можно выбрать этот вариант целиком или нажать **«Собрать лучшее»**, чтобы соединить визуал из первого ответа с этим планом.*`
-        : `**Shorter tactical take** *(${modelName})*\n\nIf you want the quickest route without over-optimizing:\n\n1. **Pick one metric first** — decide what "great" looks like before diving in.\n2. **Test a 15-minute draft** — validate the core idea on the smallest real version.\n3. **Leave a 20% buffer** — time and budget surprises always show up right at the end.\n\n${lead ? `Core takeaway: ${lead}` : ''}\n\n*Pick this card directly, or click **Fuse the best** to blend the interactive visual from the first card with this checklist.*`,
+      thinking: say(lang, 'Taking a pragmatic angle: shortest path to 80% of the result.', 'Смотрю прагматично: как получить 80% результата самым коротким путём.', 'Дивлюся прагматично: як отримати 80% результату найкоротшим шляхом.'),
+      content: say(lang,
+        `**Shorter tactical take** *(${modelName})*\n\nIf you want the quickest route without over-optimizing:\n\n1. **Pick one metric first** — decide what "great" looks like before diving in.\n2. **Test a 15-minute draft** — validate the core idea on the smallest real version.\n3. **Leave a 20% buffer** — time and budget surprises always show up right at the end.\n\n${lead ? `Core takeaway: ${lead}` : ''}\n\n*Pick this card directly, or click **Fuse the best** to blend the interactive visual from the first card with this checklist.*`,
+        `**Короткий практичный план** *(взгляд ${modelName})*\n\nЕсли не усложнять, я бы разбил задачу на три быстрых шага:\n\n1. **Сначала главное** — зафиксируйте один измеримый критерий успеха до начала.\n2. **Соберите черновик за 15 минут** — проверьте идею на минимальном варианте, прежде чем шлифовать детали.\n3. **Оставьте запас** — заложите +20% буфера по времени или бюджету на сюрпризы.\n\n${lead ? `Что касается сути: ${lead}` : ''}\n\n*Можно выбрать этот вариант целиком или нажать **«Собрать лучшее»**, чтобы соединить визуал из первого ответа с этим планом.*`,
+        `**Короткий практичний план** *(погляд ${modelName})*\n\nЯкщо не ускладнювати, я б розбив задачу на три швидкі кроки:\n\n1. **Спершу головне** — зафіксуйте один вимірюваний критерій успіху ще до початку.\n2. **Зберіть чернетку за 15 хвилин** — перевірте ідею на мінімальному варіанті, перш ніж шліфувати деталі.\n3. **Залиште запас** — закладіть +20% буфера за часом чи бюджетом на сюрпризи.\n\n${lead ? `Щодо суті: ${lead}` : ''}\n\n*Можна вибрати цей варіант цілком або натиснути **«Зібрати найкраще»**, щоб поєднати візуал із першої відповіді з цим планом.*`),
     };
   }
 
   if (key === 'deepseek' || slotNum >= 3) {
     return {
-      thinking: isRu ? 'Ищу скрытые компромиссы, риски и альтернативный критерий выбора.' : 'Checking edge cases, trade-offs, and hidden assumptions.',
-      content: isRu
-        ? `**Компромиссы и подводные камни** *(взгляд ${modelName})*\n\nПеред финальным решением стоит проверить три вещи, которые часто упускают:\n\n- **Где узкое место:** обычно ломается не основной план, а стык между этапами.\n- **Обратимость:** выбирайте шаг, который легко откатить за 5 минут, если реальность разойдётся с ожиданиями.\n- **Цена обслуживания:** простое решение, которым пользуешься каждый день, бьёт «идеальное» на бумаге.\n\n${tail || lead}`
-        : `**Trade-offs & blind spots** *(${modelName})*\n\nBefore locking it in, check three assumptions that quietly change the outcome:\n\n- **The real bottleneck:** plans rarely fail at the main step — they stall at handoffs.\n- **Reversibility:** bias toward the option you can undo in five minutes if reality shifts.\n- **Maintenance cost:** a calm setup you enjoy using daily beats a "perfect" one on paper.\n\n${tail || lead}`,
+      thinking: say(lang, 'Checking edge cases, trade-offs, and hidden assumptions.', 'Ищу скрытые компромиссы, риски и альтернативный критерий выбора.', 'Шукаю приховані компроміси, ризики й альтернативний критерій вибору.'),
+      content: say(lang,
+        `**Trade-offs & blind spots** *(${modelName})*\n\nBefore locking it in, check three assumptions that quietly change the outcome:\n\n- **The real bottleneck:** plans rarely fail at the main step — they stall at handoffs.\n- **Reversibility:** bias toward the option you can undo in five minutes if reality shifts.\n- **Maintenance cost:** a calm setup you enjoy using daily beats a "perfect" one on paper.\n\n${tail || lead}`,
+        `**Компромиссы и подводные камни** *(взгляд ${modelName})*\n\nПеред финальным решением стоит проверить три вещи, которые часто упускают:\n\n- **Где узкое место:** обычно ломается не основной план, а стык между этапами.\n- **Обратимость:** выбирайте шаг, который легко откатить за 5 минут, если реальность разойдётся с ожиданиями.\n- **Цена обслуживания:** простое решение, которым пользуешься каждый день, бьёт «идеальное» на бумаге.\n\n${tail || lead}`,
+        `**Компроміси й підводні камені** *(погляд ${modelName})*\n\nПеред остаточним рішенням варто перевірити три речі, які часто пропускають:\n\n- **Де вузьке місце:** зазвичай ламається не основний план, а стик між етапами.\n- **Оборотність:** обирайте крок, який легко відкотити за 5 хвилин, якщо реальність розійдеться з очікуваннями.\n- **Ціна обслуговування:** просте рішення, яким користуєшся щодня, перемагає «ідеальне» на папері.\n\n${tail || lead}`),
     };
   }
 
@@ -670,12 +706,19 @@ async function stream(config, { messages, signal, session, onReasoning, onConten
   const { scenario, lang } = findScenario(userText);
   const prior = lastAssistant(messages);
 
-  let chosen;
+  let chosen, call = null, before = '';
   if (isFuse) {
     chosen = buildDynamicFuse(fuseRaw, lang, scenario);
   } else if (session && /:(s\d+)$/i.test(session)) {
     const { key, slotNum } = personaKey(config, session);
     chosen = buildAlternativeReply(scenario, lang, key, slotNum, config, slotNum === 1 ? '' : prior);
+  } else if (Array.isArray(scenario.steps)) {
+    // A reply in steps: each request of the turn writes the next step and calls its tool, as a model would. The app
+    // draws its own pill for it; nothing runs, a routine here is only kept in the page and never comes due.
+    const at = Math.min(stepsTaken(messages), scenario.steps.length - 1), step = scenario.steps[at];
+    chosen = { thinking: at ? '' : scenario.thinking, content: step.reply.join('\n\n') };
+    call = step.call || null;
+    before = step.before || '';
   } else {
     chosen = {
       thinking: scenario.thinking,
@@ -686,6 +729,7 @@ async function stream(config, { messages, signal, session, onReasoning, onConten
   const speed = pace(config);
   const partial = { content: '', reasoning: '', toolCalls: [], finishReason: null, usage: null };
   try {
+    if (before === 'notes') await peekNotes(signal);
     await wait((240 + Math.random() * 180) * speed, signal);
     if (config?.effort !== 'none' && chosen.thinking) {
       for (const piece of pieces(chosen.thinking, 4)) {
@@ -709,8 +753,10 @@ async function stream(config, { messages, signal, session, onReasoning, onConten
   const output = Math.max(24, Math.round((partial.content.length + partial.reasoning.length) / 4));
   const usage = { prompt_tokens: isFuse ? 4800 : 3200, completion_tokens: output, cached_tokens: isFuse ? 3100 : 2400 };
   window.Usage?.record?.(config, usage);
-  tell({ event: 'done' });
-  return { ...partial, finishReason: 'stop', usage };
+  const toolCalls = call ? [{ id: `call_demo_${Date.now().toString(36)}`, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.args) } }] : [];
+  // The site hears "done" once, when the whole turn is over, not after a step that calls a tool.
+  if (!toolCalls.length) tell({ event: 'done' });
+  return { ...partial, toolCalls, finishReason: toolCalls.length ? 'tool_calls' : 'stop', usage };
 }
 
 async function complete(config, { messages } = {}) {
@@ -796,6 +842,33 @@ function ensureNotes(open, openFirst = false) {
   }
 }
 
+// The agent has just written a note: the notes' button is pressed, the note it wrote is opened for a moment, and the
+// notes close again before the reply goes on. Only in the chat on screen, the one at work.
+async function peekNotes(signal) {
+  const atWork = () => { try { return !!chat.active?.turn; } catch { return false; } };
+  const btn = await waitForEl('.notes-toggle:not([hidden])', signal, 1600);
+  if (!btn || !atWork() || btn.getAttribute('aria-expanded') === 'true') return;
+  let opened = false;
+  try {
+    await wait(520, signal);
+    btn.classList.add('demo-hover');
+    await wait(420, signal);
+    btn.classList.add('demo-press');
+    await wait(150, signal);
+    btn.classList.remove('demo-hover', 'demo-press');
+    if (!atWork()) return;
+    btn.click();
+    opened = true;
+    await wait(900, signal);
+    document.querySelector('.notepad .notepad-card')?.click();
+    await wait(2600, signal);
+  } finally {
+    btn.classList.remove('demo-hover', 'demo-press');
+    if (opened) try { notepad?.close(); } catch {}
+  }
+  await wait(450, signal);
+}
+
 function scrollThreadTop() {
   const snapTop = () => {
     const thread = document.querySelector('.thread');
@@ -819,10 +892,11 @@ function sendPromptText(prompt) {
   }, 140);
 }
 
-// ---- Live opening choreography: attach Tram 28E photo -> hover -> open note popover -> type caption -> type prompt -> send ----
+// ---- Live opening choreography: drop the RTX photo -> hover -> open its note -> type the question about the card ->
+// ---- type "How is AI trained?" -> send -> one reply: training with drawings and a code widget, then the card ----
 let introController = null;
-let lastLisbonChatId = '';
-let cachedTramBlob = null;
+const photoBlobs = new Map();
+const INTRO_PHOTO = { url: 'demo-photos/rtx5090.jpg', name: 'geforce-rtx-5090.jpg' };
 
 function cancelIntro() {
   if (!introController) return;
@@ -859,19 +933,19 @@ async function waitForEl(selector, signal, timeoutMs = 2500) {
   return null;
 }
 
-// Load same-origin image via <img> -> <canvas>.toBlob() to stay 100% compliant with index.html's strict connect-src CSP.
-function loadTramBlob() {
-  if (cachedTramBlob) return Promise.resolve(cachedTramBlob);
+// Load a same-origin photo via <img> -> <canvas>.toBlob() to stay within index.html's strict connect-src CSP.
+function loadPhotoBlob(url) {
+  if (photoBlobs.has(url)) return Promise.resolve(photoBlobs.get(url));
   return new Promise(resolve => {
     const img = new Image();
     img.onload = () => {
       try {
         const canvas = document.createElement('canvas');
         canvas.width = img.naturalWidth || 800;
-        canvas.height = img.naturalHeight || 597;
+        canvas.height = img.naturalHeight || 450;
         canvas.getContext('2d').drawImage(img, 0, 0);
         canvas.toBlob(blob => {
-          if (blob) cachedTramBlob = blob;
+          if (blob) photoBlobs.set(url, blob);
           resolve(blob || null);
         }, 'image/jpeg', 0.9);
       } catch {
@@ -879,17 +953,17 @@ function loadTramBlob() {
       }
     };
     img.onerror = () => resolve(null);
-    img.src = 'demo-photos/lisbon.jpg';
+    img.src = url;
   });
 }
 
-async function attachTramPhoto(signal) {
+async function attachPhoto({ url, name }, signal) {
   const picker = document.querySelector('.composer-picker');
   if (!picker) return null;
-  const blob = await loadTramBlob();
+  const blob = await loadPhotoBlob(url);
   if (!blob) return null;
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-  const file = new File([blob], 'alfama-tram-28.jpg', { type: 'image/jpeg', lastModified: Date.now() });
+  const file = new File([blob], name, { type: 'image/jpeg', lastModified: Date.now() });
   try {
     const dt = new DataTransfer();
     dt.items.add(file);
@@ -901,45 +975,68 @@ async function attachTramPhoto(signal) {
   return waitForEl('.attachment', signal, 2500);
 }
 
-function attachLisbonNotesToNewChat(lang) {
+// The intro's words in the interface language (English for the languages the scenarios do not speak).
+function introWords() {
+  const script = window.DemoScenarios?.INTRO_SCRIPT || {};
+  return script[seedLangOf(window.I18n?.lang || activeUiLang())] || script.en;
+}
+
+// Remember the chat the intro opened once the app has saved it, so the next replay can take it away.
+function rememberIntroChat() {
   const startedAt = performance.now();
   const poll = () => {
-    const active = document.querySelector('.chat-row.is-active:not(.is-draft)');
-    const id = active?.dataset?.id || '';
-    if (id && !id.startsWith('demo-')) {
-      lastLisbonChatId = id;
-      const seedData = window.DemoScenarios?.seed?.(seedLangOf(lang), Date.now());
-      const notePayload = seedData?.notes?.['demo-lisbon'];
-      if (notePayload && !store.get(`openghost:notes/${id}`)) {
-        store.write(`openghost:notes/${id}`, notePayload);
-      }
-      return;
-    }
-    if (performance.now() - startedAt < 4000) setTimeout(poll, 160);
+    const id = document.querySelector('.chat-row.is-active:not(.is-draft)')?.dataset?.id || '';
+    if (id && !id.startsWith('demo-')) { store.set(INTRO_KEY, id); return; }
+    if (performance.now() - startedAt < 5000) setTimeout(poll, 160);
   };
   setTimeout(poll, 220);
 }
 
-async function playLisbonIntro() {
+// A replay takes the previous intro chat away first, so the sidebar never shows two of them.
+function dropPreviousIntro() {
+  const id = store.get(INTRO_KEY);
+  store.drop(INTRO_KEY);
+  if (!id) return false;
+  try {
+    // chatList is the app's own sidebar (script.js); its remove() is what the row's delete button runs.
+    if (typeof chatList !== 'undefined' && chatList?.rows?.has(id)) { chatList.remove(id); return true; }
+  } catch {}
+  return false;
+}
+
+async function pressSend(input, send, reduced, signal) {
+  await wait(reduced ? 80 : 320, signal);
+  send.removeAttribute('disabled');
+  send.classList.add('demo-press');
+  await wait(reduced ? 40 : 140, signal);
+  send.classList.remove('demo-press');
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+}
+
+async function typeOrSet(el, text, ms, reduced, signal) {
+  if (reduced) {
+    el.value = text;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  } else {
+    await typeInto(el, text, ms, signal);
+  }
+}
+
+async function playIntro() {
   if (bootFailed) return;
   cancelIntro();
   const ctrl = new AbortController();
   introController = ctrl;
   const { signal } = ctrl;
-  const isRu = (window.I18n?.lang || activeUiLang()) === 'ru';
+  const words = introWords();
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-  const caption = isRu
-    ? 'Хочу поймать этот же свет без толп'
-    : 'Catch this same morning light without crowds';
-  const prompt = isRu
-    ? 'Собери спокойные 3 дня в Лиссабоне — погода, маршрут и бюджет'
-    : 'Plan 3 calm days in Lisbon — forecast, route and budget';
+  if (!words) return;
 
   try {
     // Ensure Ghost workspace and a fresh empty composer draft.
     if (switchMode('ghost')) await wait(260, signal);
     ensureNotes(false);
+    if (dropPreviousIntro()) await wait(420, signal);
     const activeSaved = document.querySelector('.chat-row.is-active:not(.is-draft)');
     const calOpen = document.querySelector('.is-calendar [aria-pressed="true"]');
     const hasExistingText = (document.querySelector('.composer-input')?.value || '').trim().length > 0;
@@ -951,13 +1048,12 @@ async function playLisbonIntro() {
     }
 
     await wait(reduced ? 120 : 420, signal);
+    if (!document.querySelector('.composer-input') || !document.querySelector('.composer-send')) return;
 
-    // 1. Drop Tram 28E photo into the real Attachments tray.
-    const chip = await attachTramPhoto(signal);
+    // 1. Drop the RTX photo into the real Attachments tray; its note asks about the card.
+    const chip = await attachPhoto(INTRO_PHOTO, signal);
     if (chip) {
       await wait(reduced ? 100 : 620, signal);
-
-      // 2. Reveal the hover controls so visitors spot the per-file note button.
       chip.classList.add('demo-hover');
       const noteBtn = chip.querySelector('.attachment-note');
       if (noteBtn) {
@@ -967,16 +1063,11 @@ async function playLisbonIntro() {
         noteBtn.classList.remove('demo-ring');
         noteBtn.click();
 
-        // 3. Type a short per-photo note inside OpenGhost's native .note-panel popover.
+        // Type a short per-photo note inside OpenGhost's native .note-panel popover.
         const noteInput = await waitForEl('.note-panel .note-input', signal, 1400);
         if (noteInput) {
           await wait(reduced ? 60 : 260, signal);
-          if (reduced) {
-            noteInput.value = caption;
-            noteInput.dispatchEvent(new Event('input', { bubbles: true }));
-          } else {
-            await typeInto(noteInput, caption, 34, signal);
-          }
+          await typeOrSet(noteInput, words.note, 28, reduced, signal);
           await wait(reduced ? 120 : 680, signal);
           const doneBtn = document.querySelector('.note-panel .note-done');
           if (doneBtn) {
@@ -993,25 +1084,13 @@ async function playLisbonIntro() {
       chip.classList.remove('demo-hover');
     }
 
-    // 4. Type the user's message naturally into the composer.
+    // 2. Ask how AI is trained and send: one reply answers that, then the question on the photo.
     const input = document.querySelector('.composer-input');
     const send = document.querySelector('.composer-send');
     if (!input || !send) return;
-    if (reduced) {
-      input.value = prompt;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    } else {
-      await typeInto(input, prompt, 23, signal);
-    }
-
-    // 5. Press send -> message enters the thread and Claude Opus 5.5 answers live!
-    await wait(reduced ? 80 : 320, signal);
-    send.removeAttribute('disabled');
-    send.classList.add('demo-press');
-    await wait(reduced ? 40 : 140, signal);
-    send.classList.remove('demo-press');
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
-    attachLisbonNotesToNewChat(isRu ? 'ru' : 'en');
+    await typeOrSet(input, words.ask, 34, reduced, signal);
+    await pressSend(input, send, reduced, signal);
+    rememberIntroChat();
   } catch (err) {
     if (err?.name !== 'AbortError') throw err;
   } finally {
@@ -1024,7 +1103,7 @@ window.addEventListener('message', event => {
   if (!data || data.type !== 'openghost-demo') return;
 
   if (data.playIntro) {
-    playLisbonIntro().catch(() => {});
+    playIntro().catch(() => {});
     return;
   }
 
@@ -1064,10 +1143,11 @@ window.addEventListener('message', event => {
   }
 
   if (data.openChat) {
-    const targetId = (data.openChat === 'demo-lisbon' && lastLisbonChatId) ? lastLisbonChatId : data.openChat;
-    if (targetId === 'demo-lisbon' && !document.querySelector('.chat-row[data-id="demo-lisbon"]')) {
-      playLisbonIntro().catch(() => {});
-      return;
+    // demo-intro is the chat the opening intro made; when it is not there (yet), the intro plays.
+    const introId = store.get(INTRO_KEY);
+    const targetId = data.openChat === 'demo-intro' ? introId : data.openChat;
+    if (!targetId || !document.querySelector(`.chat-row[data-id="${CSS.escape(targetId)}"]`)) {
+      if (data.openChat === 'demo-intro') { playIntro().catch(() => {}); return; }
     }
     const modeChanged = data.mode ? switchMode(data.mode) : false;
     setTimeout(() => {
@@ -1124,8 +1204,8 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener(type, e => { if (e.isTrusted) cancelIntro(); }, { capture: true, passive: true });
   }
 
-  // Warm the tram photo cache via <img> (CSP-safe) so the intro drops it into the composer with zero lag.
-  setTimeout(() => { loadTramBlob(); }, 180);
+  // Warm the intro photo cache via <img> (CSP-safe) so the intro drops it into the composer with zero lag.
+  setTimeout(() => { loadPhotoBlob(INTRO_PHOTO.url); }, 180);
 
   // Passive touchstart avoids iPadOS Safari iframe touch-routing & popover light-dismiss dead-zones.
   document.addEventListener('touchstart', () => {}, { passive: true });
@@ -1199,7 +1279,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // Initial view setup: fold sidebar ONLY if not already collapsed on narrow frames.
-// Starts on a clean empty Ghost draft so the host website triggers the live Lisbon photo + note + typing intro
+// Starts on a clean empty Ghost draft so the host website triggers the live intro (a question, then a photo with a note)
 // as soon as the visitor scrolls the demo into view (if opened standalone, starts automatically).
 window.addEventListener('load', () => {
   const app = document.querySelector('.app');
@@ -1209,7 +1289,7 @@ window.addEventListener('load', () => {
 
   tell({ ready: true, ok: !bootFailed, theme: window.Theme?.current, lang: window.I18n?.lang });
   if (window.parent === window && !bootFailed) {
-    setTimeout(() => playLisbonIntro().catch(() => {}), 550);
+    setTimeout(() => playIntro().catch(() => {}), 550);
   }
 });
 })();

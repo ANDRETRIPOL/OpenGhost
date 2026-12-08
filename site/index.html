@@ -27,7 +27,16 @@
   const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   root.dataset.theme = picked === 'light' || picked === 'dark' ? picked : (dark ? 'dark' : 'light');
   const lang = read('localStorage', 'og.site.lang');
-  root.lang = lang === 'ru' || lang === 'en' ? lang : (/^(ru|be|uk|kk)\b/i.test(navigator.language || '') ? 'ru' : 'en');
+  const guess = () => {
+    const list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+    for (const l of list) {
+      if (/^uk\b/i.test(l)) return 'uk';
+      if (/^(ru|be|kk)\b/i.test(l)) return 'ru';
+      if (/^en\b/i.test(l)) return 'en';
+    }
+    return 'en';
+  };
+  root.lang = lang === 'ru' || lang === 'en' || lang === 'uk' ? lang : guess();
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     root.classList.add('is-still');
   } else {
@@ -1741,6 +1750,7 @@ html.is-still .rise {
       <span class="knob" aria-hidden="true"></span>
       <button type="button" data-lang="en" aria-pressed="true">EN</button>
       <button type="button" data-lang="ru" aria-pressed="false">RU</button>
+      <button type="button" data-lang="uk" aria-pressed="false">UA</button>
     </div>
     <button type="button" class="icon-pill" id="theme" data-t-aria="theme.toggle" aria-label="Switch theme">
       <svg class="ico-moon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 11.8A6.8 6.8 0 0 1 8.2 3.5a7 7 0 1 0 8.3 8.3Z"/></svg>
@@ -1835,7 +1845,7 @@ html.is-still .rise {
       </div>
 
       <p class="demo-hint" data-t="demo.hint">
-        Click the Lisbon tram photo to inspect it, open Notes in the top-right corner to see saved tables &amp; checklists, drag players on the 4-3-3 pitch, or switch to Chat in the sidebar to compare and fuse 3 models.
+        Hover any file attached in the composer to add a note for the model. Open Notes in the top-left corner of any chat to see saved tables &amp; checklists, drag players on the 4-3-3 pitch, or switch to Chat to compare and fuse 3 models.
       </p>
     </div>
   </section>
@@ -2022,8 +2032,8 @@ html.is-still .rise {
           <div class="card-ico" aria-hidden="true">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="6.8"/><path d="M3.5 10h13M10 3.3a10 10 0 0 1 0 13.4M10 3.3a10 10 0 0 0 0 13.4"/></svg>
           </div>
-          <h3 data-t="feat.look.t">Paper, glass &amp; 6 languages</h3>
-          <p data-t="feat.look.p">Curated grounds (paper, linen, graphite, ink), frosted native glass on Windows &amp; macOS, custom wallpapers and full UI in EN, RU, FR, IT, PT and ZH.</p>
+          <h3 data-t="feat.look.t">Paper, glass &amp; 7 languages</h3>
+          <p data-t="feat.look.p">Curated grounds (paper, linen, graphite, ink), frosted native glass on Windows &amp; macOS, custom wallpapers and full UI in EN, UK, RU, FR, IT, PT and ZH.</p>
         </article>
       </div>
     </div>
@@ -2208,8 +2218,8 @@ const WORDS = {
     'feat.perms.p': 'Pick Ask, Auto or Full per chat. Custom rules let you allow safe commands, guard sensitive paths and stay calmly in control.',
     'feat.privacy.t': 'Private & locked on disk',
     'feat.privacy.p': 'API keys are encrypted by your OS keychain. Protect any chat behind a password with ChatLock. Zero tracking, zero accounts, MIT open source.',
-    'feat.look.t': 'Paper, glass & 6 languages',
-    'feat.look.p': 'Curated grounds (paper, linen, graphite, ink), frosted native glass on Windows & macOS, custom wallpapers and UI in EN, RU, FR, IT, PT and ZH.',
+    'feat.look.t': 'Paper, glass & 7 languages',
+    'feat.look.p': 'Curated grounds (paper, linen, graphite, ink), frosted native glass on Windows & macOS, custom wallpapers and UI in EN, UK, RU, FR, IT, PT and ZH.',
     'mod.eyebrow': 'Bring your own models',
     'mod.title': 'Cloud speed or fully offline.',
     'mod.sub': 'Connect directly to the providers you already use — no markup. OpenGhost tracks per-model context windows, caches prompts and compacts long threads automatically.',
@@ -2303,8 +2313,8 @@ const WORDS = {
     'feat.perms.p': 'Выбирайте Ask, Auto или Full для каждого чата. Свои правила позволяют разрешать безопасные команды и беречь важные папки.',
     'feat.privacy.t': 'Приватность и замок',
     'feat.privacy.p': 'Ключи шифруются хранилищем системы. Любой чат можно закрыть паролем (ChatLock). Никакой телеметрии, аккаунтов и скрытых серверов.',
-    'feat.look.t': 'Бумага, стекло и 6 языков',
-    'feat.look.p': 'Спокойные фоны (бумага, лён, графит), нативное матовое стекло на Windows и macOS, свои обои и интерфейс на EN, RU, FR, IT, PT и ZH.',
+    'feat.look.t': 'Бумага, стекло и 7 языков',
+    'feat.look.p': 'Спокойные фоны (бумага, лён, графит), нативное матовое стекло на Windows и macOS, свои обои и интерфейс на EN, UK, RU, FR, IT, PT и ZH.',
     'mod.eyebrow': 'Любые модели на выбор',
     'mod.title': 'Облако или полностью офлайн.',
     'mod.sub': 'Подключайтесь напрямую к провайдерам без наценок. OpenGhost сам следит за окном контекста каждой модели, кеширует промпты и мягко сжимает длинные чаты.',
@@ -2325,6 +2335,101 @@ const WORDS = {
     'footer.releases': 'Релизы',
     'footer.issues': 'Задачи и идеи',
   },
+  uk: {
+    'nav.demo': 'Демо',
+    'nav.visuals': 'Віджети',
+    'nav.modes': 'Режими',
+    'nav.models': 'Моделі',
+    'nav.download': 'Завантажити',
+    'nav.get': 'Завантажити',
+    'theme.toggle': 'Змінити тему',
+    'hero.pill': 'Безкоштовно · відкритий код · MIT',
+    'hero.h1a': 'ШІ-агент,',
+    'hero.h1b': 'який показує.',
+    'hero.lead': 'OpenGhost виконує команди, редагує файли та працює в інтернеті у власному вбудованому браузері, а в режимі Chat порівнює й об’єднує відповіді до чотирьох моделей одночасно. Відповідає живими віджетами, графіками, схемами та нотатками просто в чаті.',
+    'hero.download': 'Завантажити для {os}',
+    'hero.desktop': 'Завантажити на комп’ютер',
+    'hero.try': 'Спробувати просто тут',
+    'hero.f1': 'Windows · macOS · Linux',
+    'hero.f2': '30 живих віджетів і 53 малюнки',
+    'hero.f3': 'Без телеметрії · усе локально',
+    'deck.seeded': 'Готові чати',
+    'deck.chat': 'Chat · кілька моделей',
+    'deck.ask': 'Запитати наживо',
+    'demo.note': 'Справжній застосунок у браузері · заздалегідь підготовлені відповіді, ключ API не потрібен',
+    'demo.expand': 'Вище',
+    'demo.shrink': 'Компактніше',
+    'demo.reset': 'Скинути',
+    'demo.loading': 'Відкриваю живе демо…',
+    'demo.hint': 'Наведіть на будь-який файл у полі введення, щоб дописати до нього нотатку для моделі. Відкрийте «Нотатки» ліворуч угорі в будь-якому чаті (там таблиці та чек-лісти), посуньте гравців на полі 4-3-3 або перемкніться на Chat, щоб порівняти 3 моделі.',
+    'vis.eyebrow': 'Живі віджети й малюнки',
+    'vis.title': 'Не просто стіни тексту.',
+    'vis.sub': 'Попросіть таймер, прогноз, рецепт, поділ рахунку, розбір коду чи футбольну тактику — OpenGhost збере інтерактивний віджет. Для схем, графіків і бухгалтерії намалює охайну SVG-діаграму.',
+    'vis.statW': 'живих віджетів',
+    'vis.statD': 'SVG-малюнків',
+    'vis.tabW': 'Віджети (30)',
+    'vis.tabD': 'Малюнки (53)',
+    'vis.click': 'Натисніть на будь-яку картку — вона відкриється наживо на стенді вище',
+    'vis.live': 'Інтерактивний',
+    'vis.svg': 'Живий SVG',
+    'vis.shuffle': 'Випадковий',
+    'vis.openFull': 'Відкрити в повному демо',
+    'vis.try': 'Спробувати',
+    'vis.previewing': 'На стенді',
+    'vis.inDemo': 'У демо ↑',
+    'vis.moreW': 'Натискайте на ярлики з крапкою:',
+    'vis.moreD': 'А ще (+10 бухгалтерських схем з автоперевіркою сум):',
+    'mode.ghost.t1': 'Нотатки з таблицею',
+    'mode.ghost.t2': 'Ранкова рутина',
+    'mode.chat.t1': '3 моделі поруч',
+    'mode.chat.t2': 'Зведена відповідь',
+    'modes.eyebrow': 'Два режими в одному вікні',
+    'modes.title': 'Агент і легкий чат в один клік.',
+    'modes.sub': 'Усе для роботи з файлами, теками та браузером — у Ghost. Швидкі запитання, відповіді кількох моделей поруч і добір найкращого — в Chat.',
+    'mode.ghost.t': 'Десктопний агент для справжніх завдань',
+    'mode.ghost.p': 'Працює в теках проєктів, редагує файли, запускає команди, сам відкриває сайти й пам’ятає важливі деталі між чатами.',
+    'mode.ghost.l1': 'Теки, закріплені чати та мініатюри фотографій',
+    'mode.ghost.l2': 'Вбудований браузер із живою карткою просто в чаті',
+    'mode.ghost.l3': 'Нотатки в кожному чаті, пам’ять, рутини й календар',
+    'mode.ghost.btn': 'Відкрити Ghost у демо',
+    'mode.chat.t': 'Від 2 до 4 моделей поруч',
+    'mode.chat.p': 'Надішліть запитання одразу в Claude, GPT, DeepSeek або локальну модель — у кожної свій рівень зусиль. Оберіть найкращу відповідь або зберіть їхні сильні частини в одну.',
+    'mode.chat.l1': 'Невибрані варіанти повністю видаляються з пам’яті',
+    'mode.chat.l2': 'Виділіть вдалі фрази — кнопка збере відповідь навколо них',
+    'mode.chat.l3': '«Порівняти з…» кличе другу модель під будь-якою відповіддю',
+    'mode.chat.btn': 'Спробувати 3 моделі',
+    'feat.notes.t': 'Нотатки та пам’ять',
+    'feat.notes.p': 'Кожен чат має власні нотатки з чек-лістами, кольоровими маркерами й таблицями. Довготривала пам’ять зберігає ваші вподобання — усе відкрито й редагується.',
+    'feat.routines.t': 'Рутини та календар',
+    'feat.routines.p': 'Ранкові брифінги й п’ятничні підсумки запускаються за розкладом у власних чатах. Вбудований календар поєднано з агентом і завданнями.',
+    'feat.split.t': 'Split View, Quick і Mini',
+    'feat.split.p': 'Два чати поруч, швидке запитання про ділянку екрана з будь-якого вікна (Quick Chat) і міні-чат для коротких уточнень без засмічення історії.',
+    'feat.perms.t': 'Три рівні свободи',
+    'feat.perms.p': 'Обирайте Ask, Auto або Full для кожного чату. Власні правила дають змогу дозволяти безпечні команди й оберігати важливі теки.',
+    'feat.privacy.t': 'Приватність і замок',
+    'feat.privacy.p': 'Ключі шифруються сховищем системи. Будь-який чат можна закрити паролем (ChatLock). Жодної телеметрії, акаунтів і прихованих серверів.',
+    'feat.look.t': 'Папір, скло та 7 мов',
+    'feat.look.p': 'Спокійні тла (папір, льон, графіт), нативне матове скло на Windows і macOS, власні шпалери та інтерфейс мовами EN, UK, RU, FR, IT, PT і ZH.',
+    'mod.eyebrow': 'Будь-які моделі на вибір',
+    'mod.title': 'Хмара або повністю офлайн.',
+    'mod.sub': 'Підключайтеся напряму до провайдерів без націнок. OpenGhost сам стежить за вікном контексту кожної моделі, кешує промпти й м’яко стискає довгі чати.',
+    'mod.cloud': 'Хмарні API та підписки',
+    'mod.local': 'Локально й приватно',
+    'mod.custom': 'Власний OpenAI-сумісний API',
+    'dl.eyebrow': 'Безкоштовно та з відкритим кодом',
+    'dl.title': 'Завантажити OpenGhost {v}',
+    'dl.sub': 'Інсталятори для Windows, macOS і Linux — завжди свіжа версія просто з GitHub Releases.',
+    'dl.win': 'Windows 10 / 11 · інсталятор x64',
+    'dl.mac': 'macOS 13+ · Apple Silicon і Intel',
+    'dl.linux': 'Linux · архів x64',
+    'dl.yours': 'Ваша система',
+    'dl.get': 'Завантажити',
+    'dl.new': 'Що нового в {v}',
+    'dl.all': 'Усі релізи на GitHub',
+    'footer.note': 'Ліцензія MIT · Написано на чистих JS і CSS, без трекінгу.',
+    'footer.releases': 'Релізи',
+    'footer.issues': 'Завдання та ідеї',
+  },
 };
 
 const NOTES = {
@@ -2342,37 +2447,44 @@ const NOTES = {
     'Браузер прямо в чате: при скрытой панели живая карточка показывает работу агента, а управление можно забрать и вернуть в любой момент.',
     'Полировка: меню выделения закрывается кликом мимо текста; виджеты аккуратно умещаются в узких карточках сравнения.',
   ],
+  uk: [
+    'Кілька моделей одночасно в Chat: від 2 до 4 відповідають поруч, у кожної свій рівень зусиль; оберіть найкращу відповідь, решта зникне з пам’яті.',
+    'Зібрати найкраще: одна модель зводить сильні частини всіх відповідей в одну, зберігаючи віджети й малюнки; позначені фрагменти стають основою.',
+    'Порівняти з…: під відповіддю однієї моделі в Chat можна покликати другу й залишити кращий варіант.',
+    'Браузер просто в чаті: коли бічну панель приховано, жива картка показує роботу агента, а керування можна забрати й повернути будь-коли.',
+    'Шліфування: меню виділення закривається кліком повз текст; віджети охайно вміщуються у вузьких картках порівняння.',
+  ],
 };
 
 /* ---------------- Demo Preset Decks ---------------- */
 
 const DECKS = {
   seeded: [
-    { tone: 'oat',   en: 'Replay intro · Lisbon',    ru: 'Повторить интро · Лиссабон', msg: { playIntro: true }, busy: true },
-    { tone: 'sky',   en: 'Open Notes & table',       ru: 'Заметки с таблицей',         msg: { openChat: 'demo-coffee', mode: 'ghost', openNotes: true, openNoteItem: true, scrollTop: true } },
-    { tone: 'sage',  en: '4-3-3 interactive pitch',  ru: 'Живое поле 4-3-3',           msg: { openChat: 'demo-pitch', mode: 'ghost', openNotes: false, scrollTop: true } },
-    { tone: 'rose',  en: 'Ramen · photo + timer',    ru: 'Рамен · фото + таймер',      msg: { openChat: 'demo-ramen', mode: 'ghost', openNotes: false, scrollTop: true } },
-    { tone: 'lilac', en: 'Code step tracer',         ru: 'Код по шагам',               msg: { openChat: 'demo-code', mode: 'ghost', openNotes: false, scrollTop: true } },
-    { tone: 'oat',   en: 'Desk setup folder',        ru: 'Папка · апгрейд стола',      msg: { openChat: 'demo-desk', mode: 'ghost', openNotes: false, scrollTop: true } },
-    { tone: 'sky',   en: 'Morning routine',          ru: 'Утренняя рутина',            msg: { openChat: 'demo-rt-morning', mode: 'ghost', openNotes: false, scrollTop: true } },
-    { tone: 'sage',  en: 'Calendar',                 ru: 'Календарь',                  msg: { openCalendar: true } },
+    { tone: 'oat',   en: 'Replay intro · AI & GPU',  ru: 'Повторить интро · ИИ и видеокарта', uk: 'Повторити інтро · ШІ та відеокарта', msg: { playIntro: true }, busy: true },
+    { tone: 'sky',   en: 'Open Notes & table',       ru: 'Заметки с таблицей', uk: 'Нотатки з таблицею',         msg: { openChat: 'demo-coffee', mode: 'ghost', openNotes: true, openNoteItem: true, scrollTop: true } },
+    { tone: 'sage',  en: '4-3-3 interactive pitch',  ru: 'Живое поле 4-3-3', uk: 'Живе поле 4-3-3',           msg: { openChat: 'demo-pitch', mode: 'ghost', openNotes: false, scrollTop: true } },
+    { tone: 'rose',  en: 'Ramen · photo + timer',    ru: 'Рамен · фото + таймер', uk: 'Рамен · фото + таймер',      msg: { openChat: 'demo-ramen', mode: 'ghost', openNotes: false, scrollTop: true } },
+    { tone: 'lilac', en: 'Code step tracer',         ru: 'Код по шагам', uk: 'Код покроково',               msg: { openChat: 'demo-code', mode: 'ghost', openNotes: false, scrollTop: true } },
+    { tone: 'oat',   en: 'Desk setup folder',        ru: 'Папка · апгрейд стола', uk: 'Тека · апґрейд столу',      msg: { openChat: 'demo-desk', mode: 'ghost', openNotes: false, scrollTop: true } },
+    { tone: 'sky',   en: 'Morning routine',          ru: 'Утренняя рутина', uk: 'Ранкова рутина',            msg: { openChat: 'demo-rt-morning', mode: 'ghost', openNotes: false, scrollTop: true } },
+    { tone: 'sage',  en: 'Calendar',                 ru: 'Календарь', uk: 'Календар',                  msg: { openCalendar: true } },
   ],
   chat: [
-    { tone: 'lilac', en: '3 models side by side',    ru: '3 модели рядом',            msg: { openChat: 'demo-chat-multi', mode: 'chat', openNotes: false, scrollTop: true } },
-    { tone: 'sky',   en: 'Fuse the 3 replies now',   ru: 'Объединить 3 ответа',       msg: { openChat: 'demo-chat-multi', mode: 'chat', triggerFuse: true }, busy: true },
-    { tone: 'sage',  en: 'Fused email + tone card',  ru: 'Собранное письмо + тон',    msg: { openChat: 'demo-chat-fused', mode: 'chat', openNotes: false, scrollTop: true } },
-    { tone: 'oat',   en: 'Stream 3 models live',     ru: 'Запустить 3 модели вживую', enPrompt: 'Pitch a tiny fun weekend indie app idea', ruPrompt: 'Предложи идею маленького пет-проекта на выходные', multi: true, busy: true },
-    { tone: 'rose',  en: 'Compare Mac mini vs Air',  ru: 'Сравнить Mac mini и Air',   msg: { openChat: 'demo-chat-compare', mode: 'chat', openNotes: false, scrollTop: true } },
+    { tone: 'lilac', en: '3 models side by side',    ru: '3 модели рядом', uk: '3 моделі поруч',            msg: { openChat: 'demo-chat-multi', mode: 'chat', openNotes: false, scrollTop: true } },
+    { tone: 'sky',   en: 'Fuse the 3 replies now',   ru: 'Объединить 3 ответа', uk: 'Об’єднати 3 відповіді',       msg: { openChat: 'demo-chat-multi', mode: 'chat', triggerFuse: true }, busy: true },
+    { tone: 'sage',  en: 'Fused email + tone card',  ru: 'Собранное письмо + тон', uk: 'Зведений лист + тон',    msg: { openChat: 'demo-chat-fused', mode: 'chat', openNotes: false, scrollTop: true } },
+    { tone: 'oat',   en: 'Stream 3 models live',     ru: 'Запустить 3 модели вживую', uk: 'Запустити 3 моделі наживо', enPrompt: 'Pitch a tiny fun weekend indie app idea', ruPrompt: 'Предложи идею маленького пет-проекта на выходные', ukPrompt: 'Запропонуй ідею невеликого пет-проєкту на вихідні', multi: true, busy: true },
+    { tone: 'rose',  en: 'Compare Mac mini vs Air',  ru: 'Сравнить Mac mini и Air', uk: 'Порівняти Mac mini й Air',   msg: { openChat: 'demo-chat-compare', mode: 'chat', openNotes: false, scrollTop: true } },
   ],
   ask: [
-    { tone: 'sky',   en: 'Kyoto weather & clocks',   ru: 'Погода в Киото и пояса',    enPrompt: 'Show Kyoto weather forecast and team time zones', ruPrompt: 'Покажи прогноз погоды в Киото и часовые пояса команды', busy: true },
-    { tone: 'lilac', en: 'Rewrite a coffee message', ru: 'Переписать сообщение',      enPrompt: 'Rewrite a polite message to move coffee to Thursday', ruPrompt: 'Перепиши вежливо сообщение о переносе кофе на четверг', busy: true },
-    { tone: 'oat',   en: 'Split dinner & movie poll',ru: 'Счёт за ужин + опрос',      enPrompt: 'Split a 148 EUR dinner bill for 5 and make a movie poll', ruPrompt: 'Раздели счёт за ужин 148 евро на 5 человек и сделай опрос про кино', busy: true },
-    { tone: 'sage',  en: 'BTC candles & trend',      ru: 'Свечи BTC и тренд',         enPrompt: 'Show Bitcoin candlestick chart and trend', ruPrompt: 'Покажи свечной график биткоина и курс', busy: true },
-    { tone: 'rose',  en: 'Cacio e pepe timer',       ru: 'Таймер и рецепт пасты',     enPrompt: 'Set a pasta timer and give me a cacio e pepe recipe', ruPrompt: 'Поставь таймер на пасту и дай рецепт качо-э-пепе', busy: true },
-    { tone: 'sky',   en: 'Mortgage slider',          ru: 'Калькулятор ипотеки',       enPrompt: 'Calculate a mortgage loan of 240000 EUR', ruPrompt: 'Рассчитай ипотеку 240000 евро с ползунками', busy: true },
-    { tone: 'sage',  en: 'Flight TP 571 card',       ru: 'Карточка рейса TP 571',     enPrompt: 'Check flight TP 571 status to Lisbon', ruPrompt: 'Покажи статус рейса TP 571 в Лиссабон', busy: true },
-    { tone: 'oat',   en: '35-min workout',           ru: 'Тренировка с таймером',     enPrompt: 'Build a 35-minute kettlebell workout with rest timer', ruPrompt: 'Собери тренировку с гирей на 35 минут и таймер отдыха', busy: true },
+    { tone: 'sky',   en: 'Kyoto weather & clocks',   ru: 'Погода в Киото и пояса', uk: 'Погода в Кіото та пояси',    enPrompt: 'Show Kyoto weather forecast and team time zones', ruPrompt: 'Покажи прогноз погоды в Киото и часовые пояса команды', ukPrompt: 'Покажи прогноз погоди в Кіото та часові пояси команди', busy: true },
+    { tone: 'lilac', en: 'Rewrite a coffee message', ru: 'Переписать сообщение', uk: 'Переписати повідомлення',      enPrompt: 'Rewrite a polite message to move coffee to Thursday', ruPrompt: 'Перепиши вежливо сообщение о переносе кофе на четверг', ukPrompt: 'Перепиши ввічливо повідомлення про перенесення кави на четвер', busy: true },
+    { tone: 'oat',   en: 'Split dinner & movie poll',ru: 'Счёт за ужин + опрос', uk: 'Рахунок за вечерю + опитування',      enPrompt: 'Split a 148 EUR dinner bill for 5 and make a movie poll', ruPrompt: 'Раздели счёт за ужин 148 евро на 5 человек и сделай опрос про кино', ukPrompt: 'Поділи рахунок за вечерю 148 євро на 5 людей і зроби опитування про кіно', busy: true },
+    { tone: 'sage',  en: 'BTC candles & trend',      ru: 'Свечи BTC и тренд', uk: 'Свічки BTC і тренд',         enPrompt: 'Show Bitcoin candlestick chart and trend', ruPrompt: 'Покажи свечной график биткоина и курс', ukPrompt: 'Покажи свічковий графік біткоїна та курс', busy: true },
+    { tone: 'rose',  en: 'Cacio e pepe timer',       ru: 'Таймер и рецепт пасты', uk: 'Таймер і рецепт пасти',     enPrompt: 'Set a pasta timer and give me a cacio e pepe recipe', ruPrompt: 'Поставь таймер на пасту и дай рецепт качо-э-пепе', ukPrompt: 'Постав таймер на пасту й дай рецепт качо-е-пепе', busy: true },
+    { tone: 'sky',   en: 'Mortgage slider',          ru: 'Калькулятор ипотеки', uk: 'Калькулятор іпотеки',       enPrompt: 'Calculate a mortgage loan of 240000 EUR', ruPrompt: 'Рассчитай ипотеку 240000 евро с ползунками', ukPrompt: 'Розрахуй іпотеку 240000 євро з повзунками', busy: true },
+    { tone: 'sage',  en: 'Flight TP 571 card',       ru: 'Карточка рейса TP 571', uk: 'Картка рейсу TP 571',     enPrompt: 'Check flight TP 571 status to Lisbon', ruPrompt: 'Покажи статус рейса TP 571 в Лиссабон', ukPrompt: 'Покажи статус рейсу TP 571 до Лісабона', busy: true },
+    { tone: 'oat',   en: '35-min workout',           ru: 'Тренировка с таймером', uk: 'Тренування з таймером',     enPrompt: 'Build a 35-minute kettlebell workout with rest timer', ruPrompt: 'Собери тренировку с гирей на 35 минут и таймер отдыха', ukPrompt: 'Збери тренування з гирею на 35 хвилин і таймер відпочинку', busy: true },
   ],
 };
 
@@ -2384,49 +2496,57 @@ const VISUALS = {
       key: 'pitch', tag: 'pitch', img: 'w-pitch', group: 'widgets',
       en: ['Tactics pitch', 'Football, hockey, basketball & rugby boards with animated pressing steps.', 'Drag any player circle on the field or press Play to step through the trap.'],
       ru: ['Тактика на поле', 'Футбол, хоккей, баскетбол и регби с анимацией розыгрышей.', 'Перетащите любого игрока мышкой или нажмите Play, чтобы запустить ловушку.'],
+      uk: ['Тактика на полі', 'Футбол, хокей, баскетбол і регбі з анімацією розіграшів.', 'Перетягніть будь-якого гравця мишею або натисніть Play, щоб запустити пастку.'],
       action: { openChat: 'demo-pitch', mode: 'ghost', scrollTop: true },
     },
     {
       key: 'code', tag: 'code', img: 'w-code', group: 'widgets',
       en: ['Code step tracer', 'Line-by-line execution with live memory boxes and inline mini-quizzes.', 'Use the step buttons or Play — step 7 includes a quick check question.'],
       ru: ['Код по шагам', 'Выполнение по строкам с ячейками памяти и мини-тестом внутри.', 'Листайте шаги стрелками или жмите Play — на 7-м шаге ждёт быстрый вопрос.'],
+      uk: ['Код покроково', 'Виконання рядок за рядком із комірками пам’яті та міні-тестом усередині.', 'Гортайте кроки стрілками або тисніть Play — на 7-му кроці чекає швидке запитання.'],
       action: { openChat: 'demo-code', mode: 'ghost', scrollTop: true },
     },
     {
       key: 'text', tag: 'text', img: 'w-text', group: 'widgets',
       en: ['Tone rewrite card', 'Shift any email or message between natural, shorter and warmer tones.', 'Tap the tone buttons along the bottom to watch the text smoothly rewrite.'],
       ru: ['Карточка текста', 'Переключайте тон письма — естественнее, короче или теплее — и копируйте.', 'Нажмите на кнопки тона внизу карточки — текст плавно перепишется.'],
-      action: { prompt: { en: 'Rewrite a polite message to move coffee to Thursday', ru: 'Перепиши вежливо сообщение о переносе кофе на четверг' } },
+      uk: ['Картка тексту', 'Перемикайте тон листа — природніший, коротший чи тепліший — і копіюйте.', 'Натисніть кнопки тону внизу картки — текст плавно перепишеться.'],
+      action: { prompt: { en: 'Rewrite a polite message to move coffee to Thursday', ru: 'Перепиши вежливо сообщение о переносе кофе на четверг', uk: 'Перепиши ввічливо повідомлення про перенесення кави на четвер' } },
     },
     {
       key: 'weather', tag: 'weather', img: 'w-weather', group: 'widgets',
       en: ['Hourly weather', '24-hour temperature bars with wind, sunrise, sunset and ocean pills.', 'Switch days at the top or scrub across the bars to inspect any hour.'],
       ru: ['Почасовая погода', 'Столбики на 24 часа, ветер, рассвет, закат и температура океана.', 'Переключайте дни сверху и ведите по столбикам, чтобы смотреть каждый час.'],
-      action: { prompt: { en: 'Show Kyoto weather forecast and team time zones', ru: 'Покажи прогноз погоды в Киото и часовые пояса команды' } },
+      uk: ['Погода по годинах', 'Стовпчики на 24 години, вітер, схід і захід сонця та температура океану.', 'Перемикайте дні вгорі й проведіть по стовпчиках, щоб побачити кожну годину.'],
+      action: { prompt: { en: 'Show Kyoto weather forecast and team time zones', ru: 'Покажи прогноз погоды в Киото и часовые пояса команды', uk: 'Покажи прогноз погоди в Кіото та часові пояси команди' } },
     },
     {
       key: 'recipe', tag: 'recipe', img: 'w-recipe', group: 'widgets',
       en: ['Recipe & timer', 'Scale ingredients live with − / + beside a background countdown timer.', 'Change servings with − / + and hit Start on the 6:30 egg timer below it.'],
       ru: ['Рецепт и таймер', 'Масштабируйте граммовки кнопками − / + рядом с фоновым таймером.', 'Покрутите порции кнопками − / + и запустите таймер на яйцо 6:30.'],
+      uk: ['Рецепт і таймер', 'Масштабуйте грамовки кнопками − / + поруч із фоновим таймером.', 'Змініть порції кнопками − / + і запустіть таймер на яйце 6:30.'],
       action: { openChat: 'demo-ramen', mode: 'ghost', scrollTop: true },
     },
     {
       key: 'split', tag: 'split', img: 'w-split', group: 'widgets',
       en: ['Bill splitter', 'Divide dinner cleanly with tip presets and instant per-person total.', 'Change total, people count or tip preset % — it recalculates live.'],
       ru: ['Разделить счёт', 'Поделите ужин с чаевыми и точным итогом на каждого.', 'Меняйте сумму, число людей или % чаевых — расчёт обновляется сразу.'],
-      action: { prompt: { en: 'Split a 148 EUR dinner bill for 5 and make a movie poll', ru: 'Раздели счёт за ужин 148 евро на 5 человек и сделай опрос про кино' } },
+      uk: ['Поділити рахунок', 'Розділіть вечерю з чайовими та точним підсумком на кожного.', 'Змінюйте суму, кількість людей або % чайових — розрахунок оновлюється одразу.'],
+      action: { prompt: { en: 'Split a 148 EUR dinner bill for 5 and make a movie poll', ru: 'Раздели счёт за ужин 148 евро на 5 человек и сделай опрос про кино', uk: 'Поділи рахунок за вечерю 148 євро на 5 людей і зроби опитування про кіно' } },
     },
     {
       key: 'loan', tag: 'loan', img: 'w-loan', group: 'widgets',
       en: ['Loan calculator', 'Interactive sliders for principal, term and interest rate.', 'Drag the years slider down by 5 years to see how much interest vanishes.'],
       ru: ['Калькулятор ипотеки', 'Ползунки суммы, срока и процентной ставки с переплатой.', 'Сдвиньте срок на 5 лет меньше — сразу видно, как падает переплата.'],
-      action: { prompt: { en: 'Calculate a mortgage loan of 240000 EUR', ru: 'Рассчитай ипотеку 240000 евро с ползунками' } },
+      uk: ['Калькулятор іпотеки', 'Повзунки суми, строку та відсоткової ставки з переплатою.', 'Зсуньте строк на 5 років менше — одразу видно, як падає переплата.'],
+      action: { prompt: { en: 'Calculate a mortgage loan of 240000 EUR', ru: 'Рассчитай ипотеку 240000 евро с ползунками', uk: 'Розрахуй іпотеку 240000 євро з повзунками' } },
     },
     {
       key: 'workout', tag: 'workout', img: 'w-workout', group: 'widgets',
       en: ['Workout & rest', 'Tick off set rings as you train — rest timer starts automatically.', 'Click any set ring to mark it done and trigger the 75 s rest countdown.'],
       ru: ['Тренировка', 'Отмечайте кружки подходов — таймер отдыха запускается сам.', 'Кликните на любой кружок подхода — сразу пойдёт отсчёт отдыха 75 сек.'],
-      action: { prompt: { en: 'Build a 35-minute kettlebell workout with rest timer', ru: 'Собери тренировку с гирей на 35 минут и таймер отдыха' } },
+      uk: ['Тренування', 'Позначайте кружечки підходів — таймер відпочинку запускається сам.', 'Клацніть на будь-який кружечок підходу — одразу піде відлік відпочинку 75 с.'],
+      action: { prompt: { en: 'Build a 35-minute kettlebell workout with rest timer', ru: 'Собери тренировку с гирей на 35 минут и таймер отдыха', uk: 'Збери тренування з гирею на 35 хвилин і таймер відпочинку' } },
     },
   ],
   drawings: [
@@ -2434,119 +2554,127 @@ const VISUALS = {
       key: 'route', tag: 'route', img: 'd-route', group: 'drawings',
       en: ['Trip itinerary', 'Day-by-day stops linked by walking, train or tram segments.', 'Clean SVG layout drawn live as the model writes — zero chart library.'],
       ru: ['Маршрут поездки', 'Остановки по дням с переходами пешком, поездом или трамваем.', 'Чистая SVG-схема рисуется прямо во время ответа без сторонних библиотек.'],
+      uk: ['Маршрут подорожі', 'Зупинки по днях із переходами пішки, потягом чи трамваєм.', 'Чиста SVG-схема малюється просто під час відповіді, без сторонніх бібліотек.'],
       action: { openChat: 'demo-lisbon', mode: 'ghost', scrollTop: true },
     },
     {
       key: 'candlestick', tag: 'candlestick', img: 'd-candlestick', group: 'drawings',
       en: ['Candlestick chart', 'OHLC candles, moving averages, volume bars and hover readouts.', 'Hover across any green or red candle to inspect open, high, low and close.'],
       ru: ['Свечной график', 'Свечи OHLC, скользящая средняя MA 5, объёмы и подсказки.', 'Наведите на любую свечу, чтобы увидеть точные open / high / low / close.'],
-      action: { prompt: { en: 'Show Bitcoin candlestick chart and trend', ru: 'Покажи свечной график биткоина и курс' } },
+      uk: ['Свічковий графік', 'Свічки OHLC, ковзне середнє MA 5, обсяги та підказки.', 'Наведіть на будь-яку свічку, щоб побачити точні open / high / low / close.'],
+      action: { prompt: { en: 'Show Bitcoin candlestick chart and trend', ru: 'Покажи свечной график биткоина и курс', uk: 'Покажи свічковий графік біткоїна та курс' } },
     },
     {
       key: 'wireframe', tag: 'wireframe', img: 'd-wireframe', group: 'drawings',
       en: ['UI wireframe', 'Sketch desktop landings and mobile screens from plain text.', 'Great for aligning on structure before opening Figma or writing HTML.'],
       ru: ['Макет интерфейса', 'Набросок сайта или мобильного экрана из пары строк текста.', 'Удобно быстро согласовать структуру до Figma и вёрстки.'],
-      action: { prompt: { en: 'Draw a landing wireframe for a sourdough bakery', ru: 'Нарисуй макет лендинга для пекарни на закваске' } },
+      uk: ['Макет інтерфейсу', 'Начерк сайту чи мобільного екрана з кількох рядків тексту.', 'Зручно швидко узгодити структуру до Figma та верстки.'],
+      action: { prompt: { en: 'Draw a landing wireframe for a sourdough bakery', ru: 'Нарисуй макет лендинга для пекарни на закваске', uk: 'Намалюй макет лендингу для пекарні на заквасці' } },
     },
     {
       key: 'sankey', tag: 'sankey', img: 'd-sankey', group: 'drawings',
       en: ['Sankey flow', 'See where a monthly budget, traffic or energy actually flows.', 'Hover any flow ribbon to trace a single income or expense stream.'],
       ru: ['Потоки Sankey', 'Сразу видно, куда на самом деле уходит бюджет или трафик.', 'Наведите на любую ленту, чтобы подсветить отдельный поток.'],
-      action: { prompt: { en: 'Draw a Sankey money flow for a monthly budget', ru: 'Нарисуй диаграмму Sankey куда уходит месячный бюджет' } },
+      uk: ['Потоки Sankey', 'Одразу видно, куди насправді йде бюджет чи трафік.', 'Наведіть на будь-яку стрічку, щоб підсвітити окремий потік.'],
+      action: { prompt: { en: 'Draw a Sankey money flow for a monthly budget', ru: 'Нарисуй диаграмму Sankey куда уходит месячный бюджет', uk: 'Намалюй діаграму Sankey: куди йде місячний бюджет' } },
     },
     {
       key: 'invoice', tag: 'invoice', img: 'd-invoice', group: 'drawings',
       en: ['Verified invoice', '10 bookkeeping kinds that check every line sum and tax automatically.', 'Every row and VAT percentage is verified by code — mismatches get flagged.'],
       ru: ['Проверка счёта', '10 бухгалтерских схем с автопроверкой строк, налогов и итогов.', 'Приложение само пересчитывает каждую строку и НДС и отмечает расхождения.'],
+      uk: ['Перевірка рахунку', '10 бухгалтерських схем з автоперевіркою рядків, податків і підсумків.', 'Застосунок сам перераховує кожен рядок і ПДВ та позначає розбіжності.'],
       action: { openChat: 'demo-invoice', mode: 'ghost', scrollTop: true },
     },
     {
       key: 'files', tag: 'files', img: 'd-files', group: 'drawings',
       en: ['Project tree', 'Real file icons, sizes & clickable paths instead of ASCII trees.', 'Click any file row in the desktop app to open, copy path or launch terminal.'],
       ru: ['Дерево файлов', 'Иконки файлов, размеры и кликабельные пути вместо ASCII-дерева.', 'В приложении по клику на строку можно открыть файл, скопировать путь или терминал.'],
-      action: { prompt: { en: 'Show my project folder structure as a files diagram', ru: 'Покажи структуру папки проекта' } },
+      uk: ['Дерево файлів', 'Іконки файлів, розміри та клікабельні шляхи замість ASCII-дерева.', 'У застосунку за кліком на рядок можна відкрити файл, скопіювати шлях чи запустити термінал.'],
+      action: { prompt: { en: 'Show my project folder structure as a files diagram', ru: 'Покажи структуру папки проекта', uk: 'Покажи структуру теки проєкту' } },
     },
     {
       key: 'radar', tag: 'radar', img: 'd-radar', group: 'drawings',
       en: ['Radar comparison', 'Compare two options across five criteria at a glance.', 'Hover points or legend labels to isolate either Mac mini M4 or MacBook Air.'],
       ru: ['Радар-сравнение', 'Сравнивайте два варианта по пяти осям с первого взгляда.', 'Наведите на вершины или легенду, чтобы сравнить профили по осям.'],
+      uk: ['Радар-порівняння', 'Порівнюйте два варіанти за п’ятьма осями з першого погляду.', 'Наведіть на вершини чи легенду, щоб порівняти профілі за осями.'],
       action: { openChat: 'demo-chat-compare', mode: 'chat', scrollTop: true },
     },
     {
       key: 'plan', tag: 'plan', img: 'd-plan', group: 'drawings',
       en: ['Kanban & sprint', 'Columns, cards, schedules and weekly training boards.', 'Turns bullet-point plans into clean visual sprint columns automatically.'],
       ru: ['Доска задач', 'Колонки, карточки, расписания и планы релизов.', 'Превращает длинный список задач в аккуратные колонки спринта.'],
+      uk: ['Дошка завдань', 'Колонки, картки, розклади та плани релізів.', 'Перетворює довгий список завдань на охайні колонки спринту.'],
       action: { openChat: 'demo-launch', mode: 'ghost', scrollTop: true },
     },
   ],
 };
 
 const BONUS_LIVE = {
-  clocks:    { group: 'widgets',  en: ['World clocks', 'Find overlap across time zones with a live ±12 h slider.', 'Drag the hour slider along the bottom to compare everyone’s local time.'], ru: ['Мировые часы', 'Подберите удобный час для созвона слайдером ±12 ч.', 'Подвигайте бегунок часов внизу — все города сдвинутся синхронно.'], action: { prompt: { en: 'Show Kyoto weather forecast and team time zones', ru: 'Покажи прогноз погоды в Киото и часовые пояса команды' } } },
-  currency:  { group: 'widgets',  en: ['Currency converter', 'Edit any number and every currency updates live.', 'Type a new amount or tap another base currency.'], ru: ['Конвертер валют', 'Меняйте сумму — все валюты пересчитываются мгновенно.', 'Введите другое число или выберите базовую валюту.'], action: { openChat: 'demo-invoice', mode: 'ghost', scrollTop: true } },
-  flight:    { group: 'widgets',  en: ['Flight tracker', 'Boarding-pass card with gate, terminal and live route progress.', 'Displays route arc, terminal, gate and baggage belt in one compact card.'], ru: ['Карточка рейса', 'Посадочный талон с прогрессом полёта, выходом и лентой багажа.', 'Выход, терминал, статус и остаток пути в одной аккуратной карточке.'], action: { prompt: { en: 'Check flight TP 571 status to Lisbon', ru: 'Покажи статус рейса TP 571 в Лиссабон' } } },
-  players:   { group: 'widgets',  en: ['Player radar', 'Compare athletes across 6 attributes with a live radar web.', 'Hover stats or toggle players to inspect strengths side by side.'], ru: ['Радар игроков', 'Сравнение спортсменов по 6 показателям на паутинке.', 'Наведите на показатели, чтобы сравнить Педри и Витинью.'], action: { openChat: 'demo-pitch', mode: 'ghost', scrollTop: true } },
-  budget:    { group: 'widgets',  en: ['Trip budget', 'Live category sliders calculating total and per-person share.', 'Drag any category slider or adjust the number of travellers.'], ru: ['Бюджет поездки', 'Ползунки по статьям с суммой на всех и на одного.', 'Подвигайте любой ползунок или измените число человек.'], action: { openChat: 'demo-lisbon', mode: 'ghost', scrollTop: true } },
-  spending:  { group: 'widgets',  en: ['Weekly spending', 'Visual expense breakdown against a weekly or monthly limit.', 'Inspect category shares relative to your €380 target.'], ru: ['Траты за неделю', 'Разбивка расходов по категориям относительно лимита.', 'Сразу видно долю каждой категории от лимита €380.'], action: { openChat: 'demo-rt-friday', mode: 'ghost', scrollTop: true } },
-  poll:      { group: 'widgets',  en: ['Quick poll', 'Click any option to vote and see bars animate live.', 'Cast a vote right inside the preview!'], ru: ['Быстрый опрос', 'Кликните по варианту — полоски голосов обновятся сразу.', 'Попробуйте проголосовать прямо здесь на стенде.'], action: { prompt: { en: 'Split a 148 EUR dinner bill for 5 and make a movie poll', ru: 'Раздели счёт за ужин 148 евро на 5 человек и сделай опрос про кино' } } },
-  market:    { group: 'widgets',  en: ['Market sparkline', 'Switch between 1D, 1W and 1M curves with hover values.', 'Switch timeframes or move your pointer along the price line.'], ru: ['Карточка курса', 'Переключайте 1D / 1W / 1M и ведите по кривой цены.', 'Попробуйте переключить таймфреймы вверху карточки.'], action: { prompt: { en: 'Show Bitcoin candlestick chart and trend', ru: 'Покажи свечной график биткоина и курс' } } },
-  countdown: { group: 'widgets',  en: ['Launch countdown', 'Tracks days left with a progress bar from start to release.', 'Great for trips, launches and deadlines.'], ru: ['Обратный отсчёт', 'Показывает остаток дней и полосу прогресса до даты.', 'Удобно для релизов, поездок и дедлайнов.'], action: { openChat: 'demo-launch', mode: 'ghost', scrollTop: true } },
-  metrics:   { group: 'drawings', en: ['Key metrics', 'Headline numbers with inline trend sparklines and status badges.', 'Compact morning brief snapshot drawn natively in SVG.'], ru: ['Ключевые метрики', 'Главные цифры со встроенными мини-графиками и статусами.', 'Компактная сводка для утренней рутины в чистом SVG.'], action: { openChat: 'demo-rt-morning', mode: 'ghost', scrollTop: true } },
-  parts:     { group: 'drawings', en: ['Parts & BOM', 'Hardware or desk upgrade list with fit badges and auto-total.', 'Checks compatibility tags and sums the whole build automatically.'], ru: ['Смета и детали', 'Список комплектующих с проверкой совместимости и итогом.', 'Подсвечивает статусы позиций и считает общую сумму.'], action: { openChat: 'demo-desk', mode: 'ghost', scrollTop: true } },
+  clocks:    { group: 'widgets',  en: ['World clocks', 'Find overlap across time zones with a live ±12 h slider.', 'Drag the hour slider along the bottom to compare everyone’s local time.'], ru: ['Мировые часы', 'Подберите удобный час для созвона слайдером ±12 ч.', 'Подвигайте бегунок часов внизу — все города сдвинутся синхронно.'], uk: ['Світовий годинник', 'Підберіть зручну годину для дзвінка повзунком ±12 год.', 'Посуньте повзунок годин унизу — усі міста зсунуться синхронно.'], action: { prompt: { en: 'Show Kyoto weather forecast and team time zones', ru: 'Покажи прогноз погоды в Киото и часовые пояса команды', uk: 'Покажи прогноз погоди в Кіото та часові пояси команди' } } },
+  currency:  { group: 'widgets',  en: ['Currency converter', 'Edit any number and every currency updates live.', 'Type a new amount or tap another base currency.'], ru: ['Конвертер валют', 'Меняйте сумму — все валюты пересчитываются мгновенно.', 'Введите другое число или выберите базовую валюту.'], uk: ['Конвертер валют', 'Змінюйте суму — усі валюти перераховуються миттєво.', 'Введіть інше число або виберіть базову валюту.'], action: { openChat: 'demo-invoice', mode: 'ghost', scrollTop: true } },
+  flight:    { group: 'widgets',  en: ['Flight tracker', 'Boarding-pass card with gate, terminal and live route progress.', 'Displays route arc, terminal, gate and baggage belt in one compact card.'], ru: ['Карточка рейса', 'Посадочный талон с прогрессом полёта, выходом и лентой багажа.', 'Выход, терминал, статус и остаток пути в одной аккуратной карточке.'], uk: ['Картка рейсу', 'Посадковий талон із прогресом польоту, виходом і стрічкою багажу.', 'Вихід, термінал, статус і залишок шляху в одній охайній картці.'], action: { prompt: { en: 'Check flight TP 571 status to Lisbon', ru: 'Покажи статус рейса TP 571 в Лиссабон', uk: 'Покажи статус рейсу TP 571 до Лісабона' } } },
+  players:   { group: 'widgets',  en: ['Player radar', 'Compare athletes across 6 attributes with a live radar web.', 'Hover stats or toggle players to inspect strengths side by side.'], ru: ['Радар игроков', 'Сравнение спортсменов по 6 показателям на паутинке.', 'Наведите на показатели, чтобы сравнить Педри и Витинью.'], uk: ['Радар гравців', 'Порівняння спортсменів за 6 показниками на павутинці.', 'Наведіть на показники, щоб порівняти Педрі та Вітіньйю.'], action: { openChat: 'demo-pitch', mode: 'ghost', scrollTop: true } },
+  budget:    { group: 'widgets',  en: ['Trip budget', 'Live category sliders calculating total and per-person share.', 'Drag any category slider or adjust the number of travellers.'], ru: ['Бюджет поездки', 'Ползунки по статьям с суммой на всех и на одного.', 'Подвигайте любой ползунок или измените число человек.'], uk: ['Бюджет подорожі', 'Повзунки за статтями із сумою на всіх і на одного.', 'Посуньте будь-який повзунок або змініть кількість людей.'], action: { openChat: 'demo-lisbon', mode: 'ghost', scrollTop: true } },
+  spending:  { group: 'widgets',  en: ['Weekly spending', 'Visual expense breakdown against a weekly or monthly limit.', 'Inspect category shares relative to your €380 target.'], ru: ['Траты за неделю', 'Разбивка расходов по категориям относительно лимита.', 'Сразу видно долю каждой категории от лимита €380.'], uk: ['Витрати за тиждень', 'Розбивка витрат за категоріями відносно ліміту.', 'Одразу видно частку кожної категорії від ліміту €380.'], action: { openChat: 'demo-rt-friday', mode: 'ghost', scrollTop: true } },
+  poll:      { group: 'widgets',  en: ['Quick poll', 'Click any option to vote and see bars animate live.', 'Cast a vote right inside the preview!'], ru: ['Быстрый опрос', 'Кликните по варианту — полоски голосов обновятся сразу.', 'Попробуйте проголосовать прямо здесь на стенде.'], uk: ['Швидке опитування', 'Клацніть на варіант — смужки голосів оновляться одразу.', 'Спробуйте проголосувати просто тут, на стенді.'], action: { prompt: { en: 'Split a 148 EUR dinner bill for 5 and make a movie poll', ru: 'Раздели счёт за ужин 148 евро на 5 человек и сделай опрос про кино', uk: 'Поділи рахунок за вечерю 148 євро на 5 людей і зроби опитування про кіно' } } },
+  market:    { group: 'widgets',  en: ['Market sparkline', 'Switch between 1D, 1W and 1M curves with hover values.', 'Switch timeframes or move your pointer along the price line.'], ru: ['Карточка курса', 'Переключайте 1D / 1W / 1M и ведите по кривой цены.', 'Попробуйте переключить таймфреймы вверху карточки.'], uk: ['Картка курсу', 'Перемикайте 1D / 1W / 1M і ведіть по кривій ціни.', 'Спробуйте перемкнути таймфрейми вгорі картки.'], action: { prompt: { en: 'Show Bitcoin candlestick chart and trend', ru: 'Покажи свечной график биткоина и курс', uk: 'Покажи свічковий графік біткоїна та курс' } } },
+  countdown: { group: 'widgets',  en: ['Launch countdown', 'Tracks days left with a progress bar from start to release.', 'Great for trips, launches and deadlines.'], ru: ['Обратный отсчёт', 'Показывает остаток дней и полосу прогресса до даты.', 'Удобно для релизов, поездок и дедлайнов.'], uk: ['Зворотний відлік', 'Показує залишок днів і смугу прогресу до дати.', 'Зручно для релізів, поїздок і дедлайнів.'], action: { openChat: 'demo-launch', mode: 'ghost', scrollTop: true } },
+  metrics:   { group: 'drawings', en: ['Key metrics', 'Headline numbers with inline trend sparklines and status badges.', 'Compact morning brief snapshot drawn natively in SVG.'], ru: ['Ключевые метрики', 'Главные цифры со встроенными мини-графиками и статусами.', 'Компактная сводка для утренней рутины в чистом SVG.'], uk: ['Ключові метрики', 'Головні цифри з вбудованими міні-графіками та статусами.', 'Компактне зведення для ранкової рутини в чистому SVG.'], action: { openChat: 'demo-rt-morning', mode: 'ghost', scrollTop: true } },
+  parts:     { group: 'drawings', en: ['Parts & BOM', 'Hardware or desk upgrade list with fit badges and auto-total.', 'Checks compatibility tags and sums the whole build automatically.'], ru: ['Смета и детали', 'Список комплектующих с проверкой совместимости и итогом.', 'Подсвечивает статусы позиций и считает общую сумму.'], uk: ['Кошторис і деталі', 'Список комплектуючих із перевіркою сумісності та підсумком.', 'Підсвічує статуси позицій і рахує загальну суму.'], action: { openChat: 'demo-desk', mode: 'ghost', scrollTop: true } },
 };
 
 const EXTRA_KINDS = {
   widgets: [
-    { key: 'clocks',    en: 'world clocks', ru: 'мировые часы' },
-    { key: 'currency',  en: 'currency',     ru: 'валюты' },
-    { key: 'flight',    en: 'flight',       ru: 'рейс' },
-    { key: 'players',   en: 'players',      ru: 'игроки' },
-    { key: 'budget',    en: 'budget',       ru: 'бюджет' },
-    { key: 'spending',  en: 'spending',     ru: 'траты' },
-    { key: 'poll',      en: 'poll',         ru: 'опрос' },
-    { key: 'market',    en: 'market',       ru: 'рынок' },
-    { key: 'countdown', en: 'countdown',    ru: 'отсчёт' },
-    { en: 'stopwatch',  ru: 'секундомер' },
-    { en: 'units',      ru: 'единицы' },
-    { en: 'compare',    ru: 'сравнение цен' },
-    { en: 'product',    ru: 'история цены' },
-    { en: 'plans',      ru: 'тарифы' },
-    { en: 'parcel',     ru: 'посылка' },
-    { en: 'transit',    ru: 'транспорт' },
-    { en: 'nutrition',  ru: 'КБЖУ' },
-    { en: 'vitals',     ru: 'пульс/сон' },
-    { en: 'checklist',  ru: 'чек-лист' },
-    { en: 'build',      ru: 'сборка CI' },
+    { key: 'clocks',    en: 'world clocks', ru: 'мировые часы', uk: 'світовий годинник' },
+    { key: 'currency',  en: 'currency',     ru: 'валюты', uk: 'валюти' },
+    { key: 'flight',    en: 'flight',       ru: 'рейс', uk: 'рейс' },
+    { key: 'players',   en: 'players',      ru: 'игроки', uk: 'гравці' },
+    { key: 'budget',    en: 'budget',       ru: 'бюджет', uk: 'бюджет' },
+    { key: 'spending',  en: 'spending',     ru: 'траты', uk: 'витрати' },
+    { key: 'poll',      en: 'poll',         ru: 'опрос', uk: 'опитування' },
+    { key: 'market',    en: 'market',       ru: 'рынок', uk: 'ринок' },
+    { key: 'countdown', en: 'countdown',    ru: 'отсчёт', uk: 'відлік' },
+    { en: 'stopwatch',  ru: 'секундомер', uk: 'секундомір' },
+    { en: 'units',      ru: 'единицы', uk: 'одиниці' },
+    { en: 'compare',    ru: 'сравнение цен', uk: 'порівняння цін' },
+    { en: 'product',    ru: 'история цены', uk: 'історія цін' },
+    { en: 'plans',      ru: 'тарифы', uk: 'тарифи' },
+    { en: 'parcel',     ru: 'посылка', uk: 'посилка' },
+    { en: 'transit',    ru: 'транспорт', uk: 'транспорт' },
+    { en: 'nutrition',  ru: 'КБЖУ', uk: 'КБЖВ' },
+    { en: 'vitals',     ru: 'пульс/сон', uk: 'пульс/сон' },
+    { en: 'checklist',  ru: 'чек-лист', uk: 'чек-лист' },
+    { en: 'build',      ru: 'сборка CI', uk: 'збірка CI' },
   ],
   drawings: [
-    { key: 'metrics',   en: 'metrics',       ru: 'метрики' },
-    { key: 'parts',     en: 'parts / BOM',   ru: 'смета parts' },
-    { en: 'flowchart',  ru: 'блок-схема' },
-    { en: 'sequence',   ru: 'sequence' },
-    { en: 'state',      ru: 'состояния' },
-    { en: 'xychart',    ru: 'графики XY' },
-    { en: 'pie',        ru: 'круговая' },
-    { en: 'timeline',   ru: 'таймлайн' },
-    { en: 'gantt',      ru: 'Гант' },
-    { en: 'mindmap',    ru: 'mindmap' },
-    { en: 'quadrant',   ru: 'квадрант' },
-    { en: 'ER',         ru: 'ER' },
-    { en: 'gitGraph',   ru: 'gitGraph' },
-    { en: 'waterfall',  ru: 'waterfall' },
-    { en: 'heatmap',    ru: 'календарь' },
-    { en: 'bracket',    ru: 'сетка плей-офф' },
-    { en: 'gloss',      ru: 'разбор фраз' },
-    { en: 'statement',  ru: 'выписка' },
-    { en: 't-accounts', ru: 'T-счета' },
-    { en: 'reconcile',  ru: 'сверка' },
-    { en: 'trial balance', ru: 'ОСВ' },
-    { en: 'tax',        ru: 'налог' },
+    { key: 'metrics',   en: 'metrics',       ru: 'метрики', uk: 'метрики' },
+    { key: 'parts',     en: 'parts / BOM',   ru: 'смета parts', uk: 'кошторис parts' },
+    { en: 'flowchart',  ru: 'блок-схема', uk: 'блок-схема' },
+    { en: 'sequence',   ru: 'sequence', uk: 'sequence' },
+    { en: 'state',      ru: 'состояния', uk: 'стани' },
+    { en: 'xychart',    ru: 'графики XY', uk: 'графіки XY' },
+    { en: 'pie',        ru: 'круговая', uk: 'кругова' },
+    { en: 'timeline',   ru: 'таймлайн', uk: 'таймлайн' },
+    { en: 'gantt',      ru: 'Гант', uk: 'Ґант' },
+    { en: 'mindmap',    ru: 'mindmap', uk: 'mindmap' },
+    { en: 'quadrant',   ru: 'квадрант', uk: 'квадрант' },
+    { en: 'ER',         ru: 'ER', uk: 'ER' },
+    { en: 'gitGraph',   ru: 'gitGraph', uk: 'gitGraph' },
+    { en: 'waterfall',  ru: 'waterfall', uk: 'waterfall' },
+    { en: 'heatmap',    ru: 'календарь', uk: 'календар' },
+    { en: 'bracket',    ru: 'сетка плей-офф', uk: 'сітка плей-оф' },
+    { en: 'gloss',      ru: 'разбор фраз', uk: 'розбір фраз' },
+    { en: 'statement',  ru: 'выписка', uk: 'виписка' },
+    { en: 't-accounts', ru: 'T-счета', uk: 'T-рахунки' },
+    { en: 'reconcile',  ru: 'сверка', uk: 'звірка' },
+    { en: 'trial balance', ru: 'ОСВ', uk: 'ОСВ' },
+    { en: 'tax',        ru: 'налог', uk: 'податок' },
   ],
 };
 
 /* ---------------- State & Helpers ---------------- */
 
-let lang = root.lang === 'ru' ? 'ru' : 'en';
+let lang = root.lang === 'ru' || root.lang === 'uk' ? root.lang : 'en';
 let activeDeck = 'seeded';
 let activeVis = 'widgets';
 let activePreviewKey = 'pitch';
@@ -2717,16 +2845,19 @@ function maybeStartIntro() {
   tellApp({ playIntro: true });
 }
 
+const INTRO_SHOWN = 0.55;
 if ('IntersectionObserver' in window) {
+  const steps = Array.from({ length: 21 }, (_, i) => i / 20);
   const stageObs = new IntersectionObserver(entries => {
     for (const e of entries) {
-      if (e.isIntersecting) {
+      const seen = e.intersectionRect.height / Math.max(1, Math.min(e.boundingClientRect.height, innerHeight));
+      if (e.isIntersecting && seen >= INTRO_SHOWN) {
         stageVisible = true;
         stageObs.disconnect();
         maybeStartIntro();
       }
     }
-  }, { threshold: 0.22 });
+  }, { threshold: steps });
   stageObs.observe(stage);
 } else {
   stageVisible = true;
@@ -2773,7 +2904,7 @@ window.addEventListener('message', event => {
   const data = event.data;
   if (data.ready) {
     setTimeout(unlockFrame, 180);
-    if ((data.lang === 'en' || data.lang === 'ru') && data.lang !== lang) {
+    if ((data.lang === 'en' || data.lang === 'ru' || data.lang === 'uk') && data.lang !== lang) {
       lang = data.lang;
       store.set('og.site.lang', lang);
       paintWords();
@@ -2843,7 +2974,7 @@ function paintPlayground(syncFrame = true) {
   const item = findPreviewItem(activePreviewKey);
   const isDrawing = item.group === 'drawings';
   const kindEl = document.getElementById('play-kind');
-  kindEl.textContent = `${isDrawing ? (lang === 'ru' ? 'рисунок' : 'drawing') : (lang === 'ru' ? 'виджет' : 'widget')} · ${item.tag}`;
+  kindEl.textContent = `${isDrawing ? ({ ru: 'рисунок', uk: 'малюнок' }[lang] || 'drawing') : ({ ru: 'виджет', uk: 'віджет' }[lang] || 'widget')} · ${item.tag}`;
   kindEl.classList.toggle('is-drawing', isDrawing);
   document.querySelector('#play-live span').textContent = t(isDrawing ? 'vis.svg' : 'vis.live');
   document.getElementById('play-title').textContent = item[lang][0];
@@ -3010,7 +3141,7 @@ document.addEventListener('click', event => {
     if (item.msg) {
       dispatchToDemo(item.msg, !!item.busy);
     } else {
-      const prompt = lang === 'ru' ? item.ruPrompt : item.enPrompt;
+      const prompt = item[`${lang}Prompt`] || item.enPrompt;
       dispatchToDemo({ prompt, multi: !!item.multi, mode: item.multi ? 'chat' : 'ghost', fresh: !item.multi }, true);
     }
     return;
@@ -3071,7 +3202,7 @@ document.addEventListener('click', event => {
     if (modeBtn.dataset.action === 'open-ghost') {
       activeDeck = 'seeded';
       renderChips();
-      dispatchToDemo({ openChat: 'demo-lisbon', mode: 'ghost', scrollTop: true }, false);
+      dispatchToDemo({ openChat: 'demo-intro', mode: 'ghost', scrollTop: true }, false);
     } else if (modeBtn.dataset.action === 'open-chat') {
       activeDeck = 'chat';
       renderChips();
