@@ -23,12 +23,28 @@ og-block[kind="text"] .tx-text ::selection { background: rgba(124, 196, 255, 0.4
    repeats; a word that comes on its own (its own span, whose box alone would hold the whole gradient otherwise) is
    given its place in the text (--x, --y), so its piece of the gradient is the one the whole text has there. */
 @property --flow { syntax: '<length>'; inherits: true; initial-value: 0px; }
+/* How much of the colours a word shows: a number, so a new word can come in coloured and settle into the white text by
+   its own paint, in one pass (blocks-text.js play). */
+@property --tx-a { syntax: '<number>'; inherits: true; initial-value: 1; }
 og-block[kind="text"] .tx-tint, og-block[kind="text"] .tx-words { animation: tx-flow 3.4s linear infinite; pointer-events: none; user-select: none; -webkit-user-select: none; }
 og-block[kind="text"] .tx-tint, og-block[kind="text"] .tx-words .tx-w {
   color: transparent; -webkit-background-clip: text; background-clip: text;
-  background-image: linear-gradient(90deg, #7cc4ff 0%, #d99cf2 25%, #ff8aa0 50%, #ffbe70 75%, #7cc4ff 100%); background-size: 680px 100%; background-repeat: repeat;
+  background-image: linear-gradient(90deg, rgb(124 196 255 / var(--tx-a)) 0%, rgb(217 156 242 / var(--tx-a)) 25%, rgb(255 138 160 / var(--tx-a)) 50%, rgb(255 190 112 / var(--tx-a)) 75%, rgb(124 196 255 / var(--tx-a)) 100%); background-size: 680px 100%; background-repeat: repeat;
   background-position: calc(var(--flow) - var(--x, 0px)) calc(0px - var(--y, 0px)); }
 @keyframes tx-flow { from { --flow: 0px; } to { --flow: 680px; } }
+
+/* The new words, one wave: each comes in coloured, holds a moment and settles into the white text, one after another.
+   Until the wave starts they are not there; when it ends they look just like the text, which takes their place unseen.
+   Two waves (colours in, then white popped in under them and the colours washed off) read as the text changing, going
+   back and changing again. */
+og-block[kind="text"] .tx-words .tx-w { --tx-a: 0; }
+og-block[kind="text"] .tx-words.is-one-wave .tx-w { animation: tx-word var(--tx-dur, 1300ms) linear var(--tx-d, 0ms) both; }
+@keyframes tx-word {
+  0% { --tx-a: 0; -webkit-text-fill-color: transparent; animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1); }
+  30% { --tx-a: 1; -webkit-text-fill-color: transparent; animation-timing-function: linear; }
+  46% { --tx-a: 1; -webkit-text-fill-color: transparent; animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1); }
+  100% { --tx-a: 0; -webkit-text-fill-color: rgba(255, 255, 255, 0.92); }
+}
 
 /* The buttons that rewrite it; the one whose text is shown is white. */
 og-block[kind="text"] .tx-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }

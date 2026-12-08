@@ -15269,6 +15269,18 @@ button.attachment-text {
   transform: none;
 }
 
+/* While closed and fully covered, expand the browser panel silently inside the window at 1:1 scale so the agent works
+   in a full desktop viewport and live preview cards show the whole page, without bleeding behind glass/sidebar edges. */
+.app:not(.is-browser-open) .browser.is-hidden-wide:not(.is-peek),
+.browser.is-split-browser.is-hidden-wide:not(.is-peek) {
+  z-index: 0;
+  width: var(--browser-hidden-width, var(--browser-width, 520px));
+  opacity: 0;
+  pointer-events: none;
+  transform: none;
+  transition: none;
+}
+
 .app:not(.is-browser-open) .browser:not(.is-agent) .browser-view {
   visibility: hidden;
 }
@@ -22576,6 +22588,10 @@ html:not([data-theme="light"]) .tour :is([data-mark="x"], [data-mark="steam"], [
   pointer-events: none;
   transform: scale(0.97);
 }
+.browser.is-split-browser.is-hidden-wide:not(.is-peek),
+.app.has-split .browser.is-hidden-wide:not(.is-peek) {
+  transform: none;
+}
 .browser.is-split-browser:not(.is-peek):not(.is-agent) .browser-view {
   visibility: hidden !important;
 }
@@ -24572,9 +24588,10 @@ html:root[data-theme="light"] .notepad.glass-lens {
   align-items: center;
   justify-content: center;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 16 / 10;
+  min-height: 164px;
   max-height: 266px;
-  padding: 6px 10px 6px;
+  padding: 6px 8px;
   overflow: hidden;
   background: rgb(23, 24, 28);
 }
@@ -24587,8 +24604,8 @@ html:root[data-theme="light"] .notepad.glass-lens {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 66%;
-  height: calc(100% - 6px);
+  width: 100%;
+  height: 100%;
   border-radius: 14px;
   background: linear-gradient(120deg, rgba(var(--fg-rgb), 0.03) 25%, rgba(var(--fg-rgb), 0.075) 50%, rgba(var(--fg-rgb), 0.03) 75%);
   background-size: 220% 100%;

@@ -169,6 +169,9 @@ function createWindow(unseen = false) {
    sandbox: true,
    spellcheck: true,
    webviewTag: true,
+   // The built-in PDF viewer, for a PDF opened in the app's file viewer (file-viewer.js); index.html lets frames come
+   // only from blob: addresses the app made itself.
+   plugins: true,
   },
  });
  win.unseen = unseen;
@@ -247,6 +250,20 @@ const fromApp = event => event.sender.getType() === 'window' && event.senderFram
 // The user's own folders where the system really keeps them, for paths the agent wrote by their usual names.
 const knownFolders = () => Object.fromEntries([['Desktop', 'desktop'], ['Documents', 'documents'], ['Downloads', 'downloads'], ['Pictures', 'pictures'], ['Music', 'music'], ['Videos', 'videos']].map(([name, key]) => { try { return [name, app.getPath(key)]; } catch { return [name, '']; } }));
 ipcMain.handle('path:open', (event, target) => fromApp(event) ? Reveal.open(target, shell, process.platform, knownFolders()) : 'missing');
+// A file the user sent in a chat, read again for the file viewer (file-viewer.js) once its chat was opened anew: its
+// bytes, or what keeps them from coming ('missing' when it is no longer there, 'big' past what the viewer holds).
+const VIEWED = 200 * 1024 * 1024;
+ipcMain.handle('file:bytes', async (event, target) => {
+ if (!fromApp(event) || typeof target !== 'string' || !path.isAbsolute(target)) return { error: 'missing' };
+ try {
+  const stat = await fs.promises.stat(target);
+  if (!stat.isFile()) return { error: 'missing' };
+  if (stat.size > VIEWED) return { error: 'big', size: stat.size };
+  return { bytes: await fs.promises.readFile(target), size: stat.size };
+ } catch {
+  return { error: 'missing' };
+ }
+});
 // A drawing of the chat as a PNG, saved where the user picks, Downloads offered first.
 ipcMain.handle('image:save', async (event, name, bytes) => {
  if (!fromApp(event) || !(bytes instanceof Uint8Array) || !bytes.length) return false;

@@ -2353,5 +2353,60 @@ const INTRO_SCRIPT = {
 const lisbonTrip = SCENARIOS.find(item => /lisbon/.test(item.match.source));
 if (lisbonTrip) lisbonTrip.match = new RegExp('^(?![\\s\\S]*(?:flight|рейс))[\\s\\S]*(?:' + lisbonTrip.match.source + ')', 'i');
 
-window.DemoScenarios = { seed, SCENARIOS, FALLBACK, INTRO_SCRIPT };
+// The smart composer's demo: the rough draft the site types, and what Improve and Rephrase make of it.
+const IMPROVE = {
+  en: {
+    draft: 'i want a site for my coffee shop so it feels cosy and people can order coffee ahead , and a menu with prices',
+    fix: 'I want a site for my coffee shop so it feels cosy and people can order coffee ahead, and a menu with prices.',
+    rephrase: [
+      'Build a website for my small coffee shop. Above all it should feel cosy, and people should be able to order coffee ahead and pick it up without queueing.',
+      '',
+      '**What it needs:**',
+      '- a home page with warm photos, the address and opening hours;',
+      '- a menu with prices, in sections: coffee, tea, pastries;',
+      '- ordering ahead: pick drinks and a pickup time, pay online or at the counter;',
+      '- contacts and a map.',
+      '',
+      '**Mood:** warm, calm colours, plenty of air, big photos, nothing extra. It must work well on a phone, since most orders will come from one.',
+      '',
+      'If anything is missing (the name, photos, how people pay), ask me before you start.',
+    ].join('\n'),
+  },
+  ru: {
+    draft: 'хочу сайт для кофейни чтоб было уютно и можно было заказать кофе заранее , ну и меню с ценами',
+    fix: 'Хочу сайт для кофейни, чтобы было уютно и можно было заказать кофе заранее. Ну и меню с ценами.',
+    rephrase: [
+      'Сделай сайт для небольшой кофейни. Главное — чтобы он ощущался уютным и через него можно было заказать кофе заранее и забрать без очереди.',
+      '',
+      '**Что должно быть:**',
+      '- главная с тёплыми фото, адресом и часами работы;',
+      '- меню с ценами по разделам: кофе, чай, выпечка;',
+      '- заказ заранее: выбрать напитки и время, когда забрать, оплатить онлайн или на месте;',
+      '- контакты и карта.',
+      '',
+      '**Настроение:** тёплые спокойные цвета, много воздуха, крупные фото, ничего лишнего. Сайт должен удобно работать с телефона — заказывать будут в основном с него.',
+      '',
+      'Если чего-то не хватает (название, фото, способ оплаты), спроси меня, прежде чем начинать.',
+    ].join('\n'),
+  },
+  uk: {
+    draft: 'хочу сайт для кавʼярні щоб було затишно і можна було замовити каву заздалегідь , ну і меню з цінами',
+    fix: 'Хочу сайт для кав’ярні, щоб було затишно і можна було замовити каву заздалегідь. Ну і меню з цінами.',
+    rephrase: [
+      'Зроби сайт для невеликої кав’ярні. Головне — щоб він відчувався затишним і через нього можна було замовити каву заздалегідь та забрати без черги.',
+      '',
+      '**Що має бути:**',
+      '- головна з теплими фото, адресою та годинами роботи;',
+      '- меню з цінами за розділами: кава, чай, випічка;',
+      '- замовлення заздалегідь: вибрати напої й час, коли забрати, оплатити онлайн або на місці;',
+      '- контакти й мапа.',
+      '',
+      '**Настрій:** теплі спокійні кольори, багато повітря, великі фото, нічого зайвого. Сайт має зручно працювати з телефона — замовлятимуть переважно з нього.',
+      '',
+      'Якщо чогось бракує (назви, фото, способу оплати), спитай мене, перш ніж починати.',
+    ].join('\n'),
+  },
+};
+
+window.DemoScenarios = { seed, SCENARIOS, FALLBACK, INTRO_SCRIPT, IMPROVE };
 })();

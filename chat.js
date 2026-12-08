@@ -652,8 +652,16 @@ function withPictures(messages, pictures) {
 const slim = ({ name, size, image, width, height, note, pasted, payload }) => ({
  name, size, image: !!image, width, height, note,
  pasted: pasted && { preview: pasted.preview, lines: pasted.lines },
+ // Any other file keeps its place on the disk too, so it opens in the file viewer again once the chat is opened anew.
+ path: !pasted && (payload?.type === 'text' || payload?.type === 'none') && payload.path ? payload.path : undefined,
  video: payload?.type === 'video' ? { path: payload.path, duration: payload.duration, poster: payload.poster } : undefined,
  pdf: payload?.pdf ? { path: payload.path || '', pages: payload.pages || 0 } : undefined,
+});
+// A message's file as the file viewer takes it: the file itself while this window holds it, else its place on the disk.
+const viewed = item => ({
+ name: item.name, size: item.size, info: item.info || FileKinds.describe(item.name || ''), file: item.file,
+ path: item.path || item.payload?.path || item.pdf?.path || item.video?.path || '', text: item.pasted?.text,
+ pages: item.payload?.pages || item.pdf?.pages || 0,
 });
 const join = (base, text) => [base.trimEnd(), text.trim()].filter(Boolean).join('\n\n');
 function splitQuotes(text) {
@@ -6261,7 +6269,20 @@ class Chat {
   if (files.length) {
    const box = document.createElement('div');
    box.className = 'message-files';
-   for (const item of files) box.append(this.fileCard(item));
+   const cards = files.map(item => this.fileCard(item)), seen = files.map(viewed);
+   // A file the window still holds, or one with its place on the disk, opens in the file viewer, with the message's
+   // other such files to leaf through.
+   const list = cards.map((card, k) => ({ card, view: seen[k] })).filter(({ view }) => window.FileViewer?.openable(view));
+   list.forEach(({ card }, k) => {
+    const open = () => FileViewer.open({ items: list.map(({ view }) => view), index: k, opener: card, openers: list.map(({ card: other }) => other) });
+    card.classList.add('is-openable');
+    card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+    card.setAttribute('aria-label', I18n.t('attach.open', { name: seen[cards.indexOf(card)].name }));
+    card.addEventListener('click', open);
+    card.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } });
+   });
+   box.append(...cards);
    views.push(box);
   }
   return views;

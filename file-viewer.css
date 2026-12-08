@@ -1,0 +1,459 @@
+/* The file viewer (file-viewer.js): the photo window's frame (.viewer-frame in styles.css), with the file inside it. */
+
+.file-viewer-frame {
+  overflow: hidden;
+  will-change: transform;
+}
+
+/* Above the file: its icon, its name and, under the name, what it is and how large. */
+.file-viewer-head {
+  gap: 12px;
+  height: 52px;
+  padding: 0 18px 0 16px;
+}
+
+.file-viewer-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+.file-viewer-icon .file-icon {
+  width: 22px;
+  height: 28px;
+}
+
+.file-viewer-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.file-viewer-name,
+.file-viewer-meta {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.file-viewer-name {
+  color: var(--fg-primary);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 18px;
+}
+
+.file-viewer-meta {
+  color: var(--fg-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.file-viewer .viewer-foot {
+  height: 52px;
+}
+
+/* The file itself: a sheet inset in the frame, its corners rounded, scrolling inside itself. */
+.file-viewer-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0 14px;
+  overflow: auto;
+  border-radius: 12px;
+  background: rgba(var(--fg-rgb), 0.035);
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.06);
+  color: var(--fg-primary);
+  user-select: text;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--fg-rgb), 0.22) transparent;
+}
+
+/* Until the file is read, the sheet shimmers, as a picture still coming does. */
+.file-viewer-body.is-loading {
+  background: linear-gradient(110deg, rgba(var(--fg-rgb), 0.03) 30%, rgba(var(--fg-rgb), 0.075) 50%, rgba(var(--fg-rgb), 0.03) 70%);
+  background-size: 260% 100%;
+  animation: file-viewer-shimmer 1.4s linear infinite;
+}
+
+@keyframes file-viewer-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -160% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .file-viewer-body.is-loading {
+    animation: none;
+  }
+}
+
+/* A PDF in the browser's own viewer: its pages, its zoom, its search and its print, edge to edge in the sheet. */
+.file-viewer-body.is-pdf {
+  overflow: hidden;
+  background: rgb(40, 41, 44);
+  box-shadow: none;
+}
+
+.file-viewer-pdf {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* Code and plain text: line numbers in a quiet column, the text in the chat's code colours. */
+.file-viewer-code {
+  display: grid;
+  grid-template-columns: var(--gutter, 4ch) 1fr;
+  min-width: max-content;
+  min-height: 100%;
+  font-family: var(--mono-font);
+  font-size: 12.5px;
+  line-height: 1.62;
+}
+
+.file-viewer-gutter,
+.file-viewer-source {
+  margin: 0;
+  padding: 16px 0 20px;
+  font: inherit;
+  white-space: pre;
+}
+
+.file-viewer-gutter {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  padding-right: 14px;
+  padding-left: 10px;
+  background: var(--chat-bg);
+  background-image: linear-gradient(rgba(var(--fg-rgb), 0.035), rgba(var(--fg-rgb), 0.035));
+  color: rgba(var(--fg-rgb), 0.26);
+  text-align: right;
+  user-select: none;
+}
+
+.file-viewer-source {
+  padding-right: 28px;
+  padding-left: 16px;
+  tab-size: 4;
+}
+
+.file-viewer-source code {
+  font: inherit;
+}
+
+.file-viewer-codebox {
+  min-width: max-content;
+}
+
+/* Words to read (Markdown, an office document): a column of comfortable width in the middle of the sheet. */
+.file-viewer-body:is(.is-markdown, .is-document) {
+  background: rgba(var(--fg-rgb), 0.02);
+}
+
+.file-viewer-prose,
+.file-viewer-office {
+  min-height: 100%;
+  padding: 34px 44px 48px;
+}
+
+.file-viewer-page {
+  max-width: 720px;
+  margin: 0 auto;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.file-viewer-page > p {
+  margin: 0;
+}
+
+.file-viewer-gap {
+  height: 0.85em;
+}
+
+/* An office file shows its words, not its look: it says so, quietly, above them. */
+.file-viewer-badge {
+  width: max-content;
+  max-width: 720px;
+  margin: -14px auto 22px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(var(--fg-rgb), 0.06);
+  color: var(--fg-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.file-viewer-body.is-sheets .file-viewer-badge,
+.file-viewer-body.is-slides .file-viewer-badge {
+  margin-left: 0;
+}
+
+.file-viewer-body:is(.is-sheets) .file-viewer-office {
+  padding: 30px 24px 40px;
+}
+
+.file-viewer-sheet + .file-viewer-sheet {
+  margin-top: 30px;
+}
+
+.file-viewer-sheet-title {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+/* A presentation: its slides as cards, one under another, the number of each above its title. */
+.file-viewer-slide {
+  max-width: 720px;
+  margin: 0 auto 14px;
+  padding: 22px 26px 24px;
+  border-radius: 14px;
+  background: var(--chat-bg);
+  box-shadow: 0 0 0 1px rgba(var(--fg-rgb), 0.08), 0 6px 18px rgba(0, 0, 0, calc(0.18 * var(--shadow, 1)));
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.file-viewer-slide p {
+  margin: 4px 0 0;
+  color: rgba(var(--fg-rgb), 0.8);
+}
+
+.file-viewer-slide-number {
+  margin-bottom: 8px;
+  color: var(--fg-tertiary);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.file-viewer-slide-title {
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+/* A table: its first row stays on top while the rows go by, numbers to the right, the rows' own numbers aside. */
+.file-viewer-table {
+  width: max-content;
+  min-width: 100%;
+}
+
+.file-viewer-table table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.file-viewer-table :is(th, td) {
+  max-width: 360px;
+  padding: 7px 14px;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(var(--fg-rgb), 0.07);
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.file-viewer-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--chat-bg);
+  background-image: linear-gradient(rgba(var(--fg-rgb), 0.06), rgba(var(--fg-rgb), 0.06));
+  font-weight: 650;
+}
+
+.file-viewer-table td.is-number {
+  text-align: right;
+}
+
+.file-viewer-table .file-viewer-row {
+  position: sticky;
+  left: 0;
+  padding-right: 10px;
+  padding-left: 12px;
+  background: var(--chat-bg);
+  background-image: linear-gradient(rgba(var(--fg-rgb), 0.035), rgba(var(--fg-rgb), 0.035));
+  color: rgba(var(--fg-rgb), 0.3);
+  font-weight: 500;
+  text-align: right;
+}
+
+.file-viewer-table th.file-viewer-row {
+  z-index: 2;
+  background-image: linear-gradient(rgba(var(--fg-rgb), 0.06), rgba(var(--fg-rgb), 0.06));
+}
+
+.file-viewer-table tbody tr:hover td {
+  background-color: rgba(var(--fg-rgb), 0.03);
+}
+
+.file-viewer-sheet .file-viewer-table {
+  overflow: auto;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.07);
+}
+
+/* A file cut short says so at its end. */
+.file-viewer-cut {
+  padding: 14px 20px 22px;
+  color: var(--fg-tertiary);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+/* A picture, a video: on the dark, whole, in the middle. A song: its player across the sheet. */
+.file-viewer-body:is(.is-video, .is-image) {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: rgb(10, 10, 11);
+  box-shadow: none;
+}
+
+.file-viewer-video,
+.file-viewer-image {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.file-viewer-body.is-audio {
+  display: grid;
+  place-items: center;
+  padding: 0 18px;
+}
+
+.file-viewer-audio {
+  width: 100%;
+}
+
+/* What can't be shown: the file's icon, and why, in a few quiet words. */
+.file-viewer-body.is-note {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  box-shadow: none;
+}
+
+.file-viewer-note {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 24px;
+  text-align: center;
+}
+
+.file-viewer-note .file-icon {
+  width: 44px;
+  height: 55px;
+}
+
+.file-viewer-note-text {
+  max-width: 300px;
+  color: var(--fg-secondary);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+/* Open in app: a plain lettered button with a fine line round it, beside the blue Close. */
+.file-viewer-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 13px 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(var(--fg-rgb), 0.03);
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.16);
+  color: rgba(var(--fg-rgb), 0.85);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background-color 0.18s ease, transform 0.18s var(--motion-easing, ease);
+}
+
+.file-viewer-open[hidden] {
+  display: none;
+}
+
+.file-viewer-open svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0.8;
+}
+
+.file-viewer-open:hover {
+  background: rgba(var(--fg-rgb), 0.07);
+}
+
+.file-viewer-open:active {
+  transform: scale(0.96);
+}
+
+.file-viewer-open:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.16), 0 0 0 2px var(--focus-ring);
+}
+
+.file-viewer .viewer-source {
+  justify-content: flex-end;
+  padding-right: 2px;
+}
+
+/* A file's card in the composer opens it: under the pointer it lifts a little, as a pasted text's card does. */
+.attachment.is-openable {
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.attachment.is-openable:hover:not(:has(.attachment-note:hover, .attachment-remove:hover)) {
+  background: rgba(var(--fg-rgb), 0.075);
+}
+
+.attachment-open {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  outline: none;
+  background: none;
+  cursor: pointer;
+}
+
+.attachment-open:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+/* A sent file's card opens it too. */
+.file-card.is-openable {
+  cursor: pointer;
+  outline: none;
+  transition: background-color 0.2s ease, transform 0.2s var(--motion-easing, ease);
+}
+
+.file-card.is-openable:hover {
+  background-image: linear-gradient(rgba(var(--fg-rgb), 0.04), rgba(var(--fg-rgb), 0.04));
+}
+
+.file-card.is-openable:active {
+  transform: scale(0.98);
+}
+
+.file-card.is-openable:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--composer-border), 0 0 0 2px var(--focus-ring);
+}

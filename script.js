@@ -324,6 +324,21 @@ const spotlight = new Spotlight({ button: searchButton, anchor: main, library, c
 } });
 // Typing / in the message field lists the skills over it.
 new SkillPicker({ input: composerInput, text: composerText, anchor: composer, onPick: syncComposer });
+const composerImprove = window.ComposerImprove ? new ComposerImprove({
+  main,
+  composer,
+  field: composerField,
+  input: composerInput,
+  text: composerText,
+  mirror: document.querySelector('.composer-mirror'),
+  chat,
+  settings,
+  attachments,
+  scrollbar: composerScrollbar,
+  onSync: syncComposer,
+  onDraft: () => { keepUnsent(); },
+}) : null;
+window.composerImprove = composerImprove;
 
 if (MAIN_WINDOW && window.WorkspaceMode) {
   const switchEl = document.querySelector('.workspace-switch');
@@ -395,6 +410,7 @@ function syncComposer() {
     composerInput.setAttribute('aria-placeholder', predicted || idleText);
   }
   composerField.classList.toggle('has-value', composerInput.value !== '');
+  if (typeof composerImprove !== 'undefined') composerImprove?.sync();
 }
 
 // Each chat keeps what was being written in it. When a chat leaves the screen, or locks, the words and files in the field
@@ -428,6 +444,7 @@ function putAway(conv) {
   written = null;
   composerInput.value = '';
   composerText.refresh();
+  composerImprove?.reset();
   // Emptied by the app, the field sends no word of it: its scrollbar is told, or the bar of a long message stays behind.
   composerScrollbar.update();
 }
@@ -505,11 +522,13 @@ MiniChat.onSignal = () => {
 miniToggle.addEventListener('click', () => { if (chat.active?.record) MiniChat.open({ settings, source: chat, library }); });
 
 function send() {
+  if (typeof composerImprove !== 'undefined' && composerImprove?.busy) return;
   const text = composerText.text().trim();
   if ((!text && !attachments.count) || !chat.send(text, attachments.items)) return;
   attachments.take();
   composerInput.value = '';
   composerText.refresh();
+  composerImprove?.reset();
   // Emptied by the app, the field sends no word of it: its scrollbar is told, or the bar of a long message stays behind.
   composerScrollbar.update();
   syncComposer();

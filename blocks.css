@@ -273,7 +273,12 @@ og-block[kind="parcel"] { --bk-accent: 186, 150, 255; }
 .bk-line-n { height: 24px; min-width: 34px; padding: 0 8px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; background: rgb(var(--tone)); color: #0b0b0d; font-size: 12.5px; font-weight: 700; }
 
 /* Ticks: recipe, meals, checklist. */
-.bk-ingr, .bk-meals { display: grid; gap: 2px; margin-top: 10px; }
+.bk-ingr, .bk-meals { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin-top: 10px; }
+/* A checklist's note is what to do or bring: it wraps under its step instead of running past the card or being cut. */
+og-block[kind="checklist"] .bk-ing .bk-item-text { flex: 1; }
+og-block[kind="checklist"] .bk-ing :is(.bk-name, .bk-meta) { white-space: normal; overflow: visible; overflow-wrap: break-word; text-wrap: pretty; }
+/* A long ingredient gives way, its amount never breaks under itself. */
+.bk-ing .bk-ing-v { flex: none; white-space: nowrap; }
 .bk-ing:last-child, .bk-lap:last-child, .bk-hrow:last-child { box-shadow: none; }
 .bk-ing { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 4px; box-shadow: inset 0 -0.5px 0 rgba(255, 255, 255, 0.07); transition: color 0.3s; }
 .bk-ing .bk-name { font-weight: 500; transition: color 0.3s; }

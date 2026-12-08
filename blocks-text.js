@@ -76,8 +76,18 @@ Blocks.add('text', (card, raw, x) => {
  });
  const fade = (node, from, to, ms, delay = 0, easing = EASE) => node.animate([{ opacity: from }, { opacity: to }], { duration: ms * ASLOW(), delay: delay * ASLOW(), easing, fill: 'both' }).finished;
  const later = ms => new Promise(r => setTimeout(r, ms * SLOW()));
- // Words one by one, in reading order, the whole run kept within `span` ms however many words there are.
- const each = (nodes, ms, span, from, to) => Promise.all([...nodes].map((n, i, all) => fade(n, from, to, ms, i * Math.min(26, span / Math.max(1, all.length)))));
+ // The new words' one wave (blocks-text.css tx-word): one after another in reading order, the whole run kept within
+ // `span` ms however many words there are, each over `ms`. Resolves when the last has settled into white.
+ const wave = (layer, nodes, ms, span) => {
+  const step = Math.min(26, span / Math.max(1, nodes.length));
+  nodes.forEach((n, i) => n.style.setProperty('--tx-d', `${(i * step * ASLOW()).toFixed(1)}ms`));
+  layer.style.setProperty('--tx-dur', `${Math.round(ms * ASLOW())}ms`);
+  layer.classList.add('is-one-wave');
+  return Promise.all(layer.getAnimations({ subtree: true }).filter(a => a.animationName === 'tx-word').map(a => a.finished.catch(() => {})));
+ };
+ // A height as laid out, without the card's breath (its scale) in it and not rounded to a whole pixel: either would
+ // make the text below step a part of a pixel when the motion ends.
+ const rest = el => { const t = inner.style.transform; if (t) inner.style.transform = ''; const h = el.getBoundingClientRect().height; if (t) inner.style.transform = t; return h; };
  const swap = async (k, button) => {
   if (busy) return;
   busy = true;
@@ -112,8 +122,8 @@ Blocks.add('text', (card, raw, x) => {
   inner.style.transformOrigin = '50% 50%';
   await Promise.all([run(360, e => { inner.style.transform = `scale(${1 - 0.01 * outCubic(e)})`; }), fade(tint, 0, 1, 480), fade(old, 1, 0, 480)]);
   await later(320);
-  // The new words, white (shown once the coloured ones are all in) and in colour, one word at a time.
-  const h0 = body.offsetHeight;
+  // The new words: white underneath (shown once the coloured ones have all settled into white) and the coloured ones.
+  const h0 = rest(body);
   const fresh = document.createElement('div');
   fresh.className = 'tx-text';
   fresh.innerHTML = paras(next);
@@ -122,10 +132,9 @@ Blocks.add('text', (card, raw, x) => {
   words.className = 'tx-text tx-words';
   words.setAttribute('aria-hidden', 'true');
   words.innerHTML = wordy(next);
-  const ws = words.querySelectorAll('.tx-w');
-  ws.forEach(w => { w.style.opacity = '0'; });
+  const ws = [...words.querySelectorAll('.tx-w')];
   tint.after(fresh, words);
-  const h1 = Math.max(fresh.offsetHeight, 1);
+  const h1 = Math.max(rest(fresh), 1);
   // Each word's place in the text, for its piece of the gradient; the flow goes on where the old words' left off.
   const wr = words.getBoundingClientRect();
   ws.forEach(w => { const r = w.getBoundingClientRect(); w.style.setProperty('--x', `${r.left - wr.left}px`); w.style.setProperty('--y', `${r.top - wr.top}px`); });
@@ -137,16 +146,14 @@ Blocks.add('text', (card, raw, x) => {
   const gone = fade(tint, 1, 0, 300, 0, 'ease-out').then(() => { tint.remove(); old.remove(); });
   await later(200);
   const grow = run(560, e => { body.style.height = `${h0 + (h1 - h0) * inOut(e)}px`; });
-  const back = run(900, e => { inner.style.transform = `scale(${e < 0.6 ? 0.99 + 0.012 * outCubic(e / 0.6) : 1.002 - 0.002 * inOut((e - 0.6) / 0.4)})`; });
-  await each(ws, 460, 760, 0, 1);
-  await Promise.all([grow, back, gone]);
+  // At rest the card keeps no transform at all (even scale(1) keeps it on a layer of its own).
+  const back = run(900, e => { inner.style.transform = e >= 1 ? '' : `scale(${e < 0.6 ? 0.99 + 0.012 * outCubic(e / 0.6) : 1.002 - 0.002 * inOut((e - 0.6) / 0.4)})`; });
+  await Promise.all([wave(words, ws, 1300, 760), grow, back, gone]);
   body.style.height = '';
   body.classList.remove('is-moving');
   inner.style.transform = '';
-  // The colour leaves the words the same way, back to white.
-  fresh.style.opacity = '1';
-  await later(260);
-  await each(ws, 620, 620, 1, 0);
+  // Every word has settled into white: the real text takes their place, the same to the eye.
+  fresh.style.opacity = '';
   words.remove();
  };
  card.querySelectorAll('.tx-alt').forEach(b => b.addEventListener('click', () => swap(Number(b.dataset.alt), b)));

@@ -140,6 +140,15 @@ body::after {
 .notes-pill.demo-press {
   scale: 0.94;
 }
+/* The smart composer: the AI button pointed at, then the menu's item about to be pressed. */
+.improve-go.demo-ring {
+  scale: 1.1;
+  transition: scale 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.improve-menu-item.demo-hover {
+  border-radius: 12px;
+  background: rgba(var(--fg-rgb), 0.09);
+}
 
 /* ---- Safari / iPadOS WebKit compatibility ---- */
 

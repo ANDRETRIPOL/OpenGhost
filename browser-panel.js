@@ -12,7 +12,19 @@ let keyHolding = null;
 const TABS_MAX = 12;
 // How long a new tab may take to start its page; longer than the agent waits for any page to load.
 const READY_WAIT = 45000;
-const WIDTH = { share: 0.44, min: 360, chat: 400 };
+// `hidden`: 1280px stage viewport + 2×6px .browser-stage margins (matches desktop SHOT.max for crisp 1:1 captures).
+const WIDTH = { share: 0.44, min: 360, chat: 400, hidden: 1292 };
+const HIDE_WIDE_FALLBACK = 660;
+
+// Widest unclipped width the hidden browser panel can take inside the current window: always uses the full window
+// up to `WIDTH.hidden` (1280px viewport), never overhangs the window edge (which Chromium clips in capturePage),
+// and never shrinks narrower than the user's own visible panel width on ultrawide displays.
+function hiddenWidth(viewportWidth, gap = 8, visibleWidth = 0) {
+ const g = Number.isFinite(Number(gap)) ? Number(gap) : 8;
+ const avail = Math.max(WIDTH.min, Math.round((Number(viewportWidth) || 0) - g * 2));
+ const visible = Math.max(0, Math.round(Number(visibleWidth) || 0));
+ return Math.min(avail, Math.max(visible, WIDTH.hidden));
+}
 // A page made for a wider screen than the panel is shown whole, zoomed out until its width fits, as far as `min`. A page
 // wider by no more than `slack` (a scrollbar under an element of 100vw) is left as it is: zooming would not cure it.
 const FIT = { min: 0.3, slack: 32, settle: 150, late: 1200, again: 700, resize: 250, tries: 6 };
@@ -130,6 +142,7 @@ class BrowserPanel {
   for (const item of (saved.tabs || []).slice(0, TABS_MAX)) this.addTab(item.url || '', { title: item.title || '' });
   this.select(this.tabs[saved.active] || this.tabs[0] || null, { lazy: true });
   this.fit();
+  this.syncHiddenWide({ immediate: true });
   bridge?.onEvent(data => this.onEvent(data));
   this.onToggle = () => this.press();
   toggle.addEventListener('browser-toggle', this.onToggle);
@@ -306,14 +319,79 @@ class BrowserPanel {
  }
 
  fit(wanted = this.width) {
-  if (this.split) return;
   const gap = parseFloat(getComputedStyle(this.app).getPropertyValue('--chat-gap')) || 8;
+  if (this.split) {
+   this.app.style.setProperty('--browser-hidden-width', `${hiddenWidth(innerWidth, gap, this.width)}px`);
+   return;
+  }
   const side = this.app.classList.contains('is-sidebar-collapsed') ? 0 : document.querySelector('.sidebar')?.offsetWidth || 0;
   const room = innerWidth - side - gap * 3;
   const max = Math.max(WIDTH.min, room - (this.chatRoom?.() || WIDTH.chat));
   const width = Math.round(Math.min(max, Math.max(WIDTH.min, wanted || room * WIDTH.share)));
   if (wanted) this.width = width;
   this.app.style.setProperty('--browser-width', `${width}px`);
+  this.app.style.setProperty('--browser-hidden-width', `${hiddenWidth(innerWidth, gap, width)}px`);
+ }
+
+ clearHiddenWideWait() {
+  if (this.hiddenWideTimer) {
+   clearTimeout(this.hiddenWideTimer);
+   this.hiddenWideTimer = 0;
+  }
+  if (this.hiddenWideCleanup) {
+   this.hiddenWideCleanup();
+   this.hiddenWideCleanup = null;
+  }
+ }
+
+ // While the browser panel is closed/unseen, expand it silently behind the chat (opacity: 0, no overhang) so the
+ // agent works in a full desktop viewport and the inline live preview card shows the whole desktop page. When the
+ // user opens the panel, drop the wide class immediately so it reveals at the user's saved/docked width; when the
+ // user closes a docked panel, wait until `.main` finishes sliding across it so there is zero flash or reflow bleed.
+ syncHiddenWide({ immediate = false, waitMain = false } = {}) {
+  const root = this.root;
+  if (!root?.classList) return;
+  this.clearHiddenWideWait();
+  if (this.seen) {
+   const wasWide = root.classList.contains('is-hidden-wide');
+   root.classList.remove('is-hidden-wide');
+   if (wasWide) {
+    this.cursorAt = null;
+    this.cursor?.classList?.remove('is-shown');
+   }
+   return;
+  }
+  const applyWide = () => {
+   this.clearHiddenWideWait();
+   if (this.seen || !root.classList) return;
+   const added = !root.classList.contains('is-hidden-wide');
+   root.classList.add('is-hidden-wide');
+   if (added) {
+    this.cursorAt = null;
+    this.cursor?.classList?.remove('is-shown');
+    this.emit('state', { reason: 'viewport', seen: false, wide: true });
+   }
+  };
+  if (immediate || !waitMain || reducedMotion() || root.classList.contains('is-hidden-wide')) {
+   applyWide();
+   return;
+  }
+  const main = this.main;
+  let delay = HIDE_WIDE_FALLBACK;
+  if (typeof getComputedStyle === 'function' && main) {
+   const raw = getComputedStyle(main).getPropertyValue('--motion-duration').trim();
+   const parsed = raw.endsWith('ms') ? parseFloat(raw) : raw.endsWith('s') ? parseFloat(raw) * 1000 : NaN;
+   if (Number.isFinite(parsed) && parsed > 0) delay = Math.round(parsed + 60);
+  }
+  if (typeof main?.addEventListener === 'function') {
+   const onEnd = event => {
+    if (event.target !== main || event.propertyName !== 'right') return;
+    applyWide();
+   };
+   main.addEventListener('transitionend', onEnd);
+   this.hiddenWideCleanup = () => main.removeEventListener('transitionend', onEnd);
+  }
+  this.hiddenWideTimer = setTimeout(applyWide, delay);
  }
 
  // The width the panel takes beside the chat when there is room: the one it was dragged to, or its share of the room.
@@ -373,7 +451,9 @@ class BrowserPanel {
  // comes in from the right, and goes back there before it is out of sight.
  show() {
   const peekClass = this.split ? 'is-split-browser-peek' : 'is-browser-peek';
-  const seen = this.seen, over = seen && !this.docked, root = this.root, was = this.app.classList.contains(peekClass);
+  const seen = this.seen, over = seen && !this.docked, root = this.root;
+  const was = this.app.classList.contains(peekClass);
+  const wasDocked = !this.split && this.app.classList.contains('is-browser-open');
   const apply = () => {
    if (!this.split) this.app.classList.toggle('is-browser-open', this.open && this.docked);
    this.app.classList.toggle(peekClass, this.seen && !this.docked);
@@ -382,13 +462,17 @@ class BrowserPanel {
   root.inert = !seen;
   this.toggle.toggleAttribute('open', seen);
   root.getAnimations().forEach(animation => animation.cancel());
+  if (seen) this.syncHiddenWide({ immediate: true });
   if (was && !over && !this.docked && !reducedMotion()) {
+   this.clearHiddenWideWait();
    root.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(24px)' }], { duration: 200, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }).finished.then(() => {
     root.getAnimations().forEach(animation => animation.cancel());
     apply();
+    this.syncHiddenWide({ immediate: true });
    }, () => {});
   } else {
    apply();
+   if (!seen) this.syncHiddenWide({ waitMain: wasDocked });
    if (over && !was && !reducedMotion()) root.animate([{ opacity: 0, transform: 'translateX(24px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: EASE });
   }
   this.report();
@@ -1256,5 +1340,7 @@ BrowserPanel.holdsFor = conv => [...PANELS].some(panel => panel.holdsFor?.(conv)
 BrowserPanel.releaseHeld = conv => {
  for (const panel of PANELS) panel.releaseHeld?.(conv);
 };
+BrowserPanel.hiddenWidth = hiddenWidth;
+BrowserPanel.WIDTH = WIDTH;
 window.BrowserPanel = BrowserPanel;
 })();

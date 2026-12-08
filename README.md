@@ -6,20 +6,20 @@
 
 [![Discord](https://img.shields.io/badge/Discord-join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/FPfeqjEDNA) [![Website](https://img.shields.io/badge/Website-try%20it%20in%20your%20browser-171717)](https://andretripol.github.io/OpenGhost/)
 
-**v1.6.0 beta**
+**v1.6.1 beta**
 
-[Windows version 1.6.0](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.0/OpenGhost-1.6.0-Setup.exe)
+[Windows version 1.6.1](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.1/OpenGhost-1.6.1-Setup.exe)
 
-[Linux version 1.6.0](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.0/OpenGhost-1.6.0-linux.tar.gz)
+[Linux version 1.6.1](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.1/OpenGhost-1.6.1-linux.tar.gz)
 
-[macOS version 1.6.0](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.0/OpenGhost-1.6.0-mac.dmg)
+[macOS version 1.6.1](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.1/OpenGhost-1.6.1-mac.dmg)
 
 What's new:
-- Several models at once in Chat: two to four models answer one question side by side, each with its own effort and context; choose the best answer and the others go.
-- Fuse the best: one model builds one answer from the strongest parts of all of them, drawings, charts and widgets included. Mark passages in the answers and it builds around them.
-- Compare with…: under a reply in a one-model chat, ask another model the same question and keep the better answer.
-- The browser in the chat: when the agent works in the browser with the panel closed, a live window in the chat shows its page, pointer and clicks; take the browser over and hand it back.
-- Fixes: the selection menu closes with a click beside the text; widgets no longer stick out of narrow cards.
+- Smart composer: the AI button in the message box fixes typos in one tap, or turns a rough thought into a clear request with the goal and the details. Add up to five ways of your own; Restore brings your words back.
+- Files open in the app: PDFs, tables, Word, Excel and PowerPoint, code, Markdown, audio and video open from the composer or a sent message, and the arrows leaf through them.
+- Ukrainian: the whole app speaks Ukrainian, and the calendar understands Ukrainian phrases.
+- Comparison cards in glass, of one height, each scrolling inside; the agent’s hidden browser is as wide as a desktop and never clicks a spot that moved since its screenshot.
+- Fixes: checklists and recipes no longer stick out of their cards; small fixes for Safari.
 
 Older versions are on the [Releases](https://github.com/ANDRETRIPOL/OpenGhost/releases) page.
 

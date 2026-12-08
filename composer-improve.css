@@ -1,0 +1,910 @@
+/* Floating "Improve" glass pill above the composer + Apple Intelligence flowing-colour word rewrite animation
+   (mirroring blocks-text.css) and mode selector popover (composer-improve.js). */
+
+@property --ci-flow {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* How much of the flowing colours a word shows: a number, so a word can come in coloured and settle into plain text
+   by its own paint, with no fading layer above the field (composer-improve.js oneWave). */
+@property --ci-a {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
+@keyframes ci-flow {
+  from { --ci-flow: 0px; }
+  to { --ci-flow: 680px; }
+}
+
+@keyframes ci-sparkle {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.18) rotate(45deg); }
+}
+
+/* Container sitting above the top-left of .composer, clear of .composer-folder and .multi-roster. */
+.composer-improve {
+  --improve-shift: 0px;
+  --improve-lift: 0px;
+  --improve-size: 30px;
+  --improve-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
+  --improve-glide: cubic-bezier(0.32, 0.72, 0, 1);
+  position: absolute;
+  bottom: calc(100% + 12px + var(--improve-lift));
+  left: calc(2px + var(--improve-shift));
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  max-width: calc(100% - 4px - var(--improve-shift));
+  visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0s linear 0.26s;
+}
+
+/* It simply shows where it stands: no flight, no scale. The fade is on the glass buttons themselves, never on this box:
+   a fading parent cuts the glass off from what is behind it, and it would show grey until the fade ends; a scale would
+   leave the sparkles to settle onto the pixel grid a moment after. */
+.composer-improve > .improve-go {
+  opacity: 0;
+  transition: opacity 0.22s ease, background 0.2s ease, transform 0.18s var(--motion-easing);
+}
+
+.composer-improve.is-visible {
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    left 0.34s var(--motion-easing),
+    bottom 0.34s var(--motion-easing),
+    visibility 0s linear 0s;
+}
+
+.composer-improve.is-visible > .improve-go {
+  opacity: 1;
+  transition: opacity 0.3s ease, background 0.2s ease, transform 0.18s var(--motion-easing);
+}
+
+/* Yield to the slash skill picker, ask cards, or selection veil. */
+.main.is-picking .composer-improve,
+.composer.is-asking .composer-improve,
+.is-veiled > .composer .composer-improve {
+  visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0s linear 0.2s;
+}
+
+.main.is-picking .composer-improve .improve-btn,
+.composer.is-asking .composer-improve .improve-btn,
+.is-veiled > .composer .composer-improve .improve-btn {
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+/* Tuck slightly inward above Chat mode's rounder pill corner. */
+html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking) > .composer-improve {
+  left: calc(8px + var(--improve-shift));
+  bottom: calc(100% + 10px + var(--improve-lift));
+}
+
+/* The glass of the pill beside it (.composer-folder.glass-lens in styles.css), value for value, on both themes: the
+   buttons and the menu grown out of the arrow are one glass with it. */
+html:root .composer-improve .improve-btn.glass-lens,
+html:root .improve-menu.glass-lens {
+  --glass-lens: initial;
+  --glass-fill: rgba(255, 255, 255, 0.2);
+  --glass-rim: rgba(255, 255, 255, 0.16);
+  --glass-backdrop: blur(34px) saturate(1.9) brightness(1.08);
+}
+
+html:root[data-theme="light"] .composer-improve .improve-btn.glass-lens {
+  --glass-rim: linear-gradient(180deg, rgb(255, 255, 255), rgba(20, 30, 60, 0.12) 42%, rgba(20, 30, 60, 0.12) 58%, rgb(255, 255, 255));
+  --glass-backdrop: blur(34px) saturate(1.9) brightness(0.97);
+}
+
+html:root[data-theme="light"] .improve-menu.glass-lens {
+  --glass-rim: linear-gradient(180deg, rgb(255, 255, 255), rgb(255, 255, 255) 4px, rgba(20, 30, 60, 0.12) 24px, rgba(20, 30, 60, 0.12) calc(100% - 24px), rgb(255, 255, 255) calc(100% - 4px), rgb(255, 255, 255));
+  --glass-backdrop: blur(34px) saturate(1.9) brightness(0.97);
+}
+
+.improve-btn.glass-lens::after,
+.improve-menu.glass-lens::after {
+  padding: 0.6px;
+}
+
+/* A round button; its word, when it shows one, comes out of it to the right. */
+.improve-btn {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: var(--improve-size);
+  min-width: var(--improve-size);
+  padding: 0 5px;
+  border: 0;
+  border-radius: calc(var(--improve-size) / 2);
+  outline: none;
+  background: var(--glass-fill);
+  box-shadow: var(--glass-drop);
+  color: var(--fg-primary);
+  font: inherit;
+  font-size: var(--small-font-size);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background 0.2s ease, transform 0.18s var(--motion-easing);
+}
+
+.improve-btn:hover {
+  background: linear-gradient(rgba(var(--fg-rgb), 0.06), rgba(var(--fg-rgb), 0.06)), var(--glass-fill);
+}
+
+.improve-btn:active {
+  transform: scale(0.95);
+}
+
+.improve-btn:focus-visible {
+  box-shadow: var(--glass-drop), 0 0 0 2px var(--focus-ring);
+}
+
+/* The sign, 20 in the 30 of the circle (5 on every side, whole pixels at any scale): its ink comes to about half the
+   circle, 14 of 30, the measure of a glyph in a round button. The line is thinned to keep the weight of the pill's. */
+.improve-icon {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: rgba(var(--fg-rgb), 0.62);
+  transition: color 0.2s ease;
+}
+
+.improve-icon .ci-glyph {
+  display: block;
+  width: 20px;
+  height: 20px;
+  overflow: visible;
+  stroke-width: 1.5;
+}
+
+.improve-btn:is(:hover, :focus-visible) .improve-icon,
+.composer-improve:is(.is-busy, .is-status) .improve-go .improve-icon {
+  color: rgba(var(--fg-rgb), 0.92);
+}
+
+.improve-icon :is(.ci-star, .ci-star2) {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.55s var(--improve-spring), color 0.42s ease;
+}
+
+/* Under the pointer the large sparkle turns a quarter and the small one twinkles. */
+.improve-go:is(:hover, :focus-visible) .ci-star {
+  transform: rotate(90deg) scale(1.06);
+}
+
+.improve-go:is(:hover, :focus-visible) .ci-star2 {
+  transform: rotate(-90deg) scale(1.25);
+  transition-delay: 0.06s;
+}
+
+.composer-improve.is-busy .improve-icon .ci-star {
+  animation: ci-sparkle 1.4s ease-in-out infinite;
+  color: #a7b8ff;
+}
+
+.composer-improve.is-busy .improve-icon .ci-star2 {
+  animation: ci-sparkle 1.4s ease-in-out 0.7s infinite;
+  color: #e1aef5;
+}
+
+[data-theme="light"] .composer-improve.is-busy .improve-icon .ci-star {
+  color: #5b6fe6;
+}
+
+[data-theme="light"] .composer-improve.is-busy .improve-icon .ci-star2 {
+  color: #8e44ec;
+}
+
+.composer-improve.is-clean .improve-go .improve-icon {
+  color: rgb(48, 209, 88);
+}
+
+[data-theme="light"] .composer-improve.is-clean .improve-go .improve-icon {
+  color: rgb(28, 152, 62);
+}
+
+.composer-improve.is-error .improve-go,
+.composer-improve.is-error .improve-go .improve-icon {
+  color: rgb(var(--danger-rgb));
+}
+
+/* The word: a column that opens from nothing to the word's own width, and its letters inked in as it opens. */
+.improve-word {
+  display: grid;
+  grid-template-columns: 0fr;
+  min-width: 0;
+  transition: grid-template-columns 0.4s var(--improve-glide) 0.06s;
+}
+
+.improve-word-in {
+  min-width: 0;
+  overflow-x: clip;
+  overflow-y: visible;
+  overflow-clip-margin: 2px;
+}
+
+.improve-label {
+  display: block;
+  width: max-content;
+  /* Room above and below the trimmed line, given back outside: the running colours of the busy word are painted
+     only inside the box, and without it they stopped at the baseline and cut off р, у, ф. */
+  padding: 4px 7px 4px 6px;
+  margin-block: -4px;
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+}
+
+.improve-ch {
+  color: transparent;
+  transition: color 0.12s ease calc(var(--r) * 10ms);
+}
+
+/* The sparkles' button says something only while the model writes or with what came of it; the way back says its
+   word under the pointer. */
+.composer-improve:is(.is-busy, .is-status) .improve-go .improve-word,
+.improve-undo:is(:hover, :focus-visible) .improve-word {
+  grid-template-columns: 1fr;
+  transition: grid-template-columns 0.46s var(--improve-glide);
+}
+
+.composer-improve:is(.is-busy, .is-status) .improve-go .improve-ch,
+.improve-undo:is(:hover, :focus-visible) .improve-ch {
+  color: inherit;
+  transition: color 0.28s ease calc(60ms + var(--i) * 22ms);
+}
+
+/* A new word in a button already open: its letters come in one after another. */
+.improve-label.is-new .improve-ch {
+  animation: ci-ink 0.32s ease calc(var(--i) * 20ms) both;
+}
+
+@keyframes ci-ink {
+  from { color: transparent; }
+}
+
+/* While the model writes, the word runs with the colours of the text it is rewriting; when it is done they keep
+   running while the word fades and folds away (composer-improve.js beginLeave). */
+.composer-improve:is(.is-busy, .was-busy) .improve-label {
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.92) 0%, #9ad1ff 30%, #e1aef5 52%, #ffa8b8 72%, rgba(255, 255, 255, 0.92) 100%);
+  background-size: 220px 100%;
+  background-repeat: repeat;
+  background-position: var(--ci-flow) 0;
+  animation: ci-flow 2.6s linear infinite;
+}
+
+.composer-improve:is(.is-busy, .was-busy) .improve-label .improve-ch {
+  color: transparent;
+  animation: none;
+}
+
+.composer-improve.was-busy .improve-label {
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+[data-theme="light"] .composer-improve:is(.is-busy, .was-busy) .improve-label {
+  background-image: linear-gradient(90deg, rgba(20, 24, 34, 0.88) 0%, #1a73e8 30%, #8e44ec 52%, #d93b6b 72%, rgba(20, 24, 34, 0.88) 100%);
+}
+
+/* The way back's slot: nothing wide while it is away. Its place opens at once and the button only fades in there:
+   no slide, no scale and no sliding place, since the end of any of them lets the arrow settle a part of a pixel later
+   on a 150% screen. On the way out the place waits for the fade. */
+.improve-slot {
+  display: grid;
+  grid-template-columns: 0fr;
+  margin-left: 0;
+  transition: grid-template-columns 0s linear 0.24s, margin-left 0s linear 0.24s;
+}
+
+.improve-slot > .improve-btn {
+  justify-self: start;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease, background 0.2s ease, transform 0.18s var(--motion-easing);
+}
+
+.improve-go {
+  z-index: 1;
+}
+
+.improve-undo-slot.is-shown {
+  grid-template-columns: 1fr;
+  margin-left: 6px;
+  transition: none;
+}
+
+.improve-undo-slot.is-shown > .improve-btn {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 0.3s ease 0.06s, background 0.2s ease, transform 0.18s var(--motion-easing);
+}
+
+.improve-undo-slot.is-shown > .improve-btn:active {
+  transform: scale(0.95);
+  transition-duration: 0.18s;
+}
+
+/* The button is in the menu while the menu is out: its own place stands empty, at once. */
+.improve-go.is-away {
+  opacity: 0 !important;
+  transition: none !important;
+}
+
+/* The menu, grown out of the sparkles' button (composer-improve.js openMenu). Its size is set where it stands; what it
+   holds keeps to the button's corner inside it. */
+.improve-menu {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 18px;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-backdrop);
+  backdrop-filter: var(--glass-backdrop);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, calc(0.34 * var(--shadow))),
+    0 3px 12px rgba(0, 0, 0, calc(0.18 * var(--shadow)));
+  color: var(--fg-primary);
+  font-family: var(--font-sans, inherit);
+}
+
+.improve-menu-seed {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  color: rgba(var(--fg-rgb), 0.92);
+  pointer-events: none;
+}
+
+.improve-menu-seed .ci-glyph {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.5;
+}
+
+.improve-menu-body {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 6px;
+}
+
+.improve-menu-body.is-list {
+  width: 330px;
+}
+
+.improve-menu-body.is-form {
+  width: 320px;
+}
+
+/* For once: what to do with the text, in the user's own words, sent with Enter or the arrow. */
+.improve-ask {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 4px 0 10px;
+  border-radius: 12px;
+  background: rgba(var(--fg-rgb), 0.06);
+  box-shadow: inset 0 0 0 0.5px rgba(var(--fg-rgb), 0.12);
+  transition: box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.improve-ask:focus-within {
+  background: rgba(var(--fg-rgb), 0.08);
+  box-shadow: inset 0 0 0 0.5px rgba(var(--fg-rgb), 0.22);
+}
+
+.improve-ask-ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: rgba(var(--fg-rgb), 0.56);
+}
+
+.improve-ask-ico .ci-glyph {
+  width: 16px;
+  height: 16px;
+}
+
+.improve-ask-field {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--fg-primary);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.improve-ask-field::placeholder {
+  color: rgba(var(--fg-rgb), 0.46);
+}
+
+.improve-ask-go {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  outline: none;
+  background: rgba(var(--fg-rgb), 0.08);
+  color: rgba(var(--fg-rgb), 0.4);
+  cursor: default;
+  transform: scale(0.86);
+  transition: background 0.2s ease, color 0.2s ease, transform 0.36s var(--improve-spring);
+}
+
+.improve-ask.has-text .improve-ask-go {
+  background: rgb(var(--composer-accent-rgb));
+  color: rgb(var(--composer-on-accent-rgb));
+  cursor: pointer;
+  transform: none;
+}
+
+.improve-ask-go .ci-glyph {
+  width: 16px;
+  height: 16px;
+}
+
+.improve-ask-go:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.improve-menu-sep {
+  height: 0.5px;
+  margin: 6px 8px;
+  background: rgba(var(--fg-rgb), 0.12);
+}
+
+.improve-menu-list {
+  position: relative;
+}
+
+.improve-menu-glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  border-radius: 12px;
+  background: rgba(var(--fg-rgb), 0.09);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.24s var(--motion-easing), height 0.24s var(--motion-easing), opacity 0.16s ease;
+}
+
+.improve-menu-item {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 11px;
+  min-height: 44px;
+  padding: 7px 8px 7px 10px;
+  border-radius: 12px;
+  color: inherit;
+  cursor: pointer;
+  user-select: none;
+}
+
+.improve-menu-item + .improve-menu-item {
+  margin-top: 2px;
+}
+
+.improve-menu-item.is-add {
+  min-height: 36px;
+  color: rgba(var(--fg-rgb), 0.7);
+}
+
+.improve-menu-ico {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: rgba(var(--fg-rgb), 0.72);
+  transition: color 0.2s ease;
+}
+
+.improve-menu-item:is(:hover, .is-active) .improve-menu-ico,
+.improve-menu-item.is-add:is(:hover, .is-active) {
+  color: var(--fg-primary);
+}
+
+.improve-menu-ico .ci-glyph {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.improve-menu-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.improve-menu-title,
+.improve-menu-hint {
+  overflow: hidden;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-box: trim-both cap alphabetic;
+  /* The trim leaves no room for descenders and breves (р, у, й), and the clip for the ellipsis would cut them:
+     room inside the clip, given back outside it, so the layout stays as trimmed. */
+  padding-block: 4px;
+  margin-block: -4px;
+}
+
+.improve-menu-title {
+  font-size: 13.5px;
+  font-weight: 560;
+}
+
+.improve-menu-item.is-add .improve-menu-title {
+  font-weight: 500;
+}
+
+.improve-menu-hint {
+  font-size: 11.8px;
+  font-weight: 400;
+  color: rgba(var(--fg-rgb), 0.56);
+}
+
+/* A way of the user's own can be changed: its pencil shows on its row under the pointer. */
+.improve-menu-edit {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  outline: none;
+  background: transparent;
+  color: rgba(var(--fg-rgb), 0);
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease;
+}
+
+.improve-menu-item:is(:hover, .is-active) .improve-menu-edit,
+.improve-menu-edit:focus-visible {
+  color: rgba(var(--fg-rgb), 0.6);
+}
+
+.improve-menu-edit:hover {
+  background: rgba(var(--fg-rgb), 0.1);
+  color: var(--fg-primary) !important;
+}
+
+.improve-menu-edit .ci-glyph {
+  width: 15px;
+  height: 15px;
+}
+
+/* The form of a way of the user's own. */
+.improve-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 4px 4px;
+}
+
+.improve-form-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+}
+
+.improve-form-back {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  outline: none;
+  background: transparent;
+  color: rgba(var(--fg-rgb), 0.72);
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.improve-form-back:hover {
+  background: rgba(var(--fg-rgb), 0.08);
+  color: var(--fg-primary);
+}
+
+.improve-form-back .ci-glyph {
+  width: 16px;
+  height: 16px;
+}
+
+.improve-form-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+}
+
+.improve-field {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 11px;
+  border: 0;
+  border-radius: 11px;
+  outline: none;
+  background: rgba(var(--fg-rgb), 0.06);
+  box-shadow: inset 0 0 0 0.5px rgba(var(--fg-rgb), 0.12);
+  color: var(--fg-primary);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.4;
+  transition: box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.improve-field::placeholder {
+  color: rgba(var(--fg-rgb), 0.46);
+}
+
+.improve-field:focus {
+  background: rgba(var(--fg-rgb), 0.08);
+  box-shadow: inset 0 0 0 0.5px rgba(var(--fg-rgb), 0.24), 0 0 0 2px var(--focus-ring);
+}
+
+.improve-form-prompt {
+  min-height: 92px;
+  max-height: 220px;
+  resize: none;
+  scrollbar-width: thin;
+}
+
+.improve-form-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.improve-form-delete,
+.improve-form-save {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 15px;
+  outline: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 560;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, opacity 0.18s ease, transform 0.16s var(--motion-easing);
+}
+
+.improve-btn-text {
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+}
+
+.improve-form-delete {
+  margin-left: -6px;
+  padding: 0 10px;
+  background: transparent;
+  color: rgb(var(--danger-rgb));
+}
+
+.improve-form-delete:hover {
+  background: rgba(var(--danger-rgb), 0.12);
+}
+
+.improve-form-save {
+  margin-left: auto;
+  background: rgb(var(--composer-accent-rgb));
+  color: rgb(var(--composer-on-accent-rgb));
+}
+
+.improve-form-save:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.improve-form-delete:active,
+.improve-form-save:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+.improve-form-delete:focus-visible,
+.improve-form-save:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+/* ---------------- Apple Intelligence text-rewrite overlay inside .composer-field ---------------- */
+
+.composer-field.is-improving .composer-input {
+  caret-color: transparent !important;
+  cursor: default;
+}
+
+.composer-field.is-improving.is-plain > .composer-input,
+.composer-field.is-improving.is-plain > .composer-input::selection {
+  color: transparent !important;
+  background: transparent !important;
+}
+
+.composer-field.is-improving .composer-input::selection {
+  background: transparent;
+}
+
+/* The bar of the long new text would stand beside the old words while they still fade: it waits until the rewrite has
+   settled, then comes in by its own fade. */
+.composer-field.is-improving > .composer-scrollbar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.composer-improve-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 0 6px;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ci-track {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+}
+
+.ci-layer {
+  grid-area: 1 / 1;
+  align-self: start;
+  min-width: 0;
+  font: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  animation: ci-flow 3.4s linear infinite;
+  pointer-events: none;
+}
+
+/* Flowing Apple Intelligence colours (exact blocks-text.css palette on dark, contrast-tuned on light). */
+.ci-tint,
+.ci-words .ci-w:not(.ci-w-chip),
+.ci-tint .composer-link::after,
+.ci-words .ci-w-chip::after {
+  color: transparent !important;
+  -webkit-background-clip: text;
+  background-clip: text;
+  background-image: linear-gradient(90deg, rgb(124 196 255 / var(--ci-a)) 0%, rgb(217 156 242 / var(--ci-a)) 25%, rgb(255 138 160 / var(--ci-a)) 50%, rgb(255 190 112 / var(--ci-a)) 75%, rgb(124 196 255 / var(--ci-a)) 100%);
+  background-size: 680px 100%;
+  background-repeat: repeat;
+  background-position: calc(var(--ci-flow) - var(--x, 0px)) calc(0px - var(--y, 0px));
+}
+
+[data-theme="light"] .ci-tint,
+[data-theme="light"] .ci-words .ci-w:not(.ci-w-chip),
+[data-theme="light"] .ci-tint .composer-link::after,
+[data-theme="light"] .ci-words .ci-w-chip::after {
+  background-image: linear-gradient(90deg, rgb(26 115 232 / var(--ci-a)) 0%, rgb(142 68 236 / var(--ci-a)) 25%, rgb(217 59 107 / var(--ci-a)) 50%, rgb(217 119 6 / var(--ci-a)) 75%, rgb(26 115 232 / var(--ci-a)) 100%);
+}
+
+/* The new words, one wave: each comes in coloured, holds a moment and settles into the field's own plain text, in the
+   same pass, one after another. Until the wave starts they are not there. When it ends every word looks exactly like
+   the text under it, so the real text takes their place with nothing to see. */
+.ci-words .ci-w {
+  --ci-a: 0;
+}
+
+.ci-words.is-one-wave .ci-w {
+  animation: ci-word var(--ci-dur, 1300ms) linear var(--ci-d, 0ms) both;
+}
+
+@keyframes ci-word {
+  0% {
+    --ci-a: 0;
+    -webkit-text-fill-color: transparent;
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  }
+  30% {
+    --ci-a: 1;
+    -webkit-text-fill-color: transparent;
+    animation-timing-function: linear;
+  }
+  46% {
+    --ci-a: 1;
+    -webkit-text-fill-color: transparent;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1);
+  }
+  100% {
+    --ci-a: 0;
+    -webkit-text-fill-color: var(--fg-primary);
+  }
+}
+
+.ci-tint .composer-link,
+.ci-words .ci-w-chip {
+  color: transparent !important;
+}
+
+.ci-tint .composer-link::before,
+.ci-words .ci-w-chip::before {
+  background: rgba(164, 186, 255, 0.16);
+}
+
+[data-theme="light"] .ci-tint .composer-link::before,
+[data-theme="light"] .ci-words .ci-w-chip::before {
+  background: rgba(94, 114, 228, 0.11);
+}
+
+/* Undo plain soft crossfade (no rainbow glow). */
+.ci-layer.is-plain-layer {
+  animation: none;
+  color: var(--fg-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer-improve,
+  .composer-improve.is-visible,
+  .improve-btn,
+  .improve-slot,
+  .improve-slot > .improve-btn,
+  .improve-word,
+  .improve-ch,
+  .improve-icon :is(.ci-star, .ci-star2),
+  .improve-menu-glide,
+  .improve-ask-go,
+  .improve-menu-edit {
+    transition: none !important;
+  }
+  .composer-improve.is-busy .improve-icon :is(.ci-star, .ci-star2),
+  .composer-improve.is-busy .improve-label,
+  .improve-label.is-new .improve-ch,
+  .ci-layer {
+    animation: none !important;
+  }
+  .composer-improve:is(.is-busy, .was-busy) .improve-label {
+    color: var(--fg-primary);
+    background: none;
+  }
+  .composer-improve.is-busy .improve-label .improve-ch {
+    color: inherit;
+  }
+}

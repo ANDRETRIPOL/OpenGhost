@@ -681,6 +681,12 @@ class MultiTurnView {
   grid.addEventListener('click', event => this.dropKeptAt(event));
   el.append(deck, grid, fuse);
 
+  this.scrollRo = new ResizeObserver(entries => {
+   for (const item of entries) {
+    const view = item.target.__cardView;
+    if (view) this.queueScrollSync(view);
+   }
+  });
   for (const resp of entry.responses) this.mountCard(resp, live && resp.slot !== FUSE);
   this.syncCount();
   this.syncPicked();
@@ -724,6 +730,8 @@ class MultiTurnView {
   const card = document.createElement('article');
   const fused = resp.slot === FUSE;
   card.className = `multi-card${live ? ' is-streaming' : ''}${fused ? ' is-fuse' : ''}`;
+  // Cards keep the same dark Liquid Glass surface in both themes, matching live og-block widgets.
+  card.dataset.theme = 'dark';
   card.dataset.slot = resp.slot;
   card.dataset.provider = provider;
   card.__response = resp;
@@ -734,6 +742,7 @@ class MultiTurnView {
    : (resp.speed === 'fast' ? `<span class="multi-card-effort"><span class="multi-card-fast">${ICONS.bolt}</span></span>` : '');
 
   card.innerHTML = `
+   <div class="multi-card-glass" aria-hidden="true"></div>
    <header class="multi-card-head">
     <div class="multi-card-bar">
      <div class="multi-card-id">
@@ -743,25 +752,31 @@ class MultiTurnView {
      </div>
      <div class="multi-card-head-actions">
       <send-button class="multi-stop" hidden></send-button>
-      <button type="button" class="multi-btn multi-pick" aria-pressed="false" title="${esc(t('multi.pick.hint'))}"><span class="multi-pick-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><circle class="multi-pick-ring" cx="8" cy="8" r="6.6"/><circle class="multi-pick-fill" cx="8" cy="8" r="7.4"/><path class="multi-pick-tick" pathLength="1" d="M5.1 8.3 7.1 10.3 10.9 6.1"/></svg></span><span class="multi-pick-label">${esc(t('multi.pick'))}</span></button>
       <button type="button" class="multi-btn multi-expand" aria-label="${esc(t('multi.view.focus'))}" title="${esc(t('multi.view.focus'))}">${ICONS.expand}</button>
      </div>
     </div>
    </header>
-   <div class="multi-card-compact" hidden>${STACK}<span class="multi-card-compact-text"></span></div>
-   <div class="message-status multi-card-status"${live ? '' : ' hidden'}><ghost-thinking></ghost-thinking><span class="agent-line"></span></div>
-   <div class="multi-card-body"><div class="message-content markdown"></div></div>
-   <div class="multi-card-extra"></div>
+   <div class="multi-card-scroll">
+    <div class="multi-card-compact" hidden>${STACK}<span class="multi-card-compact-text"></span></div>
+    <div class="message-status multi-card-status"${live ? '' : ' hidden'}><ghost-thinking></ghost-thinking><span class="agent-line"></span></div>
+    <div class="multi-card-body"><div class="message-content markdown"></div></div>
+    <div class="multi-card-extra"></div>
+   </div>
    <footer class="multi-card-foot">
-    <div class="multi-card-tools">
-     <button type="button" class="md-copy multi-copy" aria-label="${esc(t('message.copy'))}" title="${esc(t('message.copy'))}">${window.Markdown?.COPY_ICON || ''}</button>
-     <button type="button" class="md-copy multi-retry" aria-label="${esc(t('chat.retry'))}" title="${esc(t('chat.retry'))}">${ICONS.retry}</button>
-     ${this.chat.forkable ? `<button type="button" class="md-copy multi-fork" aria-label="${esc(t('multi.fork'))}" title="${esc(t('multi.fork'))}">${window.Glyphs?.fork || ''}</button>` : ''}
-     <button type="button" class="md-copy multi-solo" aria-label="${esc(t('multi.solo'))}" title="${esc(t('multi.solo'))}">${ICONS.solo}</button>
+    <div class="multi-card-foot-left">
+     <div class="multi-card-tools">
+      <button type="button" class="md-copy multi-copy" aria-label="${esc(t('message.copy'))}" title="${esc(t('message.copy'))}">${window.Markdown?.COPY_ICON || ''}</button>
+      <button type="button" class="md-copy multi-retry" aria-label="${esc(t('chat.retry'))}" title="${esc(t('chat.retry'))}">${ICONS.retry}</button>
+      ${this.chat.forkable ? `<button type="button" class="md-copy multi-fork" aria-label="${esc(t('multi.fork'))}" title="${esc(t('multi.fork'))}">${window.Glyphs?.fork || ''}</button>` : ''}
+      <button type="button" class="md-copy multi-solo" aria-label="${esc(t('multi.solo'))}" title="${esc(t('multi.solo'))}">${ICONS.solo}</button>
+     </div>
+     <div class="multi-card-meta"></div>
     </div>
-    <div class="multi-card-meta"></div>
+    <button type="button" class="multi-btn multi-pick" aria-pressed="false" title="${esc(t('multi.pick.hint'))}"><span class="multi-pick-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><circle class="multi-pick-ring" cx="8" cy="8" r="6"/><circle class="multi-pick-fill" cx="8" cy="8" r="6.7"/><path class="multi-pick-tick" pathLength="1" d="M5.1 8.2L7.1 10.2L11 6.1"/></svg></span><span class="multi-pick-label">${esc(t('multi.pick'))}</span></button>
    </footer>`;
 
+  const scroll = card.querySelector('.multi-card-scroll');
+  const body = card.querySelector('.multi-card-body');
   const content = card.querySelector('.message-content');
   const status = card.querySelector('.multi-card-status');
   const compactEl = card.querySelector('.multi-card-compact');
@@ -776,13 +791,19 @@ class MultiTurnView {
   const forkBtn = card.querySelector('.multi-fork');
   const soloBtn = card.querySelector('.multi-solo');
 
-  const onChange = () => this.chat.viewOf(this.conv)?.followBottom();
+  let view = null;
+  const onChange = () => {
+   this.chat.viewOf(this.conv)?.followBottom();
+   if (view) this.queueScrollSync(view);
+  };
   const stream = live ? new StreamView(content, { onChange }) : null;
 
-  const view = {
+  view = {
    el: card,
    resp,
    slot: resp.slot,
+   scroll,
+   body,
    content,
    status,
    compactEl,
@@ -799,7 +820,17 @@ class MultiTurnView {
    stream,
    tab,
    onChange,
+   scrollRaf: 0,
   };
+  if (scroll) {
+   scroll.__cardView = view;
+   scroll.addEventListener('scroll', () => this.syncCardScroll(view), { passive: true });
+   this.scrollRo?.observe?.(scroll);
+  }
+  if (body) {
+   body.__cardView = view;
+   this.scrollRo?.observe?.(body);
+  }
   this.cards.set(resp.slot, view);
   this.grid.append(card);
 
@@ -812,6 +843,13 @@ class MultiTurnView {
    if (e.target.closest('button')) return;
    this.toggleFocus(this.userFocused && this.focusedSlot === resp.slot ? '' : resp.slot);
   });
+  // Soft internal glass sheen following the pointer across the card.
+  card.addEventListener('pointermove', e => {
+   if (reducedMotion()) return;
+   const r = card.getBoundingClientRect();
+   card.style.setProperty('--mx', `${(e.clientX - r.left).toFixed(1)}px`);
+   card.style.setProperty('--my', `${(e.clientY - r.top).toFixed(1)}px`);
+  }, { passive: true });
   copyBtn.addEventListener('click', async () => {
    const text = resp.content || '';
    if (!text.trim()) return;
@@ -835,7 +873,27 @@ class MultiTurnView {
   } else {
    this.setCardLive(resp.slot, true);
   }
+  this.queueScrollSync(view);
   return view;
+ }
+
+ syncCardScroll(view) {
+  const sc = view?.scroll;
+  if (!sc) return;
+  const overflow = sc.scrollHeight - sc.clientHeight > 2;
+  const top = overflow && sc.scrollTop > 4;
+  const bottom = overflow && (sc.scrollHeight - sc.clientHeight - sc.scrollTop) > 4;
+  sc.classList.toggle('is-scrollable', overflow);
+  sc.classList.toggle('fade-top', top);
+  sc.classList.toggle('fade-bottom', bottom);
+ }
+
+ queueScrollSync(view) {
+  if (!view?.scroll || view.scrollRaf) return;
+  view.scrollRaf = requestAnimationFrame(() => {
+   view.scrollRaf = 0;
+   this.syncCardScroll(view);
+  });
  }
 
  animateEnter() {
@@ -885,8 +943,10 @@ class MultiTurnView {
   view.extra.replaceChildren();
   view.meta.replaceChildren();
   view.compactEl.hidden = true;
+  if (view.scroll) view.scroll.scrollTop = 0;
   view.stream = new StreamView(view.content, { onChange: view.onChange });
   this.setCardLive(slotId, true);
+  this.queueScrollSync(view);
   return view;
  }
 
@@ -1008,6 +1068,7 @@ class MultiTurnView {
   view.pickBtn.hidden = !hasText;
   view.pickBtn.disabled = !hasText;
   this.syncFuse();
+  this.queueScrollSync(view);
  }
 
  // The pick, in three beats: the chosen button fills and its tick is drawn; the other answers go; the chosen card glides
@@ -1046,18 +1107,34 @@ class MultiTurnView {
   }
   const card = chosen.el.getBoundingClientRect(), turn = this.el.getBoundingClientRect();
   const dx = deck ? 0 : Math.round(turn.left + turn.width / 2 - (card.left + card.width / 2));
-  const style = getComputedStyle(chosen.el);
-  // The frame goes by its own shadows turning clear, so they blend instead of jumping.
-  const clear = style.boxShadow.replace(/rgba?\([^)]*\)/g, 'rgba(0, 0, 0, 0)');
   anims.push(chosen.el.animate([
-   { transform: 'none', backgroundColor: style.backgroundColor, boxShadow: style.boxShadow, backdropFilter: 'blur(10px) saturate(1.25)' },
-   { transform: `translateX(${dx}px)`, backgroundColor: 'rgba(0, 0, 0, 0)', boxShadow: clear, backdropFilter: 'blur(0px) saturate(1)' },
+   { transform: 'none' },
+   { transform: `translateX(${dx}px)` },
   ], { duration: 380, delay: 300, easing: EASE.motion, fill: 'forwards' }).finished.catch(() => {}));
+  // Dissolve the Liquid Glass shell (3-zone tint, specular rim and blur) cleanly around the chosen words.
+  const glass = chosen.el.querySelector('.multi-card-glass');
+  if (glass) {
+   anims.push(glass.animate([
+    { opacity: 1 },
+    { opacity: 0 },
+   ], { duration: 360, delay: 300, easing: EASE.motion, fill: 'forwards' }).finished.catch(() => {}));
+  }
+  if (document.documentElement.dataset.theme === 'light' && chosen.content) {
+   anims.push(chosen.content.animate([
+    { color: 'rgba(255, 255, 255, 0.89)' },
+    { color: 'rgba(20, 24, 32, 0.88)' },
+   ], { duration: 320, delay: 320, easing: EASE.motion, fill: 'forwards' }).finished.catch(() => {}));
+  }
   const chrome = [chosen.el.querySelector('.multi-card-head'), chosen.el.querySelector('.multi-card-foot')].filter(Boolean);
   for (const part of chrome) {
    anims.push(part.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, delay: 520, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}));
   }
-  return Promise.all(anims).then(() => chosen.content.isConnected ? chosen.content.getBoundingClientRect() : null);
+  return Promise.all(anims).then(() => {
+   if (!chosen.content.isConnected) return null;
+   const r = chosen.content.getBoundingClientRect();
+   const s = chosen.scroll?.getBoundingClientRect();
+   return s && chosen.scroll.scrollTop > 1 ? { left: r.left, top: s.top, width: r.width, height: s.height } : r;
+  });
  }
 
  // The order of colours the card's headings were drawn in while it streamed, for the reply that takes its place.
@@ -1087,6 +1164,10 @@ class MultiTurnView {
   if (!view) return;
   this.cards.delete(slotId);
   this.tabs.delete(slotId);
+  cancelAnimationFrame(view.scrollRaf);
+  view.scrollRaf = 0;
+  if (view.scroll) this.scrollRo?.unobserve?.(view.scroll);
+  if (view.body) this.scrollRo?.unobserve?.(view.body);
   this.dropKept(item => item.slot === slotId);
   view.tab.remove();
   if (this.focusedSlot === slotId) this.focusedSlot = this.entry.responses[0]?.slot || '';
@@ -1106,12 +1187,17 @@ class MultiTurnView {
   const old = [...this.cards.values()].find(view => view.slot !== newSlot);
   const fresh = this.cards.get(newSlot);
   if (old) {
-   const style = getComputedStyle(old.el);
-   const clear = style.boxShadow.replace(/rgba?\([^)]*\)/g, 'rgba(0, 0, 0, 0)');
-   old.el.animate([
-    { backgroundColor: 'rgba(0, 0, 0, 0)', boxShadow: clear },
-    { backgroundColor: style.backgroundColor, boxShadow: style.boxShadow },
+   const glass = old.el.querySelector('.multi-card-glass');
+   glass?.animate([
+    { opacity: 0 },
+    { opacity: 1 },
    ], { duration: 420, delay: 60, easing: EASE.out, fill: 'backwards' });
+   if (document.documentElement.dataset.theme === 'light' && old.content) {
+    old.content.animate([
+     { color: 'rgba(20, 24, 32, 0.88)' },
+     { color: 'rgba(255, 255, 255, 0.89)' },
+    ], { duration: 360, delay: 60, easing: EASE.out, fill: 'backwards' });
+   }
    const to = old.content.getBoundingClientRect();
    if (fromRect && to.width) {
     const dx = fromRect.left - to.left, dy = fromRect.top - to.top;
@@ -1366,6 +1452,7 @@ class MultiTurnView {
    view.expandBtn.setAttribute('aria-label', t(this.userFocused ? 'multi.view.grid' : 'multi.view.focus'));
    view.expandBtn.title = t(this.userFocused ? 'multi.view.grid' : 'multi.view.focus');
    view.expandBtn.innerHTML = this.userFocused ? ICONS.grid : ICONS.expand;
+   this.queueScrollSync(view);
   }
   if (deck) {
    if (instant || changed || !this.pillPlaced) requestAnimationFrame(() => this.snapPill());
@@ -1412,6 +1499,7 @@ class MultiTurnView {
    view.tab.tabIndex = active ? 0 : -1;
   }
   this.wakePill();
+  this.queueScrollSync(this.cards.get(slotId));
   if (animate && !reducedMotion()) {
    const card = this.cards.get(slotId)?.el;
    if (card) {
@@ -1469,6 +1557,11 @@ class MultiTurnView {
   clearTimeout(this.failTimer);
   this.clearKept();
   this.ro?.disconnect?.();
+  this.scrollRo?.disconnect?.();
+  for (const view of this.cards.values()) {
+   cancelAnimationFrame(view.scrollRaf);
+   view.scrollRaf = 0;
+  }
   cancelAnimationFrame(this.pillRaf);
   this.pillRaf = 0;
  }

@@ -1089,6 +1089,11 @@ async function saveScreenshot(files, given, image, signal) {
  }
 }
 
+// The page's visible size in its own pixels, and whether it changed between two of them: a pixel or two of height comes
+// and goes as the panel moves, and moves nothing a point is read from.
+const viewSize = view => ({ width: Math.round(view?.clientWidth || 0), height: Math.round(view?.clientHeight || 0) });
+const resized = (was, now) => Math.abs(was.width - now.width) > 1 || Math.abs(was.height - now.height) > 2;
+
 async function screenshot(tab, args, signal, files) {
  const found = tab.guest ? tab : { guest: tab }, { guest } = found;
  // A private profile file cannot be laundered into an uploadable PNG by navigating to its file URL first.
@@ -1116,6 +1121,8 @@ async function screenshot(tab, args, signal, files) {
  signal.throwIfAborted();
  let image = nativeImage.createFromBuffer(Buffer.from(shot.data, 'base64'));
  if (image.isEmpty()) throw plain('The browser page returned an empty screenshot; wait for it to draw and try again');
+ // The size of the page this shot was taken at: x and y read from it hold only while the page keeps that size.
+ found.shotView = viewSize(view);
  if (crop) {
   const size = image.getSize(), k = size.width / across;
   const x = Math.round(crop.x * k), y = Math.round(crop.y * k);
@@ -1290,17 +1297,39 @@ async function act(found, name, args, signal, files) {
    return state(guest, { full: !!args.full, signal });
   case 'browser_click': {
    let x = Number(args.x), y = Number(args.y), note = '';
-   if (args.ref !== undefined && args.ref !== null && args.ref !== '') {
+   // The page may be resized under the agent (the user opens or closes the browser panel, or resizes the window): its
+   // layout moves, and a point found before may now be on something else. The size the point holds for is `at`.
+   const byRef = args.ref !== undefined && args.ref !== null && args.ref !== '';
+   const sized = async () => viewSize((await guest.debugger.sendCommand('Page.getLayoutMetrics')).cssVisualViewport);
+   const refused = (was, now) => plain(`The page changed size since your last screenshot (${was.width}×${was.height} → ${now.width}×${now.height}), so x and y read from it may point at something else now. Nothing was clicked: take a new browser_screenshot and read x and y from it, or click by ref.`);
+   let at = null;
+   if (byRef) {
     const spot = await onRef(found, args.ref, 'point');
     ({ x, y } = spot);
+    at = await sized();
     if (spot.covered) note = `Note: at that spot [${args.ref}] is covered by ${spot.covered}, the click went there.`;
     else if (spot.picker) note = `Note: [${args.ref}] is the browser's own ${spot.picker} field; its picker is not part of the page and never shows in a snapshot. Set it with browser_type [${args.ref}] and the ${spot.picker} as ${PICKED[spot.picker]}.`;
    } else if (!Number.isFinite(x) || !Number.isFinite(y)) {
     throw plain('Pass ref from the snapshot, or x and y in page pixels');
+   } else if (found.shotView) {
+    at = found.shotView;
+    const now = await sized();
+    if (resized(at, now)) throw refused(at, now);
    }
    check();
    await pointer(found, x, y, signal);
    check();
+   // Again at the press itself: the pointer takes a moment to get there, and the page may have been resized meanwhile.
+   // An element is found again where it is now; a point read from a screenshot is not clicked.
+   if (at) {
+    const now = await sized();
+    if (resized(at, now)) {
+     if (!byRef) throw refused(at, now);
+     ({ x, y } = await onRef(found, args.ref, 'point'));
+     await pointer(found, x, y, signal);
+     check();
+    }
+   }
    await mouse(guest, x, y, args.double ? 2 : 1);
    done();
    await settle(guest, false, signal);

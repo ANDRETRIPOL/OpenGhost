@@ -1467,6 +1467,20 @@ button.kind-pill.is-live.is-active::before { background: currentColor; }
   line-height: 1.58;
   color: var(--ink-2);
 }
+/* A feature with its own play in the demo: the whole row, the words beside the sign and the button at the end. */
+.card-wide {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+}
+.card-copy { display: flex; flex-direction: column; gap: 8px; }
+.card-wide .mode-cta { align-self: center; white-space: nowrap; }
+@media (max-width: 580px) {
+  .card-wide { grid-template-columns: 1fr; gap: 12px; }
+  .card-wide .mode-cta { justify-self: start; }
+}
 
 /* ---------------- Models & Local AI ---------------- */
 
@@ -1770,7 +1784,7 @@ html.is-still .rise {
 
       <div data-hero>
         <a class="hero-meta-line" href="#download">
-          <span class="ver-tag" data-version>v1.6.0</span>
+          <span class="ver-tag" data-version>v1.6.1</span>
           <span class="meta-sep" aria-hidden="true"></span>
           <span data-t="hero.pill">Free &amp; open source · MIT</span>
         </a>
@@ -1820,7 +1834,7 @@ html.is-still .rise {
         <div class="stage-chrome">
           <div class="chrome-left">
             <span class="chrome-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="chrome-title">OpenGhost <span data-version>v1.6.0</span></span>
+            <span class="chrome-title">OpenGhost <span data-version>v1.6.1</span></span>
             <span class="chrome-note" data-t="demo.note">Live browser demo · pre-written local replies, no API key needed</span>
           </div>
           <div class="chrome-actions">
@@ -2035,6 +2049,20 @@ html.is-still .rise {
           <h3 data-t="feat.look.t">Paper, glass &amp; 7 languages</h3>
           <p data-t="feat.look.p">Curated grounds (paper, linen, graphite, ink), frosted native glass on Windows &amp; macOS, custom wallpapers and full UI in EN, UK, RU, FR, IT, PT and ZH.</p>
         </article>
+
+        <article class="card card-wide rise" data-tone="lilac">
+          <div class="card-ico" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 3.2 9.8 7l3.8 1.3-3.8 1.3-1.3 3.8-1.3-3.8L3.4 8.3 7.2 7l1.3-3.8Z"/><path d="M14.6 11.6l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7.7-1.9Z"/></svg>
+          </div>
+          <div class="card-copy">
+            <h3 data-t="feat.improve.t">Smart composer</h3>
+            <p data-t="feat.improve.p">Type the way you think. One tap fixes typos, or turns a rough thought into a clear request with the goal, the details and what you expect back. Add up to five ways of your own; Restore brings your words back.</p>
+          </div>
+          <button type="button" class="mode-cta" data-action="try-improve">
+            <span data-t="feat.improve.btn">Try it in the demo</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </article>
       </div>
     </div>
   </section>
@@ -2083,7 +2111,7 @@ html.is-still .rise {
     <div class="wrap">
       <div class="section-head-center rise">
         <span class="eyebrow is-oat" data-t="dl.eyebrow">Free &amp; open source</span>
-        <h2 class="h2" data-download-title>Download OpenGhost 1.6.0</h2>
+        <h2 class="h2" data-download-title>Download OpenGhost 1.6.1</h2>
         <p class="section-sub" data-t="dl.sub">
           Native installers for Windows, macOS and Linux. Always pulled directly from GitHub Releases.
         </p>
@@ -2093,7 +2121,7 @@ html.is-still .rise {
 
       <div class="news-card rise">
         <div class="news-head">
-          <h3 data-news-title>What’s new in 1.6.0</h3>
+          <h3 data-news-title>What’s new in 1.6.1</h3>
           <a class="news-link" id="all-releases" href="https://github.com/andretripol/OpenGhost/releases" target="_blank" rel="noopener">
             <span data-t="dl.all">All releases on GitHub</span>
             <span aria-hidden="true">→</span>
@@ -2129,7 +2157,7 @@ html.is-still .rise {
 'use strict';
 
 const REPO = 'andretripol/OpenGhost';
-const FALLBACK = '1.6.0';
+const FALLBACK = '1.6.1';
 const root = document.documentElement;
 const still = root.classList.contains('is-still');
 
@@ -2220,6 +2248,9 @@ const WORDS = {
     'feat.privacy.p': 'API keys are encrypted by your OS keychain. Protect any chat behind a password with ChatLock. Zero tracking, zero accounts, MIT open source.',
     'feat.look.t': 'Paper, glass & 7 languages',
     'feat.look.p': 'Curated grounds (paper, linen, graphite, ink), frosted native glass on Windows & macOS, custom wallpapers and UI in EN, UK, RU, FR, IT, PT and ZH.',
+    'feat.improve.t': 'Smart composer',
+    'feat.improve.p': 'Type the way you think. One tap fixes typos, or turns a rough thought into a clear request with the goal, the details and what you expect back. Add up to five ways of your own; Restore brings your words back.',
+    'feat.improve.btn': 'Try it in the demo',
     'mod.eyebrow': 'Bring your own models',
     'mod.title': 'Cloud speed or fully offline.',
     'mod.sub': 'Connect directly to the providers you already use — no markup. OpenGhost tracks per-model context windows, caches prompts and compacts long threads automatically.',
@@ -2315,6 +2346,9 @@ const WORDS = {
     'feat.privacy.p': 'Ключи шифруются хранилищем системы. Любой чат можно закрыть паролем (ChatLock). Никакой телеметрии, аккаунтов и скрытых серверов.',
     'feat.look.t': 'Бумага, стекло и 7 языков',
     'feat.look.p': 'Спокойные фоны (бумага, лён, графит), нативное матовое стекло на Windows и macOS, свои обои и интерфейс на EN, UK, RU, FR, IT, PT и ZH.',
+    'feat.improve.t': 'Умный композер',
+    'feat.improve.p': 'Пишите как думаете. Одно нажатие исправит опечатки или превратит сырую мысль в чёткую просьбу — с целью, деталями и тем, что вы ждёте в ответ. До пяти своих вариантов; «Вернуть» отдаёт ваш текст.',
+    'feat.improve.btn': 'Попробовать в демо',
     'mod.eyebrow': 'Любые модели на выбор',
     'mod.title': 'Облако или полностью офлайн.',
     'mod.sub': 'Подключайтесь напрямую к провайдерам без наценок. OpenGhost сам следит за окном контекста каждой модели, кеширует промпты и мягко сжимает длинные чаты.',
@@ -2410,6 +2444,9 @@ const WORDS = {
     'feat.privacy.p': 'Ключі шифруються сховищем системи. Будь-який чат можна закрити паролем (ChatLock). Жодної телеметрії, акаунтів і прихованих серверів.',
     'feat.look.t': 'Папір, скло та 7 мов',
     'feat.look.p': 'Спокійні тла (папір, льон, графіт), нативне матове скло на Windows і macOS, власні шпалери та інтерфейс мовами EN, UK, RU, FR, IT, PT і ZH.',
+    'feat.improve.t': 'Розумний композер',
+    'feat.improve.p': 'Пишіть, як думаєте. Одне натискання виправить помилки або перетворить сиру думку на чітке прохання — з метою, деталями й тим, що ви чекаєте у відповідь. До п’яти своїх варіантів; «Повернути» віддає ваш текст.',
+    'feat.improve.btn': 'Спробувати в демо',
     'mod.eyebrow': 'Будь-які моделі на вибір',
     'mod.title': 'Хмара або повністю офлайн.',
     'mod.sub': 'Підключайтеся напряму до провайдерів без націнок. OpenGhost сам стежить за вікном контексту кожної моделі, кешує промпти й м’яко стискає довгі чати.',
@@ -2434,25 +2471,25 @@ const WORDS = {
 
 const NOTES = {
   en: [
-    'Several models at once in Chat: two to four answer side by side, each with its own effort; pick the best and the rest leave memory.',
-    'Fuse the best: combine the strongest parts of every reply into one coherent answer, preserving interactive widgets and drawings; mark passages to build around.',
-    'Compare with…: summon a second model under any one-model Chat reply and keep the winner.',
-    'Live browser card in the chat: when the side panel is closed, follow what the agent does in real time and take over whenever you like.',
-    'Refinements: selection menu dismisses cleanly on outside clicks; widgets stay neatly inside narrow compare cards.',
+    'Smart composer: one tap fixes typos or turns a rough thought into a clear request; up to five ways of your own, and Restore brings your words back.',
+    'Files open in the app: PDFs, tables, Word, Excel and PowerPoint, code, Markdown, audio and video, from the composer or a message.',
+    'Ukrainian: the whole app speaks it, and the calendar understands Ukrainian phrases.',
+    'Comparison cards in glass, of one height, each scrolling inside; a wider hidden browser that never clicks a spot that moved.',
+    'Fixes: checklists and recipes stay inside their cards; the app behaves in Safari on the website demo.',
   ],
   ru: [
-    'Несколько моделей сразу в Chat: от 2 до 4 отвечают рядом, у каждой своё усилие; выберите лучший ответ, остальные уйдут из памяти.',
-    'Собрать лучшее: одна модель сводит сильные части всех ответов в один, сохраняя виджеты и рисунки; отмеченные фрагменты становятся основой.',
-    'Сравнить с…: под ответом одной модели в Chat можно позвать вторую и оставить лучший вариант.',
-    'Браузер прямо в чате: при скрытой панели живая карточка показывает работу агента, а управление можно забрать и вернуть в любой момент.',
-    'Полировка: меню выделения закрывается кликом мимо текста; виджеты аккуратно умещаются в узких карточках сравнения.',
+    'Умный композер: одно нажатие исправит опечатки или превратит сырую мысль в чёткую просьбу; до пяти своих вариантов, «Вернуть» отдаёт ваш текст.',
+    'Файлы открываются в приложении: PDF, таблицы, Word, Excel и PowerPoint, код, Markdown, аудио и видео — из поля ввода или сообщения.',
+    'Украинский язык: всё приложение на украинском, календарь понимает украинские фразы.',
+    'Карточки сравнения в стекле, одной высоты, с прокруткой внутри; скрытый браузер шире, и агент не кликает в сдвинувшуюся точку.',
+    'Исправления: чек-листы и рецепты не вылезают из карточек; демо на сайте работает в Safari.',
   ],
   uk: [
-    'Кілька моделей одночасно в Chat: від 2 до 4 відповідають поруч, у кожної свій рівень зусиль; оберіть найкращу відповідь, решта зникне з пам’яті.',
-    'Зібрати найкраще: одна модель зводить сильні частини всіх відповідей в одну, зберігаючи віджети й малюнки; позначені фрагменти стають основою.',
-    'Порівняти з…: під відповіддю однієї моделі в Chat можна покликати другу й залишити кращий варіант.',
-    'Браузер просто в чаті: коли бічну панель приховано, жива картка показує роботу агента, а керування можна забрати й повернути будь-коли.',
-    'Шліфування: меню виділення закривається кліком повз текст; віджети охайно вміщуються у вузьких картках порівняння.',
+    'Розумний композер: одне натискання виправить помилки або перетворить сиру думку на чітке прохання; до п’яти своїх варіантів, «Повернути» віддає ваш текст.',
+    'Файли відкриваються в застосунку: PDF, таблиці, Word, Excel і PowerPoint, код, Markdown, аудіо й відео — з поля введення або повідомлення.',
+    'Українська мова: увесь застосунок українською, календар розуміє українські фрази.',
+    'Картки порівняння у склі, однієї висоти, з прокручуванням усередині; прихований браузер ширший, і агент не клацає в точку, що зсунулася.',
+    'Виправлення: чек-листи й рецепти не вилазять за картки; демо на сайті працює в Safari.',
   ],
 };
 
@@ -2461,6 +2498,7 @@ const NOTES = {
 const DECKS = {
   seeded: [
     { tone: 'oat',   en: 'Replay intro · AI & GPU',  ru: 'Повторить интро · ИИ и видеокарта', uk: 'Повторити інтро · ШІ та відеокарта', msg: { playIntro: true }, busy: true },
+    { tone: 'lilac', en: 'Smart composer · rewrite', ru: 'Умный композер · переписать', uk: 'Розумний композер · переписати', msg: { improve: 'rephrase' }, busy: true },
     { tone: 'sky',   en: 'Open Notes & table',       ru: 'Заметки с таблицей', uk: 'Нотатки з таблицею',         msg: { openChat: 'demo-coffee', mode: 'ghost', openNotes: true, openNoteItem: true, scrollTop: true } },
     { tone: 'sage',  en: '4-3-3 interactive pitch',  ru: 'Живое поле 4-3-3', uk: 'Живе поле 4-3-3',           msg: { openChat: 'demo-pitch', mode: 'ghost', openNotes: false, scrollTop: true } },
     { tone: 'rose',  en: 'Ramen · photo + timer',    ru: 'Рамен · фото + таймер', uk: 'Рамен · фото + таймер',      msg: { openChat: 'demo-ramen', mode: 'ghost', openNotes: false, scrollTop: true } },
@@ -3207,6 +3245,10 @@ document.addEventListener('click', event => {
       activeDeck = 'chat';
       renderChips();
       dispatchToDemo({ openChat: 'demo-chat-multi', mode: 'chat', scrollTop: true }, false);
+    } else if (modeBtn.dataset.action === 'try-improve') {
+      activeDeck = 'seeded';
+      renderChips();
+      dispatchToDemo({ improve: 'rephrase' }, true);
     }
   }
 });

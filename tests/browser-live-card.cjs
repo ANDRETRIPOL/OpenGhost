@@ -285,6 +285,115 @@ function check(name, value) {
   const elapsed = Date.now() - started;
   check('Slow browser_read aborts immediately on signal without hanging', abortErr.includes('Stopped by the user') && elapsed < 1000);
 
+  // 5. Hidden-wide browser viewport sizing & flicker-free transition lifecycle.
+  {
+   const classes = () => {
+    const set = new Set();
+    return {
+     add: k => set.add(k),
+     remove: k => set.delete(k),
+     toggle: (k, on) => (on ? set.add(k) : set.delete(k)),
+     contains: k => set.has(k),
+    };
+   };
+   let reduced = false;
+   const timers = new Map();
+   let tid = 0;
+   const bpCtx = {
+    window: {
+     openghost: { browser: { onEvent() {}, shown() {} }, tools: { cancel() {} } },
+     matchMedia: () => ({ matches: reduced }),
+    },
+    getComputedStyle: () => ({ getPropertyValue: k => (k === '--motion-duration' ? '0.6s' : k === '--chat-gap' ? '8' : '') }),
+    setTimeout: (fn, ms) => { const id = ++tid; timers.set(id, { fn, ms }); return id; },
+    clearTimeout: id => timers.delete(id),
+    requestAnimationFrame: fn => fn(),
+    performance: { now: () => 0 },
+    document: { activeElement: null, querySelector: () => null },
+    innerWidth: 1280,
+    console,
+   };
+   vm.createContext(bpCtx);
+   vm.runInContext(read('browser-panel.js'), bpCtx);
+   const BP = bpCtx.window.BrowserPanel;
+
+   check('hiddenWidth fills small 500px window without overhanging left edge', BP.hiddenWidth(500, 8, 360) === 484);
+   check('hiddenWidth expands 1024px window to full 1008px width', BP.hiddenWidth(1024, 8, 440) === 1008);
+   check('hiddenWidth expands 1280px window to full 1264px width', BP.hiddenWidth(1280, 8, 460) === 1264);
+   check('hiddenWidth caps 1440px and 1920px at 1292px (exact 1280px stage viewport)', BP.hiddenWidth(1440, 8, 520) === 1292 && BP.hiddenWidth(1920, 8, 720) === 1292);
+   check('hiddenWidth never shrinks narrower than a wider user-dragged panel on ultrawide', BP.hiddenWidth(2560, 8, 1500) === 1500);
+
+   const listeners = new Set();
+   const mainEl = {
+    addEventListener: (ev, fn) => { if (ev === 'transitionend') listeners.add(fn); },
+    removeEventListener: (ev, fn) => { if (ev === 'transitionend') listeners.delete(fn); },
+   };
+   const cssVars = {};
+   const emitted = [];
+   const p = Object.create(BP.prototype);
+   Object.assign(p, {
+    split: false,
+    open: false,
+    docked: true,
+    peek: false,
+    width: 480,
+    main: mainEl,
+    app: { classList: classes(), style: { setProperty: (k, v) => { cssVars[k] = v; } } },
+    root: { classList: classes(), inert: true, getAnimations: () => [] },
+    toggle: { toggleAttribute() {} },
+    cursor: { classList: classes() },
+    cursorAt: { x: 100, y: 100 },
+    previews: new Map(),
+    listeners: new Set([ev => emitted.push(ev)]),
+    chatRoom: () => 440,
+   });
+   p.fit();
+   check('fit() keeps saved visible width in --browser-width and sets wide --browser-hidden-width',
+    p.width === 480 && cssVars['--browser-width'] === '480px' && cssVars['--browser-hidden-width'] === '1264px');
+
+   p.syncHiddenWide({ immediate: true });
+   check('Hidden panel receives is-hidden-wide immediately on startup', p.root.classList.contains('is-hidden-wide'));
+
+   // Opening drops is-hidden-wide immediately on frame 0 and preserves user width.
+   p.open = true;
+   p.show();
+   check('Opening panel removes is-hidden-wide immediately and preserves saved width',
+    !p.root.classList.contains('is-hidden-wide') && p.app.classList.contains('is-browser-open') && p.width === 480);
+
+   // Closing docked panel waits for .main right transitionend before widening (zero flash).
+   emitted.length = 0;
+   p.open = false;
+   p.show();
+   check('Closing docked panel waits until .main slide finishes before adding is-hidden-wide',
+    !p.root.classList.contains('is-hidden-wide') && listeners.size === 1 && timers.size === 1);
+
+   // Reopening mid-close cancels the pending waiter cleanly.
+   p.open = true;
+   p.show();
+   check('Reopening mid-close cancels pending transition listener and timer',
+    !p.root.classList.contains('is-hidden-wide') && listeners.size === 0 && timers.size === 0);
+
+   // Closing again and firing transitionend enables is-hidden-wide and emits viewport event.
+   emitted.length = 0;
+   p.open = false;
+   p.show();
+   for (const fn of [...listeners]) fn({ target: mainEl, propertyName: 'right' });
+   check('transitionend on .main right adds is-hidden-wide and notifies listeners with viewport event',
+    p.root.classList.contains('is-hidden-wide') && listeners.size === 0 && emitted.some(e => e.type === 'state' && e.reason === 'viewport' && e.wide === true));
+
+   // Reduced motion widens immediately without waiting.
+   reduced = true;
+   p.open = true; p.show();
+   p.open = false; p.show();
+   check('prefers-reduced-motion adds is-hidden-wide immediately on close', p.root.classList.contains('is-hidden-wide'));
+   reduced = false;
+
+   // Live card CSS keeps unclipped wide rule guarded behind hidden state.
+   const css = read('styles.css');
+   check('styles.css scopes .is-hidden-wide strictly to unseen browser panels with opacity: 0',
+    css.includes('.app:not(.is-browser-open) .browser.is-hidden-wide:not(.is-peek)') && css.includes('width: var(--browser-hidden-width'));
+  }
+
   console.log(`\n${count} checks passed`);
  })().catch(err => {
   console.error(err);

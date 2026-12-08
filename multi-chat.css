@@ -729,9 +729,6 @@ html[data-workspace="chat"]:not(.is-quick) .multi-roster:not([hidden]) {
 
 .multi-turn {
   --multi-max-width: 1120px;
-  --multi-card-bg: color-mix(in srgb, var(--composer-bg) 90%, transparent);
-  --multi-card-rim: var(--composer-border);
-  --multi-stuck-fill: color-mix(in srgb, var(--composer-bg) 88%, transparent);
   position: relative;
   align-self: center;
   width: min(var(--multi-max-width), calc(100cqw - 2 * var(--thread-side-gap)));
@@ -740,16 +737,6 @@ html[data-workspace="chat"]:not(.is-quick) .multi-roster:not([hidden]) {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-[data-theme="light"] .multi-turn {
-  --multi-stuck-fill: rgba(255, 255, 255, 0.88);
-  --multi-card-bg: rgba(255, 255, 255, 0.84);
-  --multi-card-rim: rgba(20, 30, 60, 0.1);
-}
-
-html[data-picture="shown"] .multi-turn {
-  --multi-card-bg: color-mix(in srgb, var(--composer-bg) 78%, transparent);
 }
 
 .multi-turn[data-count="2"] {
@@ -800,12 +787,23 @@ html[data-picture="shown"] .multi-turn {
   max-width: 100%;
   padding: 3px;
   border-radius: 999px;
-  background: rgba(var(--fg-rgb), 0.06);
-  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.08);
+  background: rgba(14, 16, 20, 0.56);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.14),
+    0 8px 24px rgba(0, 0, 0, calc(0.28 * var(--shadow)));
   overflow-x: auto;
   scrollbar-width: none;
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(24px) saturate(1.7);
+  backdrop-filter: blur(24px) saturate(1.7);
+}
+
+[data-theme="light"] .multi-deck-tabs {
+  background: rgba(255, 255, 255, 0.66);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 0 0 0.75px rgba(20, 30, 60, 0.09),
+    0 6px 18px rgba(15, 23, 42, 0.07);
 }
 
 .multi-deck-tabs::-webkit-scrollbar {
@@ -818,15 +816,17 @@ html[data-picture="shown"] .multi-turn {
   bottom: 3px;
   left: 0;
   border-radius: 999px;
-  background: var(--composer-bg);
-  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.12), 0 2px 8px rgba(0, 0, 0, calc(0.22 * var(--shadow)));
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 2px 10px rgba(0, 0, 0, calc(0.24 * var(--shadow)));
   pointer-events: none;
   will-change: transform, width;
 }
 
 [data-theme="light"] .multi-deck-pill {
-  background: #fff;
-  box-shadow: inset 0 0 0 1px rgba(20, 30, 60, 0.08), 0 2px 8px rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: inset 0 0 0 0.75px rgba(20, 30, 60, 0.07), 0 2px 8px rgba(15, 23, 42, 0.08);
 }
 
 .multi-deck-tab {
@@ -916,16 +916,31 @@ html[data-picture="shown"] .multi-turn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 31px;
-  height: 31px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgba(var(--fg-rgb), 0.06);
-  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.08);
-  color: rgba(var(--fg-rgb), 0.68);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.115), rgba(255, 255, 255, 0.065));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.16),
+    0 4px 14px rgba(0, 0, 0, 0.26);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  backdrop-filter: blur(22px) saturate(1.7);
+  color: rgba(255, 255, 255, 0.84);
   cursor: pointer;
-  transition: color 0.18s ease, background-color 0.18s ease, transform 0.2s ease;
+  transition: color 0.18s ease, background 0.2s ease, box-shadow 0.2s ease, transform 0.22s cubic-bezier(0.34, 1.46, 0.64, 1);
+}
+
+[data-theme="light"] .multi-deck-grid {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(244, 247, 252, 0.66));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 0 0 0.75px rgba(20, 30, 60, 0.1),
+    0 3px 10px rgba(15, 23, 42, 0.06);
+  color: rgba(22, 27, 38, 0.78);
 }
 
 .multi-deck-grid[hidden] {
@@ -934,8 +949,18 @@ html[data-picture="shown"] .multi-turn {
 
 .multi-deck-grid:hover,
 .multi-deck-grid:focus-visible {
-  color: rgba(var(--fg-rgb), 0.98);
-  background: rgba(var(--fg-rgb), 0.12);
+  color: #fff;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.1));
+}
+
+[data-theme="light"] .multi-deck-grid:hover,
+[data-theme="light"] .multi-deck-grid:focus-visible {
+  color: #10141d;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(250, 251, 254, 0.88));
+}
+
+.multi-deck-grid:active {
+  transform: scale(0.92);
 }
 
 .multi-deck-grid svg {
@@ -948,13 +973,14 @@ html[data-picture="shown"] .multi-turn {
 .multi-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 18px;
   align-items: stretch;
   min-width: 0;
 }
 
 .multi-turn[data-count="3"]:not(.is-deck) .multi-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
 }
 
 .multi-turn[data-count="4"]:not(.is-deck) .multi-grid {
@@ -969,80 +995,253 @@ html[data-picture="shown"] .multi-turn {
   display: none;
 }
 
-/* ---- Individual Model Response Card ---- */
+/* ---- Individual Model Response Card (Liquid Glass) ---- */
 
 .multi-card {
   position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 0 18px 12px;
-  border-radius: 22px;
-  background: var(--multi-card-bg);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    inset 0 0 0 1px var(--multi-card-rim),
-    0 10px 30px rgba(0, 0, 0, calc(0.2 * var(--shadow)));
-  -webkit-backdrop-filter: blur(10px) saturate(1.25);
-  backdrop-filter: blur(10px) saturate(1.25);
+  max-height: clamp(260px, 60vh, 620px);
+  padding: 0 22px 18px;
+  border-radius: 32px;
+  color: rgba(255, 255, 255, 0.9);
   transition:
-    box-shadow 0.28s ease,
-    opacity 0.28s ease,
-    border-color 0.28s ease;
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.28s ease;
   will-change: transform, opacity;
 }
 
-[data-theme="light"] .multi-card {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    inset 0 0 0 1px var(--multi-card-rim),
-    0 8px 24px rgba(15, 23, 42, 0.06);
+.multi-turn[data-count="4"]:not(.is-deck) .multi-card:not(.is-fuse) {
+  max-height: clamp(240px, 44vh, 440px);
 }
 
-.multi-card:hover {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.09),
-    inset 0 0 0 1px rgba(var(--fg-rgb), 0.17),
-    0 14px 36px rgba(0, 0, 0, calc(0.26 * var(--shadow)));
+.multi-turn.is-deck:not(.is-narrow) .multi-card {
+  max-height: clamp(280px, 66vh, 680px);
 }
 
-/* Calm breathing rim sheen while this model is generating. */
-.multi-card.is-streaming::before {
+.multi-turn.is-narrow .multi-card {
+  max-height: clamp(220px, 54vh, 520px);
+}
+
+.multi-grid > .multi-card.is-fuse {
+  max-height: clamp(260px, 62vh, 660px);
+}
+
+/* Dedicated glass shell: deep pure black on top melting smoothly into clear frosted blur at the bottom (no painted glow). */
+.multi-card-glass {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.98) 0%,
+    rgba(0, 0, 0, 0.96) 46%,
+    rgba(0, 0, 0, 0.86) 64%,
+    rgba(0, 0, 0, 0.44) 82%,
+    rgba(0, 0, 0, 0.1) 94%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  -webkit-backdrop-filter: blur(22px) saturate(1.55);
+  backdrop-filter: blur(22px) saturate(1.55);
+  box-shadow:
+    inset 0 0.75px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.14),
+    0 24px 60px -16px rgba(0, 0, 0, calc(0.55 * var(--shadow))),
+    0 6px 18px -6px rgba(0, 0, 0, calc(0.3 * var(--shadow)));
+  transition: box-shadow 0.32s ease, opacity 0.28s ease;
+}
+
+/* Cut-glass Fresnel rim: quiet around the pitch-black top, catching light around the transparent lower curve. */
+.multi-card-glass::before {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
   padding: 1px;
-  background: linear-gradient(120deg, rgba(var(--fg-rgb), 0.04) 20%, rgba(var(--fg-rgb), 0.28) 50%, rgba(var(--fg-rgb), 0.04) 80%);
-  background-size: 240% 100%;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(255, 255, 255, 0.055) 52%,
+    rgba(255, 255, 255, 0.14) 80%,
+    rgba(255, 255, 255, 0.32) 100%
+  );
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   pointer-events: none;
-  animation: multi-shimmer 2.2s ease-in-out infinite;
+  transition: opacity 0.3s ease;
 }
 
-.multi-card.is-picked {
+/* Subtle cursor-tracking internal sheen on hover. */
+.multi-card-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    340px circle at var(--mx, 50%) var(--my, 18%),
+    rgba(255, 255, 255, 0.035),
+    transparent 70%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+
+.multi-card:hover > .multi-card-glass::after {
+  opacity: 1;
+}
+
+.multi-card:hover {
+  transform: translateY(-2px);
+}
+
+.multi-card:hover > .multi-card-glass {
   box-shadow:
-    inset 0 0 0 1.5px rgba(var(--composer-accent-rgb), 0.62),
-    0 14px 38px rgba(0, 0, 0, calc(0.28 * var(--shadow)));
+    inset 0 0.75px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.2),
+    0 30px 70px -16px rgba(0, 0, 0, calc(0.62 * var(--shadow))),
+    0 8px 22px -6px rgba(0, 0, 0, calc(0.35 * var(--shadow)));
 }
 
-.multi-card.is-error {
+/* Light theme: same pure black melting smoothly into true frosted transparency at the bottom edge. */
+html[data-theme="light"] .multi-card-glass {
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.98) 0%,
+    rgba(0, 0, 0, 0.96) calc(100% - 170px),
+    rgba(0, 0, 0, 0.88) calc(100% - 116px),
+    rgba(0, 0, 0, 0.48) calc(100% - 62px),
+    rgba(0, 0, 0, 0.12) calc(100% - 22px),
+    rgba(0, 0, 0, 0.02) 100%
+  );
   box-shadow:
-    inset 0 0 0 1px rgba(var(--danger-rgb), 0.34),
-    0 10px 26px rgba(0, 0, 0, calc(0.18 * var(--shadow)));
+    inset 0 0.75px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.55),
+    0 0 0 0.75px rgba(0, 0, 0, 0.12),
+    0 22px 52px -18px rgba(10, 14, 24, 0.26),
+    0 6px 16px -6px rgba(10, 14, 24, 0.12);
 }
 
-/* Card Header: it stays at the top of a long answer while the card is in view, so Choose is always at hand; once it
-   stands over the words it turns into a small frosted bar of its own. */
+html[data-theme="light"] .multi-card:hover > .multi-card-glass {
+  box-shadow:
+    inset 0 0.75px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.72),
+    0 0 0 0.75px rgba(0, 0, 0, 0.16),
+    0 28px 62px -18px rgba(10, 14, 24, 0.34),
+    0 8px 20px -6px rgba(10, 14, 24, 0.16);
+}
+
+/* Footer rests over the clear bottom glass, so on light pages give actions crisp dark-ink contrast. */
+html[data-theme="light"] .multi-card-tools {
+  opacity: 0.72;
+}
+
+html[data-theme="light"] .multi-card:hover .multi-card-tools,
+html[data-theme="light"] .multi-card:focus-within .multi-card-tools {
+  opacity: 1;
+}
+
+html[data-theme="light"] .multi-card-tools .md-copy {
+  --fg-rgb: 16, 20, 28;
+  --icon-rgb: 16, 20, 28;
+  color: rgba(16, 20, 28, 0.74);
+}
+
+html[data-theme="light"] .multi-card-tools .md-copy:hover:not(:disabled),
+html[data-theme="light"] .multi-card-tools .md-copy:focus-visible:not(:disabled) {
+  color: rgba(16, 20, 28, 0.98);
+  background: rgba(16, 20, 28, 0.08);
+}
+
+html[data-theme="light"] .multi-card-meta {
+  color: rgba(16, 20, 28, 0.64);
+}
+
+html[data-theme="light"] .multi-card-foot .multi-pick {
+  background: linear-gradient(180deg, rgba(16, 18, 24, 0.72), rgba(10, 12, 16, 0.64));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.16),
+    0 4px 12px rgba(0, 0, 0, 0.18);
+  color: rgba(255, 255, 255, 0.94);
+}
+
+html[data-theme="light"] .multi-card-foot .multi-pick:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(16, 18, 24, 0.86), rgba(10, 12, 16, 0.78));
+  color: #fff;
+}
+
+/* Restore dark-surface markdown tone accents when the app itself is in light theme. */
+html[data-theme="light"] .multi-card .markdown { --tone: 150, 150, 150; }
+html[data-theme="light"] .multi-card .t-lilac { --tone: 190, 160, 255; }
+html[data-theme="light"] .multi-card .t-turquoise { --tone: 72, 222, 200; }
+html[data-theme="light"] .multi-card .t-blue { --tone: 112, 172, 255; }
+html[data-theme="light"] .multi-card .t-pink { --tone: 255, 134, 192; }
+html[data-theme="light"] .multi-card .t-yellow { --tone: 255, 212, 96; }
+html[data-theme="light"] .multi-card .t-orange { --tone: 255, 162, 98; }
+html[data-theme="light"] .multi-card .t-green { --tone: 128, 218, 134; }
+
+/* Calm breathing pearly sheen along the Fresnel rim while generating. */
+.multi-card.is-streaming > .multi-card-glass::before {
+  background: linear-gradient(
+    120deg,
+    rgba(255, 255, 255, 0.08) 18%,
+    rgba(255, 255, 255, 0.42) 50%,
+    rgba(255, 255, 255, 0.08) 82%
+  );
+  background-size: 240% 100%;
+  animation: multi-shimmer 2.4s ease-in-out infinite;
+}
+
+.multi-card.is-picked > .multi-card-glass::before {
+  padding: 1.45px;
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(255, 255, 255, 0.34) 24%,
+    rgba(255, 255, 255, 0.22) 52%,
+    rgba(255, 255, 255, 0.42) 84%,
+    rgba(255, 255, 255, 0.68) 100%
+  );
+}
+
+.multi-card.is-picked > .multi-card-glass {
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.28),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.18),
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 34px 80px -12px rgba(0, 0, 0, calc(0.72 * var(--shadow)));
+}
+
+.multi-card.is-error > .multi-card-glass::before {
+  padding: 1.2px;
+  background: linear-gradient(
+    158deg,
+    rgba(var(--danger-rgb), 0.52),
+    rgba(var(--danger-rgb), 0.24),
+    rgba(var(--danger-rgb), 0.48)
+  );
+}
+
+/* Never lift a card while resolving/folding away. */
+.multi-turn.is-resolving .multi-card:hover,
+.multi-turn.is-fusing .multi-card:hover,
+.multi-turn.is-folding .multi-card:hover {
+  transform: none;
+}
+
+/* Card Header: stays pinned at the top edge of the bounded glass card (zero bottom divider). */
 .multi-card-head {
-  position: sticky;
-  top: 54px;
-  z-index: 2;
-  container-type: scroll-state;
-  margin: 0 -12px 12px;
-  padding-top: 7px;
+  flex: none;
+  position: relative;
+  z-index: 3;
+  margin: 0 -8px 8px;
+  padding-top: 14px;
 }
 
 .multi-card-bar {
@@ -1050,62 +1249,41 @@ html[data-picture="shown"] .multi-turn {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
-  height: 46px;
-  padding: 0 8px 0 10px;
-  border-radius: 16px;
-  transition: background-color 0.25s ease, box-shadow 0.25s ease;
+  min-height: 40px;
+  padding: 3px 6px 3px 12px;
+  border-radius: 999px;
 }
 
-.multi-card-bar::after {
-  content: "";
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: -5px;
-  height: 1px;
-  background: rgba(var(--fg-rgb), 0.07);
-  transition: opacity 0.2s ease;
-}
-
-@container scroll-state(stuck: top) {
-  .multi-card-bar {
-    background: var(--multi-stuck-fill);
-    box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.1), 0 10px 26px rgba(0, 0, 0, calc(0.3 * var(--shadow)));
-    -webkit-backdrop-filter: blur(18px) saturate(1.5);
-    backdrop-filter: blur(18px) saturate(1.5);
-  }
-  .multi-card-bar::after {
-    opacity: 0;
-  }
-}
-
+/* Bare, quiet model label: crisp small glyph + typography alone (no circle plate, no badge/pill). */
 .multi-card-id {
   display: flex;
-  align-items: center;
-  gap: 9px;
+  align-items: baseline;
+  gap: 7px;
   min-width: 0;
   flex: 1 1 auto;
+  user-select: none;
 }
 
-/* The company's mark on a round plate of its own. */
 .multi-card-mark {
   flex: none;
+  align-self: center;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: rgba(var(--fg-rgb), 0.07);
-  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.06);
-  color: rgba(var(--fg-rgb), 0.86);
+  width: 14px;
+  height: 14px;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  color: rgba(255, 255, 255, 0.64);
+  transform: translateY(-0.5px);
 }
 
 .multi-card-mark svg {
-  width: 14px;
-  height: 14px;
+  width: 100%;
+  height: 100%;
   display: block;
 }
 
@@ -1114,11 +1292,11 @@ html[data-picture="shown"] .multi-turn {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14px;
-  font-weight: 640;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
-  color: rgba(var(--fg-rgb), 0.95);
+  font-size: 13.5px;
+  font-weight: 560;
+  letter-spacing: -0.014em;
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.78);
 }
 
 .multi-card-effort {
@@ -1126,12 +1304,17 @@ html[data-picture="shown"] .multi-turn {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  margin-left: -2px;
-  color: rgba(var(--fg-rgb), 0.46);
-  font-size: 12.5px;
-  font-weight: 500;
+  color: rgba(255, 255, 255, 0.36);
+  font-size: 12px;
+  font-weight: 450;
   line-height: 1.25;
   white-space: nowrap;
+}
+
+.multi-card-effort::before {
+  content: "·";
+  margin-right: 4px;
+  opacity: 0.72;
 }
 
 .multi-card-fast {
@@ -1150,27 +1333,38 @@ html[data-picture="shown"] .multi-turn {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 7px;
 }
 
+/* Signature frosted Liquid Glass buttons inside the card (circular Expand + pill Choose). */
 .multi-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  height: 30px;
-  padding: 0 7px;
+  gap: 5px;
+  height: 32px;
+  padding: 0 9px;
   border: 0;
   border-radius: 999px;
   outline: none;
-  background: rgba(var(--fg-rgb), 0.06);
-  color: rgba(var(--fg-rgb), 0.72);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.115) 0%, rgba(255, 255, 255, 0.065) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.16),
+    0 4px 14px rgba(0, 0, 0, 0.26);
+  color: rgba(255, 255, 255, 0.88);
   font: inherit;
-  font-size: 12px;
-  font-weight: 550;
+  font-size: 12.5px;
+  font-weight: 560;
+  letter-spacing: -0.01em;
   line-height: 1;
   cursor: pointer;
-  transition: background-color 0.18s ease, color 0.18s ease, transform 0.2s cubic-bezier(0.34, 1.46, 0.64, 1);
+  transition:
+    background 0.2s ease,
+    box-shadow 0.2s ease,
+    color 0.2s ease,
+    transform 0.24s cubic-bezier(0.34, 1.46, 0.64, 1);
 }
 
 .multi-btn[hidden] {
@@ -1178,15 +1372,19 @@ html[data-picture="shown"] .multi-turn {
 }
 
 .multi-btn svg {
-  width: 12.5px;
-  height: 12.5px;
+  width: 14px;
+  height: 14px;
   display: block;
 }
 
 .multi-btn:hover:not(:disabled),
 .multi-btn:focus-visible:not(:disabled) {
-  background: rgba(var(--fg-rgb), 0.13);
-  color: rgba(var(--fg-rgb), 0.98);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.1) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.24),
+    0 6px 18px rgba(0, 0, 0, 0.3);
+  color: #fff;
 }
 
 .multi-btn:active:not(:disabled) {
@@ -1194,11 +1392,11 @@ html[data-picture="shown"] .multi-turn {
 }
 
 .multi-btn:focus-visible {
-  box-shadow: 0 0 0 1.5px var(--focus-ring);
+  box-shadow: 0 0 0 1.8px var(--focus-ring);
 }
 
 .multi-stop {
-  --icon-button-size: 30px;
+  --icon-button-size: 32px;
   --icon-size: 20px;
   --icon-stroke: 6;
   --icon-opacity: 1;
@@ -1214,58 +1412,56 @@ html[data-picture="shown"] .multi-turn {
 }
 
 .multi-expand {
-  width: 30px;
+  width: 34px;
+  height: 34px;
   padding: 0;
-  background: transparent;
-  color: rgba(var(--fg-rgb), 0.58);
 }
 
 .multi-expand svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
 }
 
-/* Choose: a ring, as a choice among a few. Under the pointer a dot comes into it; chosen, it fills and its tick is drawn. */
+/* Choose: floating Liquid Glass pill in bottom-right; ring → dot → filled tick. */
 .multi-pick {
+  flex: none;
   gap: 7px;
-  padding: 0 13px 0 8px;
-  background: rgba(var(--fg-rgb), 0.075);
-  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.06);
-  color: rgba(var(--fg-rgb), 0.88);
+  height: 32px;
+  padding: 0 14px 0 9px;
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 560;
 }
 
 .multi-pick-icon {
   display: inline-flex;
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
 }
 
 .multi-pick .multi-pick-icon svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   overflow: visible;
 }
 
 .multi-pick-ring {
   stroke: currentColor;
-  stroke-width: 1.4;
-  opacity: 0.5;
+  stroke-width: 1.45;
+  opacity: 0.56;
   transition: opacity 0.2s ease;
 }
 
 .multi-pick-fill {
-  fill: rgb(var(--composer-accent-rgb));
+  fill: #fff;
   transform-box: fill-box;
   transform-origin: center;
   transform: scale(0);
-  transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .multi-pick-tick {
-  stroke: rgb(var(--composer-on-accent-rgb));
-  stroke-width: 1.9;
+  stroke: #0c0d10;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-dasharray: 1;
@@ -1273,24 +1469,22 @@ html[data-picture="shown"] .multi-turn {
   transition: stroke-dashoffset 0.24s cubic-bezier(0.33, 1, 0.68, 1);
 }
 
-.multi-pick:hover:not(:disabled),
-.multi-pick:focus-visible:not(:disabled) {
-  background: rgba(var(--fg-rgb), 0.13);
-  color: rgba(var(--fg-rgb), 0.98);
-}
-
 .multi-pick:hover:not(:disabled) .multi-pick-ring,
 .multi-pick:focus-visible:not(:disabled) .multi-pick-ring {
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 .multi-pick:hover:not(:disabled):not(.is-picked) .multi-pick-fill {
-  transform: scale(0.42);
+  transform: scale(0.4);
 }
 
 .multi-pick.is-picked {
-  background: rgba(var(--fg-rgb), 0.12);
-  color: rgba(var(--fg-rgb), 0.98);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.14));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.32),
+    0 6px 18px rgba(0, 0, 0, 0.28);
+  color: #fff;
 }
 
 .multi-pick.is-picked .multi-pick-ring {
@@ -1303,11 +1497,13 @@ html[data-picture="shown"] .multi-turn {
 
 .multi-pick.is-picked .multi-pick-tick {
   stroke-dashoffset: 0;
-  transition-delay: 0.12s;
+  transition-delay: 0.1s;
 }
 
 /* Inline per-model compaction pill inside the card */
 .multi-card-compact {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1315,8 +1511,8 @@ html[data-picture="shown"] .multi-turn {
   margin-bottom: 10px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(var(--fg-rgb), 0.055);
-  color: rgba(var(--fg-rgb), 0.6);
+  background: rgba(var(--fg-rgb), 0.06);
+  color: rgba(var(--fg-rgb), 0.62);
   font-size: 11.5px;
   font-weight: 500;
   line-height: 1.2;
@@ -1337,12 +1533,14 @@ html[data-picture="shown"] .multi-turn {
 
 .multi-card-compact.is-failed {
   color: rgb(var(--danger-rgb));
-  background: rgba(var(--danger-rgb), 0.1);
+  background: rgba(var(--danger-rgb), 0.12);
 }
 
 /* Status / thinking line inside card */
 .multi-card-status {
-  padding: 4px 0 6px;
+  position: relative;
+  z-index: 1;
+  padding: 4px 4px 6px;
   min-height: 28px;
 }
 
@@ -1350,29 +1548,116 @@ html[data-picture="shown"] .multi-turn {
   display: none;
 }
 
+/* Bounded internal scroll viewport between pinned header & footer, with soft alpha fades into the glass. */
+.multi-card-scroll {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: auto;
+  margin: 0 -14px 0 0;
+  padding: 6px 14px 14px 0;
+}
+
+.multi-card-scroll.is-scrollable {
+  padding-right: 10px;
+}
+
+.multi-card-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.multi-card-scroll::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 4px 0;
+}
+
+.multi-card-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}
+
+.multi-card:hover .multi-card-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.multi-card-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.42);
+}
+
+.multi-card-scroll.fade-bottom {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 30px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 30px), transparent 100%);
+}
+
+.multi-card-scroll.fade-top {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 100%);
+}
+
+.multi-card-scroll.fade-top.fade-bottom {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 calc(100% - 30px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 calc(100% - 30px), transparent 100%);
+}
+
 /* Card Markdown Body */
 .multi-card-body {
-  flex: 1 1 auto;
+  position: relative;
+  z-index: 1;
   min-width: 0;
+  padding: 2px 4px 4px;
 }
 
 .multi-card-body > .message-content {
   font-size: 15px;
-  line-height: 1.62;
+  line-height: 1.56;
+  letter-spacing: -0.008em;
   min-width: 0;
   overflow-wrap: break-word;
+  color: rgba(255, 255, 255, 0.89);
+}
+
+/* Quiet muted circle bullets matching the reference glass card without disturbing task checklists. */
+.multi-card-body > .markdown ul > li:not(.md-task)::before {
+  width: 5.5px;
+  height: 5.5px;
+  background: rgba(255, 255, 255, 0.36);
+}
+
+.multi-card-body > .markdown ul ul > li:not(.md-task)::before {
+  background: none;
+  box-shadow: inset 0 0 0 1.4px rgba(255, 255, 255, 0.38);
 }
 
 .multi-turn[data-count="3"]:not(.is-deck) .multi-card {
-  padding: 0 15px 10px;
+  padding: 0 18px 16px;
+  border-radius: 28px;
+}
+
+.multi-turn[data-count="3"]:not(.is-deck) .multi-card-head {
+  margin: 0 -6px 6px;
+  padding-top: 12px;
+}
+
+.multi-turn[data-count="3"]:not(.is-deck) .multi-card-scroll {
+  margin-right: -11px;
+  padding: 4px 11px 12px 0;
+}
+
+.multi-turn[data-count="3"]:not(.is-deck) .multi-card-scroll.is-scrollable {
+  padding-right: 7px;
 }
 
 .multi-turn[data-count="3"]:not(.is-deck) .multi-card-bar {
   gap: 6px;
+  padding: 2px 4px 2px 10px;
 }
 
 .multi-turn[data-count="3"]:not(.is-deck) .multi-card-id {
-  gap: 5px;
+  gap: 6px;
 }
 
 .multi-turn[data-count="3"]:not(.is-deck) .multi-card-name {
@@ -1384,13 +1669,21 @@ html[data-picture="shown"] .multi-turn {
 }
 
 .multi-turn[data-count="3"]:not(.is-deck) .multi-pick {
-  padding: 0 10px 0 7px;
+  padding: 0 11px 0 8px;
   font-size: 12px;
 }
 
+.multi-turn[data-count="3"]:not(.is-deck) .multi-card-meta {
+  display: none;
+}
+
+.multi-turn[data-count="3"]:not(.is-deck) .multi-card-body {
+  padding: 0 2px 2px;
+}
+
 .multi-turn[data-count="3"]:not(.is-deck) .multi-card-body > .message-content {
-  font-size: 14.5px;
-  line-height: 1.58;
+  font-size: 14px;
+  line-height: 1.52;
 }
 
 .multi-turn.is-deck .multi-card-body > .message-content {
@@ -1415,27 +1708,40 @@ html[data-picture="shown"] .multi-turn {
 }
 
 .multi-card-extra {
+  position: relative;
+  z-index: 1;
   margin-top: 8px;
 }
 
-/* Card Footer */
+/* Card Footer: pinned to the misty lower glass edge with zero top divider. */
 .multi-card-foot {
+  flex: none;
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 0 2px;
+  min-height: 34px;
+}
+
+.multi-card-foot-left {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-  margin-top: 12px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(var(--fg-rgb), 0.06);
-  min-height: 28px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .multi-card-tools {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 2px;
   opacity: 0.56;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.22s ease;
 }
 
 .multi-card:hover .multi-card-tools,
@@ -1446,8 +1752,9 @@ html[data-picture="shown"] .multi-turn {
 .multi-card-tools .md-copy {
   position: static;
   opacity: 1;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
 }
 
 /* .md-copy sets its own display, which would show a button its card hides (Retry while the card is written). */
@@ -1461,15 +1768,15 @@ html[data-picture="shown"] .multi-turn {
 }
 
 .multi-card-tools .md-copy svg {
-  width: 13.5px;
-  height: 13.5px;
+  width: 14px;
+  height: 14px;
 }
 
 .multi-card-meta {
   font-size: 11.5px;
-  font-weight: 500;
+  font-weight: 480;
   font-variant-numeric: tabular-nums;
-  color: rgba(var(--fg-rgb), 0.42);
+  color: rgba(255, 255, 255, 0.36);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1541,11 +1848,19 @@ html[data-picture="shown"] .multi-turn {
     gap: 6px;
   }
   .multi-card {
-    padding: 0 13px 10px;
-    border-radius: 18px;
+    padding: 0 16px 14px;
+    border-radius: 26px;
   }
   .multi-card-head {
-    margin: 0 -8px 10px;
+    margin: 0 -6px 6px;
+    padding-top: 10px;
+  }
+  .multi-card-scroll {
+    margin-right: -10px;
+    padding: 4px 10px 10px 0;
+  }
+  .multi-card-scroll.is-scrollable {
+    padding-right: 6px;
   }
   .multi-card-name {
     font-size: 13px;
@@ -1591,10 +1906,11 @@ html[data-picture="shown"] .multi-turn {
     display: none;
   }
   .multi-pick {
-    width: 30px;
+    width: 32px;
     padding: 0;
   }
-  .multi-card-effort {
+  .multi-card-effort,
+  .multi-card-meta {
     display: none;
   }
 }
@@ -1608,7 +1924,7 @@ html[data-picture="shown"] .multi-turn {
   .multi-chip.is-compacting .multi-chip-meter,
   .multi-deck-bar,
   .multi-deck-dot,
-  .multi-card.is-streaming::before,
+  .multi-card.is-streaming > .multi-card-glass::before,
   .multi-card-compact.is-live .thread-compact-stack i {
     animation: none !important;
   }
@@ -1620,8 +1936,12 @@ html[data-picture="shown"] .multi-turn {
   .multi-chip-add,
   .model-row-add,
   .multi-card,
+  .multi-card-glass,
   .multi-btn {
     transition: none !important;
+  }
+  .multi-card:hover {
+    transform: none;
   }
 }
 
@@ -1679,36 +1999,58 @@ html[data-workspace="chat"]:not(.is-quick) .main:not(.is-multi-chat):not(.is-cha
 .multi-fuse-btn {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 34px;
-  padding: 0 14px 0 12px;
+  gap: 8px;
+  height: 36px;
+  padding: 0 18px 0 14px;
   border: 0;
   border-radius: 999px;
   outline: none;
-  background: var(--multi-card-bg);
+  background: linear-gradient(180deg, rgba(18, 20, 26, 0.68), rgba(14, 16, 22, 0.6));
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    inset 0 0 0 1px var(--multi-card-rim),
-    0 6px 18px rgba(0, 0, 0, calc(0.14 * var(--shadow)));
-  color: rgba(var(--fg-rgb), 0.84);
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.16),
+    0 14px 34px rgba(0, 0, 0, calc(0.36 * var(--shadow)));
+  color: rgba(255, 255, 255, 0.88);
   font: inherit;
   font-size: 13px;
-  font-weight: 600;
-  letter-spacing: -0.005em;
+  font-weight: 560;
+  letter-spacing: -0.01em;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.18s ease, color 0.18s ease, transform 0.24s cubic-bezier(0.34, 1.46, 0.64, 1);
+  transition: background 0.2s ease, box-shadow 0.2s ease, color 0.18s ease, transform 0.24s cubic-bezier(0.34, 1.46, 0.64, 1);
+}
+
+[data-theme="light"] .multi-fuse-btn {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.84), rgba(244, 247, 252, 0.72));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 0 0 0.75px rgba(20, 30, 60, 0.1),
+    0 10px 26px rgba(15, 23, 42, 0.08);
+  color: rgba(22, 27, 38, 0.84);
 }
 
 .multi-fuse-btn:hover,
 .multi-fuse-btn:focus-visible {
-  background: color-mix(in srgb, var(--multi-card-bg) 88%, rgb(var(--fg-rgb)));
-  color: rgba(var(--fg-rgb), 0.98);
+  background: linear-gradient(180deg, rgba(36, 39, 48, 0.76), rgba(26, 29, 36, 0.7));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.24),
+    0 16px 38px rgba(0, 0, 0, calc(0.42 * var(--shadow)));
+  color: #fff;
+}
+
+[data-theme="light"] .multi-fuse-btn:hover,
+[data-theme="light"] .multi-fuse-btn:focus-visible {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(250, 251, 254, 0.9));
+  color: #10141d;
 }
 
 .multi-fuse-btn:focus-visible {
-  box-shadow: inset 0 0 0 1px var(--multi-card-rim), 0 0 0 1.5px var(--focus-ring);
+  box-shadow: 0 0 0 1.8px var(--focus-ring);
 }
 
 .multi-fuse-btn:active {
@@ -1871,20 +2213,19 @@ html[data-workspace="chat"]:not(.is-quick) .main:not(.is-multi-chat):not(.is-cha
   transition: height 0.52s cubic-bezier(0.32, 0.72, 0, 1) 0.08s, padding 0.52s cubic-bezier(0.32, 0.72, 0, 1) 0.08s, opacity 0.2s ease, scale 0.3s ease;
 }
 
-/* The fused card's own head: the answers' marks overlapping, each cut round the one after it. */
+/* The fused card's own head: bare provider marks standing neatly side by side without opaque plates. */
 .multi-card-from {
+  align-self: center;
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   flex: none;
+  margin-right: 1px;
 }
 
-.multi-card-from > .multi-card-mark + .multi-card-mark {
-  margin-left: -7px;
-}
-
-.multi-card-from > .multi-card-mark:not(:last-child) {
-  -webkit-mask: radial-gradient(circle at calc(100% + 7px) 50%, transparent 15.5px, #000 16px);
-  mask: radial-gradient(circle at calc(100% + 7px) 50%, transparent 15.5px, #000 16px);
+.multi-card-from > .multi-card-mark {
+  width: 13.5px;
+  height: 13.5px;
 }
 
 .multi-mark-flight {

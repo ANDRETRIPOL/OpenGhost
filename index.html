@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <!-- Only the app's own script files run: text from a model, a site or a file can never become code here.
        The page itself calls DeepSeek alone; the other providers are called from the main process. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http: ogpic:; media-src 'self' data: blob:; font-src 'self' data:; connect-src https://api.deepseek.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http: ogpic:; media-src 'self' data: blob:; font-src 'self' data:; connect-src https://api.deepseek.com; object-src 'none'; frame-src blob:; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>OpenGhost</title>
   <link rel="icon" href="desktop/icon.png">
@@ -17,6 +17,8 @@
   <link rel="stylesheet" href="calendar.css">
   <link rel="stylesheet" href="chat-mode.css">
   <link rel="stylesheet" href="multi-chat.css">
+  <link rel="stylesheet" href="file-viewer.css">
+  <link rel="stylesheet" href="composer-improve.css">
   <script src="desktop.js"></script>
   <script src="theme.js"></script>
   <script src="look.js"></script>
@@ -220,6 +222,7 @@
   <script src="queued-ring.js"></script>
   <script src="message-fold.js"></script>
   <script src="composer-text.js"></script>
+  <script src="composer-improve.js"></script>
   <script src="send-button.js"></script>
   <script src="scroll-button.js"></script>
   <script src="deepseek.js"></script>
@@ -241,6 +244,7 @@
   <script src="attachments.js"></script>
   <script src="media-slider.js"></script>
   <script src="photo-viewer.js"></script>
+  <script src="file-viewer.js"></script>
   <script src="media-embed.js"></script>
   <script src="glass-ground.js"></script>
   <script src="provider-marks.js"></script>

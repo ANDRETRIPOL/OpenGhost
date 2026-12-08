@@ -759,9 +759,44 @@ async function stream(config, { messages, signal, session, onReasoning, onConten
   return { ...partial, toolCalls, finishReason: toolCalls.length ? 'tool_calls' : 'stop', usage };
 }
 
-async function complete(config, { messages } = {}) {
-  await wait(160);
+// The composer's AI button (composer-improve.js) asks with its own system words and the draft in <draft> tags: the
+// demo answers as a model would, after a moment, so the button's shimmer and wave play as they do in the app.
+function improveKind(system = '', user = '') {
+  if (/silent inline proofreader/i.test(system)) return 'fix';
+  if (/expert prompt editor/i.test(system)) return 'rephrase';
+  return /<draft>/.test(user) ? 'custom' : '';
+}
+
+function tidyDraft(text = '') {
+  let out = String(text).replace(/[ \t]+/g, ' ').replace(/ +([,.!?;:])/g, '$1').trim();
+  out = out.replace(/(^|[.!?]\s+)(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());
+  if (out && !/[.!?…]$/.test(out)) out += '.';
+  return out;
+}
+
+function improveReply(kind, draft) {
+  const lang = langOf(draft);
+  const plain = value => String(value || '').toLowerCase().replace(/[\s,.!?ʼ’']+/g, ' ').trim();
+  const known = window.DemoScenarios?.IMPROVE?.[lang];
+  if (known && plain(known.draft) === plain(draft)) return kind === 'rephrase' ? known.rephrase : known.fix;
+  const fixed = tidyDraft(draft);
+  if (kind !== 'rephrase') return fixed;
+  return fixed + '\n\n' + say(lang,
+    '**What matters to me:**\n- a concrete result I can use right away;\n- the main point first, details after;\n- if something important is missing, ask me one short question before you start.',
+    '**Что мне важно:**\n- конкретный результат, которым можно сразу пользоваться;\n- сначала главное, потом детали;\n- если не хватает чего-то важного, задай мне один короткий вопрос, прежде чем начинать.',
+    '**Що мені важливо:**\n- конкретний результат, яким можна одразу користуватися;\n- спершу головне, потім деталі;\n- якщо бракує чогось важливого, постав мені одне коротке запитання, перш ніж починати.');
+}
+
+async function complete(config, { messages, signal } = {}) {
   const first = textOf(messages?.[0]?.content);
+  const asked = textOf(messages?.[1]?.content);
+  const kind = improveKind(first, asked);
+  if (kind) {
+    await wait(900 + Math.random() * 400, signal);
+    const draft = (/<draft>\n?([\s\S]*?)\n?<\/draft>/.exec(asked) || [])[1] || '';
+    return improveReply(kind, draft);
+  }
+  await wait(160);
   if (!/^Name this conversation/i.test(first)) return '';
   const question = lastRealUser(messages).split('\n\n')[0];
   return findScenario(question).scenario.title || '';
@@ -1022,6 +1057,59 @@ async function typeOrSet(el, text, ms, reduced, signal) {
   }
 }
 
+// ---- The smart composer: a rough draft typed into a fresh Ghost draft -> the AI button -> its menu -> Rephrase. ----
+async function playImprove(kind = 'rephrase') {
+  if (bootFailed) return;
+  cancelIntro();
+  const ctrl = new AbortController();
+  introController = ctrl;
+  const { signal } = ctrl;
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const words = window.DemoScenarios?.IMPROVE?.[seedLangOf(window.I18n?.lang || activeUiLang())] || window.DemoScenarios?.IMPROVE?.en;
+  try {
+    if (!words) return;
+    if (switchMode('ghost')) await wait(260, signal);
+    ensureNotes(false);
+    const activeSaved = document.querySelector('.chat-row.is-active:not(.is-draft)');
+    const calOpen = document.querySelector('.is-calendar [aria-pressed="true"]');
+    const hasExistingText = (document.querySelector('.composer-input')?.value || '').trim().length > 0;
+    const hasExistingFiles = !!document.querySelector('.attachment');
+    if (activeSaved || calOpen || hasExistingText || hasExistingFiles) {
+      document.querySelector('.sidebar-new-chat')?.dispatchEvent(new CustomEvent('add', { bubbles: true, composed: true, detail: { keyboard: false } }));
+      await wait(260, signal);
+    }
+    const input = await waitForEl('.composer-input', signal, 2000);
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    await typeOrSet(input, words.draft, 30, reduced, signal);
+    const go = await waitForEl('.composer-improve.is-visible .improve-go', signal, 4000);
+    if (!go) return;
+    await wait(reduced ? 200 : 700, signal);
+    go.classList.add('demo-ring');
+    await wait(reduced ? 80 : 420, signal);
+    go.classList.remove('demo-ring');
+    go.click();
+    // The menu draws its rows anew as it opens: the row is found again right before it is pressed.
+    // The app's own two ways come first in the menu: Improve, then Rephrase.
+    const pick = `.improve-menu .improve-menu-item.is-mode[data-index="${kind === 'fix' ? 0 : 1}"]`;
+    if (!(await waitForEl(pick, signal, 3000))) return;
+    await wait(reduced ? 200 : 900, signal);
+    const item = document.querySelector(pick);
+    if (!item) return;
+    item.classList.add('demo-hover');
+    await wait(reduced ? 80 : 520, signal);
+    item.classList.remove('demo-hover');
+    item.click();
+    const until = performance.now() + 20000;
+    await wait(400, signal);
+    while (performance.now() < until && document.querySelector('.composer-improve.is-busy, .composer-improve-overlay')) await wait(120, signal);
+  } finally {
+    for (const el of document.querySelectorAll('.improve-go.demo-ring, .improve-menu-item.demo-hover')) el.classList.remove('demo-ring', 'demo-hover');
+    if (introController === ctrl) introController = null;
+    tell({ event: 'done' });
+  }
+}
+
 async function playIntro() {
   if (bootFailed) return;
   cancelIntro();
@@ -1104,6 +1192,11 @@ window.addEventListener('message', event => {
 
   if (data.playIntro) {
     playIntro().catch(() => {});
+    return;
+  }
+
+  if (data.improve) {
+    playImprove(data.improve).catch(() => {});
     return;
   }
 

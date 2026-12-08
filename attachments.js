@@ -200,6 +200,14 @@ class Attachments {
     text.type = 'button';
     text.setAttribute('aria-label', `${I18n.t('attach.unpaste')}: ${item.pasted.preview}`);
     el.addEventListener('click', e => { if (!e.target.closest('.attachment-note, .attachment-remove')) this.unpaste(item); });
+   } else if (window.FileViewer) {
+    // Any other file opens in the file viewer, as a photo opens in the photo viewer.
+    const open = element('button', 'attachment-open');
+    open.type = 'button';
+    open.setAttribute('aria-label', I18n.t('attach.open', { name: item.name }));
+    el.classList.add('is-openable');
+    el.prepend(open);
+    el.addEventListener('click', e => { if (!e.target.closest('.attachment-note, .attachment-remove')) this.openFile(item); });
    }
   }
   const note = element('button', 'attachment-note');
@@ -228,6 +236,20 @@ class Attachments {
    opener: item.el.querySelector('.attachment-preview'),
   });
   if (preview) { this.preview = preview; this.previewItems = photos; }
+ }
+
+ // A file of the composer opens in the file viewer, with the composer's other files (not its photos, not its pasted
+ // texts, which go back into the message on a click) to leaf through.
+ openFile(item) {
+  if (!this.items.includes(item) || !window.FileViewer) return;
+  const files = this.items.filter(file => !file.image && !file.pasted && file.el?.classList.contains('is-openable'));
+  const preview = FileViewer.open({
+   items: files.map(file => ({ name: file.name, size: file.size, info: file.info, file: file.file, pages: file.payload?.pages || 0 })),
+   index: files.indexOf(item),
+   opener: item.el,
+   openers: files.map(file => file.el.querySelector('.attachment-open')),
+  });
+  if (preview) { this.preview = preview; this.previewItems = files; }
  }
 
  closePreview() {

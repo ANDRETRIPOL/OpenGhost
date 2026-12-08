@@ -454,6 +454,11 @@ class BrowserLiveCard {
   if (this.disposed || !event) return;
   if (event.type === 'state') {
    this.sync();
+   if (event.reason === 'viewport' && this.visible && !this.leaving) {
+    this.cursorAt = null;
+    this.cursor?.classList?.remove('is-shown');
+    this.scheduleBurst();
+   }
    return;
   }
   if (event.type === 'tab') {
@@ -581,6 +586,10 @@ class BrowserLiveCard {
     if (shot.viewWidth && shot.viewHeight) {
      this.lastCaptureW = shot.viewWidth;
      this.lastCaptureH = shot.viewHeight;
+     if (this.stage?.style) {
+      const ratio = Math.max(1.2, Math.min(1.85, shot.viewWidth / shot.viewHeight));
+      this.stage.style.aspectRatio = ratio.toFixed(3);
+     }
     }
     if (shot.url) {
      this.img.src = shot.url;

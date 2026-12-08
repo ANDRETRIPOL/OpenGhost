@@ -14,7 +14,7 @@ class SplitPane {
   main.className = 'main is-empty is-split-secondary';
   main.removeAttribute('style');
   main.querySelector('.thread').replaceChildren(Object.assign(document.createElement('div'), { className: 'thread-list' }));
-  for (const el of main.querySelectorAll('.plan-island, .update-pill, .lock-screen, .thread-bones, .thread-wait')) el.remove();
+  for (const el of main.querySelectorAll('.plan-island, .update-pill, .lock-screen, .thread-bones, .thread-wait, .composer-improve, .composer-improve-overlay')) el.remove();
   // The empty pane greets like the main chat: its own welcome ghost, started below once the field is there.
   main.querySelector('.welcome').replaceChildren(Object.assign(document.createElement('div'), { className: 'welcome-flight' }));
   main.querySelector('.composer-input').value = '';
@@ -79,6 +79,11 @@ class SplitPane {
    zone: $('.drop-zone'), input: this.input, onChange: () => this.sync(), onText: (text, undo) => this.text.place(text, undo),
    isActive: event => owner.opened && !this.chat.active?.locked && !base.dialog.open && !!event && main.contains(event.target),
   });
+  this.improve = window.ComposerImprove ? new ComposerImprove({
+   main, composer: this.composer, field: this.field, input: this.input, text: this.text, mirror: $('.composer-mirror'),
+   chat: this.chat, settings, attachments: this.attachments, scrollbar: this.inputBar,
+   onSync: () => this.sync(), onDraft: () => this.keep(),
+  }) : null;
   this.addMenu = new AddMenu({ button: $('.composer-add'), host: main, anchor: '--split-add', attachments: this.attachments, chat: this.chat, input: this.input });
   if (AgentTools.available) {
    $('.composer-mode').hidden = false;
@@ -154,7 +159,7 @@ class SplitPane {
   this.keep();
   const text = this.text.text(), files = this.attachments.take(), sealed = conv.record && this.owner.library.isProtected(conv.id);
   conv.unsent = (!sealed && text.trim()) || files.length ? { text: sealed ? null : text, files } : null;
-  this.written = null; this.input.value = ''; this.text.refresh(); this.inputBar.update();
+  this.written = null; this.input.value = ''; this.text.refresh(); this.improve?.reset(); this.inputBar.update();
  }
 
  sync() {
@@ -199,6 +204,7 @@ class SplitPane {
    this.input.setAttribute('aria-placeholder', predicted || idleText);
   }
   this.field.classList.toggle('has-value', this.input.value !== '');
+  this.improve?.sync();
   this.folder.sync(); this.settings.show(chat.model); this.models?.sync(); this.economy?.sync(); this.multiRoster?.sync(); this.effort?.follow(); this.effort?.lock(chat.busy);
   this.notepad?.sync(); this.routines?.sync(); this.plan.sync(); this.helpers.sync(); chat.syncAsk(); chat.syncForks();
   this.name.textContent = now?.record ? this.owner.library.titleOf(now.record) : I18n.t('chat.new');
@@ -220,9 +226,10 @@ class SplitPane {
  }
 
  send() {
+  if (this.improve?.busy) return;
   const text = this.text.text().trim();
   if ((!text && !this.attachments.count) || !this.chat.send(text, this.attachments.items)) return;
-  this.attachments.take(); this.input.value = ''; this.text.refresh(); this.inputBar.update(); this.sync(); this.keep();
+  this.attachments.take(); this.input.value = ''; this.text.refresh(); this.improve?.reset(); this.inputBar.update(); this.sync(); this.keep();
  }
 }
 
