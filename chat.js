@@ -2,6 +2,9 @@
 'use strict';
 
 const FOLLOW_DISTANCE = 48;
+// How long a user scroll gesture (wheel, touch, scrollbar drag, PageUp) stays armed so layout-shrink clamps during
+// streaming cannot be mistaken for the user scrolling up.
+const USER_SCROLL_TIME = 700;
 // The least time between two thoughts beside the ghost while the model thinks (Chat.think), in ms.
 const THINK = 2500;
 const FOLLOW_SPRING = [130, 23];
@@ -998,6 +1001,8 @@ class Chat {
   this.tools = 0;
   this.follow = true;
   this.lastTop = 0;
+  this.userScrollUntil = 0;
+  this.userScrollHold = false;
   this.followFrame = 0;
   this.followLast = 0;
   this.followPos = 0;
@@ -1016,6 +1021,84 @@ class Chat {
   window.ThreadWindow?.follow(thread, () => this.follow && !!this.active?.list?.querySelector(':scope > .is-streaming'));
   // The room under the list is the composer's (composer-space.js): it grows and shrinks without the list changing size.
   main.addEventListener('composer-space', resized);
+  const markUserScroll = (ms = USER_SCROLL_TIME) => {
+   this.userScrollUntil = Math.max(this.userScrollUntil, performance.now() + ms);
+  };
+  const bar = thread.parentElement?.querySelector?.(':scope > .thread-scrollbar') || null;
+  const onWheel = event => {
+   if (event.defaultPrevented || event.deltaY >= 0) return;
+   markUserScroll();
+   if (this.follow && thread.scrollTop > 0) {
+    this.follow = false;
+    this.stopFollow();
+    this.syncBottom();
+   }
+  };
+  thread.addEventListener('wheel', onWheel, { passive: true });
+  bar?.addEventListener('wheel', onWheel, { passive: true });
+  let touchY = null;
+  thread.addEventListener('touchstart', event => {
+   this.userScrollHold = true;
+   touchY = event.touches?.[0]?.clientY ?? null;
+   markUserScroll();
+  }, { passive: true });
+  thread.addEventListener('touchmove', event => {
+   markUserScroll();
+   const y = event.touches?.[0]?.clientY;
+   if (touchY !== null && typeof y === 'number' && y > touchY + 4 && this.follow && thread.scrollTop > 0) {
+    this.stopFollow();
+   }
+  }, { passive: true });
+  const endTouch = () => { this.userScrollHold = false; touchY = null; markUserScroll(); };
+  thread.addEventListener('touchend', endTouch, { passive: true });
+  thread.addEventListener('touchcancel', endTouch, { passive: true });
+  const holdPointer = (ms = 900) => {
+   this.userScrollHold = true;
+   markUserScroll(ms);
+   const release = () => {
+    this.userScrollHold = false;
+    markUserScroll(ms);
+    window.removeEventListener('pointerup', release);
+    window.removeEventListener('pointercancel', release);
+   };
+   window.addEventListener('pointerup', release);
+   window.addEventListener('pointercancel', release);
+  };
+  bar?.addEventListener('pointerdown', () => {
+   holdPointer(900);
+   if (this.follow) this.stopFollow();
+  }, { passive: true });
+  thread.addEventListener('pointerdown', event => {
+   const box = thread.getBoundingClientRect?.();
+   const onNativeBar = box && event.clientX >= box.left + thread.clientWidth;
+   if (event.button === 1 || onNativeBar) {
+    holdPointer(900);
+    if (this.follow) this.stopFollow();
+    return;
+   }
+   const onMove = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', clean);
+    window.removeEventListener('pointercancel', clean);
+    holdPointer(USER_SCROLL_TIME);
+   };
+   const clean = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', clean);
+    window.removeEventListener('pointercancel', clean);
+   };
+   window.addEventListener('pointermove', onMove, { passive: true });
+   window.addEventListener('pointerup', clean);
+   window.addEventListener('pointercancel', clean);
+  }, { passive: true });
+  main.addEventListener('keydown', event => {
+   if (event.defaultPrevented) return;
+   if (!['PageUp', 'ArrowUp', 'Home', ' '].includes(event.key)) return;
+   if (event.key === ' ' && !event.shiftKey) return;
+   if (event.target?.closest?.('input, textarea, [contenteditable]')) return;
+   markUserScroll();
+   if (this.follow && thread.scrollTop > 0) this.stopFollow();
+  }, { passive: true });
   thread.addEventListener('scroll', () => this.onScroll());
   thread.addEventListener('click', event => this.onClick(event));
   // Live widgets in the replies (blocks.js): what a widget keeps goes into its message; its words go to the agent as
@@ -2192,6 +2275,8 @@ class Chat {
   }
   const prompt = { text, attachments, at: window.MessageDates?.now() ?? Date.now() };
   this.follow = true;
+  this.userScrollUntil = 0;
+  this.userScrollHold = false;
   if (conv.turn) {
    this.interject(conv, prompt);
   } else {
@@ -2242,12 +2327,26 @@ class Chat {
   }
  }
 
+ userScrolling() {
+  return Boolean(this.userScrollHold) || performance.now() < (this.userScrollUntil || 0);
+ }
+
+ // True while the chat is actively following a live reply: a browser clamp from a shrinking diagram or pill
+ // right before a new block arrives must not be mistaken for the user scrolling up.
+ autoFollowing() {
+  return Boolean(this.follow && (this.busy || this.followMoving || this.followFrame || this.jumpFrame));
+ }
+
  onScroll() {
   const top = this.thread.scrollTop, distance = this.thread.scrollHeight - top - this.thread.clientHeight;
   if (distance <= FOLLOW_DISTANCE) this.follow = true;
-  else if (top < this.lastTop - 1) this.follow = false;
+  else if (top < this.lastTop - 1 && (!this.autoFollowing() || this.userScrolling())) {
+   this.follow = false;
+   this.stopFollow();
+  }
   this.lastTop = top;
   this.syncBottom();
+  if (this.follow && this.busy && distance > 1 && !this.userScrolling()) this.followBottom();
  }
 
  syncBottom() {
@@ -2258,6 +2357,8 @@ class Chat {
  scrollToBottom() {
   const thread = this.thread, start = thread.scrollTop;
   this.follow = true;
+  this.userScrollUntil = 0;
+  this.userScrollHold = false;
   this.syncBottom();
   cancelAnimationFrame(this.followFrame);
   cancelAnimationFrame(this.jumpFrame);
