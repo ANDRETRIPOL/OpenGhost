@@ -20,6 +20,7 @@ const FILE = 'SKILL.md';
 const MARK = '.openghost.json';
 const HOME = path.join(os.homedir(), '.agents', 'skills');
 const USER = [{ dir: HOME, from: 'agents' }, { dir: path.join(os.homedir(), '.claude', 'skills'), from: 'claude' }];
+const BUNDLED = [{ dir: path.join(__dirname, '..', 'skills'), from: 'builtin' }];
 const PROJECT = [path.join('.agents', 'skills'), path.join('.claude', 'skills')];
 const LIMIT = { files: 400, bytes: 40 * 1024 * 1024, file: 12 * 1024 * 1024, listed: 80, body: 200 * 1024, wait: 30000 };
 const SKIP = new Set(['.git', 'node_modules', '__pycache__', '.venv', '.DS_Store']);
@@ -93,7 +94,7 @@ function places(cwd, chats) {
  if (typeof cwd === 'string' && path.isAbsolute(cwd) && path.resolve(cwd) !== path.resolve(os.homedir()) && !(chats && (within(cwd, chats) || path.resolve(cwd) === path.resolve(chats)))) {
   for (const sub of PROJECT) out.push({ dir: path.join(cwd, sub), from: 'project' });
  }
- return [...out, ...USER];
+ return [...out, ...USER, ...BUNDLED];
 }
 
 async function scripts(dir) {

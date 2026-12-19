@@ -134,6 +134,14 @@ contextBridge.exposeInMainWorld('openghost', {
   file: () => ipcRenderer.invoke('rules:file'),
   onChange: callback => ipcRenderer.on('rules:changed', () => callback()),
  },
+ // Custom themes (desktop/themes.js): ~/OpenGhost/themes/*.json watched live for agent and user edits.
+ themes: {
+  list: () => ipcRenderer.invoke('themes:list'),
+  activate: (mode, id) => ipcRenderer.invoke('themes:activate', mode, id),
+  remove: id => ipcRenderer.invoke('themes:remove', id),
+  openDir: () => ipcRenderer.invoke('themes:openDir'),
+  onChange: callback => ipcRenderer.on('themes:changed', (event, payload) => callback(payload)),
+ },
  // The same place's path into the clipboard, and a terminal opened there ('opened' or 'missing').
  copyPath: target => ipcRenderer.invoke('path:copy', target),
  terminalAt: target => ipcRenderer.invoke('path:terminal', target),

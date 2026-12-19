@@ -7,6 +7,8 @@
 // small square of it for the list in the settings. Under the chat it lies behind a veil of the chat's own ground, so
 // the agent's words read on any photo; a picture comes in out of the ground and goes back into it.
 const KEY = 'openghost.backdrop';
+const DIM_KEY = 'openghost.backdrop.dim';
+const DEFAULT_DIM = { dark: 70, light: 62 };
 const INDEX = 'backdrops/index';
 const LIMIT = { most: 12, side: 2560, thumb: 120, quality: 0.86, thumbQuality: 0.82 };
 // How long a picture takes to go back into the ground before the next one comes out of it (styles.css has the time).
@@ -24,9 +26,26 @@ function readPicks() {
  try { saved = JSON.parse(localStorage.getItem(KEY)); } catch {}
  return { dark: typeof saved?.dark === 'string' ? saved.dark : '', light: typeof saved?.light === 'string' ? saved.light : '' };
 }
+function readDim() {
+ let saved = null;
+ try { saved = JSON.parse(localStorage.getItem(DIM_KEY)); } catch {}
+ const clamp = (v, fb) => Number.isFinite(Number(v)) ? Math.max(0, Math.min(92, Math.round(Number(v)))) : fb;
+ return {
+  dark: saved && saved.dark !== undefined ? clamp(saved.dark, DEFAULT_DIM.dark) : DEFAULT_DIM.dark,
+  light: saved && saved.light !== undefined ? clamp(saved.light, DEFAULT_DIM.light) : DEFAULT_DIM.light,
+ };
+}
 let picks = readPicks();
+let dims = readDim();
 const theme = () => root.dataset.theme === 'light' ? 'light' : 'dark';
 const picked = (name = theme()) => items.some(item => item.id === picks[name]) ? picks[name] : '';
+
+function paintDim() {
+ const mode = theme(), val = dims[mode];
+ if (val === DEFAULT_DIM[mode]) root.style.removeProperty('--chat-picture-dim');
+ else root.style.setProperty('--chat-picture-dim', `${val}%`);
+}
+paintDim();
 
 function tell() {
  for (const listener of listeners) listener();
@@ -105,6 +124,21 @@ window.Backdrops = {
  get items() { return items.map(item => ({ ...item })); },
  get theme() { return theme(); },
  get: (name = theme()) => picked(name),
+ defaultDim: (name = theme()) => DEFAULT_DIM[name],
+ getDim: (name = theme()) => dims[name],
+ setDim(value, { name = theme(), dragging = false } = {}) {
+  const next = Math.max(0, Math.min(92, Math.round(Number(value))));
+  if (!Number.isFinite(next)) return;
+  root.toggleAttribute('data-picture-dragging', dragging);
+  dims[name] = next;
+  try { localStorage.setItem(DIM_KEY, JSON.stringify(dims)); } catch {}
+  paintDim();
+  if (!dragging) tell();
+ },
+ endDim() {
+  root.removeAttribute('data-picture-dragging');
+  tell();
+ },
  // Adds the pictures among `files`, as many as there is room for; tells how many were added and how many could not be read.
  async add(files) {
   await ready;
@@ -159,9 +193,15 @@ window.Backdrops = {
 };
 
 ready = load().then(paint, () => {});
-window.Theme?.onChange(() => { paint(); tell(); });
+window.Theme?.onChange(() => { paintDim(); paint(); tell(); });
 // Another window of the app picked a picture, or added or removed one.
 window.addEventListener('storage', event => {
+ if (event.key === DIM_KEY) {
+  dims = readDim();
+  paintDim();
+  tell();
+  return;
+ }
  if (event.key !== KEY) return;
  picks = readPicks();
  paint();

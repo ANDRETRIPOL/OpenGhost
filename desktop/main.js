@@ -21,6 +21,7 @@ const Skills = require('./skills');
 const Update = require('./update');
 const Pictures = require('./pictures');
 const Rules = require('./rules');
+const Themes = require('./themes');
 
 const APP_ID = 'com.openghost.app';
 const ROOT = path.join(__dirname, '..');
@@ -354,6 +355,7 @@ Skills.setup({ fromApp, chats: Tools.CHATS, changed: () => { for (const each of 
 ipcMain.handle('pdf:read', (event, source) => fromApp(event) ? Pdf.read(source) : { text: '', reason: 'unreadable' });
 // Rules (desktop/rules.js): kept in ~/OpenGhost/rules.json and a project's .openghost/rules.json; handlers run here.
 Rules.setup(fromApp);
+Themes.setup(fromApp);
 LLM.register(fromApp);
 Keys.register(fromApp);
 Size.setup(fromApp);

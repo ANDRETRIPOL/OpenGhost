@@ -57,7 +57,10 @@ class AppearanceSettings {
   document.addEventListener('pointermove', event => { if (this.held && !within(this.held, event)) this.hold(null); });
   document.addEventListener('pointerout', event => { if (!event.relatedTarget) this.hold(null); });
   this.paint();
-  if (window.Look) new LookSettings(root);
+  if (window.Look) {
+   new CustomThemeSettings(root);
+   new LookSettings(root);
+  }
   if (window.Backdrops) new PictureSettings(root);
   if (window.openghost?.size) new SizeSettings(root, window.openghost.size);
  }
@@ -97,9 +100,89 @@ class AppearanceSettings {
  }
 }
 
-// Settings → Appearance, under the themes: the colour of the user's own messages and the chat's ground (look.js). The
-// rows show what the theme on screen has and change that theme alone; the other theme keeps its own.
-const LOOK_PARTS = ['bubble', 'ground'];
+// Settings → Appearance, under the themes: custom themes stored in ~/OpenGhost/themes/*.json (and watched live so
+// an agent can write or update a theme on the fly), followed by the four built-in colour layers: app shell/panels
+// (`chrome`), system controls/accents (`accent`), chat ground (`ground`), and user messages (`bubble`).
+const LOOK_PARTS = ['chrome', 'accent', 'ground', 'bubble'];
+
+class CustomThemeSettings {
+ constructor(root) {
+  root.insertAdjacentHTML('beforeend', `
+   <div class="settings-row custom-themes-row">
+    <div class="custom-themes-head">
+     <span class="settings-label" id="custom-themes-label">${escapeHtml(I18n.t('settings.customThemes'))}</span>
+     <div class="custom-themes-actions">
+      <button type="button" class="custom-themes-folder">${escapeHtml(I18n.t('settings.customThemes.folder'))}</button>
+     </div>
+    </div>
+    <div class="custom-themes-grid" role="radiogroup" aria-labelledby="custom-themes-label"></div>
+    <p class="custom-themes-hint">${escapeHtml(I18n.t('settings.customThemes.hint'))} <code>/openghost-themes</code></p>
+   </div>`);
+  this.row = root.querySelector('.custom-themes-row');
+  this.grid = this.row.querySelector('.custom-themes-grid');
+  this.row.querySelector('.custom-themes-folder').addEventListener('click', () => Look.openThemesFolder());
+  this.grid.addEventListener('click', event => {
+   const del = event.target.closest('.custom-theme-remove');
+   if (del) {
+    event.stopPropagation();
+    Look.removeCustom(del.dataset.id);
+    return;
+   }
+   const card = event.target.closest('.custom-theme-card');
+   if (card) Look.setCustom(card.dataset.id);
+  });
+  Look.onChange(() => this.render());
+  this.render();
+ }
+
+ cardHtml(item, active) {
+  const isDefault = !item;
+  const id = isDefault ? '' : item.id;
+  const name = isDefault ? I18n.t('look.stock') : item.name;
+  const light = isDefault ? Look.theme === 'light' : item.base === 'light';
+  const styleParts = [];
+  if (!isDefault) {
+   if (item.app?.bg) styleParts.push(`--ct-app:${item.app.bg}`);
+   if (item.chat?.bg) styleParts.push(`--ct-chat:${item.chat.bg}`);
+   if (item.chat?.bubbleBg) styleParts.push(`--ct-bubble:${item.chat.bubbleBg}`);
+   const acc = item.app?.accent && item.app.accent !== 'neutral' ? item.app.accent : '';
+   if (acc) styleParts.push(`--ct-accent:${acc}`);
+   const notes = item.app?.notesBg || (item.app?.accent === 'neutral' ? (light ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.22)') : acc);
+   if (notes) styleParts.push(`--ct-notes:${notes}`);
+   styleParts.push(`--ct-fg:${light ? '0, 0, 0' : '255, 255, 255'}`);
+  }
+  const style = styleParts.length ? ` style="${escapeHtml(styleParts.join(';'))}"` : '';
+  const removeBtn = isDefault ? '' : `<button type="button" class="custom-theme-remove" data-id="${escapeHtml(id)}" aria-label="${escapeHtml(I18n.t('button.close'))}">${CROSS}</button>`;
+  return `
+   <div class="custom-theme-card" role="radio" tabindex="${active ? '0' : '-1'}" data-id="${escapeHtml(id)}" aria-checked="${String(active)}" title="${escapeHtml(name)}">
+    <span class="custom-theme-preview"${style}>
+     <span class="custom-theme-side"><i></i><i></i><i></i><i></i></span>
+     <span class="custom-theme-pill"></span>
+     <span class="custom-theme-chat">
+      <span class="custom-theme-bubble"></span>
+      <span class="custom-theme-lines"><i></i><i></i></span>
+     </span>
+    </span>
+    ${removeBtn}
+    <span class="custom-theme-name">${escapeHtml(name)}</span>
+   </div>`;
+ }
+
+ render() {
+  const items = Look.customThemes?.() || [];
+  const active = Look.activeCustom?.() || '';
+  if (!items.length) {
+   this.grid.innerHTML = '';
+   this.grid.hidden = true;
+   return;
+  }
+  this.grid.hidden = false;
+  this.grid.innerHTML = [
+   this.cardHtml(null, !active),
+   ...items.map(item => this.cardHtml(item, active === item.id)),
+  ].join('');
+ }
+}
 
 const GLIDE = { duration: 560, step: 28, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
 
@@ -122,8 +205,38 @@ class LookSettings {
    });
    box.addEventListener('keydown', event => this.onKey(event, part, box));
   }
+  root.insertAdjacentHTML('beforeend', `
+   <div class="settings-row look-row contrast-row">
+    <div class="look-head">
+     <label class="settings-label" for="look-contrast">${escapeHtml(I18n.t('settings.look.contrast'))}</label>
+     <span class="look-note"><span class="look-theme"></span><span class="look-name"></span></span>
+    </div>
+    <div class="appearance-slider">
+     <input id="look-contrast" class="appearance-range" type="range" min="0" max="100" step="1" value="0">
+    </div>
+   </div>`);
+  this.contrastRow = root.querySelector('.contrast-row');
+  this.contrastInput = this.contrastRow.querySelector('.appearance-range');
+  this.contrastInput.addEventListener('input', () => {
+   const val = Number(this.contrastInput.value);
+   Look.setContrast(val, { notify: false });
+   this.paintContrast(val);
+  });
+  this.contrastInput.addEventListener('change', () => Look.setContrast(Number(this.contrastInput.value)));
+  this.contrastInput.addEventListener('dblclick', () => {
+   this.contrastInput.value = '0';
+   Look.setContrast(0);
+  });
   Look.onChange(() => this.render());
   this.render();
+ }
+
+ paintContrast(val) {
+  if (!this.contrastRow) return;
+  this.contrastInput.value = String(val);
+  this.contrastInput.style.setProperty('--pct', `${val}%`);
+  this.contrastRow.querySelector('.look-theme').textContent = I18n.t(`settings.look.${Look.theme}`);
+  this.contrastRow.querySelector('.look-name').textContent = val === 0 ? I18n.t('look.stock') : `+${val}%`;
  }
 
  // The swatches are drawn anew when the theme changes (each theme has its own grounds), and only marked otherwise.
@@ -136,7 +249,8 @@ class LookSettings {
     box.dataset.theme = theme;
     box.innerHTML = options.map(item => {
      const name = escapeHtml(I18n.t(`look.${item.id}`));
-     const paint = item.bg ? ` style="background: rgb(${item.bg.join(', ')})${item.fg ? `; color: rgb(${item.fg.join(', ')})` : ''}"` : '';
+     const paint = item.bg && !(part === 'accent' && item.neutral)
+      ? ` style="background: rgb(${item.bg.join(', ')})${item.fg ? `; color: rgb(${item.fg.join(', ')})` : ''}"` : '';
      return `<button type="button" class="look-swatch${item.bg ? '' : ' is-stock'}" role="radio" data-id="${item.id}" aria-label="${name}" title="${name}"${paint}>${part === 'bubble' ? 'Aa' : ''}</button>`;
     }).join('') + '<i class="look-gap" aria-hidden="true" hidden></i>';
    }
@@ -149,6 +263,7 @@ class LookSettings {
    row.querySelector('.look-theme').textContent = I18n.t(`settings.look.${theme}`);
    row.querySelector('.look-name').textContent = I18n.t(`look.${now}`);
   }
+  this.paintContrast(Look.getContrast?.() || 0);
  }
 
  // The colours that go with what is picked in the other row stand first, right after Default, and a fine line parts
@@ -209,13 +324,36 @@ class PictureSettings {
      <span class="look-note"><span class="look-theme"></span><span class="look-name"></span></span>
     </div>
     <div class="picture-tiles" role="radiogroup" aria-labelledby="look-picture"></div>
+    <div class="picture-dim" hidden>
+     <div class="picture-dim-head">
+      <label class="picture-dim-label" for="picture-dim-range">${escapeHtml(I18n.t('settings.look.picture.dim'))}</label>
+      <span class="picture-dim-value"></span>
+     </div>
+     <div class="appearance-slider">
+      <input id="picture-dim-range" class="appearance-range" type="range" min="0" max="92" step="1" value="70">
+     </div>
+    </div>
     <p class="settings-hint picture-said" aria-live="polite"></p>
     <input class="picture-file" type="file" accept="image/*" multiple hidden>
    </div>`);
   const row = this.row = root.querySelector('.picture-row');
   this.box = row.querySelector('.picture-tiles');
+  this.dimBox = row.querySelector('.picture-dim');
+  this.dimInput = row.querySelector('#picture-dim-range');
+  this.dimValue = row.querySelector('.picture-dim-value');
   this.file = row.querySelector('.picture-file');
   this.said = row.querySelector('.picture-said');
+  this.dimInput.addEventListener('input', () => {
+   const val = Number(this.dimInput.value);
+   Backdrops.setDim?.(val, { dragging: true });
+   this.paintDim(val);
+  });
+  this.dimInput.addEventListener('change', () => Backdrops.endDim?.());
+  this.dimInput.addEventListener('dblclick', () => {
+   const def = Backdrops.defaultDim?.() ?? 70;
+   Backdrops.setDim?.(def);
+   this.paintDim(def);
+  });
   this.box.addEventListener('click', event => {
    if (event.target.closest('.picture-remove')) { Backdrops.remove(event.target.closest('.picture-item').dataset.id); return; }
    if (event.target.closest('.picture-add')) { this.file.click(); return; }
@@ -251,6 +389,17 @@ class PictureSettings {
   }
   this.row.querySelector('.look-theme').textContent = I18n.t(`settings.look.${Backdrops.theme}`);
   this.row.querySelector('.look-name').textContent = I18n.t(now ? 'look.picture.own' : 'look.picture.none');
+  if (this.dimBox) {
+   this.dimBox.hidden = !now;
+   if (now) this.paintDim(Backdrops.getDim?.() ?? 70);
+  }
+ }
+
+ paintDim(val) {
+  if (!this.dimInput) return;
+  this.dimInput.value = String(val);
+  this.dimInput.style.setProperty('--pct', `${Math.round((val / 92) * 100)}%`);
+  if (this.dimValue) this.dimValue.textContent = `${val}%`;
  }
 
  async add() {
