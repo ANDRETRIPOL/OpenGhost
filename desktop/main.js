@@ -369,6 +369,20 @@ ipcMain.handle('pictures:copy', (event, from, to) => fromApp(event) ? Pictures.c
 // The menu of a right click (edit-menu.js): what it chose is done by the window to where its keyboard is, as the keys would.
 const EDITS = new Set(['cut', 'copy', 'paste', 'selectAll']);
 ipcMain.handle('edit:do', (event, action) => { if (fromApp(event) && EDITS.has(action)) event.sender[action](); });
+ipcMain.handle('app:reload', async event => {
+ if (!fromApp(event)) return false;
+ const win = BrowserWindow.fromWebContents(event.sender);
+ if (!win || win.isDestroyed()) return false;
+ await LangVeil.hold(win).catch(() => {});
+ if (!win.isDestroyed()) win.webContents.reloadIgnoringCache();
+ return true;
+});
+ipcMain.handle('app:relaunch', event => {
+ if (!fromApp(event)) return false;
+ app.relaunch();
+ app.exit(0);
+ return true;
+});
 Pictures.register();
 
 // An error no code here caught still comes up as Electron's own window, as it always did, with one exception: net.fetch

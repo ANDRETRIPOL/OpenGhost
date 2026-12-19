@@ -577,6 +577,8 @@
  'settings.theme.system': 'Как в системе',
  'settings.look.bubble': 'Ваши сообщения',
  'settings.look.ground': 'Фон чата',
+ 'app.reload': 'Обновить интерфейс',
+ 'app.reload.hint': 'Обновить интерфейс (Shift+клик — перезапустить приложение)',
  'settings.look.picture': 'Картинка фона',
  'look.picture.none': 'Без картинки',
  'look.picture.own': 'Своя картинка',

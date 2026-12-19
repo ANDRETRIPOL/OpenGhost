@@ -15239,13 +15239,67 @@ button.attachment-text {
   padding: 2px 7px;
 }
 
+.browser-tools:has(> :not([hidden]) ~ :not([hidden]) ~ :not([hidden])) {
+  width: 100px;
+  gap: 2px;
+  padding: 2px 7px;
+}
+
 .browser-tools > :not([disabled]):hover {
   --icon-button-bg: rgba(var(--fg-rgb), 0.1);
 }
 
 .browser-toggle[hidden],
-.split-toggle[hidden] {
+.split-toggle[hidden],
+.reload-toggle[hidden] {
   display: none;
+}
+
+.reload-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--icon-button-size, 26px);
+  height: var(--icon-button-size, 26px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--icon-button-radius, 50%);
+  background: var(--icon-button-bg, transparent);
+  color: rgba(var(--fg-rgb), var(--icon-opacity, 0.78));
+  cursor: pointer;
+  transition: var(--icon-button-transition, color 0.2s ease, background-color 0.2s ease), transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.reload-toggle:hover,
+.reload-toggle:focus-visible {
+  color: rgba(var(--fg-rgb), var(--icon-hover-opacity, 1));
+}
+
+.reload-toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.reload-toggle:active {
+  transform: scale(0.9);
+}
+
+.reload-toggle .glyph-reload {
+  width: 15.5px;
+  height: 15.5px;
+  transition: transform 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.reload-toggle:hover .glyph-reload {
+  transform: rotate(90deg);
+}
+
+.reload-toggle.is-reloading .glyph-reload {
+  animation: reload-spin 0.65s cubic-bezier(0.32, 0.72, 0, 1) infinite;
+}
+
+@keyframes reload-spin {
+  to { transform: rotate(360deg); }
 }
 
 .app.is-browser-open .main {
@@ -18558,6 +18612,10 @@ html[data-theme="light"] .settings {
 
 .main:has(> .browser-tools > :not([hidden]) ~ :not([hidden])) > .routines-pill {
   right: calc(var(--toggle-inset) + 4px + 72px + 8px);
+}
+
+.main:has(> .browser-tools > :not([hidden]) ~ :not([hidden]) ~ :not([hidden])) > .routines-pill {
+  right: calc(var(--toggle-inset) + 4px + 100px + 8px);
 }
 
 .routines-pill[hidden] {

@@ -577,6 +577,8 @@ const STRINGS = {
   'settings.theme.system': 'System',
   'settings.look.bubble': 'Your messages',
   'settings.look.ground': 'Chat background',
+  'app.reload': 'Reload UI',
+  'app.reload.hint': 'Reload interface (Shift+click to relaunch app)',
   'settings.look.picture': 'Chat picture',
   'look.picture.none': 'No picture',
   'look.picture.own': 'Your picture',

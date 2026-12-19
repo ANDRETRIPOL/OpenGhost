@@ -8,6 +8,7 @@ const sidebarToggle = document.querySelector('.sidebar-toggle');
 const searchButton = document.querySelector('.sidebar-search-button');
 const main = document.querySelector('.main');
 const splitTemplate = main.cloneNode(true);
+splitTemplate.querySelector('.reload-toggle')?.remove();
 const thread = document.querySelector('.thread');
 const composer = document.querySelector('.composer');
 const composerField = document.querySelector('.composer-field');
@@ -280,6 +281,22 @@ async function createRoutine({ text, rule, model, effort }) {
 }
 
 document.querySelector('.sidebar-settings').addEventListener('settings-open', () => settings.open());
+
+document.querySelector('.reload-toggle')?.addEventListener('click', event => {
+  const button = event.currentTarget;
+  if (button.classList.contains('is-reloading')) return;
+  button.classList.add('is-reloading');
+  const full = event.shiftKey && typeof window.openghost?.relaunch === 'function';
+  if (full) {
+    window.openghost.relaunch();
+    return;
+  }
+  if (typeof window.openghost?.reload === 'function') {
+    window.openghost.reload().catch(() => location.reload());
+  } else {
+    location.reload();
+  }
+});
 
 document.querySelector('.sidebar-new-chat').addEventListener('add', () => {
   if (splitView) splitView.newChat();
