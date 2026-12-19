@@ -188,6 +188,7 @@ class ChatList {
   this.draft.row.setAttribute('aria-current', 'page');
   this.draft.title.textContent = I18n.t('chat.new');
   this.list.addEventListener('click', event => this.onClick(event));
+  this.list.addEventListener('contextmenu', event => this.onContextMenu(event));
   this.list.addEventListener('keydown', event => this.onKey(event));
   this.list.addEventListener('pointerover', event => this.hover(event.target.closest('.chat-row, .chats-folder-head, .chats-more')));
   this.list.addEventListener('pointerleave', () => this.hover(null));
@@ -899,6 +900,18 @@ class ChatList {
   }
   const row = event.target.closest('.chat-row');
   if (row) this.chat.open(row.dataset.id);
+ }
+
+ onContextMenu(event) {
+  if (event.target.closest('.chat-rename, input, textarea')) return;
+  const row = event.target.closest('.chat-row');
+  const id = row?.dataset.id;
+  if (!row || !id || row.classList.contains('is-draft')) return;
+  const button = row.querySelector('[data-action="more"]');
+  if (!button) return;
+  event.preventDefault();
+  event.stopPropagation();
+  this.menu.open(id, row, button, { x: event.clientX, y: event.clientY });
  }
 
  onDragStart(event) {
