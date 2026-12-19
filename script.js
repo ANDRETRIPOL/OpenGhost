@@ -468,6 +468,7 @@ function bringOut() {
     // Bringing the words out puts the keyboard in the field; it goes back to where it was.
     if (before instanceof HTMLElement && before !== document.activeElement && before.isConnected && before !== document.body) before.focus({ preventScroll: true });
     syncComposer();
+    chat.syncAsk();
   };
   if (typeof kept?.text === 'string') place(kept.text);
   else library.draft(want.keptAs).then(place);
@@ -487,9 +488,9 @@ function syncAll() {
   splitView?.remember();
   chatList.render();
   lockScreen.sync();
-  chat.syncAsk();
   // After the lock screen has let go of the field: words can't be put into a field it holds.
   bringOut();
+  chat.syncAsk();
   syncComposer();
   settings.show(chat.model);
   effortSlider?.follow();

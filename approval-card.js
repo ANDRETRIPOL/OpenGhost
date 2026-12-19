@@ -227,8 +227,9 @@ class ApprovalDeck {
   this.card = null;
   this.deferBtn = null;
   this.pill = null;
-  this.deferred = false;
-  this.expanded = false;
+  this.deferredCards = new WeakSet();
+  this.expandedCards = new WeakSet();
+  this.lastFirst = null;
   this.plates = [];
   this.list = [];
   this.timer = 0;
@@ -242,6 +243,22 @@ class ApprovalDeck {
   return !!(files && files.childElementCount > 0);
  }
 
+ resetCard(card) {
+  if (!card?.el) return;
+  for (const animation of card.el.getAnimations({ subtree: true })) animation.cancel();
+  card.el.classList.remove('is-leaving');
+  card.el.style.removeProperty('height');
+  card.el.style.removeProperty('overflow');
+ }
+
+ clearClosing() {
+  if (!this.closing) return;
+  this.closing.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
+  this.closing.remove();
+  this.closing = null;
+  if (!this.root) this.host.classList.remove('is-approving');
+ }
+
  // The cards of the chat on screen still waiting, in the order they came; the first is in hand.
  // If the user already has text or attachments in the composer, keep the composer unobstructed and show a waiting
  // banner above it instead until they click to review or send their message.
@@ -250,23 +267,29 @@ class ApprovalDeck {
   this.list = list;
   clearTimeout(this.timer);
   if (!list.length) {
-   this.deferred = false;
-   this.expanded = false;
+   this.lastFirst = null;
    this.hidePill();
    this.hide();
    return;
   }
+  const first = list[0], switched = first !== this.lastFirst;
+  this.lastFirst = first;
   if (this.host.classList.contains('is-asking')) { this.timer = setTimeout(() => this.show(this.list), AFTER_ASK); return; }
-  if (!this.root && !this.expanded && (this.deferred || this.hasDraft())) {
-   this.deferred = true;
+  const draft = this.hasDraft();
+  if (switched && !draft) this.deferredCards.delete(first);
+  const keepDeferred = this.deferredCards.has(first) || draft;
+  if (!this.expandedCards.has(first) && keepDeferred && (!this.root || switched)) {
+   this.deferredCards.add(first);
+   this.clearClosing();
+   if (this.root) this.hide(true);
    this.showPill(list);
    return;
   }
   this.hidePill(true);
-  if (!this.root) this.open(list[0]);
-  else if (this.card !== list[0]) this.next(list[0]);
+  if (!this.root) this.open(first);
+  else if (this.card !== first) this.next(first);
   this.syncDeferButton();
-  this.stack(this.root && this.card === list[0]);
+  this.stack(this.root && this.card === first);
  }
 
  showPill(list) {
@@ -324,19 +347,22 @@ class ApprovalDeck {
 
  expand() {
   if (!this.list.length) return;
-  this.deferred = false;
-  this.expanded = true;
+  const first = this.list[0];
+  this.deferredCards.delete(first);
+  this.expandedCards.add(first);
+  if (this.host.classList.contains('is-asking')) { this.timer = setTimeout(() => this.show(this.list), AFTER_ASK); return; }
   this.hidePill(true);
-  if (!this.root) this.open(this.list[0]);
-  else if (this.card !== this.list[0]) this.next(this.list[0]);
+  if (!this.root) this.open(first);
+  else if (this.card !== first) this.next(first);
   this.syncDeferButton();
-  this.stack(this.root && this.card === this.list[0]);
+  this.stack(this.root && this.card === first);
  }
 
  defer() {
   if (!this.list.length) return;
-  this.deferred = true;
-  this.expanded = false;
+  const first = this.list[0];
+  this.deferredCards.add(first);
+  this.expandedCards.delete(first);
   this.hide(true);
   this.showPill(this.list);
   this.input?.focus({ preventScroll: true });
@@ -351,11 +377,8 @@ class ApprovalDeck {
 
  open(card) {
   const host = this.host, from = host.offsetHeight;
-  if (this.closing) {
-   this.closing.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
-   this.closing.remove();
-   this.closing = null;
-  }
+  this.clearClosing();
+  this.resetCard(card);
   const root = this.root = element('div', 'approvals');
   this.deck = element('div', 'approvals-deck');
   const deferBtn = this.deferBtn = element('button', 'approval-defer');
@@ -376,7 +399,6 @@ class ApprovalDeck {
   host.classList.add('is-approving');
   host.append(root);
   this.card = card;
-  card.el.classList.remove('is-leaving');
   this.deck.append(card.el);
   this.plates = [];
   this.syncDeferButton();
@@ -385,21 +407,22 @@ class ApprovalDeck {
   card.el.animate([{ height: `${from}px` }, { height: `${card.el.offsetHeight}px` }], MORPH);
  }
 
- // The card in hand was answered (or the chat's cards changed): it is drawn off to the side, and the next comes up
- // from behind it.
+ // The card in hand was answered (or the chat's cards changed): an answered card is drawn off to the side, and the next
+ // comes up from behind it. Switching to another chat swaps immediately so the left-behind card never keeps a forwards-filled
+ // opacity: 0 animation when that chat is reopened.
  next(card) {
   const old = this.card, deck = this.deck, from = deck.offsetHeight;
   this.card = card;
-  card.el.classList.remove('is-leaving');
-  if (reducedMotion() || !old) {
-   old?.el.remove();
+  this.resetCard(card);
+  if (reducedMotion() || !old || !old.settled) {
+   if (old) { this.resetCard(old); old.el.remove(); }
    deck.append(card.el);
    return;
   }
   old.el.classList.add('is-leaving');
   deck.append(card.el);
   deck.animate([{ height: `${from}px` }, { height: `${card.el.offsetHeight}px` }], MORPH);
-  const gone = () => { if (this.card !== old) old.el.remove(); };
+  const gone = () => { if (this.card !== old) { this.resetCard(old); old.el.remove(); } };
   old.el.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(-10px, -12px) rotate(-1.6deg)', opacity: 1, offset: 0.3, easing: 'cubic-bezier(0.4, 0, 1, 1)' }, { transform: 'translate(-150px, 34px) rotate(-9deg)', opacity: 0 }], OFF).finished.then(gone, gone);
   card.el.animate([{ transform: pose(UNDER[1]), opacity: UNDER[1].opacity }, { transform: 'none', opacity: 1 }], RISE);
  }
@@ -439,7 +462,7 @@ class ApprovalDeck {
    for (const child of host.children) child.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
   };
   // A card still waiting (its chat was left, or folded back into the waiting banner) goes with no motion.
-  if (instant || reducedMotion() || !card?.settled || !card.el.isConnected) { card?.el.remove(); end(); return; }
+  if (instant || reducedMotion() || !card?.settled || !card.el.isConnected) { this.resetCard(card); card?.el.remove(); end(); return; }
   host.classList.remove('is-approving');
   root.hidden = true;
   const to = host.offsetHeight;
