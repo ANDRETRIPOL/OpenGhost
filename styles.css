@@ -21541,6 +21541,199 @@ html:not([data-theme="light"]) .skill-page-key {
   pointer-events: none;
 }
 
+.approvals {
+  position: relative;
+}
+
+.approvals.can-defer .approval-head {
+  padding-right: 34px;
+}
+
+.approval-defer {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  outline: none;
+  background: rgba(var(--fg-rgb), 0.06);
+  color: var(--fg-secondary);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.2s var(--motion-easing);
+}
+
+.approval-defer[hidden] {
+  display: none;
+}
+
+.approval-defer:hover {
+  background: rgba(var(--fg-rgb), 0.12);
+  color: var(--fg-primary);
+}
+
+.approval-defer:active {
+  transform: scale(0.92);
+}
+
+.approval-defer:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.approval-defer svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* When the user already has a draft in the composer, incoming approvals wait in a pill right above the composer
+   instead of covering their typing. Clicking the pill expands the full approval card without losing the draft. */
+.approval-pill {
+  --tone: var(--warn-rgb);
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  right: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: 19px;
+  outline: none;
+  background: var(--composer-bg);
+  box-shadow: inset 0 0 0 1px rgba(var(--tone), 0.34), 0 10px 28px rgba(0, 0, 0, calc(0.28 * var(--shadow)));
+  color: var(--fg-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.18s ease, box-shadow 0.2s ease, transform 0.22s var(--motion-easing);
+}
+
+.composer.has-multi:has(> .multi-roster:not([hidden])) > .approval-pill {
+  bottom: calc(100% + 56px);
+}
+
+.approval-pill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1.2px rgba(var(--tone), 0.55), inset 0 0 12px rgba(var(--tone), 0.14);
+  pointer-events: none;
+  animation: plan-breathe 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .approval-pill::before {
+    animation: none;
+  }
+}
+
+.approval-pill.is-read {
+  --tone: var(--success-rgb);
+}
+
+.approval-pill.is-change,
+.approval-pill.is-install {
+  --tone: var(--warn-rgb);
+}
+
+.approval-pill.is-delete,
+.approval-pill.is-system {
+  --tone: var(--danger-rgb);
+}
+
+.approval-pill.is-online {
+  --tone: var(--link-rgb);
+}
+
+.approval-pill:hover {
+  background: var(--control-hover-bg);
+  box-shadow: inset 0 0 0 1px rgba(var(--tone), 0.5), 0 12px 30px rgba(0, 0, 0, calc(0.32 * var(--shadow)));
+}
+
+.approval-pill:active {
+  transform: scale(0.99);
+}
+
+.approval-pill:focus-visible {
+  box-shadow: inset 0 0 0 1px rgba(var(--tone), 0.5), 0 0 0 2px var(--focus-ring);
+}
+
+.approval-pill-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(var(--tone), 0.16);
+  color: rgb(var(--tone));
+}
+
+.approval-pill-icon .glyph {
+  width: 13px;
+  height: 13px;
+  overflow: visible;
+}
+
+.approval-pill-body {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.approval-pill-label {
+  flex: none;
+  font-weight: 600;
+  color: var(--fg-primary);
+}
+
+.approval-pill-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-secondary);
+  font-weight: 450;
+}
+
+.approval-pill-title:empty {
+  display: none;
+}
+
+.approval-pill-action {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px 4px 10px;
+  border-radius: 999px;
+  background: rgba(var(--tone), 0.14);
+  color: rgb(var(--tone));
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.approval-pill-action svg {
+  width: 11px;
+  height: 11px;
+}
+
 /* A model's name on its way between the composer's button and its row in the model menu (model-stage.js): in the
    list's own type, scaled about its left end, with the glow of a row in focus, so it lands as the row it becomes. */
 .model-carrier {

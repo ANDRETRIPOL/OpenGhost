@@ -58,6 +58,7 @@ function place({ kind, label, title }) {
 
 class ApprovalCard {
  constructor(info) {
+  this.info = info;
   this.settled = false;
   this.answer = new Promise(resolve => { this.resolve = resolve; });
   const el = this.el = element('div', `approval is-${info.kind} is-${info.effect || 'run'}`);
@@ -212,13 +213,22 @@ const UNDER = [null, { y: -10, scale: 0.955, opacity: 1 }, { y: -19, scale: 0.91
 const pose = at => at ? `translateY(${at.y}px) scale(${at.scale})` : 'none';
 // Asked while the composer is still a question's card, the deck waits for it to be the composer again.
 const AFTER_ASK = 340;
+const PILL_IN = { duration: 320, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
+const PILL_OUT = { duration: 180, easing: 'ease-in', fill: 'forwards' };
+const CHEV_UP = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 7.5 6 4l3.5 3.5"/></svg>';
+const CHEV_DOWN = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>';
 
 class ApprovalDeck {
  constructor(host) {
   this.host = host;
+  this.input = host.querySelector('.composer-input');
   this.root = null;
   this.deck = null;
   this.card = null;
+  this.deferBtn = null;
+  this.pill = null;
+  this.deferred = false;
+  this.expanded = false;
   this.plates = [];
   this.list = [];
   this.timer = 0;
@@ -226,16 +236,117 @@ class ApprovalDeck {
   this.closing = null;
  }
 
+ hasDraft() {
+  if (this.input?.value.trim()) return true;
+  const files = this.host.querySelector('.attachments-row');
+  return !!(files && files.childElementCount > 0);
+ }
+
  // The cards of the chat on screen still waiting, in the order they came; the first is in hand.
+ // If the user already has text or attachments in the composer, keep the composer unobstructed and show a waiting
+ // banner above it instead until they click to review or send their message.
  show(cards) {
   const list = cards.filter(card => !card.settled);
   this.list = list;
   clearTimeout(this.timer);
-  if (!list.length) { this.hide(); return; }
+  if (!list.length) {
+   this.deferred = false;
+   this.expanded = false;
+   this.hidePill();
+   this.hide();
+   return;
+  }
   if (this.host.classList.contains('is-asking')) { this.timer = setTimeout(() => this.show(this.list), AFTER_ASK); return; }
+  if (!this.root && !this.expanded && (this.deferred || this.hasDraft())) {
+   this.deferred = true;
+   this.showPill(list);
+   return;
+  }
+  this.hidePill(true);
   if (!this.root) this.open(list[0]);
   else if (this.card !== list[0]) this.next(list[0]);
+  this.syncDeferButton();
   this.stack(this.root && this.card === list[0]);
+ }
+
+ showPill(list) {
+  const first = list[0], info = first?.info || {};
+  const effect = info.effect || 'run', kind = info.kind || 'command';
+  const fresh = !this.pill;
+  let pill = this.pill;
+  if (!pill) {
+   pill = this.pill = element('button', 'approval-pill');
+   pill.type = 'button';
+   pill.innerHTML = `
+    <span class="approval-pill-icon" aria-hidden="true"></span>
+    <span class="approval-pill-body">
+     <span class="approval-pill-label"></span>
+     <span class="approval-pill-title"></span>
+    </span>
+    <span class="approval-pill-action"><span class="approval-pill-cta"></span>${CHEV_UP}</span>`;
+   pill.addEventListener('click', () => this.expand());
+   this.host.append(pill);
+  }
+  pill.className = `approval-pill is-${kind} is-${effect}`;
+  pill.querySelector('.approval-pill-icon').innerHTML = Glyphs[ICONS[kind] || 'terminal'] || '';
+  const label = list.length > 1 ? I18n.t('approve.waiting.many', { count: list.length }) : I18n.t('approve.waiting');
+  pill.querySelector('.approval-pill-label').textContent = label;
+  pill.querySelector('.approval-pill-title').textContent = info.title || '';
+  pill.querySelector('.approval-pill-cta').textContent = I18n.t('approve.waiting.open');
+  pill.setAttribute('aria-label', info.title ? `${label}: ${info.title}` : label);
+  this.host.__updateSpace?.();
+  if (fresh && !reducedMotion()) {
+   pill.animate([
+    { opacity: 0, transform: 'translateY(8px) scale(0.97)', filter: 'blur(4px)' },
+    { opacity: 1, transform: 'none', filter: 'blur(0)' },
+   ], PILL_IN);
+  }
+ }
+
+ hidePill(instant = false) {
+  const pill = this.pill;
+  if (!pill) return;
+  this.pill = null;
+  if (instant || reducedMotion()) {
+   pill.remove();
+   this.host.__updateSpace?.();
+   return;
+  }
+  pill.classList.add('is-leaving');
+  pill.style.pointerEvents = 'none';
+  this.host.__updateSpace?.();
+  const done = () => { pill.remove(); this.host.__updateSpace?.(); };
+  pill.animate([
+   { opacity: 1, transform: 'none', filter: 'blur(0)' },
+   { opacity: 0, transform: 'translateY(6px) scale(0.97)', filter: 'blur(3px)' },
+  ], PILL_OUT).finished.then(done, done);
+ }
+
+ expand() {
+  if (!this.list.length) return;
+  this.deferred = false;
+  this.expanded = true;
+  this.hidePill(true);
+  if (!this.root) this.open(this.list[0]);
+  else if (this.card !== this.list[0]) this.next(this.list[0]);
+  this.syncDeferButton();
+  this.stack(this.root && this.card === this.list[0]);
+ }
+
+ defer() {
+  if (!this.list.length) return;
+  this.deferred = true;
+  this.expanded = false;
+  this.hide(true);
+  this.showPill(this.list);
+  this.input?.focus({ preventScroll: true });
+ }
+
+ syncDeferButton() {
+  if (!this.root) return;
+  const can = this.hasDraft();
+  this.root.classList.toggle('can-defer', can);
+  if (this.deferBtn) this.deferBtn.hidden = !can;
  }
 
  open(card) {
@@ -247,13 +358,28 @@ class ApprovalDeck {
   }
   const root = this.root = element('div', 'approvals');
   this.deck = element('div', 'approvals-deck');
-  root.append(this.deck);
+  const deferBtn = this.deferBtn = element('button', 'approval-defer');
+  deferBtn.type = 'button';
+  deferBtn.innerHTML = CHEV_DOWN;
+  deferBtn.title = I18n.t('approve.waiting.back');
+  deferBtn.setAttribute('aria-label', I18n.t('approve.waiting.back'));
+  deferBtn.hidden = !this.hasDraft();
+  deferBtn.addEventListener('click', () => this.defer());
+  root.addEventListener('keydown', event => {
+   if (event.key === 'Escape' && this.hasDraft()) {
+    event.preventDefault();
+    event.stopPropagation();
+    this.defer();
+   }
+  });
+  root.append(this.deck, deferBtn);
   host.classList.add('is-approving');
   host.append(root);
   this.card = card;
   card.el.classList.remove('is-leaving');
   this.deck.append(card.el);
   this.plates = [];
+  this.syncDeferButton();
   if (reducedMotion()) return;
   // The composer's own box grows into the card; the card's pieces come in one after another, by their own motion.
   card.el.animate([{ height: `${from}px` }, { height: `${card.el.offsetHeight}px` }], MORPH);
@@ -298,10 +424,10 @@ class ApprovalDeck {
  }
 
  // No card waits in the chat on screen: the last one draws in to the composer's height, and the composer is there again.
- hide() {
+ hide(instant = false) {
   const root = this.root, card = this.card, host = this.host;
   if (!root) return;
-  this.root = this.deck = this.card = null;
+  this.root = this.deck = this.card = this.deferBtn = null;
   this.plates = [];
   this.closing = root;
   const end = () => {
@@ -312,8 +438,8 @@ class ApprovalDeck {
    if (reducedMotion()) return;
    for (const child of host.children) child.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
   };
-  // A card still waiting (its chat was left) goes with no motion: it is shown again when its chat is back.
-  if (reducedMotion() || !card?.settled || !card.el.isConnected) { card?.el.remove(); end(); return; }
+  // A card still waiting (its chat was left, or folded back into the waiting banner) goes with no motion.
+  if (instant || reducedMotion() || !card?.settled || !card.el.isConnected) { card?.el.remove(); end(); return; }
   host.classList.remove('is-approving');
   root.hidden = true;
   const to = host.offsetHeight;
