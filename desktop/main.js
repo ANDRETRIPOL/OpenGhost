@@ -369,16 +369,23 @@ ipcMain.handle('pictures:copy', (event, from, to) => fromApp(event) ? Pictures.c
 // The menu of a right click (edit-menu.js): what it chose is done by the window to where its keyboard is, as the keys would.
 const EDITS = new Set(['cut', 'copy', 'paste', 'selectAll']);
 ipcMain.handle('edit:do', (event, action) => { if (fromApp(event) && EDITS.has(action)) event.sender[action](); });
-ipcMain.handle('app:reload', async event => {
+ipcMain.handle('app:reload', async (event, options) => {
  if (!fromApp(event)) return false;
  const win = BrowserWindow.fromWebContents(event.sender);
  if (!win || win.isDestroyed()) return false;
- await LangVeil.hold(win).catch(() => {});
+ const label = typeof options?.label === 'string' && options.label.trim() ? options.label.trim().slice(0, 64) : 'Reloading…';
+ await LangVeil.hold(win, { reload: true, label, light: !!options?.light }).catch(() => {});
  if (!win.isDestroyed()) win.webContents.reloadIgnoringCache();
  return true;
 });
-ipcMain.handle('app:relaunch', event => {
+ipcMain.handle('app:relaunch', async (event, options) => {
  if (!fromApp(event)) return false;
+ const win = BrowserWindow.fromWebContents(event.sender);
+ if (win && !win.isDestroyed()) {
+  const label = typeof options?.label === 'string' && options.label.trim() ? options.label.trim().slice(0, 64) : 'Relaunching…';
+  await LangVeil.hold(win, { reload: true, label, light: !!options?.light }).catch(() => {});
+  await new Promise(done => setTimeout(done, 180));
+ }
  app.relaunch();
  app.exit(0);
  return true;

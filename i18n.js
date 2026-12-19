@@ -579,6 +579,8 @@ const STRINGS = {
   'settings.look.ground': 'Chat background',
   'app.reload': 'Reload UI',
   'app.reload.hint': 'Reload interface (Shift+click to relaunch app)',
+  'app.reloading': 'Reloading UI…',
+  'app.relaunching': 'Relaunching…',
   'settings.look.picture': 'Chat picture',
   'look.picture.none': 'No picture',
   'look.picture.own': 'Your picture',

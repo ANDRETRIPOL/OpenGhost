@@ -151,8 +151,8 @@ contextBridge.exposeInMainWorld('openghost', {
  // The language the page speaks, for what the main process itself puts on screen; and what the About page shows.
  // `hold`: the window keeps a picture of itself while the page is read anew; `shown`: the new page is on screen.
  lang: { set: next => ipcRenderer.invoke('lang:set', next), hold: () => ipcRenderer.invoke('lang:hold'), shown: () => ipcRenderer.send('lang:shown') },
- reload: () => ipcRenderer.invoke('app:reload'),
- relaunch: () => ipcRenderer.invoke('app:relaunch'),
+ reload: options => ipcRenderer.invoke('app:reload', options),
+ relaunch: options => ipcRenderer.invoke('app:relaunch', options),
  about: () => ipcRenderer.invoke('app:about'),
  // How large the app is drawn: fitted to the screen ('auto') or a size picked by hand (see desktop/size.js).
  size: {

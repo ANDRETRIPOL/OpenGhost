@@ -579,6 +579,8 @@
  'settings.look.ground': 'Тло чату',
  'app.reload': 'Оновити інтерфейс',
  'app.reload.hint': 'Оновити інтерфейс (Shift+клік — перезапустити застосунок)',
+ 'app.reloading': 'Оновлюю інтерфейс…',
+ 'app.relaunching': 'Перезапускаю…',
  'settings.look.picture': 'Картинка тла',
  'look.picture.none': 'Без картинки',
  'look.picture.own': 'Своя картинка',

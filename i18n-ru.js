@@ -579,6 +579,8 @@
  'settings.look.ground': 'Фон чата',
  'app.reload': 'Обновить интерфейс',
  'app.reload.hint': 'Обновить интерфейс (Shift+клик — перезапустить приложение)',
+ 'app.reloading': 'Обновляю интерфейс…',
+ 'app.relaunching': 'Перезапускаю…',
  'settings.look.picture': 'Картинка фона',
  'look.picture.none': 'Без картинки',
  'look.picture.own': 'Своя картинка',
