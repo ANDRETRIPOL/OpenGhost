@@ -121,8 +121,11 @@ function textOf(page) {
    const words = child.innerText.replace(/\u200b/g, '').replace(/\s+/g, ' ').trim();
    if (!words) continue;
    if (child.tagName === 'LI') {
-    const checks = child.parentElement.classList.contains('notepad-checks');
-    lines.push(`${checks ? (child.dataset.done === 'true' ? '[x] ' : '[ ] ') : '- '}${words}`);
+    const parent = child.parentElement;
+    const checks = parent.classList.contains('notepad-checks');
+    const prefix = checks ? (child.dataset.done === 'true' ? '[x] ' : '[ ] ')
+     : parent.tagName === 'OL' ? `${[...parent.children].indexOf(child) + 1}. ` : '- ';
+    lines.push(`${prefix}${words}`);
    } else lines.push(words);
   }
  };

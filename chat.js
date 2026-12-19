@@ -6348,7 +6348,16 @@ class Chat {
   if (rest) {
    const bubble = document.createElement('div');
    bubble.className = 'message-bubble';
-   Skills.fill(bubble, rest);
+   if (window.Markdown?.renderUser) {
+    bubble.classList.add('is-md');
+    const body = document.createElement('div');
+    body.className = 'user-md';
+    body.innerHTML = Markdown.renderUser(rest);
+    this.hydrateSkills(body);
+    bubble.append(body);
+   } else {
+    Skills.fill(bubble, rest);
+   }
    MessageFold.watch(bubble);
    el.append(bubble);
   }
@@ -6356,6 +6365,36 @@ class Chat {
   el.__entry = { content: text, at };
   window.MessageDates?.mark(el, at);
   return el;
+ }
+
+ // Turns /skill tokens in rendered user Markdown into inline skill chips without touching code blocks or links.
+ hydrateSkills(root, folder = Skills.folder) {
+  if (!window.Skills?.spans) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  for (let node; (node = walker.nextNode());) {
+   if (!node.data.includes('/')) continue;
+   if (node.parentElement?.closest('code, pre, a, .skill-chip-inline')) continue;
+   nodes.push(node);
+  }
+  for (const node of nodes) {
+   const spans = Skills.spans(node.data, folder);
+   if (!spans.length) continue;
+   const frag = document.createDocumentFragment();
+   let last = 0;
+   for (const span of spans) {
+    if (span.index > last) frag.append(node.data.slice(last, span.index));
+    const chip = document.createElement('span');
+    chip.className = 'link-chip skill-chip-inline';
+    chip.innerHTML = `<span class="skill-chip-icon" aria-hidden="true">${Glyphs.skill}</span>`;
+    chip.append(span.name);
+    chip.title = Skills.find(span.name, folder)?.description || '';
+    frag.append(chip);
+    last = span.index + span.length;
+   }
+   if (last < node.data.length) frag.append(node.data.slice(last));
+   node.replaceWith(frag);
+  }
  }
 
  // Photos and videos with a frame go into the stack of pictures; everything else is a file's card.

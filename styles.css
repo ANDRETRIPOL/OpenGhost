@@ -1891,6 +1891,235 @@ html[data-picture]:not(.is-quick) .main.is-veiled > .thread-view::before {
   white-space: pre-wrap;
 }
 
+/* Modest Telegram Desktop-style Markdown inside user bubbles: uses bubble ink tokens so it stays crisp on every theme. */
+.message-bubble.is-md {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.user-md > * {
+  margin: 0;
+}
+
+.user-md > * + * {
+  margin-top: 0.48em;
+}
+
+.user-md p {
+  margin: 0;
+}
+
+.user-md .umd-h {
+  margin: 0;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.user-md .umd-h.is-h1 { font-size: 1.13em; }
+.user-md .umd-h.is-h2 { font-size: 1.07em; }
+.user-md .umd-h.is-h3,
+.user-md .umd-h.is-h4,
+.user-md .umd-h.is-h5,
+.user-md .umd-h.is-h6 { font-size: 1.02em; }
+
+.user-md > * + .umd-h {
+  margin-top: 0.72em;
+}
+
+.user-md strong {
+  font-weight: 700;
+}
+
+.user-md del {
+  opacity: 0.68;
+}
+
+.user-md a:not(.link-chip) {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(var(--bubble-fg-rgb), 0.45);
+  text-underline-offset: 2.5px;
+}
+
+.user-md a:not(.link-chip):hover {
+  text-decoration-color: currentColor;
+}
+
+.user-md code {
+  padding: 0.08em 0.38em;
+  border-radius: 5px;
+  background: rgba(var(--bubble-fg-rgb), 0.1);
+  font-family: var(--mono-font);
+  font-size: 0.89em;
+}
+
+.user-md .umd-code {
+  position: relative;
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: rgba(var(--bubble-fg-rgb), 0.08);
+  box-shadow: inset 0 0 0 1px rgba(var(--bubble-fg-rgb), 0.1);
+  animation: none;
+}
+
+.user-md .umd-code-lang {
+  display: block;
+  margin-bottom: 4px;
+  color: rgba(var(--bubble-fg-rgb), 0.52);
+  font-family: var(--mono-font);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  text-transform: lowercase;
+}
+
+.user-md .umd-code pre {
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  color: inherit;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--bubble-fg-rgb), 0.22) transparent;
+  font-family: var(--mono-font);
+  font-size: 0.86em;
+  line-height: 1.48;
+  white-space: pre;
+}
+
+.user-md .umd-code pre code {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.user-md .umd-code .md-copy {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  color: rgba(var(--bubble-fg-rgb), 0.65);
+  opacity: 0;
+  transition: opacity 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.user-md .umd-code:hover .md-copy,
+.user-md .umd-code:focus-within .md-copy,
+.user-md .umd-code .md-copy.is-copied {
+  opacity: 1;
+}
+
+.user-md .umd-code .md-copy:hover {
+  background: rgba(var(--bubble-fg-rgb), 0.12);
+  color: rgb(var(--bubble-fg-rgb));
+}
+
+.user-md blockquote {
+  margin: 0;
+  padding: 5px 10px;
+  border-left: 2.5px solid rgba(var(--bubble-fg-rgb), 0.45);
+  border-radius: 3px 9px 9px 3px;
+  background: rgba(var(--bubble-fg-rgb), 0.065);
+}
+
+.user-md blockquote > * + * {
+  margin-top: 0.35em;
+}
+
+.user-md ul,
+.user-md ol {
+  margin: 0;
+  padding-left: 1.45em;
+}
+
+.user-md ul {
+  list-style: disc;
+}
+
+.user-md ol {
+  list-style: decimal;
+}
+
+.user-md li + li {
+  margin-top: 0.2em;
+}
+
+.user-md li::marker {
+  color: rgba(var(--bubble-fg-rgb), 0.62);
+  font-variant-numeric: tabular-nums;
+}
+
+.user-md li > * + * {
+  margin-top: 0.25em;
+}
+
+.user-md ul:has(> .umd-task) {
+  padding-left: 1.5em;
+  list-style: none;
+}
+
+.user-md li.umd-task {
+  position: relative;
+}
+
+.user-md .umd-check {
+  position: absolute;
+  top: 0.28em;
+  left: -1.45em;
+  display: grid;
+  place-items: center;
+  width: 1em;
+  height: 1em;
+  border-radius: 3.5px;
+  box-shadow: inset 0 0 0 1.4px rgba(var(--bubble-fg-rgb), 0.45);
+  font-size: 0.78em;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.user-md li.umd-task.is-done .umd-check {
+  background: rgba(var(--bubble-fg-rgb), 0.2);
+  box-shadow: none;
+}
+
+.user-md .umd-rule {
+  height: 1px;
+  border: 0;
+  background: rgba(var(--bubble-fg-rgb), 0.16);
+}
+
+.user-md .umd-table {
+  overflow-x: auto;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px rgba(var(--bubble-fg-rgb), 0.14);
+}
+
+.user-md table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.91em;
+  line-height: 1.4;
+}
+
+.user-md th,
+.user-md td {
+  padding: 5px 9px;
+  text-align: left;
+  border-bottom: 1px solid rgba(var(--bubble-fg-rgb), 0.1);
+}
+
+.user-md th {
+  font-weight: 700;
+  background: rgba(var(--bubble-fg-rgb), 0.07);
+}
+
+.user-md tr:last-child td {
+  border-bottom: 0;
+}
+
 /* A long message of the user's is shown folded to its first twelve lines (message-fold.js): the rest fades out under a
    button in the bubble's corner that opens it whole, and folds it again. */
 .message-bubble.is-long {
