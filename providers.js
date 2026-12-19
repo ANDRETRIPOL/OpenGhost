@@ -15,6 +15,8 @@ bridge?.onEvent(data => listeners.get(data.id)?.(data));
 const AGENT = 48000, ROOM = 48000;
 const NEED = Math.ceil((AGENT + ROOM) / 0.9 / 1000) * 1000;
 const NAMES = { deepseek: 'DeepSeek', openai: 'OpenAI', chatgpt: 'ChatGPT', anthropic: 'Anthropic', openrouter: 'OpenRouter', 'opencode-go': 'OpenCode Go', opencode: 'OpenCode', copilot: 'GitHub Copilot', local: 'Local', custom: 'Custom API' };
+const isCustom = provider => provider === 'custom' || /^custom-[a-z0-9_-]{1,32}$/.test(String(provider || ''));
+const customName = provider => (typeof localStorage !== 'undefined' && localStorage.getItem(`${provider}.title`)?.trim()) || NAMES.custom;
 
 class ProviderError extends Error {
  constructor(message, status = 0, code = '') {
@@ -26,13 +28,13 @@ class ProviderError extends Error {
 }
 
 function explain(provider, { status = 0, code = '', message = '' }) {
- const name = NAMES[provider] || provider;
+ const name = isCustom(provider) ? customName(provider) : (NAMES[provider] || provider);
  code = String(code || '').trim().toLowerCase();
  // A local server is the user's own program: when it is not there the app says so in plain words, and when it answers
  // with an error, its own words say more than a status would (a model too large for the memory, a name it does not know).
  if (provider === 'local') return code === 'network' ? I18n.t('error.local') : message || I18n.t('error.statusOf', { provider: name, status });
  // A service at the user's own address: the same, but a key it does not take is said as with any other provider.
- if (provider === 'custom' && status !== 401) return code === 'network' ? I18n.t('error.custom') : message || I18n.t('error.statusOf', { provider: name, status });
+ if (isCustom(provider) && status !== 401) return code === 'network' ? I18n.t('error.custom') : message || I18n.t('error.statusOf', { provider: name, status });
  if (provider === 'copilot' && code === 'copilot_cli_missing') return I18n.t('error.copilot.cli');
  if (provider === 'copilot' && code === 'copilot_not_logged_in') return I18n.t('error.copilot.login');
  if (code === 'network') return I18n.t('error.connect', { provider: name });
@@ -107,7 +109,7 @@ async function endure(config, run, { signal, onRetry, retryBudget = { used: 0 } 
 
 // `once`: a request nothing will follow, so there is no point in paying a provider to keep its start in a cache.
 function viaMain(config, { messages, tools, signal, onReasoning, onContent, onActivity, maxTokens, session, once = false, aside = false }) {
- if (!bridge) return Promise.reject(new ProviderError(I18n.t('error.desktop', { provider: NAMES[config.provider] })));
+ if (!bridge) return Promise.reject(new ProviderError(I18n.t('error.desktop', { provider: isCustom(config.provider) ? customName(config.provider) : NAMES[config.provider] })));
  const id = `llm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
  const request = {
   provider: config.provider, key: config.key, address: config.address, window: config.window, model: config.model, effort: config.effort, vision: config.vision,
@@ -191,7 +193,7 @@ function sideComplete(config, { messages, signal, maxTokens, waited = false, ...
  const effort = efforts.includes('none') ? 'none' : efforts[0] || 'low';
  // A model that always thinks spends its room on thinking first, so it gets room for both. So does a service's model:
  // its "none" is only offered, and one that turns it down is asked again with nothing said and thinks as it likes.
- const room = config.provider === 'anthropic' || config.provider === 'custom' || config.route?.kind === 'messages' || !efforts.includes('none') ? Math.max(maxTokens, 2048) : maxTokens;
+ const room = config.provider === 'anthropic' || isCustom(config.provider) || config.route?.kind === 'messages' || !efforts.includes('none') ? Math.max(maxTokens, 2048) : maxTokens;
  return viaMain({ ...config, effort, speed: waited ? config.speed : 'standard' }, { messages, signal, maxTokens: room, once: true, ...live });
 }
 
@@ -258,5 +260,5 @@ async function speed({ provider, key, model }) {
  return { fast: reply?.fast === true };
 }
 
-window.Providers = { stream, complete, predict, models, account, speed, retry, NAMES, NEED, AGENT, available: !!bridge };
+window.Providers = { stream, complete, predict, models, account, speed, retry, isCustom, customName, NAMES, NEED, AGENT, available: !!bridge };
 })();

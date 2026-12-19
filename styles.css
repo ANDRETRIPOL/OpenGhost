@@ -12459,6 +12459,14 @@ h6.md-h {
   color: rgb(var(--composer-on-accent-rgb));
 }
 
+.settings-button.is-danger {
+  color: rgb(var(--danger-rgb));
+}
+
+.settings-button.is-danger:hover {
+  background: rgba(var(--danger-rgb), 0.14);
+}
+
 .settings-button:active {
   transform: scale(0.96);
 }

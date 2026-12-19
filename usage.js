@@ -71,7 +71,7 @@ class Usage {
  // One answer's tokens: what was sent (and how much of it the provider read from its cache or wrote to it) and what came back.
  record({ provider, model, name }, usage) {
   const parts = this.parts(usage);
-  if (!parts || !PROVIDERS.includes(provider) || !model) return;
+  if (!parts || (!PROVIDERS.includes(provider) && !window.Providers?.isCustom?.(provider)) || !model) return;
   const { input, cached, written, output } = parts;
   this.ready.then(() => {
    const id = `${provider}|${model}`, one = blank();
