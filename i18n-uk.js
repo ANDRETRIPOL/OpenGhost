@@ -672,6 +672,8 @@
  'settings.anthropic.models': 'ID моделі',
  'settings.anthropic.models.hint': 'Лише якщо моделі, доступної вашому ключу, немає в списку. Кілька ID — через кому.',
  'settings.custom.name': 'API, сумісний з OpenAI',
+ 'settings.custom.title': 'Назва',
+ 'settings.custom.title.hint': 'Як підписувати цього провайдера у виборі моделі та налаштуваннях. Якщо порожньо — буде «Свій API».',
  'settings.custom.address': 'Адреса API',
  'settings.custom.address.hint': 'Будь-який сервіс, що працює за протоколом OpenAI. Вкажіть базову адресу так, як її написано в його документації.',
  'settings.custom.key': 'Ключ API',

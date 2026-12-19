@@ -245,7 +245,7 @@ class ModelMenu {
   for (const provider of providers) {
    const own = models.filter(model => model.provider === provider && (!q || (model.name || model.id).toLowerCase().includes(q)));
    if (!own.length) continue;
-   if (providers.length > 1) out.push(element('div', 'routine-model-group', escapeHtml(GROUPS[provider] || provider)));
+   if (providers.length > 1) out.push(element('div', 'routine-model-group', escapeHtml((provider === 'custom' && localStorage.getItem('custom.title')?.trim()) || GROUPS[provider] || provider)));
    for (const model of own) {
     const row = button('routine-model-row', `<span>${escapeHtml(model.name || model.id)}</span>${model.id === this.chosen ? CHECK : ''}`);
     row.dataset.model = model.id;
