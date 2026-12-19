@@ -390,11 +390,24 @@ function riskyGit(args) {
  return rest.some(arg => arg === '--force' || arg === '-f');
 }
 
+// Commands that stay in POSIX_READS for badge display, or can write via flags/programs inside quotes, still wait for
+// approval when touching outside the project folder.
+const READ_ONLY_UNSAFE = [
+ /\bsort\b[^\n;|&]*\s(-o|--output)\b/,
+ /\b(g|m)?awk\b[^\n;|&]*(>|\bsystem\s*\()/,
+ /\bsed\b[^\n;|&]*['"][^'"]*\bw\s+\S/,
+ /\b(crontab|mount|umount|diskutil|defaults|sysctl|nvram|networksetup|pmset|scutil|ip|ifconfig|tar)\b/,
+];
+const SAFE_DEV = /\/dev\/(null|stdout|stderr|tty)\b/g;
+
 function riskyShell(command, cwd) {
  const text = String(command || '');
  if (RISKY_SHELL.some(re => re.test(text))) return true;
- if (OUTSIDE_SHELL.some(re => re.test(text))) return true;
- for (const match of text.matchAll(ABSOLUTE)) if (!inside(cwd, match[1])) return true;
+ // Match read_file/list_files in Auto mode: pure read-only shell commands never mutate files or system state.
+ if (commandEffect(text) === 'read' && !READ_ONLY_UNSAFE.some(re => re.test(text))) return false;
+ const checked = text.replace(SAFE_DEV, '');
+ if (OUTSIDE_SHELL.some(re => re.test(checked))) return true;
+ for (const match of checked.matchAll(ABSOLUTE)) if (!inside(cwd, match[1])) return true;
  return false;
 }
 
