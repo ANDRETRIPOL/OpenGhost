@@ -782,6 +782,7 @@
  'model.plain': 'Chat seul',
  'model.count': '{count} modèles',
  'model.count.one': '1 modèle',
+ 'model.provider.add': 'Ajouter un fournisseur',
  'model.confirm.title': 'Passer ce chat à {name} ?',
  'model.confirm.text': '{from} va d’abord compacter la conversation pour que {to} puisse la reprendre. Certains détails peuvent se perdre.',
  'model.confirm.self': '{to} va d’abord compacter la conversation, puis la reprendre. Certains détails peuvent se perdre.',

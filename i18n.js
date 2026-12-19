@@ -785,6 +785,7 @@ const STRINGS = {
   'model.plain': 'Chat only',
   'model.count': '{count} models',
   'model.count.one': '1 model',
+  'model.provider.add': 'Add provider',
   'model.confirm.title': 'Switch this chat to {name}?',
   'model.confirm.text': '{from} will compact the conversation first, so {to} can pick it up. Some details may get lost.',
   'model.confirm.self': '{to} will compact the conversation first and then take over. Some details may get lost.',

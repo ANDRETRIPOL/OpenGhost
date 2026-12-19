@@ -782,6 +782,7 @@
  'model.plain': 'Solo chat',
  'model.count': '{count} modelli',
  'model.count.one': '1 modello',
+ 'model.provider.add': 'Aggiungi provider',
  'model.confirm.title': 'Passare questa chat a {name}?',
  'model.confirm.text': '{from} compatterà prima la conversazione, così {to} potrà riprenderla. Qualche dettaglio può andare perso.',
  'model.confirm.self': '{to} prima compatta la conversazione e poi la riprende. Qualche dettaglio può andare perso.',

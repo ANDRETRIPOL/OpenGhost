@@ -333,6 +333,7 @@ class QuickChat {
   chat.onChange = () => {};
   // There is no room here for the settings: they open in the app's window.
   settings.open = (reason = '', provider = '') => quick.settings({ reason, provider });
+ settings.openProviders = () => quick.settings({ page: 'providers' });
   MemoryPill.onOpen = () => quick.settings({ page: 'memory' });
 
   quick.onShown(data => this.onShown(data));

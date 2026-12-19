@@ -786,6 +786,7 @@ window.I18nMore.pt = {
  'model.plain': 'Só chat',
  'model.count': '{count} modelos',
  'model.count.one': '1 modelo',
+ 'model.provider.add': 'Adicionar provedor',
  'model.confirm.title': 'Trocar este chat para {name}?',
  'model.confirm.text': '{from} vai compactar a conversa primeiro para que {to} possa continuar. Alguns detalhes podem se perder.',
  'model.confirm.self': '{to} vai compactar a conversa primeiro e assumir em seguida. Alguns detalhes podem se perder.',

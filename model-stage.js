@@ -53,6 +53,22 @@ const LIFTED = { below: 140, margin: 24 };
 const FIT = 0.62;
 // Many models turn the list into a drum: rows away from its middle drift right, tilt and shrink a little.
 const DRUM = { reach: 320, shift: 34, tilt: 3.2, shrink: 0.07 };
+// The provider wheel on the left forms a second concentric arc matching the model drum's curve and tilt.
+const PROVIDER_DRUM = { reach: 130, shift: 52, tilt: 6.0, shrink: 0.08 };
+const PROVIDER_GAP = 24;
+const PROVIDER_MARKS = {
+ chatgpt: { mark: 'openai' },
+ openai: { mark: 'openai' },
+ anthropic: { mark: 'anthropic', color: '#D97757' },
+ deepseek: { mark: 'deepseek', color: '#5786FE' },
+ openrouter: { mark: 'openrouter', color: '#94A3B8' },
+ 'opencode-go': { mark: 'opencode' },
+ opencode: { mark: 'opencode' },
+ copilot: { mark: 'copilot' },
+ local: { glyph: 'terminal' },
+ custom: { glyph: 'globe' },
+};
+const PLUS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 const GROUPS = { chatgpt: 'ChatGPT', openai: 'OpenAI API', anthropic: 'Anthropic', deepseek: 'DeepSeek', openrouter: 'OpenRouter', 'opencode-go': 'OpenCode Go', opencode: 'OpenCode', copilot: 'GitHub Copilot', local: 'Local', custom: 'Custom API' };
 // A provider with many models of many companies shows the companies, and a company opens into its models on a press:
 // from how many models on, how its models come out (the nearest first, a step apart, only as many as can be seen), and
@@ -101,6 +117,13 @@ const byName = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', nu
 // Whether a provider's models are shown by company: each says which company made it, and there are many.
 const grouped = models => models.length > COMPANY.from && models.every(model => model.group);
 
+function providerIcon(provider) {
+ const info = PROVIDER_MARKS[provider];
+ const art = info?.glyph ? window.Glyphs?.[info.glyph] || '' : info?.mark ? window.ProviderMarks?.[info.mark] || '' : '';
+ const brand = info?.color ? ` style="--brand: ${info.color}"` : '';
+ return `<span class="provider-wheel-mark"${brand} aria-hidden="true">${art}</span>`;
+}
+
 // The glyph travels on a curve, bent to one side like the ghost's flights, growing or shrinking on the way.
 function arc(el, from, to, { duration, delay = 0, spin = ARC.spin, bend = ARC.bend, easing = EASE.flight }) {
  const box = el.offsetWidth, dx = to.x - from.x, dy = to.y - from.y;
@@ -121,6 +144,15 @@ class ModelStage {
   this.state = 'closed';
   this.rows = [];
   this.groups = [];
+  this.providerRows = [];
+  this.selectedProvider = '';
+  this.providerFocused = null;
+  this.providerFrame = 0;
+  this.providerScrolled = false;
+  this.lockedProvRight = null;
+  this.lockedProvBottom = null;
+  this.lockedProvHeight = null;
+  this.lockedProvPadY = null;
   this.companies = new Map();
   this.typed = { text: '', at: 0 };
   this.settling = 0;
@@ -135,13 +167,40 @@ class ModelStage {
   this.pickMode = 'single'; // 'single' | 'add' | 'replace' | 'second'
   this.targetSlot = '';
   this.anchorEl = null;
-  root.innerHTML = '<div class="model-veil"></div><div class="model-list" role="listbox"></div><div class="model-stage-dock" hidden></div>';
+  root.innerHTML = '<div class="model-veil"></div><div class="model-list" role="listbox"></div><div class="provider-list" role="listbox"></div><div class="model-stage-dock" hidden></div>';
   this.veil = root.querySelector('.model-veil');
   this.list = root.querySelector('.model-list');
+  this.providerList = root.querySelector('.provider-list');
   this.dock = root.querySelector('.model-stage-dock');
   this.dock.addEventListener('pointerdown', event => event.stopPropagation());
   button.addEventListener('model-open', event => this.open(event.detail.keyboard));
   this.veil.addEventListener('pointerdown', () => this.cancel());
+  this.providerList.addEventListener('pointerover', event => {
+   const row = event.target.closest('.provider-row');
+   if (!row || this.state !== 'open' || row === this.providerFocused) return;
+   if (performance.now() < this.steered && (!this.pointer || (event.clientX === this.pointer.x && event.clientY === this.pointer.y))) return;
+   this.focusProvider(row, true);
+  });
+  this.providerList.addEventListener('pointerleave', () => {
+   if (this.state === 'open') this.focusProvider(this.activeProviderRow(), false);
+  });
+  this.providerList.addEventListener('focusin', event => {
+   const row = event.target.closest('.provider-row');
+   if (row && this.state === 'open') this.focusProvider(row, true);
+  });
+  this.providerList.addEventListener('click', event => {
+   const row = event.target.closest('.provider-row');
+   if (!row || this.state !== 'open') return;
+   if (row.dataset.action === 'add-provider') {
+    this.openAddProvider();
+    return;
+   }
+   if (row.dataset.providerPick) this.selectProvider(row.dataset.providerPick);
+  });
+  this.providerList.addEventListener('pointerdown', event => {
+   if (!event.target.closest('.provider-row')) this.cancel();
+  });
+  this.providerList.addEventListener('scroll', () => this.scheduleProviderBend(true), { passive: true });
   this.list.addEventListener('pointerover', event => {
    const row = event.target.closest('.model-row');
    if (!row || this.state !== 'open' || row === this.focused) return;
@@ -176,7 +235,7 @@ class ModelStage {
   this.list.addEventListener('scroll', () => this.scheduleBend(true), { passive: true });
   root.addEventListener('pointermove', event => { this.pointer = { x: event.clientX, y: event.clientY }; });
   root.addEventListener('keydown', event => this.onKey(event));
-  window.addEventListener('resize', () => { if (this.state !== 'closed') this.place(); });
+  window.addEventListener('resize', () => { if (this.state !== 'closed') { this.lockedProvRight = null; this.lockedProvBottom = null; this.lockedProvHeight = null; this.lockedProvPadY = null; this.place(); } });
   const prior = settings.onModels;
   settings.onModels = () => { prior?.(); this.sync(); };
   this.sync();
@@ -265,12 +324,82 @@ class ModelStage {
   return row;
  }
 
- // Models come grouped by provider, under a small label once there is more than one provider. A provider with the
- // models of many companies shows the companies, by name; only the company of the chat's model starts open.
+ // Models of the selected provider (or all models when only one provider is connected). A provider with models of
+ // many companies shows the companies by name; only the company of the chat's model starts open.
+ connectedProviders() {
+  const present = [...new Set((this.settings.models || []).map(model => model.provider))];
+  return this.settings.orderedProviders ? this.settings.orderedProviders(present) : present;
+ }
+
+ providerAddRow() {
+  const name = I18n.t('model.provider.add');
+  const row = document.createElement('button');
+  row.type = 'button';
+  row.className = 'provider-row is-add';
+  row.dataset.action = 'add-provider';
+  row.setAttribute('role', 'option');
+  row.setAttribute('aria-label', name);
+  row.innerHTML = `<span class="provider-text" aria-hidden="true"><span class="provider-name">${letters(name)}</span></span><span class="provider-wheel-mark is-add" aria-hidden="true">${PLUS_ICON}</span>`;
+  return row;
+ }
+
+ providerRow(provider, count) {
+  const name = GROUPS[provider] || provider, info = counted(count);
+  const row = document.createElement('button');
+  row.type = 'button';
+  row.className = 'provider-row';
+  row.dataset.providerPick = provider;
+  row.setAttribute('role', 'option');
+  row.setAttribute('aria-label', `${name}, ${info}`);
+  const active = provider === this.selectedProvider;
+  row.classList.toggle('is-active', active);
+  row.setAttribute('aria-selected', String(active));
+  row.innerHTML = `<span class="provider-text" aria-hidden="true"><span class="provider-name">${letters(name)}</span><span class="provider-meta">${escapeHtml(info)}</span></span>${providerIcon(provider)}`;
+  return row;
+ }
+
+ activeProviderRow() {
+  return this.providerRows.find(row => row.dataset.providerPick === this.selectedProvider) || null;
+ }
+
+ buildProviders() {
+  if (!this.providerList) return;
+  const providers = this.connectedProviders();
+  this.providerList.setAttribute('aria-label', I18n.t('settings.providers'));
+  this.providerList.classList.remove('is-going');
+  const slots = [];
+  this.providerRows = [];
+  const add = row => {
+   this.providerRows.push(row);
+   const outer = document.createElement('div'), inner = document.createElement('div');
+   outer.className = 'provider-slot';
+   inner.className = 'provider-slot-inner';
+   inner.append(row);
+   outer.append(inner);
+   slots.push(outer);
+  };
+  add(this.providerAddRow());
+  if (providers.length > 1) {
+   const models = this.settings.models || [];
+   for (const provider of providers) {
+    const count = models.filter(item => item.provider === provider).length;
+    add(this.providerRow(provider, count));
+   }
+  }
+  this.providerList.classList.toggle('is-solo', providers.length <= 1);
+  this.providerList.replaceChildren(...slots);
+  this.providerList.scrollTop = 0;
+  this.providerFocused = null;
+ }
+
  build() {
   this.list.setAttribute('aria-label', I18n.t('model'));
-  const models = this.settings.models, providers = [...new Set(models.map(model => model.provider))];
-  const chosen = this.settings.find(this.chat.model);
+  const all = this.settings.models || [];
+  const connected = this.connectedProviders();
+  const scoped = this.selectedProvider && connected.includes(this.selectedProvider);
+  const providers = scoped ? [this.selectedProvider] : connected;
+  const models = scoped ? all.filter(model => model.provider === this.selectedProvider) : all;
+  const chosen = this.settings.find(this.activeModelId());
   const slots = [];
   this.rows = [];
   this.groups = [];
@@ -584,13 +713,14 @@ class ModelStage {
    bottom = Math.round(ROOM.bottom + Math.max(minBottom, (innerHeight - ROOM.top - height) / 2));
    most = height;
   }
-  const desiredRight = room
+  let desiredRight = room
    ? Math.max(0, innerWidth - room.right)
    : this.anchorX != null
     ? Math.max(0, innerWidth - this.anchorX - MARK / 2 - ROOM.right)
     : Math.max(0, innerWidth - composer.right + 8);
+  desiredRight = Math.min(Math.max(0, desiredRight), Math.max(0, innerWidth - 260));
   Object.assign(this.list.style, {
-   right: `${Math.min(Math.max(0, desiredRight), Math.max(0, innerWidth - 260))}px`,
+   right: `${desiredRight}px`,
    bottom: `${bottom - ROOM.bottom}px`,
    maxHeight: `${most}px`,
    maxWidth: room ? `${room.width}px` : `${Math.max(240, innerWidth - 16)}px`,
@@ -599,6 +729,230 @@ class ModelStage {
   else if (innerWidth < 640) this.fit(innerWidth - 16);
   else this.list.style.removeProperty('--model-fit');
   this.bend();
+  if (this.providerList && this.providerRows.length) this.placeProviders({ room, bottom, most, desiredRight });
+ }
+
+ placeProviders({ room, bottom, most, desiredRight }) {
+  const pList = this.providerList;
+  const listStyle = getComputedStyle(this.list);
+  const padRight = parseFloat(listStyle.paddingRight) || 68;
+  const widestModel = Math.max(0, ...this.rows.map(row => row.offsetWidth));
+  const listRight = innerWidth - desiredRight;
+  let modelContentLeft = listRight - padRight - widestModel;
+  const gap = room ? 12 : PROVIDER_GAP;
+  const leftBound = room ? room.left + 8 : 16;
+  const minWidth = room ? 150 : 380;
+  if (!room && modelContentLeft - gap - leftBound < minWidth && desiredRight > 12) {
+   const shift = Math.min(desiredRight - 12, minWidth - (modelContentLeft - gap - leftBound));
+   desiredRight -= shift;
+   this.list.style.right = `${desiredRight}px`;
+   modelContentLeft += shift;
+  }
+  const availLeft = Math.max(120, modelContentLeft - gap - leftBound);
+  const provMaxW = Math.min(room ? 220 : 640, availLeft);
+  const computedRight = Math.max(0, Math.round(innerWidth - (modelContentLeft - gap)));
+  // Keep the provider wheel steady under the pointer while switching providers; only push it further left if a wider model list needs room.
+  const provRight = this.lockedProvRight != null ? Math.max(this.lockedProvRight, computedRight) : computedRight;
+  this.lockedProvRight = provRight;
+  pList.style.removeProperty('--provider-fit');
+  Object.assign(pList.style, {
+   right: `${provRight}px`,
+   maxHeight: `${most}px`,
+   maxWidth: `${Math.round(provMaxW)}px`,
+  });
+  const pStyle = getComputedStyle(pList);
+  const pRoom = provMaxW - (parseFloat(pStyle.paddingLeft) || 0) - (parseFloat(pStyle.paddingRight) || 0);
+  const widestProv = Math.max(0, ...this.providerRows.map(row => row.offsetWidth));
+  if (widestProv > pRoom && pRoom > 0) {
+   pList.style.setProperty('--provider-fit', Math.max(FIT, pRoom / widestProv).toFixed(3));
+  }
+  const listRect = this.list.getBoundingClientRect();
+  const baseBottom = bottom - ROOM.bottom;
+  const listMidFromBottom = innerHeight - (listRect.top + listRect.height / 2);
+  if (this.providerRows.length > 1) {
+   const avgRow = this.providerRows.reduce((s, r) => s + r.offsetHeight, 0) / this.providerRows.length || 86;
+   const computedH = Math.round(Math.min(most, Math.max(listRect.height, avgRow * 4)));
+   const viewportH = this.lockedProvHeight != null ? Math.min(this.lockedProvHeight, most) : computedH;
+   const padY = this.lockedProvPadY != null ? this.lockedProvPadY : Math.max(20, Math.round(viewportH / 2 - avgRow / 2));
+   this.lockedProvHeight = viewportH;
+   this.lockedProvPadY = padY;
+   pList.style.height = `${viewportH}px`;
+   pList.style.paddingTop = `${padY}px`;
+   pList.style.paddingBottom = `${padY}px`;
+   const centeredBottom = Math.round(listMidFromBottom - viewportH / 2);
+   const maxBottom = Math.max(baseBottom, innerHeight - ROOM.top - viewportH);
+   const computedBottom = Math.max(baseBottom, Math.min(centeredBottom, maxBottom));
+   const provBottom = this.lockedProvBottom != null ? Math.min(this.lockedProvBottom, maxBottom) : computedBottom;
+   this.lockedProvBottom = provBottom;
+   pList.style.bottom = `${provBottom}px`;
+  } else {
+   pList.style.height = '';
+   pList.style.paddingTop = '';
+   pList.style.paddingBottom = '';
+   const provH = Math.min(pList.scrollHeight, most);
+   const centeredBottom = Math.round(listMidFromBottom - provH / 2);
+   const maxBottom = Math.max(baseBottom, innerHeight - ROOM.top - provH);
+   const computedBottom = Math.max(baseBottom, Math.min(centeredBottom, maxBottom));
+   const provBottom = this.lockedProvBottom != null ? Math.min(this.lockedProvBottom, maxBottom) : computedBottom;
+   this.lockedProvBottom = provBottom;
+   pList.style.bottom = `${provBottom}px`;
+  }
+  this.bendProviders();
+ }
+
+ middleProvider(row, smooth = false) {
+  if (!row || !this.providerList) return;
+  const list = this.providerList;
+  const top = Math.max(0, row.offsetTop + row.offsetHeight / 2 - list.clientHeight / 2);
+  if (smooth && !reducedMotion()) list.scrollTo({ top, behavior: 'smooth' });
+  else list.scrollTop = top;
+  this.bendProviders();
+ }
+
+ scheduleProviderBend(scrolled = false) {
+  this.providerScrolled ||= scrolled;
+  if (this.providerFrame) return;
+  this.providerFrame = requestAnimationFrame(() => {
+   this.providerFrame = 0;
+   this.bendProviders();
+   if (this.providerScrolled) this.followProviders();
+   this.providerScrolled = false;
+  });
+ }
+
+ followProviders() {
+  if (this.state !== 'open' || performance.now() < this.steered || !this.providerRows.length) return;
+  const hit = this.pointer && document.elementFromPoint(this.pointer.x, this.pointer.y)?.closest('.provider-row');
+  let row = hit && this.providerRows.includes(hit) ? hit : null;
+  if (!row) {
+   const list = this.providerList, mid = list.scrollTop + list.clientHeight / 2;
+   row = this.providerRows.reduce((best, item) => Math.abs(item.offsetTop + item.offsetHeight / 2 - mid) < Math.abs(best.offsetTop + best.offsetHeight / 2 - mid) ? item : best, this.providerRows[0]);
+  }
+  if (!row || row === this.providerFocused) return;
+  this.focusProvider(row, false);
+ }
+
+ bendProviders() {
+  const list = this.providerList;
+  if (!list) return;
+  const scrollable = list.scrollHeight > list.clientHeight + 2;
+  list.classList.toggle('is-scrollable', scrollable);
+  list.classList.toggle('can-up', list.scrollTop > 2);
+  list.classList.toggle('can-down', list.scrollTop + list.clientHeight < list.scrollHeight - 2);
+  if (reducedMotion()) return;
+  const pivot = !scrollable ? (this.activeProviderRow() || this.providerRows[0]) : null;
+  const mid = pivot ? (pivot.offsetTop + pivot.offsetHeight / 2) : (list.scrollTop + list.clientHeight / 2);
+  const avgRow = this.providerRows.length ? this.providerRows.reduce((s, r) => s + r.offsetHeight, 0) / this.providerRows.length : 86;
+  const reach = Math.max(PROVIDER_DRUM.reach, avgRow * 1.65);
+  for (const el of this.providerRows) {
+   const d = Math.max(-1.25, Math.min(1.25, (el.offsetTop + el.offsetHeight / 2 - mid) / reach));
+   el.style.translate = `${(PROVIDER_DRUM.shift * d * d).toFixed(1)}px 0`;
+   el.style.rotate = `${(-PROVIDER_DRUM.tilt * d).toFixed(2)}deg`;
+   el.style.scale = (1 - PROVIDER_DRUM.shrink * Math.abs(d)).toFixed(3);
+  }
+ }
+
+ focusProvider(row, wave) {
+  if (row === this.providerFocused) return;
+  this.providerFocused?.classList.remove('is-focus');
+  this.providerFocused = row || null;
+  if (!row) return;
+  row.classList.add('is-focus');
+  if (wave && !reducedMotion()) this.wave(row);
+ }
+
+ openAddProvider() {
+  if (this.state !== 'open') return;
+  this.close();
+  if (this.settings.openProviders) this.settings.openProviders();
+  else {
+   this.settings.open();
+   this.settings.page?.('providers', true);
+  }
+ }
+
+ selectProvider(provider) {
+  if (this.state !== 'open' || !provider) return;
+  if (provider === this.selectedProvider) {
+   const row = this.activeProviderRow();
+   if (row && !reducedMotion()) this.wave(row);
+   return;
+  }
+  this.selectedProvider = provider;
+  for (const row of this.providerRows) {
+   if (!row.dataset.providerPick) continue;
+   const on = row.dataset.providerPick === provider;
+   row.classList.toggle('is-active', on);
+   row.setAttribute('aria-selected', String(on));
+  }
+  this.dropFlyer();
+  this.dropCarrier();
+  this.build();
+  this.place();
+  const current = this.current();
+  this.middle(current);
+  this.rest(current);
+  const activeProv = this.activeProviderRow();
+  if (activeProv) this.middleProvider(activeProv, true);
+  this.bendProviders();
+  const targetId = this.activeModelId();
+  const activeModel = this.settings.find(targetId);
+  const hasCurrent = !!current && (
+   current.dataset.model === targetId ||
+   (!!current.dataset.company && !!activeModel && `${activeModel.provider}/${activeModel.group}` === current.dataset.company)
+  );
+  if (hasCurrent) {
+   const svg = this.mark(current);
+   if (!reducedMotion()) svg.animate([{ opacity: 0, transform: 'scale(0.4) rotate(-60deg)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: EASE.spring });
+  }
+  if (!reducedMotion()) this.animateModelsIn(false);
+ }
+
+ animateModelsIn(skipCarried) {
+  const current = this.current();
+  const seen = this.rows.filter(row => this.near(row)), count = seen.length, pace = Math.min(OPEN.row, 480 / Math.max(1, count));
+  this.groups.forEach(label => {
+   const first = seen.findIndex(row => row.dataset.provider === label.dataset.provider);
+   if (first >= 0) label.animate([{ opacity: 0, filter: 'blur(4px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 420, delay: OPEN.delay + (count - 1 - first) * pace, easing: EASE.out, fill: 'backwards' });
+  });
+  seen.forEach((row, r) => {
+   const base = (skipCarried ? OPEN.delay : 20) + (count - 1 - r) * pace;
+   const chars = skipCarried && row === current && !row.dataset.company && this.pickMode === 'single' && this.button.labelRect().width > 0 ? [] : row.querySelectorAll('.model-letter');
+   const step = stagger(chars.length, OPEN.stagger, OPEN.spread);
+   chars.forEach((letter, k) => letter.animate(
+    [{ opacity: 0, transform: 'translateY(0.5em)', filter: 'blur(8px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
+    { duration: OPEN.letters, delay: base + k * step, easing: EASE.out, fill: 'backwards' },
+   ));
+   row.querySelector('.model-meta').animate(
+    [{ opacity: 0, transform: 'translateY(6px)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
+    { duration: 480, delay: base + OPEN.meta, easing: EASE.out, fill: 'backwards' },
+   );
+   row.querySelector('.model-row-add')?.animate(
+    [{ opacity: 0, transform: 'scale(0.6)', filter: 'blur(4px)', offset: 0 }],
+    { duration: 420, delay: base + OPEN.meta, easing: EASE.out, fill: 'backwards' },
+   );
+  });
+ }
+
+ animateProvidersIn() {
+  const rows = this.providerRows, count = rows.length, pace = Math.min(OPEN.row, 360 / Math.max(1, count));
+  rows.forEach((row, r) => {
+   const base = OPEN.delay + 40 + (count - 1 - r) * pace;
+   const chars = row.querySelectorAll('.model-letter');
+   const step = stagger(chars.length, OPEN.stagger, 260);
+   chars.forEach((letter, k) => letter.animate(
+    [{ opacity: 0, transform: 'translateY(0.45em)', filter: 'blur(7px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
+    { duration: OPEN.letters, delay: base + k * step, easing: EASE.out, fill: 'backwards' },
+   ));
+   row.querySelector('.provider-wheel-mark')?.animate(
+    [{ opacity: 0, transform: 'scale(0.55)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
+    { duration: 440, delay: base + 60, easing: EASE.out, fill: 'backwards' },
+   );
+   row.querySelector('.provider-meta')?.animate(
+    [{ opacity: 0, transform: 'translateY(5px)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
+    { duration: 440, delay: base + OPEN.meta, easing: EASE.out, fill: 'backwards' },
+   );
+  });
  }
 
  // Names too long for the box are set smaller, all by the same measure, so the list stays one column.
@@ -662,6 +1016,10 @@ class ModelStage {
   if (this.state !== 'closed' || this.chat.busy) return;
   if (!keepMode) { this.pickMode = 'single'; this.targetSlot = ''; this.anchorEl = null; }
   this.anchorX = null;
+  this.lockedProvRight = null;
+  this.lockedProvBottom = null;
+  this.lockedProvHeight = null;
+  this.lockedProvPadY = null;
   // With no provider connected there is no model to pick: the way to one is through the settings.
   if (!this.settings.models.length) { this.settings.open(I18n.t('settings.key.needed')); return; }
   this.settings.freshen();
@@ -670,6 +1028,10 @@ class ModelStage {
   this.keyboard = keyboard;
   this.pointer = null;
   this.steered = performance.now() + OPEN.still;
+  const connected = this.connectedProviders();
+  const activeModel = this.settings.find(this.activeModelId());
+  this.selectedProvider = (activeModel && connected.includes(activeModel.provider)) ? activeModel.provider : (connected[0] || '');
+  this.buildProviders();
   this.build();
   this.root.showPopover();
   // In a window of glass the page takes an opaque ground meanwhile, for the veil to soften all of it (styles.css).
@@ -680,33 +1042,16 @@ class ModelStage {
   this.typed = { text: '', at: 0 };
   this.middle(current);
   this.rest(current);
+  const activeProv = this.activeProviderRow();
+  if (activeProv) {
+   this.middleProvider(activeProv);
+   this.focusProvider(activeProv, false);
+  }
   if (!current) return;
   if (reducedMotion()) { this.mark(current); return; }
   this.veil.animate(veil(), { duration: OPEN.veil, easing: EASE.motion, fill: 'both' });
-  // Only what can be seen rises: a long list has most of its rows far out of view.
-  const seen = this.rows.filter(row => this.near(row)), count = seen.length, pace = Math.min(OPEN.row, 480 / Math.max(1, count));
-  this.groups.forEach(label => {
-   const first = seen.findIndex(row => row.dataset.provider === label.dataset.provider);
-   if (first >= 0) label.animate([{ opacity: 0, filter: 'blur(4px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 420, delay: OPEN.delay + (count - 1 - first) * pace, easing: EASE.out, fill: 'backwards' });
-  });
-  seen.forEach((row, r) => {
-   // Rows rise from the button upwards: the nearest one first.
-   const base = OPEN.delay + (count - 1 - r) * pace, chars = row === current && !row.dataset.company && this.pickMode === 'single' && this.button.labelRect().width > 0 ? [] : row.querySelectorAll('.model-letter');
-   const step = stagger(chars.length, OPEN.stagger, OPEN.spread);
-   chars.forEach((letter, k) => letter.animate(
-    [{ opacity: 0, transform: 'translateY(0.5em)', filter: 'blur(8px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
-    { duration: OPEN.letters, delay: base + k * step, easing: EASE.out, fill: 'backwards' },
-   ));
-   row.querySelector('.model-meta').animate(
-    [{ opacity: 0, transform: 'translateY(6px)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
-    { duration: 480, delay: base + OPEN.meta, easing: EASE.out, fill: 'backwards' },
-   );
-   // The add button comes with its row's line, not ahead of it; it ends at whatever its state has it (picked, full).
-   row.querySelector('.model-row-add')?.animate(
-    [{ opacity: 0, transform: 'scale(0.6)', filter: 'blur(4px)', offset: 0 }],
-    { duration: 420, delay: base + OPEN.meta, easing: EASE.out, fill: 'backwards' },
-   );
-  });
+  this.animateModelsIn(true);
+  this.animateProvidersIn();
   if (this.dock && !this.dock.hidden) {
    this.dock.animate([
     { opacity: 0, transform: 'translateY(12px) scale(0.96)', filter: 'blur(5px)' },
@@ -837,7 +1182,11 @@ class ModelStage {
 
  // A short hop from one model to another before the stage closes, so the choice is seen being made.
  hop(row) {
-  const from = this.flyer?.isConnected ? this.flyer.querySelector('svg') : this.marked.querySelector('.model-mark svg');
+  const from = this.flyer?.isConnected ? this.flyer.querySelector('svg') : this.marked?.querySelector('.model-mark svg');
+  if (!from) {
+   const svg = this.mark(row);
+   return quiet(svg.animate([{ opacity: 0, transform: 'scale(0.3) rotate(-90deg)' }, { opacity: 1, transform: 'none' }], { duration: HOP.duration, easing: EASE.spring }));
+  }
   const start = center(from.getBoundingClientRect()), turn = ModelGlyph.turnOf(from);
   const mark = this.mark(row, true), timing = { duration: HOP.duration, easing: EASE.motion };
   const flyer = this.makeFlyer(mark.getBoundingClientRect().width, turn, timing);
@@ -956,6 +1305,7 @@ class ModelStage {
   this.dropCarrier();
   const others = [...this.rows.filter(other => other !== row), ...this.groups].map(el => el.closest('.model-slot'));
   for (const box of others) box.classList.add('is-going');
+  this.providerList?.classList.add('is-going');
   this.mark(row);
   const from = this.name(this.chat.model), to = this.name(row.dataset.model);
   // Who will write the summary: the model the chat moves to, or the one it is on (chat.summarizerFor).
@@ -1038,6 +1388,7 @@ class ModelStage {
  // Everything dissolves and the glyph flies home from wherever it stands.
  close() {
   if (this.state !== 'open' && this.state !== 'confirm') return;
+  const wasConfirm = this.state === 'confirm';
   clearTimeout(this.going);
   this.state = 'closing';
   // Going away it takes no more presses: the name flies home over a page that is the user's again, and a press on the
@@ -1048,8 +1399,9 @@ class ModelStage {
   if (reducedMotion()) { this.finish(); return; }
   const waits = [];
   // The name that goes home into the button: the model chosen (or kept); none when a model waiting to be confirmed is
-  // refused, as the chat's own row has gone by then.
-  const home = this.state === 'confirm' ? (this.accepting ? this.choice : null) : this.current();
+  // refused, or when the user is previewing another provider and cancels.
+  const expected = this.accepting ? this.choice?.dataset.model : this.activeModelId();
+  const home = wasConfirm ? (this.accepting ? this.choice : null) : (this.rows.find(row => row.dataset.model === expected) || null);
   const canCarry = this.pickMode === 'single' && !this.chat.isMulti?.() && this.button.labelRect().width > 0;
   const carried = canCarry && home && !home.dataset.company ? home : null;
   for (const item of this.rows.filter(row => this.near(row))) {
@@ -1060,6 +1412,15 @@ class ModelStage {
    ));
    item.querySelector('.model-meta').animate([{ opacity: 0, filter: 'blur(4px)' }], { duration: 200, fill: 'forwards' });
    item.querySelector('.model-row-add')?.animate([{ opacity: 0, transform: 'scale(0.7)', filter: 'blur(3px)' }], { duration: 140, easing: 'ease-out', fill: 'forwards' });
+  }
+  for (const item of this.providerRows) {
+   const glyphs = [...item.querySelectorAll('.model-letter')].reverse(), step = stagger(glyphs.length, CLOSE.stagger, 140);
+   glyphs.forEach((letter, k) => letter.animate(
+    [{ opacity: 1, transform: 'none', filter: 'blur(0)' }, { opacity: 0, transform: 'translateY(-0.3em)', filter: 'blur(6px)' }],
+    { duration: CLOSE.letters, delay: k * step, easing: 'ease-in', fill: 'forwards' },
+   ));
+   item.querySelector('.provider-wheel-mark')?.animate([{ opacity: 0, transform: 'scale(0.6)', filter: 'blur(3px)' }], { duration: 180, easing: 'ease-in', fill: 'forwards' });
+   item.querySelector('.provider-meta')?.animate([{ opacity: 0, filter: 'blur(4px)' }], { duration: 180, fill: 'forwards' });
   }
   for (const label of this.groups) label.animate([{ opacity: 0, filter: 'blur(4px)' }], { duration: 200, fill: 'forwards' });
   this.ask.animate([{ opacity: 0, filter: 'blur(6px)', transform: 'translateY(-4px)' }], { duration: 240, easing: 'ease-in', fill: 'forwards' });
@@ -1103,6 +1464,21 @@ class ModelStage {
   this.focused = null;
   this.marked = null;
   this.choice = null;
+  this.providerFocused = null;
+  this.selectedProvider = '';
+  this.providerRows = [];
+  this.providerScrolled = false;
+  this.lockedProvRight = null;
+  this.lockedProvBottom = null;
+  this.lockedProvHeight = null;
+  this.lockedProvPadY = null;
+  if (this.providerList) {
+   this.providerList.style.height = '';
+   this.providerList.style.paddingTop = '';
+   this.providerList.style.paddingBottom = '';
+  }
+  this.providerList?.classList.remove('is-going', 'is-solo', 'is-scrollable');
+  this.providerList?.replaceChildren();
   this.pickMode = 'single';
   this.targetSlot = '';
   this.anchorEl = null;
@@ -1129,9 +1505,34 @@ class ModelStage {
    return;
   }
   if (this.state !== 'open') return;
+  const inProviders = !!this.providerList?.contains(document.activeElement);
+  if (inProviders && this.providerRows.length) {
+   if (event.key === 'ArrowRight') {
+    event.preventDefault();
+    this.reach(this.focused || this.current());
+    return;
+   }
+   const k = this.providerRows.indexOf(document.activeElement);
+   const step = { ArrowUp: -1, ArrowDown: 1, Tab: event.shiftKey ? -1 : 1 }[event.key];
+   const to = step ? (k + step + this.providerRows.length) % this.providerRows.length : { Home: 0, End: this.providerRows.length - 1 }[event.key];
+   if (to === undefined) return;
+   event.preventDefault();
+   const next = this.providerRows[to];
+   this.steered = performance.now() + 700;
+   next.focus({ preventScroll: true });
+   next.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+   return;
+  }
   const focused = this.focused, own = this.companies.get(focused?.dataset.company), parent = this.companies.get(focused?.dataset.of);
   if (event.key === 'ArrowRight' && own && !own.open) { event.preventDefault(); this.expand(own); return; }
   if (event.key === 'ArrowLeft' && (own?.open || parent)) { event.preventDefault(); this.collapse(own?.open ? own : parent); return; }
+  if (event.key === 'ArrowLeft' && this.providerRows.length) {
+   event.preventDefault();
+   const target = this.activeProviderRow() || this.providerRows[0];
+   this.steered = performance.now() + 700;
+   target.focus({ preventScroll: true });
+   return;
+  }
   if (this.type(event)) return;
   const k = this.rows.indexOf(this.focused);
   const step = { ArrowUp: -1, ArrowDown: 1, Tab: event.shiftKey ? -1 : 1 }[event.key];
