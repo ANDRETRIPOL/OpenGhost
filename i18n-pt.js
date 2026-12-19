@@ -673,6 +673,8 @@ window.I18nMore.pt = {
  'settings.anthropic.models': 'ID do modelo',
  'settings.anthropic.models.hint': 'Apenas se um modelo que sua chave pode usar estiver faltando na lista. Separe vários IDs com vírgulas.',
  'settings.custom.name': 'API compatível com OpenAI',
+ 'settings.custom.title': 'Nome',
+ 'settings.custom.title.hint': 'Como este provedor aparece no seletor de modelos e nas configurações. Vazio: “API personalizada”.',
  'settings.custom.address': 'Endereço da API',
  'settings.custom.address.hint': 'Qualquer serviço que use a API OpenAI. Informe a URL base exatamente como na documentação.',
  'settings.custom.key': 'Chave de API',

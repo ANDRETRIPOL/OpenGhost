@@ -282,7 +282,7 @@ class ModelStage {
     const label = document.createElement('div');
     label.className = 'model-group';
     label.dataset.provider = provider;
-    label.textContent = GROUPS[provider] || provider;
+    label.textContent = this.settings.providerName?.(provider) || GROUPS[provider] || provider;
     this.groups.push(label);
     slots.push(slot(label));
    }

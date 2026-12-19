@@ -28,11 +28,12 @@ const HAND = {
  openai: { models: 'openai.models' },
  anthropic: { models: 'anthropic.models' },
  local: { models: 'local.models', context: 'local.context' },
- custom: { models: 'custom.models', context: 'custom.context', address: 'custom.address' },
+ custom: { title: 'custom.title', models: 'custom.models', context: 'custom.context', address: 'custom.address' },
 };
 // A local server stands where a key would: its address is kept as one. `window`: the window a model is taken to have
-// when neither the server nor the user says.
+// when neither the server nor the user says. For a remote custom API that omits context size, default above Providers.NEED.
 const LOCAL = { window: 32768, presets: [['Ollama', 'http://localhost:11434'], ['LM Studio', 'http://localhost:1234']] };
+const CUSTOM_WINDOW = 131072;
 // The providers reached by an address the user gives.
 const SERVED = new Set(['local', 'custom']);
 const PLACEHOLDERS = { anthropic: 'sk-ant-…', openrouter: 'sk-or-…', 'opencode-go': 'oc_sk_…', opencode: 'oc_sk_…', copilot: 'github_pat_…' };
@@ -119,7 +120,7 @@ function localRows() {
 // does not tell.
 function customRows() {
  const t = name => escapeHtml(I18n.t(`settings.custom.${name}`));
- return `${handRow('custom', 'address', 'https://api.example.com/v1', '\n    <p class="settings-status" data-provider="custom" role="status"></p>')}
+ return `${handRow('custom', 'title', 'Groq, Together, DeepSeek…')}${handRow('custom', 'address', 'https://api.example.com/v1', '\n    <p class="settings-status" data-provider="custom" role="status"></p>')}
   <div class="settings-row">
    <div class="settings-text">
     <label class="settings-label" for="settings-key-custom">${t('key')}</label>
@@ -337,8 +338,13 @@ class Settings {
   return Object.fromEntries(Object.entries(HAND).map(([provider, at]) => {
    // A window smaller than the agent needs is not taken (Providers.NEED): the settings say so under the field.
    const context = Math.round(Number(read(at.context).replace(/[\s,._]/g, ''))) || 0;
-   return [provider, { names: [...new Set(read(at.models).split(',').map(name => name.trim()).filter(Boolean))], context: context >= Providers.NEED ? context : 0, address: read(at.address) }];
+   return [provider, { title: read(at.title), names: [...new Set(read(at.models).split(',').map(name => name.trim()).filter(Boolean))], context: context >= Providers.NEED ? context : 0, address: read(at.address) }];
   }));
+ }
+
+ providerName(provider) {
+  if (provider === 'custom') return this.hand?.custom?.title || '';
+  return '';
  }
 
  // The models of a server whose window is too small for the agent to work in, and so not in the model picker, said
@@ -371,7 +377,8 @@ class Settings {
   const think = provider === 'custom' ? { efforts: ['none', 'auto', 'low', 'medium', 'high'], defaultEffort: 'auto', thinking: 'levels' } : { efforts: ['auto'], defaultEffort: 'auto', thinking: 'none' };
   const own = hand.names.filter(name => !listed.has(name)).map(name => ({ id: `${provider}:${name}`, provider, api: name, name, context: 0, output: 0, vision: provider === 'custom', tools: true, ...think }));
   // A window written by hand is held to the largest the model can take, where the server tells that.
-  const sized = model => hand.context ? (model.limit ? Math.min(hand.context, model.limit) : hand.context) : model.context || (model.limit ? Math.min(model.limit, LOCAL.window) : LOCAL.window);
+  const fallback = provider === 'custom' ? CUSTOM_WINDOW : LOCAL.window;
+  const sized = model => hand.context ? (model.limit ? Math.min(hand.context, model.limit) : hand.context) : model.context || (model.limit ? Math.min(model.limit, fallback) : fallback);
   return [...models, ...own].map(model => ({ ...model, context: sized(model) }));
  }
 
@@ -475,7 +482,7 @@ class Settings {
    key: this.keys[provider] || '',
    address: provider === 'custom' ? this.hand.custom.address : undefined,
    // The window a model on a server of the user's works in: Ollama is asked for it with every request.
-   window: SERVED.has(provider) ? model?.context || LOCAL.window : undefined,
+   window: SERVED.has(provider) ? model?.context || (provider === 'custom' ? CUSTOM_WINDOW : LOCAL.window) : undefined,
    ready: !!model && this.connected(provider),
    effort,
    efforts,
@@ -712,6 +719,7 @@ class Settings {
     if (value) localStorage.setItem(at, value);
     else localStorage.removeItem(at);
     this.hand = this.readHand();
+    if (name === 'title') { this.paint(); this.onModels?.(); return; }
     if (this.has(provider) || name === 'address') this.onKeyInput(provider);
    });
    // A window written smaller than the agent needs is not taken: said once the field is left, not at every digit typed.
@@ -803,7 +811,12 @@ class Settings {
    const live = (service.sources || [service.id]).filter(source => this.working(source));
    const on = live.length > 0, count = new Set(live.flatMap(source => this.catalog[source] || []).map(model => model.api)).size;
    const word = on ? (count ? I18n.t('settings.models', { count }) : I18n.t('settings.connected')) : I18n.t('settings.off');
-   const cell = this.cellOf(service.id), state = this.sectionOf(service.id).querySelector('.provider-word');
+   const cell = this.cellOf(service.id), sec = this.sectionOf(service.id), state = sec.querySelector('.provider-word');
+   if (service.id === 'custom') {
+    const label = this.providerName('custom') || serviceName(service);
+    cell.querySelector('.provider-cell-name').textContent = label;
+    sec.querySelector('.provider-title').textContent = label;
+   }
    cell.classList.toggle('is-on', on);
    cell.querySelector('.provider-cell-word').textContent = on ? word : I18n.t(`settings.sub.${service.id}`);
    state.textContent = word;

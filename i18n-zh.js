@@ -672,6 +672,8 @@
  'settings.anthropic.models': '模型 ID',
  'settings.anthropic.models.hint': '仅当你的密钥可用某模型但未出现在列表中时填写，多个 ID 用逗号分隔。',
  'settings.custom.name': 'OpenAI 兼容 API',
+ 'settings.custom.title': '名称',
+ 'settings.custom.title.hint': '在模型选择器和设置中显示的服务商名称。留空则显示“自定义 API”。',
  'settings.custom.address': 'API 地址',
  'settings.custom.address.hint': '任何兼容 OpenAI API 的服务，按其官方文档填写 Base URL。',
  'settings.custom.key': 'API 密钥',

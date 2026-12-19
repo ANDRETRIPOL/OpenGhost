@@ -26,7 +26,7 @@ class ProviderError extends Error {
 }
 
 function explain(provider, { status = 0, code = '', message = '' }) {
- const name = NAMES[provider] || provider;
+ const name = (provider === 'custom' && typeof localStorage !== 'undefined' && localStorage.getItem('custom.title')?.trim()) || NAMES[provider] || provider;
  code = String(code || '').trim().toLowerCase();
  // A local server is the user's own program: when it is not there the app says so in plain words, and when it answers
  // with an error, its own words say more than a status would (a model too large for the memory, a name it does not know).

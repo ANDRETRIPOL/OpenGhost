@@ -669,6 +669,8 @@
  'settings.anthropic.models': 'ID del modello',
  'settings.anthropic.models.hint': 'Solo se un modello che la tua chiave può usare manca dall’elenco. Più ID separati da virgole.',
  'settings.custom.name': 'API compatibile con OpenAI',
+ 'settings.custom.title': 'Nome',
+ 'settings.custom.title.hint': 'Come viene chiamato questo provider nel selettore modelli e nelle impostazioni. Vuoto: “API personalizzata”.',
  'settings.custom.address': 'Indirizzo dell’API',
  'settings.custom.address.hint': 'Qualsiasi servizio che parla l’API di OpenAI. Indica il suo URL di base come lo scrive la sua documentazione.',
  'settings.custom.key': 'Chiave API',
