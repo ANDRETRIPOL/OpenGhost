@@ -10482,6 +10482,7 @@ h6.md-h {
   --fade-top: 0px;
   --fade-bottom: 0px;
   position: absolute;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -10494,6 +10495,182 @@ h6.md-h {
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
   mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
   transition: --fade-top 0.35s ease, --fade-bottom 0.35s ease;
+}
+
+/* The provider wheel standing to the left of the model wheel as a second concentric arc. */
+.provider-list {
+  --fade-top: 0px;
+  --fade-bottom: 0px;
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  box-sizing: border-box;
+  padding: 20px 72px 20px 36px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
+  transition: --fade-top 0.35s ease, --fade-bottom 0.35s ease, opacity 0.3s ease, filter 0.35s ease;
+}
+
+.provider-list::-webkit-scrollbar {
+  display: none;
+}
+
+.provider-list.can-up {
+  --fade-top: 56px;
+}
+
+.provider-list.can-down {
+  --fade-bottom: 56px;
+}
+
+.provider-list.is-going {
+  opacity: 0;
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+.provider-slot {
+  flex: none;
+  display: grid;
+  grid-template-rows: 1fr;
+  justify-items: end;
+}
+
+.provider-slot-inner {
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 96px;
+}
+
+.provider-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: right;
+  cursor: pointer;
+  pointer-events: auto;
+  opacity: 0.26;
+  filter: blur(1.5px);
+  transform: scale(0.95);
+  transform-origin: 100% 50%;
+  transition: opacity 0.35s ease, filter 0.45s var(--motion-easing), transform 0.6s var(--motion-easing);
+  will-change: transform, opacity, filter;
+}
+
+.provider-list:not(.is-scrollable) .provider-row {
+  transition: opacity 0.35s ease, filter 0.45s var(--motion-easing), transform 0.6s var(--motion-easing), translate 0.55s var(--motion-easing), rotate 0.55s var(--motion-easing), scale 0.55s var(--motion-easing);
+}
+
+.provider-list.is-solo .provider-row.is-add {
+  opacity: 0.58;
+  filter: blur(0.4px);
+}
+
+.provider-row.is-active {
+  opacity: 0.94;
+  filter: none;
+  transform: none;
+}
+
+.provider-row.is-focus,
+.provider-row:hover {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+
+.provider-wheel-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: rgba(var(--fg-rgb), 0.72);
+  transition: color 0.3s ease, transform 0.35s var(--motion-easing);
+}
+
+.provider-wheel-mark svg {
+  display: block;
+  width: 26px;
+  height: 26px;
+}
+
+.provider-row.is-active .provider-wheel-mark,
+.provider-row.is-focus .provider-wheel-mark,
+.provider-row:hover .provider-wheel-mark {
+  color: var(--brand, rgb(var(--composer-accent-rgb)));
+}
+
+.provider-wheel-mark.is-add {
+  border-radius: 999px;
+  background: rgba(var(--fg-rgb), 0.08);
+  color: rgb(var(--composer-accent-rgb));
+}
+
+.provider-row.is-add.is-focus .provider-wheel-mark.is-add,
+.provider-row.is-add:hover .provider-wheel-mark.is-add {
+  background: rgba(var(--fg-rgb), 0.14);
+  transform: scale(1.06);
+}
+
+.provider-wheel-mark.is-add svg {
+  width: 18px;
+  height: 18px;
+}
+
+.provider-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.provider-name {
+  font-size: calc(clamp(30px, 3.5vw, 48px) * var(--provider-fit, 1));
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -0.025em;
+  white-space: pre;
+  text-shadow: 0 0 0 rgba(var(--glow-rgb), 0);
+  transition: text-shadow 0.5s ease;
+}
+
+.provider-row.is-add .provider-name {
+  font-size: calc(clamp(26px, 3vw, 40px) * var(--provider-fit, 1));
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+.provider-row.is-active .provider-name,
+.provider-row.is-focus .provider-name,
+.provider-row:hover .provider-name {
+  text-shadow: 0 0 34px rgba(var(--glow-rgb), 0.28);
+}
+
+[data-theme="light"] .provider-row.is-active .provider-name,
+[data-theme="light"] .provider-row.is-focus .provider-name,
+[data-theme="light"] .provider-row:hover .provider-name {
+  text-shadow: 0 0 28px rgba(var(--glow-rgb), 0.1);
+}
+
+.provider-meta {
+  color: rgba(var(--fg-rgb), 0.55);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.01em;
 }
 
 .model-list::-webkit-scrollbar {
@@ -16012,6 +16189,10 @@ button.attachment-text {
   .model-row,
   .model-name,
   .model-chevron,
+  .provider-list,
+  .provider-row,
+  .provider-name,
+  .provider-wheel-mark,
   .chats-folder-action,
   .chat-meta,
   .chat-time,
@@ -16391,6 +16572,38 @@ html.is-quick .viewer {
 
 .model-stage.is-quick .model-list {
   pointer-events: auto;
+}
+
+.model-stage.is-quick .provider-list {
+  padding: 10px 36px 8px 14px;
+  pointer-events: auto;
+}
+
+.model-stage.is-quick .provider-row {
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.model-stage.is-quick .provider-wheel-mark {
+  width: 18px;
+  height: 18px;
+}
+
+.model-stage.is-quick .provider-wheel-mark svg {
+  width: 15px;
+  height: 15px;
+}
+
+.model-stage.is-quick .provider-name {
+  font-size: calc(16px * var(--provider-fit, 1));
+}
+
+.model-stage.is-quick .provider-row.is-add .provider-name {
+  font-size: calc(14px * var(--provider-fit, 1));
+}
+
+.model-stage.is-quick .provider-meta {
+  font-size: 11px;
 }
 
 /* The models stand against the card's right edge and are set at the card's scale; a list too wide for the card is set

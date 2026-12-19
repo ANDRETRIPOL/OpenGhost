@@ -785,6 +785,7 @@
  'model.plain': '仅对话',
  'model.count': '{count} 个模型',
  'model.count.one': '1 个模型',
+ 'model.provider.add': '添加服务商',
  'model.confirm.title': '将此对话切换为 {name}？',
  'model.confirm.text': '{from} 会先压缩对话，以便 {to} 接续处理。部分细节可能会丢失。',
  'model.confirm.self': '{to} 会先压缩对话再接管。部分细节可能会丢失。',
