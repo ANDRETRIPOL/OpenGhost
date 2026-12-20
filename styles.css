@@ -12667,6 +12667,24 @@ h6.md-h {
   padding: 20px 0 18px;
 }
 
+#settings-links .general-head { flex-wrap: wrap; align-items: center; }
+#settings-links .settings-hint { margin-top: 8px; }
+#settings-links .general-input { font: 13px/1.55 ui-monospace, monospace; }
+#settings-links code { display: block; margin-top: 14px; overflow-wrap: anywhere; }
+#settings-links .memory-switch { flex: none; }
+.links-actions, .links-peers { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.links-actions { justify-content: flex-end; margin-top: 14px; }
+.links-actions .settings-button { max-width: 100%; height: auto; min-height: 34px; white-space: normal; }
+.links-peers:not(:empty) { margin-top: 12px; }
+.links-peers span { border-radius: 14px; background: var(--row-active-bg); font-size: 13px; padding: 5px 10px; overflow-wrap: anywhere; }
+.settings.links-question { width: min(490px, 100% - 32px); height: fit-content; max-height: 85vh; flex-direction: column; padding: 22px; background: var(--chat-bg); }
+.links-question h2 { font-size: 18px; margin: 0 0 10px; }
+.links-question pre { user-select: text; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 14px; border-radius: 14px; background: var(--row-active-bg); font: inherit; margin: 14px 0 0; }
+@media (prefers-reduced-motion: no-preference) {
+  #links-editor:not([hidden]), .links-receive:not([hidden]) { animation: links-in 260ms cubic-bezier(0.32, 0.72, 0, 1); }
+  @keyframes links-in { from { opacity: 0; transform: translateY(-4px); } }
+}
+
 .general-block + .general-block {
   border-top: 1px solid rgba(var(--fg-rgb), 0.06);
 }

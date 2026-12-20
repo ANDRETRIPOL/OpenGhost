@@ -111,6 +111,25 @@ The magnifier, or Ctrl+K, opens a search in the middle of the chat. Type, and th
 
 To explore another direction, fork a conversation from any message or from its menu. The new chat continues from that point without changing the original; its notes, mini chat, folder and password come along.
 
+## Talk to local agents (ACP and A2A)
+
+**Settings → ACP / A2A → Edit JSON** stores a list of trusted agents on this computer. Replace the example paths and port before using them:
+
+```json
+{
+  "agents": {
+    "reviewer": { "protocol": "acp", "command": "node", "args": ["/absolute/path/to/agent.js"] },
+    "planner": { "protocol": "a2a", "url": "http://127.0.0.1:8000/a2a" }
+  }
+}
+```
+
+Ask Ghost to list the agents or send a specific question to `reviewer` or `planner`. `contact_agent` only accepts a configured name and text. For ACP v1, `command` starts a trusted executable without a shell, once per request. `args`, absolute `cwd` (default: home) and `env` are optional. The program runs with your OS permissions; ACP filesystem/terminal callbacks and permission requests are not granted. For A2A, use the loopback JSON-RPC endpoint, not the discovery URL. `token` sets a bearer token. The default method is `SendMessage` (1.0); set `version` to `0.3` for `message/send`. Set `enabled` to `false` to disable a peer.
+
+**Accept questions** is off by default. Turning it on binds an ephemeral port on 127.0.0.1. Use **Copy ACP** or **Copy A2A** to copy a single peer definition, including a secret valid only until you disable it or reload or quit OpenGhost. Keep the clipboard private. For another OpenGhost, paste the definition under a name inside `agents`. For another ACP client, use the copied command, arguments and environment (Node.js 22+ on PATH). For an A2A client use the copied URL and `Authorization: Bearer <token>`; discovery is `/.well-known/agent-card.json` at the same origin.
+
+Each incoming question needs explicit approval, even with Full Access. Only the displayed text goes to the selected model, which may be a cloud service. No chat history, tools or shared memory are attached. A link is a single text exchange, not a persistent conversation or remote-control session. One incoming question at a time; maximum 32,000 characters, 120 seconds. No task polling, file transfer or streaming over HTTP. Run `npm run test:agent-links` for loopback tests.
+
 ## Quick chat, from anywhere
 
 Press Alt+Space, or the combination you set in Settings, and a small chat comes up over whatever is on screen: first its message field, then the rest. It is a full agent, called from anywhere: ask, read the answer, press Esc. It picks its own model and effort, searches the web, and keeps its chats in the list with a bolt; the arrows in its head open the chat in the app. Give its agent a task and close it, and the agent goes on with the app out of the way: the chat is marked when the answer is there, and you never had to open OpenGhost. With nothing to do, a closed quick chat sleeps.

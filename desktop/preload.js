@@ -108,6 +108,18 @@ contextBridge.exposeInMainWorld('openghost', {
   onOpen: callback => ipcRenderer.on('calendar:open', (event, place) => callback(place)),
   ready: () => ipcRenderer.send('calendar:ready'),
  },
+ links: {
+  state: () => ipcRenderer.invoke('links:state'),
+  edit: () => ipcRenderer.invoke('links:edit'),
+  save: text => ipcRenderer.invoke('links:save', text),
+  listen: enabled => ipcRenderer.invoke('links:listen', enabled),
+  copy: protocol => ipcRenderer.invoke('links:copy', protocol),
+  call: (id, args) => ipcRenderer.invoke('links:call', id, args),
+  cancel: id => ipcRenderer.send('links:cancel', id),
+  onQuestion: fn => ipcRenderer.on('links:question', (_, data) => fn(data)),
+  onStop: fn => ipcRenderer.on('links:stop', (_, id) => fn(id)),
+  answer: (id, text) => ipcRenderer.send('links:answer', id, text),
+ },
  // Skills (desktop/skills.js): those a chat in a folder can use, the instructions of one; one fetched from a link to be
  // shown to the user, then put in or let go; and that they changed.
  skills: {

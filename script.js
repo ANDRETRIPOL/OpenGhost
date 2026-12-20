@@ -53,6 +53,7 @@ new GeneralSettings({ root: document.querySelector('#settings-general'), context
 new MemorySettings({ root: document.querySelector('#settings-memory'), memory: Memory });
 new ComposerSettings({ root: document.querySelector('#settings-composer'), predictions: Predictions });
 new NotifySettings({ root: document.querySelector('#settings-notifications') });
+if (MAIN_WINDOW && window.openghost?.links) AgentLinks.setup(document.querySelector('#settings-links'), settings);
 // A pill in the chat that says what the agent remembered opens the memory itself.
 MemoryPill.onOpen = () => {
   settings.open();

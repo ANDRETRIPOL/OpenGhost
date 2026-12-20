@@ -60,6 +60,7 @@ function deed(name, args = {}, cwd = '', apart = null) {
   case 'video_frames': return say('watch', base(args.path));
   // The folder it works in is not named: its name is often only the chat's own number.
   case 'list_files': return args.path && !/^\.[\\/]?$/.test(String(args.path).trim()) ? say('look', base(args.path)) : say('folder');
+  case 'contact_agent': return say('run', args.action === 'list' ? 'ACP / A2A' : args.agent);
   case 'web_search': return say('search', quote(args.query));
   case 'find_media': return say(args.kind === 'videos' ? 'videos' : 'pictures', quote(args.query));
   case 'fetch_url':

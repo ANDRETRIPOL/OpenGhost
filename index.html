@@ -133,6 +133,10 @@
           <svg class="settings-tab-icon is-bell" viewBox="30 30 60 60" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="bell"><path d="M44 72V57a16 16 0 0 1 32 0v15l4 5H40z"/><path class="bell-clapper" d="M55 82.5a5 5 0 0 0 10 0"/></g></svg>
           <span data-i18n="settings.notifications">Notifications</span>
         </button>
+        <button type="button" class="settings-tab" role="tab" data-page="links" aria-controls="settings-links" aria-selected="false" tabindex="-1">
+          <svg class="settings-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg>
+          <span data-i18n="settings.links">ACP / A2A</span>
+        </button>
         <button type="button" class="settings-tab" role="tab" data-page="memory" aria-controls="settings-memory" aria-selected="false" tabindex="-1">
           <svg class="settings-tab-icon is-memory" viewBox="30 30 60 60" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="memo-leaf" d="M42 37h36v46l-18-13.5L42 83z"/><path class="memo-line" d="M52 51h16"/></svg>
           <span data-i18n="settings.memory">Memory</span>
@@ -167,6 +171,7 @@
       <div class="settings-panel" id="settings-general" role="tabpanel" data-page="general" aria-labelledby="settings-page-title"></div>
       <div class="settings-panel" id="settings-composer" role="tabpanel" data-page="composer" aria-labelledby="settings-page-title" hidden></div>
       <div class="settings-panel" id="settings-notifications" role="tabpanel" data-page="notifications" aria-labelledby="settings-page-title" hidden></div>
+      <div class="settings-panel" id="settings-links" role="tabpanel" data-page="links" aria-labelledby="settings-page-title" hidden></div>
       <div class="settings-panel" id="settings-memory" role="tabpanel" data-page="memory" aria-labelledby="settings-page-title" hidden></div>
       <div class="settings-panel rules-panel" id="settings-rules" role="tabpanel" data-page="rules" aria-labelledby="settings-page-title" hidden></div>
       <div class="settings-panel" id="settings-providers" role="tabpanel" data-page="providers" aria-labelledby="settings-page-title" hidden>
@@ -273,6 +278,7 @@
   <script src="fact-keeper.js"></script>
   <script src="settings-composer.js"></script>
   <script src="settings-notify.js"></script>
+  <script src="settings-links.js"></script>
   <script src="chat-lock.js"></script>
   <script src="library.js"></script>
   <script src="agent-tools.js"></script>

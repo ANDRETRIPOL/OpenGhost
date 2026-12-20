@@ -434,6 +434,7 @@ if (process.argv.includes('--create-shortcut')) {
    win.webContents.on('did-finish-load', () => Notify.paint());
    // Read anew, the page takes no routine until it says it is ready again.
    win.webContents.on('did-start-loading', () => { Routines.unready(); Calendar.unready(); });
+   for (const event of ['did-start-loading', 'render-process-gone', 'destroyed']) win.webContents.on(event, require('./agent-host').stop);
    win.on('restore', keepAwake);
    win.on('show', keepAwake);
   }
@@ -459,6 +460,7 @@ if (process.argv.includes('--create-shortcut')) {
     appUserModelId: APP_ID, toastActivatorClsid: SOURCE.clsid, description: SOURCE.name,
    });
   }
+  require('./agent-host').setup(() => win);
   Pictures.serve();
   // A notification pressed opens the app on its chat; one of the quick chat's opens there too, as the chat is in the
   // list with the others.

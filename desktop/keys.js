@@ -14,14 +14,18 @@ const RETRY = { times: 6, wait: 15, codes: new Set(['EPERM', 'EACCES', 'EBUSY'])
 
 let keys = {};
 
-const file = () => path.join(app.getPath('userData'), 'store', 'auth', 'keys.bin');
+const file = name => path.join(app.getPath('userData'), 'store', 'auth', name + '.bin');
 const encrypted = () => safeStorage.isEncryptionAvailable();
 const pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
+function readSecret(name) {
+ const data = fs.readFileSync(file(name));
+ return JSON.parse(encrypted() ? safeStorage.decryptString(data) : data.toString('utf8'));
+}
+
 function load() {
  try {
-  const data = fs.readFileSync(file());
-  const saved = JSON.parse(encrypted() ? safeStorage.decryptString(data) : data.toString('utf8'));
+  const saved = readSecret('keys');
   keys = Object.fromEntries(Object.entries(saved).filter(([provider, key]) => PROVIDERS.has(provider) && typeof key === 'string' && key));
  } catch {
   keys = {};
@@ -29,8 +33,8 @@ function load() {
 }
 
 // Swapped whole, so the file is never left half-written.
-function save(value) {
- const text = JSON.stringify(value), target = file(), temp = `${target}.tmp`;
+function saveSecret(name, value) {
+ const text = JSON.stringify(value), target = file(name), temp = `${target}.tmp`;
  fs.mkdirSync(path.dirname(target), { recursive: true });
  fs.writeFileSync(temp, encrypted() ? safeStorage.encryptString(text) : text, { mode: 0o600 });
  for (let attempt = 1; ; attempt++) {
@@ -49,7 +53,7 @@ function write(provider, key) {
  const value = { ...keys };
  if (key) value[provider] = key;
  else delete value[provider];
- save(value);
+ saveSecret('keys', value);
  keys = value;
 }
 
@@ -62,4 +66,4 @@ function register(fromApp) {
  });
 }
 
-module.exports = { load, register };
+module.exports = { load, register, readSecret, saveSecret };
