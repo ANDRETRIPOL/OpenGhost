@@ -348,7 +348,8 @@ function insideFence(lines, end) {
 
 function holdBack(lines) {
  const last = lines.length - 1;
- if (PARTIAL.test(lines[last])) lines[last] = '';
+ const marker = lines[last].replace(QUOTE, '').toUpperCase();
+ if (PARTIAL.test(lines[last]) || (QUOTE.test(lines[last]) && marker !== '[!DETAILS]' && '[!DETAILS]'.startsWith(marker))) lines[last] = '';
  let end = last;
  if (!lines[end].trim()) end--;
  let start = end;
@@ -896,9 +897,10 @@ function disclosure(body, count = 0) {
  return `<details class="md-work" data-nowave><summary>${icon}${I18n.t('message.workDetails')}${badge}</summary><div class="md-work-body">${body}</div></details>`;
 }
 
-function toolList(names) {
+function toolList(names, notes = '') {
  const rows = names.map(name => `<li>${escapeHtml(name)}</li>`).join('');
- return disclosure(`<ol class="md-work-tools">${rows}</ol>`, names.length);
+ const tools = rows && `<ol class="md-work-tools">${rows}</ol>`;
+ return disclosure(`<div class="md-work-scroll"><div class="md-work-viewport"><div>${tools}${notes}</div></div><div data-static><div class="scrollbar" aria-hidden="true"><div class="scrollbar-thumb"></div></div></div></div>`, names.length);
 }
 
 function renderQuote(block, state, live) {
@@ -991,24 +993,29 @@ function render(block, state, live) {
  return '';
 }
 
-function blocks(text, { live = false, tones = TONES, cache = null } = {}) {
+function blocks(text, { live = false, tones = TONES, cache = null, calls = [] } = {}) {
  const lines = text.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').split('\n');
  const openLine = live ? lines.length - 1 : -1;
  if (live) holdBack(lines);
  const parsed = parse(lines, openLine, true);
  const state = { tones, heading: -1, tone: '', depth: 0 };
  const used = cache && new Map();
- const out = parsed.map((block, k) => {
+ const out = [];
+ let notes = '';
+ parsed.forEach((block, k) => {
   if (block.type === 'heading') {
    state.heading++;
    state.tone = tones[state.heading % tones.length];
   }
   const isLive = live && k === parsed.length - 1;
   const key = cache && !isLive ? `${block.type}\u0001${state.heading}\u0001${block.src}` : '';
-  const html = (key && cache.get(key)) || render(block, state, isLive);
+  const detail = block.type === 'quote' && /^\[!DETAILS\]\s*$/i.test(block.lines[0]);
+  const html = (key && cache.get(key)) || (detail ? renderNested(block.lines.slice(1), { ...state, depth: 1 }, isLive) : render(block, state, isLive));
   if (key) used.set(key, html);
-  return html;
+  if (detail) notes += html;
+  else if (html) out.push(html);
  });
+ if (notes || calls.length) out.push(toolList(calls, notes));
  if (cache) {
   cache.clear();
   for (const [key, html] of used) cache.set(key, html);

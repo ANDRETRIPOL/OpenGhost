@@ -1078,7 +1078,7 @@
  'message.copy': 'Скопіювати повідомлення',
  'message.fork': 'Форк звідси',
  'message.expand': 'Розгорнути',
- 'message.workDetails': 'Подробиці роботи',
+ 'message.workDetails': 'Деталі',
  'message.collapse': 'Згорнути',
  'queued.now': 'Надіслати зараз: агент прочитає його одразу',
  'queued.nowLabel': 'Надіслати зараз',

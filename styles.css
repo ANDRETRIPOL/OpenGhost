@@ -2171,6 +2171,31 @@ html[data-picture]:not(.is-quick) .main.is-veiled > .thread-view::before {
   font-weight: 600;
 }
 
+.thread-view:has(> .work-dock) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--composer-space);
+}
+.thread-view:has(> .work-dock) > .thread {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  scroll-padding-bottom: 12px;
+}
+.thread-view:has(> .work-dock) > .thread::after { height: 12px; }
+.work-dock {
+  flex: none;
+  width: min(var(--composer-max-width), 100% - 2 * var(--composer-side-gap));
+  margin: 0 auto 4px;
+}
+.work-dock > .md-work {
+  display: flex;
+  flex-direction: column-reverse;
+  margin: 0;
+}
+.work-dock .md-work::details-content { min-height: 0; flex: none; }
+.work-dock .md-work-viewport { max-height: min(14em, 30vh); }
+
 .md-work > summary {
   display: flex;
   align-items: center;
@@ -2197,35 +2222,23 @@ html[data-picture]:not(.is-quick) .main.is-veiled > .thread-view::before {
 .md-work > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .md-work-count { font-variant-numeric: tabular-nums; opacity: .68; font-size: 12px; }
 
-/* A miniature list on a glass tile. Spread the rows as the list opens. */
 .md-work-icon {
   display: grid;
   flex: none;
-  place-content: center;
-  gap: 2px;
-  width: 26px;
-  height: 26px;
-  border-radius: 9px;
-  background: linear-gradient(145deg, rgba(var(--fg-rgb), .13), rgba(var(--fg-rgb), .025));
-  box-shadow: inset 0 1px 1px #fff5, inset 0 0 0 1px rgba(var(--fg-rgb), .09), 0 2px 5px #0001;
-  backdrop-filter: blur(12px) saturate(1.4);
+  justify-items: center;
+  gap: 3px;
+  width: 18px;
   transition: scale .42s var(--motion-easing);
 }
 .md-work-icon > i {
-  display: flex;
-  align-items: center;
-  gap: 2px;
+  width: 16px;
+  height: 1px;
+  border-radius: 2px;
+  background: rgba(var(--fg-rgb), .5);
   transition: translate .58s var(--motion-easing);
 }
-.md-work-icon > i::before, .md-work-icon > i::after {
-  content: '';
-  width: 2px;
-  height: 2px;
-  border-radius: 2px;
-  background: currentColor;
-}
-.md-work-icon > i::after { width: 9px; height: 1.5px; }
-.md-work-icon > i:last-child::after { width: 6px; }
+.md-work-icon > i:first-child { width: 8px; opacity: .3; }
+.md-work-icon > i:nth-child(2) { width: 12px; opacity: .55; }
 .md-work[open] > summary .md-work-icon > i:first-child { translate: 0 -1.5px; }
 .md-work[open] > summary .md-work-icon > i:last-child { translate: 0 1.5px; }
 .md-work > summary:hover .md-work-icon { scale: 1.06; }
@@ -2254,12 +2267,21 @@ html[data-picture]:not(.is-quick) .main.is-veiled > .thread-view::before {
 .md-work[open] > .md-work-body { translate: 0 0; }
 .markdown .md-work-body > * { margin-block: 0; }
 .md-work-body > * + * { padding-block-start: .45em; }
-.markdown .md-work-tools {
+.md-work-scroll { position: relative; }
+.md-work-scroll .scrollbar { right: 0; }
+.md-work-viewport {
   max-height: 14em;
   overflow-y: auto;
-  padding-inline-start: 2.4em;
-  font: 13px/1.85 var(--mono-font);
+  scrollbar-width: none;
+  overscroll-behavior: contain;
   overflow-wrap: anywhere;
+}
+.md-work-viewport > div > :first-child { margin-top: 0; }
+.md-work-viewport > div > :last-child { margin-bottom: 0; }
+.markdown .md-work-tools {
+  font: 13px/1.85 var(--mono-font);
+  margin: 0;
+  padding-inline: 2.4em var(--scrollbar-hit-width);
 }
 .md-work-tools li::marker { color: rgba(var(--fg-rgb), .45); }
 @media (prefers-reduced-motion: reduce) {

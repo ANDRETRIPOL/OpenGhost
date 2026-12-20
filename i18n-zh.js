@@ -1073,7 +1073,7 @@
  'message.copy': '复制消息',
  'message.fork': '从此处分支',
  'message.expand': '展开',
- 'message.workDetails': '工作详情',
+ 'message.workDetails': '详情',
  'message.collapse': '收起',
  'queued.now': '立即发送：智能体会马上读取',
  'queued.nowLabel': '立即发送',

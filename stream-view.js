@@ -38,7 +38,7 @@ function seeded(text) {
 }
 
 // Never infer which prose to hide. Only the model can mark text as [!DETAILS].
-function toolList(steps) {
+function toolNames(steps) {
  const calls = [];
  for (const step of steps || []) {
   if (step.role !== 'assistant' || !Array.isArray(step.tool_calls)) continue;
@@ -47,14 +47,21 @@ function toolList(steps) {
    if (typeof name === 'string' && name) calls.push(name);
   }
  }
- return calls.length ? Markdown.toolList(calls) : '';
+ return calls;
+}
+
+function mountToolScroll(root) {
+ for (const viewport of root.querySelectorAll('.md-work-viewport')) {
+  viewport.__scrollbar ||= new Scrollbar(viewport, viewport.parentElement.querySelector('.scrollbar'), { autoHide: true });
+ }
 }
 
 class StreamView {
  // `tones`: the order of colours to draw the headings in, when the words were already seen drawn in it.
  static render(root, source, tones = null, steps = null) {
   tones ||= shuffle(Markdown.TONES, seeded(source));
-  root.innerHTML = toolList(steps) + Markdown.blocks(source, { live: false, tones, cache: new Map() }).join('');
+  root.innerHTML = Markdown.blocks(source, { tones, calls: toolNames(steps) }).join('');
+  mountToolScroll(root);
   if (window.MediaEmbed) for (const el of root.querySelectorAll('.md-media')) MediaEmbed.mount(el);
   if (!window.Diagram) return;
   for (const el of root.querySelectorAll('.md-diagram')) {
@@ -175,6 +182,14 @@ class StreamView {
   return n;
  }
 
+ syncDock() {
+  if (!this.dock) return;
+  const list = this.root.closest('.thread-list');
+  const host = list && !list.classList.contains('is-parked') && list.closest('.thread-view');
+  if (!host) this.dock.remove();
+  else if (this.dock.parentElement !== host) host.append(this.dock);
+ }
+
  paint(count, final, now, dt, boundary = false) {
   this.painted = count;
   this.final = final;
@@ -182,27 +197,45 @@ class StreamView {
   // Confirm the fragment's last line without changing stored text or inventing a fence. In particular a closing
   // ``` at the end of a tool-call response must not remain a pending live line until the next model response.
   const text = this.source.slice(0, count);
-  const blocks = Markdown.blocks(boundary && !text.endsWith('\n') ? `${text}\n` : text, { live: !final, tones: this.tones, cache: this.cache });
-  if (boundary || final) {
-   const tools = toolList(this.steps?.());
-   // Insert once without replacing text, diagrams or widgets already on screen.
-   if (tools && !this.tools) this.root.prepend(this.parse(tools));
-   this.tools = tools;
-  }
-  if (this.tools) blocks.unshift(this.tools);
+  if (boundary || final) this.calls = toolNames(this.steps?.());
+  const blocks = Markdown.blocks(boundary && !text.endsWith('\n') ? `${text}\n` : text, { live: !final, tones: this.tones, cache: this.cache, calls: this.calls });
   const wave = { spans: [], animate: !reducedMotion() };
   const kids = this.root.children;
+  const docked = !final && blocks.at(-1)?.startsWith('<details class="md-work"') && this.root.closest('.thread-list > .message.is-assistant.is-streaming');
+  if (docked && !this.dock) {
+   this.dock = document.createElement('div');
+   this.dock.className = 'work-dock markdown';
+   this.syncDock();
+  } else if (!docked && this.dock) {
+   this.dock.remove();
+   this.dock = null;
+  }
   let diagrams = false, media = false;
   for (let k = 0; k < blocks.length; k++) {
-   const html = blocks[k], el = kids[k];
+   const pinned = docked && k === blocks.length - 1;
+   const html = blocks[k], el = pinned ? this.dock.firstElementChild : kids[k];
    if (el && el.__html === html) continue;
    const target = this.parse(html);
-   const node = el ? this.patch(el, target, wave) : this.root.appendChild(this.create(target, wave));
+   const merging = el?.tagName === 'DETAILS' && target.tagName === 'DETAILS' && wave.animate;
+   const size = group => (group.querySelector('.md-work-tools')?.childElementCount || 0) + group.lastElementChild.childElementCount;
+   const grows = merging && size(target) > size(el);
+   const height = grows && el.open ? el.lastElementChild.offsetHeight : 0;
+   const parent = pinned ? this.dock : this.root;
+   const node = el ? this.patch(el, target, wave) : parent.appendChild(this.create(target, wave));
    node.__html = html;
+   if (node.tagName === 'DETAILS') mountToolScroll(node);
+   if (grows) {
+    const motion = { duration: 540, easing: 'cubic-bezier(.32,.72,0,1)' };
+    node.querySelector('.md-work-icon').animate([{ transform: 'translateY(-4px)', opacity: .25 }, { transform: 'none', opacity: 1 }], motion);
+    node.querySelector('.md-work-count')?.animate([{ transform: 'translateY(3px)', opacity: .2 }, { transform: 'none', opacity: .68 }], motion);
+    const body = node.lastElementChild;
+    if (height && body.offsetHeight > height) body.animate({ height: [`${height}px`, `${body.offsetHeight}px`], overflow: ['clip', 'clip'] }, motion);
+   }
    if (html.includes('md-diagram')) diagrams = true;
    if (html.includes('md-media')) media = true;
   }
-  while (kids.length > blocks.length) kids[kids.length - 1].remove();
+  const visible = docked ? blocks.length - 1 : blocks.length;
+  while (kids.length > visible) kids[kids.length - 1].remove();
   this.stagger(wave.spans, now, dt);
   if (diagrams && window.Diagram) {
    Diagram.prewarm();

@@ -1074,7 +1074,7 @@ const STRINGS = {
   'message.copy': 'Copy message',
   'message.fork': 'Fork from here',
   'message.expand': 'Expand',
-  'message.workDetails': 'Work details',
+  'message.workDetails': 'Details',
   'message.collapse': 'Collapse',
   'queued.now': 'Send now: the agent reads it at once',
   'queued.nowLabel': 'Send now',

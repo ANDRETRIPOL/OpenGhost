@@ -1078,7 +1078,7 @@
  'message.copy': 'Скопировать сообщение',
  'message.fork': 'Форк отсюда',
  'message.expand': 'Развернуть',
- 'message.workDetails': 'Подробности работы',
+ 'message.workDetails': 'Детали',
  'message.collapse': 'Свернуть',
  'queued.now': 'Отправить сейчас: агент прочитает его сразу',
  'queued.nowLabel': 'Отправить сейчас',

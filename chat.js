@@ -2040,6 +2040,7 @@ class Chat {
     this.rememberScroll(prev);
    }
    prev.list.classList.add('is-parked');
+   prev.turn?.part?.view?.stream?.syncDock?.();
    prev.browserCard?.syncPreviewRegistration?.();
    this.resize.unobserve(prev.list);
    // A protected chat locks again as soon as it is left.
@@ -2056,6 +2057,7 @@ class Chat {
   // Once the chat is on screen: the list is drawn again when the mark goes.
   if (conv.record?.unread) queueMicrotask(() => this.library.update(conv.id, { unread: false }));
   conv.list.classList.remove('is-parked');
+  conv.turn?.part?.view?.stream?.syncDock?.();
   this.resize.observe(conv.list);
   const empty = !conv.list.childElementCount;
   this.main.classList.toggle('is-empty', empty && !conv.locked);
