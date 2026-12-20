@@ -85,7 +85,16 @@ class ComposerText {
   let out = '', at = from;
   for (const link of this.links) {
    if (link.to <= at || link.from >= to) continue;
-   out += this.value.slice(at, link.from) + link.url;
+   out += this.value.slice(at, link.from);
+   if (link.kind === 'quote') {
+    const body = link.url.trim();
+    const lead = out && !out.endsWith('\n\n') ? (out.endsWith('\n') ? '\n' : '\n\n') : '';
+    const next = this.value.slice(link.to, Math.max(link.to, to));
+    const trail = next ? (next.startsWith('\n\n') ? '' : next.startsWith('\n') ? '\n' : '\n\n') : '';
+    out += lead + body + trail;
+   } else {
+    out += link.url;
+   }
    at = link.to;
   }
   return out + this.value.slice(at, Math.max(at, to));
@@ -163,27 +172,100 @@ class ComposerText {
   return { piece: FIGURE.repeat(wides) + THIN.repeat(thins) + tag, url: kind === 'link' ? LinkChip.href(url) : url, label, kind, pad: (wides * wide + thins * thin - body) / 2 };
  }
 
+ quoteLabel(quote) {
+  const flat = String(quote || '').replace(/\s+/g, ' ').trim().replace(/^#+\s+/, '');
+  if (!flat) return I18n.t('quote.chip');
+  const width = this.input.clientWidth || this.input.parentElement?.clientWidth || 440;
+  const maxChip = Math.min(460, Math.max(170, Math.floor(width - 36)));
+  const maxText = Math.max(60, maxChip - LINK_BOX.icon - LINK_BOX.gap - LINK_BOX.pad * 2);
+  if (this.measure(flat, LINK_BOX.weight, LINK_BOX.size) <= maxText) return flat;
+  let lo = 1, hi = Math.min(flat.length, 140);
+  while (lo < hi) {
+   const mid = (lo + hi + 1) >> 1;
+   if (this.measure(`${flat.slice(0, mid).trimEnd()}…`, LINK_BOX.weight, LINK_BOX.size) <= maxText) lo = mid;
+   else hi = mid - 1;
+  }
+  let cut = flat.slice(0, lo).trimEnd();
+  const space = cut.lastIndexOf(' ');
+  if (space > Math.floor(cut.length * 0.6)) cut = cut.slice(0, space).trimEnd();
+  return cut ? `${cut}…` : I18n.t('quote.chip');
+ }
+
  insertQuote(text) {
   const quote = text.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, QUOTE_MAX);
   if (!quote) return;
-  const markdown = `\n${quote.split('\n').map(line => `> ${line}`.trimEnd()).join('\n')}\n\n`;
+  const markdown = quote.split('\n').map(line => `> ${line}`.trimEnd()).join('\n');
   const input = this.input;
   input.focus({ preventScroll: true });
   // The plain field has no chips to show, so there the quote goes in as the Markdown it stands for.
   if (this.plain) {
-   input.setSelectionRange(0, 0);
-   this.place(markdown.trimStart());
+   const end = input.value.length;
+   const lead = this.value.trim() ? (this.value.endsWith('\n\n') ? '' : this.value.endsWith('\n') ? '\n' : '\n\n') : '';
+   input.setSelectionRange(end, end);
+   this.place(`${lead}${markdown}\n\n`);
    return;
   }
-  const token = this.token(markdown, I18n.t('quote.chip'), 'quote');
+  const token = this.token(markdown, this.quoteLabel(quote), 'quote');
   this.known.set(token.piece, token);
-  let at = 0;
-  for (const link of this.links) if (link.kind === 'quote' && link.from === at) at = link.to + (this.value[link.to] === ' ' ? 1 : 0);
-  input.setSelectionRange(at, at);
-  this.incoming = [{ ...token, offset: 0 }];
-  this.insertText(`${token.piece} `);
+  const end = this.value.length;
+  // Stack consecutive quotes one per line; after written text, leave a blank line before the next quote block.
+  const afterQuote = this.links.find(link => link.kind === 'quote' && /^[ \t]*\n?$/.test(this.value.slice(link.to)));
+  let lead = '';
+  if (end > 0 && this.value.trim()) {
+   if (afterQuote) lead = this.value.slice(afterQuote.to).includes('\n') ? '' : '\n';
+   else if (this.value.endsWith('\n\n')) lead = '';
+   else if (this.value.endsWith('\n')) lead = '\n';
+   else lead = '\n\n';
+  }
+  input.setSelectionRange(end, end);
+  this.incoming = [{ ...token, offset: lead.length }];
+  this.insertText(`${lead}${token.piece}\n`);
   this.incoming = null;
   input.setSelectionRange(input.value.length, input.value.length);
+ }
+
+ // Splits interleaved Markdown blockquotes out of body text (ignoring fenced code) so restore keeps every quote chip in place.
+ parseRestored(text, quotes = []) {
+  const parts = [];
+  for (const quote of quotes) {
+   const clean = String(quote || '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+   if (clean) parts.push({ kind: 'quote', text: clean });
+  }
+  const body = String(text || '').replace(/\r\n?/g, '\n');
+  if (!body) return parts;
+  let buf = [], fence = '', kind = '';
+  const flush = () => {
+   if (!buf.length) return;
+   const joined = kind === 'quote'
+    ? buf.map(line => line.replace(/^> ?/, '')).join('\n').trim()
+    : buf.join('\n').replace(/^\n+|\n+$/g, '');
+   if (joined) parts.push({ kind, text: joined });
+   buf = [];
+   kind = '';
+  };
+  for (const line of body.split('\n')) {
+   const f = line.match(/^\s*(`{3,}|~{3,})/);
+   if (f) {
+    if (kind === 'quote') flush();
+    if (!fence) fence = f[1][0];
+    else if (f[1][0] === fence) fence = '';
+    kind = 'text';
+    buf.push(line);
+    continue;
+   }
+   const isQuote = !fence && /^>/.test(line);
+   if (isQuote) {
+    if (kind && kind !== 'quote') flush();
+    kind = 'quote';
+    buf.push(line);
+   } else {
+    if (kind === 'quote') flush();
+    kind = 'text';
+    buf.push(line);
+   }
+  }
+  flush();
+  return parts;
  }
 
  // A message taken back to be rewritten goes in as it was written, its quotes and links as chips again, ahead of whatever
@@ -191,24 +273,42 @@ class ComposerText {
  restore(text, quotes = []) {
   const input = this.input;
   input.focus({ preventScroll: true });
-  if (this.plain) {
+  const whole = [...quotes.map(quote => quote.split('\n').map(line => `> ${line}`.trimEnd()).join('\n')), text].filter(Boolean).join('\n\n');
+  if (!whole) return;
+  if (this.plain || this.tooLong(this.value.length + whole.length, this.paraStarts.length + lineCount(whole) - 1)) {
    // The plain field has no chips, so there a quote goes in as the Markdown it stands for.
-   const whole = [...quotes.map(quote => quote.split('\n').map(line => `> ${line}`.trimEnd()).join('\n')), text].filter(Boolean).join('\n\n');
    input.setSelectionRange(0, 0);
    this.place(this.value.trim() ? `${whole}\n\n` : whole);
    return;
   }
-  for (const quote of quotes) this.insertQuote(quote);
-  if (!text) return;
-  let at = 0;
-  for (const link of this.links) if (link.kind === 'quote' && link.from === at) at = link.to + (this.value[link.to] === ' ' ? 1 : 0);
-  const gap = this.value.slice(at).trim() ? '\n\n' : '';
-  if (lineCount(text) > LONG_LINES) {
-   input.setSelectionRange(at, at);
-   this.place(text + gap);
-  } else this.insertLinks(text + gap, at, at);
-  const end = input.selectionStart - gap.length;
-  input.setSelectionRange(end, end);
+  const parts = this.parseRestored(text, quotes);
+  if (!parts.length) return;
+  const tokens = [];
+  let out = '', prev = '';
+  for (const part of parts) {
+   if (out) out += prev === 'text' && part.kind === 'quote' ? '\n\n' : '\n';
+   if (part.kind === 'quote') {
+    const markdown = part.text.split('\n').map(line => `> ${line}`.trimEnd()).join('\n');
+    const token = this.token(markdown, this.quoteLabel(part.text), 'quote');
+    this.known.set(token.piece, token);
+    tokens.push({ ...token, offset: out.length });
+    out += token.piece;
+   } else {
+    const chunk = this.chipped(part.text);
+    for (const t of chunk.tokens) tokens.push({ ...t, offset: out.length + t.offset });
+    out += chunk.out;
+   }
+   prev = part.kind;
+  }
+  const hasExisting = !!this.value.trim();
+  const suffix = hasExisting ? '\n\n' : prev === 'quote' ? '\n' : '';
+  const caret = hasExisting ? out.length : out.length + suffix.length;
+  input.setSelectionRange(0, 0);
+  this.incoming = tokens;
+  if (lineCount(out) > LONG_LINES) this.apply(out + suffix, 0, 0);
+  else this.insertText(out + suffix);
+  this.incoming = null;
+  input.setSelectionRange(caret, caret);
  }
 
  // A skill picked from the list over the field or from the search: its chip goes where `from`…`to` was (the /name

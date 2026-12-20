@@ -6333,7 +6333,11 @@ class Chat {
   } else {
    el.append(...this.attachmentViews(attachments));
   }
-  const { quotes, rest } = splitQuotes(text);
+  const split = splitQuotes(text);
+  // Keep interleaved quote → comment pairs together inside the bubble so every item renders consistently as a column.
+  const interleaved = split.quotes.length > 0 && /^>/m.test(split.rest);
+  const quotes = interleaved ? [] : split.quotes;
+  const rest = interleaved ? text.trim() : split.rest;
   for (const quote of quotes) {
    const box = document.createElement('div');
    box.className = 'message-quote';

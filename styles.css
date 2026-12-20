@@ -10022,6 +10022,19 @@ h6.md-h {
   color: rgba(var(--fg-rgb), 0.72);
 }
 
+.composer-link.is-quote::before {
+  border-radius: 7px 9px 9px 7px;
+  background: rgba(var(--fg-rgb), 0.085);
+  box-shadow: inset 2.5px 0 0 rgba(var(--fg-rgb), 0.36);
+}
+
+.composer-link.is-quote::after {
+  max-width: calc(100% - var(--pad) * 2 - 20px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: rgba(var(--fg-rgb), 0.88);
+}
+
 .composer-quote-icon .glyph {
   display: block;
   width: 100%;
