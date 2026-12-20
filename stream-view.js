@@ -37,30 +37,24 @@ function seeded(text) {
  };
 }
 
-// Fold only visible text already paired with tool calls, never tool payloads or private reasoning.
-function workDetails(source, steps) {
- if (!steps?.length) return source;
- const work = [], visible = [];
- let rest = source;
- for (const step of steps) {
-  if (step.role !== 'assistant' || !step.tool_calls?.length || typeof step.content !== 'string') continue;
-  const text = step.content.trim();
-  if (!text) continue;
-  if (rest !== text && !rest.startsWith(text + '\n\n')) break;
-  rest = rest.slice(text.length).trimStart();
-  const keep = /\[!(?:IMPORTANT|WARNING|CAUTION|TIP|DETAILS)\]|!\[|```(?:mermaid|widget)|\?\s*$/im.test(text) || step.tool_calls.some(c => c.function?.name === 'ask_user');
-  (keep ? visible : work).push(text);
+// Never infer which prose to hide. Only the model can mark text as [!DETAILS].
+function toolList(steps) {
+ const calls = [];
+ for (const step of steps || []) {
+  if (step.role !== 'assistant' || !Array.isArray(step.tool_calls)) continue;
+  for (const call of step.tool_calls) {
+   const name = call?.function?.name;
+   if (typeof name === 'string' && name) calls.push(name);
+  }
  }
- if (!work.length) return source;
- const quote = '> [!DETAILS]\n' + work.join('\n\n').replace(/^/gm, '> ');
- return [quote, ...visible, rest].filter(Boolean).join('\n\n');
+ return calls.length ? Markdown.toolList(calls) : '';
 }
 
 class StreamView {
  // `tones`: the order of colours to draw the headings in, when the words were already seen drawn in it.
  static render(root, source, tones = null, steps = null) {
   tones ||= shuffle(Markdown.TONES, seeded(source));
-  root.innerHTML = Markdown.blocks(workDetails(source, steps), { live: false, tones, cache: new Map() }).join('');
+  root.innerHTML = toolList(steps) + Markdown.blocks(source, { live: false, tones, cache: new Map() }).join('');
   if (window.MediaEmbed) for (const el of root.querySelectorAll('.md-media')) MediaEmbed.mount(el);
   if (!window.Diagram) return;
   for (const el of root.querySelectorAll('.md-diagram')) {
@@ -104,13 +98,14 @@ class StreamView {
  // A model response can end at a tool call without ending the turn. Show all of that fragment now, with the same
  // Markdown, tones and diagram views, while keeping this stream open for the next response.
  checkpoint() {
-  if (this.done || !this.source || !this.root.isConnected) return false;
+  if (this.done || !this.root.isConnected) return false;
   cancelAnimationFrame(this.raf);
   clearTimeout(this.wait);
   this.raf = this.wait = 0;
   this.shown = this.source.length;
   this.rate = 0;
-  if (this.shown !== this.painted || !this.boundary) this.paint(this.shown, false, performance.now(), 0, true);
+  // A new call may arrive without any new prose.
+  this.paint(this.shown, false, performance.now(), 0, true);
   this.sweep(Infinity);
   this.settle(Infinity);
   return true;
@@ -186,8 +181,15 @@ class StreamView {
   this.boundary = boundary;
   // Confirm the fragment's last line without changing stored text or inventing a fence. In particular a closing
   // ``` at the end of a tool-call response must not remain a pending live line until the next model response.
-  const text = workDetails(this.source.slice(0, count), this.steps?.());
+  const text = this.source.slice(0, count);
   const blocks = Markdown.blocks(boundary && !text.endsWith('\n') ? `${text}\n` : text, { live: !final, tones: this.tones, cache: this.cache });
+  if (boundary || final) {
+   const tools = toolList(this.steps?.());
+   // Insert once without replacing text, diagrams or widgets already on screen.
+   if (tools && !this.tools) this.root.prepend(this.parse(tools));
+   this.tools = tools;
+  }
+  if (this.tools) blocks.unshift(this.tools);
   const wave = { spans: [], animate: !reducedMotion() };
   const kids = this.root.children;
   let diagrams = false, media = false;

@@ -2171,15 +2171,100 @@ html[data-picture]:not(.is-quick) .main.is-veiled > .thread-view::before {
   font-weight: 600;
 }
 
-.markdown .md-work > summary {
-  cursor: pointer;
+.md-work > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   width: fit-content;
-  font-size: .88em;
-  opacity: .8;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 3px 11px 3px 5px;
+  border-radius: 18px;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  color: rgba(var(--fg-rgb), .72);
+  font-size: 13px;
+  font-weight: 560;
+  line-height: 1.35;
+  transition: background-color .32s ease, color .32s ease;
 }
-.markdown .md-work > summary:hover, .markdown .md-work > summary:focus-visible { opacity: 1; }
-.markdown .md-work[open] > * + * { margin-top: .65em; }
-.markdown .md-work[open] { border-inline-start: 2px solid var(--composer-border); padding-inline-start: 12px; }
+
+.md-work > summary:is(:hover, :focus-visible), .md-work[open] > summary {
+  color: rgb(var(--fg-rgb));
+  background: rgba(var(--fg-rgb), .06);
+}
+.md-work > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.md-work-count { font-variant-numeric: tabular-nums; opacity: .68; font-size: 12px; }
+
+/* A miniature list on a glass tile. Spread the rows as the list opens. */
+.md-work-icon {
+  display: grid;
+  flex: none;
+  place-content: center;
+  gap: 2px;
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  background: linear-gradient(145deg, rgba(var(--fg-rgb), .13), rgba(var(--fg-rgb), .025));
+  box-shadow: inset 0 1px 1px #fff5, inset 0 0 0 1px rgba(var(--fg-rgb), .09), 0 2px 5px #0001;
+  backdrop-filter: blur(12px) saturate(1.4);
+  transition: scale .42s var(--motion-easing);
+}
+.md-work-icon > i {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  transition: translate .58s var(--motion-easing);
+}
+.md-work-icon > i::before, .md-work-icon > i::after {
+  content: '';
+  width: 2px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.md-work-icon > i::after { width: 9px; height: 1.5px; }
+.md-work-icon > i:last-child::after { width: 6px; }
+.md-work[open] > summary .md-work-icon > i:first-child { translate: 0 -1.5px; }
+.md-work[open] > summary .md-work-icon > i:last-child { translate: 0 1.5px; }
+.md-work > summary:hover .md-work-icon { scale: 1.06; }
+.md-work > summary:active .md-work-icon { scale: .94; }
+
+.md-work::details-content {
+  interpolate-size: allow-keywords;
+  height: 0;
+  overflow: clip;
+  opacity: 0;
+  transition: height .58s cubic-bezier(.45, 0, .25, 1), opacity .3s ease, content-visibility .58s allow-discrete;
+}
+.md-work[open]::details-content {
+  height: auto;
+  opacity: 1;
+  transition-timing-function: var(--motion-easing), ease, linear;
+}
+.md-work-body {
+  padding: 6px 4px 4px 39px;
+  color: rgba(var(--fg-rgb), .74);
+  font-size: .9em;
+  font-weight: 500;
+  translate: 0 -6px;
+  transition: translate .54s var(--motion-easing);
+}
+.md-work[open] > .md-work-body { translate: 0 0; }
+.markdown .md-work-body > * { margin-block: 0; }
+.md-work-body > * + * { padding-block-start: .45em; }
+.markdown .md-work-tools {
+  max-height: 14em;
+  overflow-y: auto;
+  padding-inline-start: 2.4em;
+  font: 13px/1.85 var(--mono-font);
+  overflow-wrap: anywhere;
+}
+.md-work-tools li::marker { color: rgba(var(--fg-rgb), .45); }
+@media (prefers-reduced-motion: reduce) {
+  .md-work::details-content, .md-work > summary, .md-work-icon, .md-work-icon > i, .md-work-body { transition: none; }
+}
 
 .message-status {
   transform-origin: left top;

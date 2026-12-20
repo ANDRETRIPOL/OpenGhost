@@ -890,10 +890,21 @@ function renderList(block, state, live) {
  return `<${tag}${classes(state.depth ? '' : tone(state.tone))}${start}>${items}</${tag}>`;
 }
 
+function disclosure(body, count = 0) {
+ const icon = '<span class="md-work-icon" aria-hidden="true"><i></i><i></i><i></i></span>';
+ const badge = count ? `<span class="md-work-count">${count}</span>` : '';
+ return `<details class="md-work" data-nowave><summary>${icon}${I18n.t('message.workDetails')}${badge}</summary><div class="md-work-body">${body}</div></details>`;
+}
+
+function toolList(names) {
+ const rows = names.map(name => `<li>${escapeHtml(name)}</li>`).join('');
+ return disclosure(`<ol class="md-work-tools">${rows}</ol>`, names.length);
+}
+
 function renderQuote(block, state, live) {
  const inner = { ...state, depth: state.depth + 1 };
  if (/^\[!DETAILS\]\s*$/i.test(block.lines[0])) {
-  return `<details class="md-work" data-nowave><summary>${I18n.t('message.workDetails')}</summary>${renderNested(block.lines.slice(1), inner, live)}</details>`;
+  return disclosure(renderNested(block.lines.slice(1), inner, live));
  }
  const m = block.lines[0].match(CALLOUT);
  if (m) {
@@ -1007,5 +1018,5 @@ function blocks(text, { live = false, tones = TONES, cache = null } = {}) {
 
 const renderText = text => blocks(text).join('');
 
-window.Markdown = { TONES, COPY_ICON, blocks, render: renderText, inline };
+window.Markdown = { TONES, COPY_ICON, blocks, toolList, render: renderText, inline };
 })();

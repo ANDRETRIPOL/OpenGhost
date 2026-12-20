@@ -16,13 +16,14 @@ check('a line with arrows is drawn as chips', /md-flow/.test(html) && (html.matc
 check('bold across an arrow leaves no ** in any chip', !html.includes('**'), html);
 check('...and stays bold on both sides of the arrow', /<strong>scanf кладёт<\/strong>/.test(html) && /<strong>дай адрес/.test(html) && /<strong>printf берёт<\/strong>/.test(html) && /<strong>дай значение/.test(html), html);
 const details = window.Markdown.blocks('> [!DETAILS]\n> - **Тест**\n> - Проверка\n\nГотово').join('');
-check('work details start closed, support lists and keep the result outside', /^<details class="md-work" data-nowave><summary>message.workDetails<\/summary><ul.*<strong>Тест<\/strong>.*<\/details><p[^>]*>Готово<\/p>$/.test(details), details);
+check('explicit work details start closed and keep the result outside', /^<details class="md-work" data-nowave><summary>.*message.workDetails<\/summary><div class="md-work-body"><ul.*<strong>Тест<\/strong>.*<\/div><\/details><p[^>]*>Готово<\/p>$/.test(details), details);
 sandbox.Markdown = window.Markdown;
 vm.runInContext(fs.readFileSync(path.join(root, 'stream-view.js'), 'utf8'), sandbox);
 const reply = { querySelectorAll: () => [] };
-const steps = ['Checking', 'Testing', 'Proceed?'].map(content => ({role: 'assistant', content, tool_calls: [{}]}));
+const steps = ['Checking', 'Testing', 'Proceed?'].map(content => ({role: 'assistant', content, tool_calls: [{function: {name: 'read_file', arguments: 'private'}}]}));
 window.StreamView.render(reply, 'Checking\n\nTesting\n\nProceed?\n\nDone', null, steps);
-check('one group for tool updates, question and result remain visible', (reply.innerHTML.match(/<details/g) || []).length === 1 && /Checking.*Testing.*<\/details>.*Proceed\?.*Done/.test(reply.innerHTML));
+check('only calls fold; all prose stays visible and arguments stay private', (reply.innerHTML.match(/<details/g) || []).length === 1 && (reply.innerHTML.match(/read_file/g) || []).length === 3 && !reply.innerHTML.includes('private') && /<\/details>.*Checking.*Testing.*Proceed\?.*Done/.test(reply.innerHTML));
+check('tool names are escaped', !window.Markdown.toolList(['<img>']).includes('<img>'));
 const plain = window.Markdown.blocks('Ввод → **проверка** → вывод').join('');
 check('bold inside one chip is untouched', /<strong>проверка<\/strong>/.test(plain) && !plain.includes('**'), plain);
 // A drawing's label with quotes escaped as in code (DeepSeek: -->|"scanf(\"%d\", &a)"|) shows the quotes, no slashes.
