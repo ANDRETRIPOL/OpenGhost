@@ -16,6 +16,7 @@
     "test:end-ui": "electron tests/agent-end-button-ui.cjs",
     "test:app-ui": "electron tests/app-controls-ui.cjs --all",
     "test:resume-ui": "electron tests/auto-resume-transient-ui.cjs",
+    "test:agent-links": "node --test tests/agent-links.cjs",
     "test:browser-ui": "electron tests/browser-peek-tabs-ui.cjs",
     "test:compact-ui": "electron tests/compact-model-recovery-ui.cjs",
     "test:browser-files-ui": "electron tests/browser-file-transfer-ui.cjs",
