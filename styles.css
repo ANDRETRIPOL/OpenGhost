@@ -2194,7 +2194,7 @@ html[data-picture]:not(.is-quick) .main.is-veiled > .thread-view::before {
   margin: 0;
 }
 .work-dock .md-work::details-content { min-height: 0; flex: none; }
-.work-dock .md-work-viewport { max-height: min(14em, 30vh); }
+.work-dock .md-work-viewport { max-height: max(34px, round(down, min(204px, 30vh), 34px)); }
 
 .md-work > summary {
   display: flex;
@@ -2203,7 +2203,8 @@ html[data-picture]:not(.is-quick) .main.is-veiled > .thread-view::before {
   width: fit-content;
   max-width: 100%;
   min-height: 34px;
-  padding: 3px 11px 3px 5px;
+  margin-left: -6px;
+  padding: 3px 11px;
   border-radius: 18px;
   list-style: none;
   cursor: pointer;
@@ -2257,7 +2258,7 @@ html[data-picture]:not(.is-quick) .main.is-veiled > .thread-view::before {
   transition-timing-function: var(--motion-easing), ease, linear;
 }
 .md-work-body {
-  padding: 6px 4px 4px 39px;
+  padding: 12px 4px 12px 31px;
   color: rgba(var(--fg-rgb), .74);
   font-size: .9em;
   font-weight: 500;
@@ -2270,7 +2271,7 @@ html[data-picture]:not(.is-quick) .main.is-veiled > .thread-view::before {
 .md-work-scroll { position: relative; }
 .md-work-scroll .scrollbar { right: 0; }
 .md-work-viewport {
-  max-height: 14em;
+  max-height: 204px;
   overflow-y: auto;
   scrollbar-width: none;
   overscroll-behavior: contain;
@@ -2279,11 +2280,13 @@ html[data-picture]:not(.is-quick) .main.is-veiled > .thread-view::before {
 .md-work-viewport > div > :first-child { margin-top: 0; }
 .md-work-viewport > div > :last-child { margin-bottom: 0; }
 .markdown .md-work-tools {
-  font: 13px/1.85 var(--mono-font);
+  font: 13px/24px var(--mono-font);
   margin: 0;
-  padding-inline: 2.4em var(--scrollbar-hit-width);
+  padding-inline: 0 var(--scrollbar-hit-width);
 }
-.md-work-tools li::marker { color: rgba(var(--fg-rgb), .45); }
+.markdown .md-work-tools > li + li { margin-top: 10px; }
+.markdown .md-work-tools > li::before { content: none; }
+.md-work-tools + * { margin-top: 12px; }
 @media (prefers-reduced-motion: reduce) {
   .md-work::details-content, .md-work > summary, .md-work-icon, .md-work-icon > i, .md-work-body { transition: none; }
 }
