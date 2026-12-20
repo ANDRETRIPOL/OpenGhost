@@ -57,7 +57,7 @@
       "!.github/**",
       "!**/*.md"
     ],
-    "extraResources": [{ "from": "desktop/agent-wire.cjs", "to": "agent-wire.cjs" }],
+    "asarUnpack": ["desktop/agent-wire.cjs"],
     "asar": true,
     "win": {
       "target": "nsis",

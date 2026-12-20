@@ -115,7 +115,6 @@ contextBridge.exposeInMainWorld('openghost', {
   listen: enabled => ipcRenderer.invoke('links:listen', enabled),
   copy: protocol => ipcRenderer.invoke('links:copy', protocol),
   call: (id, args) => ipcRenderer.invoke('links:call', id, args),
-  cancel: id => ipcRenderer.send('links:cancel', id),
   onQuestion: fn => ipcRenderer.on('links:question', (_, data) => fn(data)),
   onStop: fn => ipcRenderer.on('links:stop', (_, id) => fn(id)),
   answer: (id, text) => ipcRenderer.send('links:answer', id, text),

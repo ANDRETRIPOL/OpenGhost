@@ -97,7 +97,7 @@ function setup(main) {
   if (!owner(e) || !inbox || !['acp', 'a2a'].includes(protocol)) return false;
   const { url, token } = inbox;
   const root = path.dirname(__dirname);
-  const script = path.join(path.basename(root) === 'app.asar' ? path.dirname(root) : __dirname, 'agent-wire.cjs');
+  const script = path.join(path.basename(root) === 'app.asar' ? `${root}.unpacked` : root, 'desktop', 'agent-wire.cjs');
   clipboard.writeText(JSON.stringify(protocol === 'acp' ? {
    protocol, command: 'node', args: [script], env: { OPENGHOST_AGENT_URL: url, OPENGHOST_AGENT_TOKEN: token },
   } : { protocol, url, token }, null, 2));
@@ -107,8 +107,13 @@ function setup(main) {
   if (owner(e) && pending?.id === id && pending.sender === e.sender) pending.finish(answer);
  });
  ipcMain.handle('links:call', call);
- ipcMain.on('links:cancel', (e, id) => { if (trusted(e)) running.get(`${e.sender.id}:${id}`)?.cancel(); });
  app.on('before-quit', () => { stop(); for (const op of running.values()) op.cancel(); });
 }
 
-module.exports = { setup, stop };
+function cancel(sender, id) {
+ const op = running.get(`${sender.id}:${id}`);
+ if (op) op.cancel();
+ return !!op;
+}
+
+module.exports = { setup, stop, cancel };
