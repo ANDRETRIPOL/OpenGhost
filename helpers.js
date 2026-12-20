@@ -107,7 +107,7 @@ const SEEN = '[A picture the helper looked at was here.]';
 const flat = content => Array.isArray(content) ? content.map(part => part.type === 'image_url' ? { type: 'text', text: SEEN } : part) : content;
 function stored(helper) {
  return {
-  id: helper.id, title: helper.title, task: helper.task, tone: helper.tone, state: helper.state, stoppedBy: helper.stoppedBy, started: helper.started, ended: helper.ended,
+  id: helper.id, title: helper.title, task: helper.task, model: helper.model || '', effort: helper.effort || '', tone: helper.tone, state: helper.state, stoppedBy: helper.stoppedBy, started: helper.started, ended: helper.ended,
   final: helper.final, error: helper.error, reported: helper.reported, spent: !!helper.spent, files: [...helper.files], log: helper.log, compacted: helper.compacted || 0,
   messages: helper.messages.map(message => Array.isArray(message.content) ? { ...message, content: flat(message.content) } : message),
  };
@@ -117,7 +117,7 @@ function stored(helper) {
 function restored(item) {
  const stopped = item.state === 'working';
  return {
-  id: item.id, title: item.title, task: item.task, tone: item.tone || TONES[0], conv: null, state: stopped ? 'stopped' : item.state, stoppedBy: stopped ? 'restart' : item.stoppedBy || '',
+  id: item.id, title: item.title, task: item.task, model: item.model || '', effort: item.effort || '', tone: item.tone || TONES[0], conv: null, state: stopped ? 'stopped' : item.state, stoppedBy: stopped ? 'restart' : item.stoppedBy || '',
   started: item.started || Date.now(), ended: item.ended || Date.now(), deed: null, log: Array.isArray(item.log) ? item.log : [], files: new Set(item.files || []),
   final: item.final || '', error: item.error || '', reported: stopped ? false : !!item.reported, spent: !!item.spent, inbox: [], messages: Array.isArray(item.messages) ? item.messages : [],
   warned: false, compacted: item.compacted || 0,
@@ -157,12 +157,41 @@ proto.useTool = function (conv, turn, view, call) {
 // A helper as the user's rules know it (agent_id, agent_type in a hook's JSON).
 const ruleAgent = helper => ({ id: helper.id, type: 'helper', name: helper.title });
 
-// A helper's own conversation, with the chat's model, effort and mode as they are now.
+// A helper's own conversation, with its model/effort (or the chat's) and the chat's permission mode.
 proto.helperConv = function (parent, helper) {
  helper.conv ||= new (Object.getPrototypeOf(parent).constructor)(parent.record);
- Object.assign(helper.conv, { helperOf: parent, brief: parent.brief, pad: null, model: parent.model, effort: parent.effort, speed: parent.speed, mode: parent.mode });
+ Object.assign(helper.conv, { helperOf: parent, brief: parent.brief, pad: null, model: helper.model || parent.model, effort: helper.effort || parent.effort, speed: parent.speed, mode: parent.mode });
  helper.conv.helper = helper;
  return helper.conv;
+};
+
+// Resolves an optional model/effort override for a helper, failing closed if the requested model is missing,
+// ambiguous, disconnected or does not support tools.
+proto.helperConfig = function (fallback, requestedModel = '', requestedEffort = '') {
+ const wantModel = String(requestedModel || '').trim(), wantEffort = String(requestedEffort || '').trim().toLowerCase();
+ if (!wantModel && !wantEffort) return { config: fallback };
+ const settings = this.settings;
+ if (!settings?.configFor || !Array.isArray(settings.models)) return { error: 'Error: model overrides are not available here.' };
+ const readyList = () => settings.models.filter(m => m.tools !== false && settings.connected?.(m.provider)).map(m => m.id).slice(0, 12);
+ let targetId = fallback?.id || '';
+ if (wantModel) {
+  const q = wantModel.toLowerCase();
+  const exact = settings.models.filter(m => m.id?.toLowerCase() === q)
+   || [];
+  const byApi = exact.length ? exact : settings.models.filter(m => m.api?.toLowerCase() === q);
+  const byName = byApi.length ? byApi : settings.models.filter(m => m.name?.toLowerCase() === q);
+  const pool = byName.length ? byName : settings.models.filter(m => m.tools !== false && settings.connected?.(m.provider) && (`${m.id} ${m.api} ${m.name}`).toLowerCase().includes(q));
+  if (!pool.length) {
+   const avail = readyList();
+   return { error: `Error: model “${wantModel}” is not available.${avail.length ? ` Connected models: ${avail.join(', ')}.` : ''}` };
+  }
+  if (pool.length > 1) return { error: `Error: model “${wantModel}” matches several models: ${pool.slice(0, 8).map(m => m.id).join(', ')}. Pass an exact model id.` };
+  targetId = pool[0].id;
+ }
+ const cfg = settings.configFor(targetId, wantEffort);
+ if (!cfg.ready) return { error: `Error: model “${cfg.id}” is not connected. Connect its provider in Settings or pick another model.` };
+ if (!cfg.tools) return { error: `Error: model “${cfg.id}” does not support tools and cannot run as a helper.` };
+ return { config: cfg };
 };
 
 proto.spawnHelper = function (conv, turn, args) {
@@ -170,18 +199,24 @@ proto.spawnHelper = function (conv, turn, args) {
  if (!title || !task) return 'Error: spawn_agent needs task_name (a short name of the part, in the user\'s language) and message (the whole task for the helper).';
  if (working(conv).length >= HELPERS.most) return `Error: ${HELPERS.most} helpers are at work already, the most there can be at once: ${working(conv).map(helper => `“${helper.title}”`).join(', ')}. Wait for one to finish (wait_agent), or do this part yourself.`;
  if (find(conv, title)) return `Error: there is a helper named “${title}” already. Give this one another name, or send that one more work with send_message.`;
+ const resolved = this.helperConfig(turn.config, args.model, args.effort);
+ if (resolved.error) return resolved.error;
+ const config = resolved.config;
+ const model = String(args.model || '').trim() ? config.id : '';
+ const effort = String(args.effort || '').trim() ? config.effort : '';
  conv.helpers ||= new Map();
  conv.helperSeq = (conv.helperSeq || 0) + 1;
  const id = `h${conv.helperSeq}`;
  const helper = {
-  id, title, task, conv: null, tone: TONES[(conv.helperSeq - 1) % TONES.length], state: 'working', started: Date.now(), ended: 0,
+  id, title, task, model, effort, conv: null, tone: TONES[(conv.helperSeq - 1) % TONES.length], state: 'working', started: Date.now(), ended: 0,
   deed: null, log: [], files: new Set(), final: '', error: '', reported: false, stoppedBy: '', inbox: [], messages: [{ role: 'user', content: NOTE.role(task, title) }], warned: false,
  };
  this.helperConv(conv, helper);
  conv.helpers.set(id, helper);
- this.runHelper(conv, helper, turn.config);
+ this.runHelper(conv, helper, config);
  changed(conv);
- return `Helper “${title}” started. It works on its own, at the same time as you, in the same folder, and goes on after your turn ends; the user sees it at work. Do your own part meanwhile (not its part). Its report comes to you by itself when it finishes: at your next step, or in a new turn the app starts for you once all your helpers have finished, if yours has ended by then. Wait for it with wait_agent only when your next step needs its result.`;
+ const on = model || effort ? ` (on ${config.name || config.id}${effort ? `, effort ${effort}` : ''})` : '';
+ return `Helper “${title}” started${on}. It works on its own, at the same time as you, in the same folder, and goes on after your turn ends; the user sees it at work. Do your own part meanwhile (not its part). Its report comes to you by itself when it finishes: at your next step, or in a new turn the app starts for you once all your helpers have finished, if yours has ended by then. Wait for it with wait_agent only when your next step needs its result.`;
 };
 
 // A helper's turn: its own requests and steps, until it answers without a step. Never thrown out of: what went wrong
@@ -495,6 +530,8 @@ proto.messageHelper = function (conv, turn, args) {
   return `Sent: “${helper.title}” reads it after its current step.`;
  }
  if (working(conv).length >= HELPERS.most) return `Error: ${HELPERS.most} helpers are at work already. Wait for one to finish first.`;
+ const resolved = this.helperConfig(turn.config, helper.model, helper.effort);
+ if (resolved.error) return resolved.error;
  const again = helper.state === 'stopped';
  if (again) helper.messages.push({ role: 'user', content: NOTE.resumed(helper.stoppedBy) });
  helper.messages.push({ role: 'user', content: NOTE.fromAgent(text) });
@@ -503,7 +540,7 @@ proto.messageHelper = function (conv, turn, args) {
  helper.error = '';
  helper.stoppedBy = '';
  helper.started = Date.now();
- this.runHelper(conv, helper, turn.config);
+ this.runHelper(conv, helper, resolved.config);
  changed(conv);
  return again ? `“${helper.title}” goes on from where it stopped, with your message. Its report comes to you when it finishes.` : `“${helper.title}” is at work again on your message. Its report comes to you when it finishes.`;
 };
