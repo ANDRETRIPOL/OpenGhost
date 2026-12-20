@@ -41,6 +41,42 @@ if (process.argv[2] === 'peer') {
   await assert.rejects(send(peer, 'hang', AbortSignal.timeout(250)), /Cancelled/);
   await assert.rejects(send({ ...peer, command: 'openghost-no-such-agent-fixture' }, 'test', signal()));
  });
+ test('loopback inbox: discovery, authentication, rejection, ACP adapter and shutdown', async t => {
+  const { listen } = require('../desktop/agent-inbox');
+  const seen = [];
+  const inbox = await listen(async text => { seen.push(text); return text === 'deny' ? null : 'reply: ' + text; });
+  t.after(() => inbox.close());
+  const { url, token } = inbox;
+  const card = await (await fetch(new URL('/.well-known/agent-card.json', url))).json();
+  assert.equal(card.supportedInterfaces[0].url, url);
+  assert(!JSON.stringify(card).includes(token));
+  const a = { protocol: 'a2a', url, token };
+  await assert.rejects(send({ ...a, token: 'bad' }, 'test', signal()), /401/);
+  const browser = await fetch(url, { method: 'POST', headers: { origin: 'https://example.test', authorization: `Bearer ${token}` } });
+  assert.equal(browser.status, 403);
+  assert.deepEqual(seen, []);
+  await assert.rejects(send(a, 'deny', signal()));
+  for (const version of ['1.0', '0.3']) assert.equal(await send({ ...a, version }, 'hello', signal()), 'reply: hello');
+  const acp = { ...peer, args: [require.resolve('../desktop/agent-wire.cjs')], env: { OPENGHOST_AGENT_URL: url, OPENGHOST_AGENT_TOKEN: token } };
+  assert.equal(await send(acp, 'ACP', signal()), 'reply: ACP');
+  assert.deepEqual(seen, ['deny', 'hello', 'hello', 'ACP']);
+  inbox.close();
+  await assert.rejects(send(a, 'closed', signal()));
+ });
+ test('disconnect cancels a pending question; duplicate requests cannot queue', async t => {
+  const { listen } = require('../desktop/agent-inbox');
+  const started = Promise.withResolvers(), stopped = Promise.withResolvers();
+  const inbox = await listen((text, stop) => new Promise(resolve => {
+   started.resolve();
+   stop.addEventListener('abort', () => { stopped.resolve(); resolve(null); }, { once: true });
+  }));
+  t.after(() => inbox.close());
+  const a = { protocol: 'a2a', url: inbox.url, token: inbox.token }, ctrl = new AbortController();
+  const run = assert.rejects(send(a, 'wait', ctrl.signal));
+  await started.promise;
+  await assert.rejects(send(a, 'duplicate', signal()));
+  ctrl.abort(); await run; await stopped.promise;
+ });
  test('A2A 1.0 and 0.3 messages and task results; no following redirects', async t => {
   let calls = 0;
   const server = http.createServer(async (req, res) => {

@@ -73,4 +73,54 @@ function sendA2A(peer, text, signal) {
  });
 }
 
+// This file is also the standalone Node stdio entry point for ACP clients. No Electron dependency.
+if (require.main === module) {
+ const peer = { url: process.env.OPENGHOST_AGENT_URL, token: process.env.OPENGHOST_AGENT_TOKEN };
+ if (!peer.url || !peer.token) process.exit(1);
+ const write = data => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...data }) + '\n');
+ const sessions = new Set();
+ let initialized = false, current;
+ process.stdin.once('end', () => current?.ctrl.abort());
+ process.stdout.once('error', () => process.exit(1));
+ lines(process.stdin, msg => {
+  const { id, method, params } = msg;
+  if (msg.jsonrpc !== '2.0') return;
+  if (method === 'session/cancel' && current && params?.sessionId === current.sessionId) current.ctrl.abort();
+  if (id == null) return;
+  const error = (code, message) => write({ id, error: { code, message } });
+  if (method === 'initialize') {
+   initialized = true;
+   return write({ id, result: { protocolVersion: 1, agentInfo: { name: 'OpenGhost', version: '1' }, agentCapabilities: { sessionCapabilities: { close: {} } }, authMethods: [] } });
+  }
+  if (!initialized) return error(-32600, 'Initialize first');
+  if (method === 'session/new') {
+   if (sessions.size >= 32) return error(-32000, 'Close an existing session first');
+   const sessionId = randomUUID();
+   sessions.add(sessionId);
+   return write({ id, result: { sessionId } });
+  }
+  if (!['session/prompt', 'session/close'].includes(method)) return error(-32601, 'Unsupported method');
+  const sessionId = params?.sessionId;
+  if (!sessions.has(sessionId)) return error(-32602, 'Unknown session');
+  if (method === 'session/close') {
+   sessions.delete(sessionId);
+   if (current?.sessionId === sessionId) current.ctrl.abort();
+   return write({ id, result: {} });
+  }
+  if (current) return error(-32000, 'Busy');
+  if (!Array.isArray(params.prompt) || params.prompt.some(p => p?.type !== 'text' || typeof p.text !== 'string')) return error(-32602, 'Text only');
+  const text = params.prompt.map(p => p.text).join('\n');
+  if (!validText(text)) return error(-32602, 'Invalid text');
+  const ctrl = new AbortController();
+  current = { ctrl, sessionId };
+  sendA2A(peer, text, AbortSignal.any([ctrl.signal, AbortSignal.timeout(120000)])).then(answer => {
+   write({ method: 'session/update', params: { sessionId, update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: answer } } } });
+   write({ id, result: { stopReason: 'end_turn' } });
+  }, () => {
+   if (ctrl.signal.aborted) write({ id, result: { stopReason: 'cancelled' } });
+   else error(-32000, 'OpenGhost declined or is unavailable');
+  }).finally(() => { current = null; });
+ }, () => process.exit(1));
+}
+
 module.exports = { lines, localUrl, sendA2A, validText, MAX_TEXT };
