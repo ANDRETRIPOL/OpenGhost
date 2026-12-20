@@ -279,6 +279,7 @@ window.I18nMore.pt = {
  'usage.reset.at': 'Renova {when}',
  'usage.reached': 'Limite atingido',
  'usage.limits.error': 'O ChatGPT não enviou os limites agora. Tentaremos novamente em um minuto.',
+ 'usage.opencode.error': 'O OpenCode Go não enviou os limites agora. Tentaremos novamente em um minuto.',
  'usage.limits.none': 'Este plano não tem limites de uso.',
  'usage.credits': 'Créditos restantes: {n}',
  'usage.credits.unlimited': 'Créditos ilimitados',

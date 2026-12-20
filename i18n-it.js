@@ -275,6 +275,7 @@
  'usage.reset.at': 'Si azzera {when}',
  'usage.reached': 'Limite raggiunto',
  'usage.limits.error': 'ChatGPT non ha inviato i limiti questa volta. Nuovo tentativo tra un minuto.',
+ 'usage.opencode.error': 'OpenCode Go non ha inviato i limiti questa volta. Nuovo tentativo tra un minuto.',
  'usage.limits.none': 'Questo piano non ha limiti di utilizzo.',
  'usage.credits': 'Crediti rimasti: {n}',
  'usage.credits.unlimited': 'Crediti illimitati',

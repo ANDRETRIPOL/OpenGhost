@@ -275,6 +275,7 @@
  'usage.reset.at': 'Réinitialisation {when}',
  'usage.reached': 'Limite atteinte',
  'usage.limits.error': 'ChatGPT n’a pas envoyé les limites cette fois. Nouvel essai dans une minute.',
+ 'usage.opencode.error': 'OpenCode Go n’a pas envoyé ses limites cette fois. Nouvel essai dans une minute.',
  'usage.limits.none': 'Cette formule n’a pas de limites d’utilisation.',
  'usage.credits': 'Crédits restants : {n}',
  'usage.credits.unlimited': 'Crédits illimités',

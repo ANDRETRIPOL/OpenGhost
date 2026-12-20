@@ -278,6 +278,7 @@
  'usage.reset.at': 'Сбросится {when}',
  'usage.reached': 'Лимит исчерпан',
  'usage.limits.error': 'ChatGPT сейчас не прислал лимиты. Через минуту запрошу снова.',
+ 'usage.opencode.error': 'OpenCode Go сейчас не прислал лимиты. Через минуту запрошу снова.',
  'usage.limits.none': 'У этого тарифа нет лимитов.',
  'usage.credits': 'Осталось кредитов: {n}',
  'usage.credits.unlimited': 'Кредиты без ограничений',

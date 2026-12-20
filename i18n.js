@@ -278,6 +278,7 @@ const STRINGS = {
   'usage.reset.at': 'Resets {when}',
   'usage.reached': 'Limit reached',
   'usage.limits.error': 'ChatGPT didn’t send the limits just now. They will be tried again in a minute.',
+  'usage.opencode.error': 'OpenCode Go didn’t send its limits just now. They will be tried again in a minute.',
   'usage.limits.none': 'This plan has no usage limits.',
   'usage.credits': 'Credits left: {n}',
   'usage.credits.unlimited': 'Unlimited credits',

@@ -278,6 +278,7 @@
  'usage.reset.at': '将于 {when} 重置',
  'usage.reached': '已达上限',
  'usage.limits.error': 'ChatGPT 暂时未返回限额，将在一分钟后重试。',
+ 'usage.opencode.error': 'OpenCode Go 暂时未返回限额，将在一分钟后重试。',
  'usage.limits.none': '此方案没有用量限制。',
  'usage.credits': '剩余额度：{n}',
  'usage.credits.unlimited': '无限额度',
