@@ -52,6 +52,8 @@
  'chat.movedToGhost': '对话已切换到 Ghost 模式',
  'chat.movedToChat': '对话已切换到 Chat 模式',
  'chat.moveBusy': '请等待回复完成后再移动此对话',
+ 'chat.export': '导出为 Markdown',
+ 'chat.copyMarkdown': '复制为 Markdown',
  'fork.from': '分支自 {name}',
  'chat.more': '更多',
  'ask.label': '智能体提问',

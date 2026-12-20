@@ -52,6 +52,8 @@ const STRINGS = {
   'chat.movedToGhost': 'Chat moved to Ghost mode',
   'chat.movedToChat': 'Chat moved to Chat mode',
   'chat.moveBusy': 'Wait until the reply finishes to move this chat',
+  'chat.export': 'Export Markdown',
+  'chat.copyMarkdown': 'Copy as Markdown',
   'fork.from': 'Forked from {name}',
   'chat.more': 'More',
   'ask.label': 'A question from the agent',

@@ -148,7 +148,7 @@ function place(parent, children) {
 }
 
 class ChatList {
- constructor({ root, library, chat, onNewFolder, onNewChat, onLock, onNewRoutine = null, onSkills = null, onMcp = null, onCalendar = null, onFork = null, onSplit = null, onMoveWorkspace = null }) {
+ constructor({ root, library, chat, onNewFolder, onNewChat, onLock, onNewRoutine = null, onSkills = null, onMcp = null, onCalendar = null, onFork = null, onExport = null, onCopyMarkdown = null, onSplit = null, onMoveWorkspace = null }) {
   this.root = root;
   this.list = root.querySelector('.chats-list');
   this.library = library;
@@ -169,6 +169,8 @@ class ChatList {
   this.calendarOpen = false;
   // Fork a whole chat (chat.js), from the dots' menu; how far in each chat's row stands, as `tree` put it.
   this.onFork = onFork;
+  this.onExport = onExport;
+  this.onCopyMarkdown = onCopyMarkdown;
   this.onSplit = onSplit;
   this.onMoveWorkspace = onMoveWorkspace;
   this.depths = new Map();
@@ -183,6 +185,8 @@ class ChatList {
     if (name === 'rename') this.rename(id);
     else if (name === 'split') this.onSplit?.(id);
     else if (name === 'fork') this.onFork?.(id);
+    else if (name === 'export') this.onExport?.(id);
+    else if (name === 'copy-markdown') this.onCopyMarkdown?.(id);
     else if (name === 'move-workspace') this.onMoveWorkspace?.(id);
     else if (name === 'lock') this.onLock?.(id, row, from);
     else if (name === 'permissions') return this.library.resetPermissions(id);
@@ -240,12 +244,15 @@ class ChatList {
   reset = !plain && reset && (this.chat.modeOf?.({ record: this.library.chat(id) }) || this.chat.settings?.mode) === 'ask' && !this.library.isLocked(id);
   const resetHelpers = !plain && !this.library.isLocked(id) && !!this.library.chat?.(id)?.helperDefault;
   const record = this.library.chat?.(id);
+  const active = !!this.chat.isChatActive?.(id);
   const canMove = !!(this.onMoveWorkspace && record && !record.routine && !this.library.isLocked(id));
-  const moveBusy = canMove && !!this.chat.isChatActive?.(id);
+  const moveBusy = canMove && active;
   return [
    { name: 'rename', label: I18n.t('chat.rename'), icon: Glyphs.pencil, disabled: item.rename.disabled },
    ...(this.onSplit && this.chat.activeId !== id && !this.chat.workspace?.viewOfId(id) ? [{ name: 'split', label: I18n.t('split.open'), icon: Glyphs.split, disabled: this.chat.workspace && !this.chat.workspace.canFit() }] : []),
    ...(this.onFork ? [{ name: 'fork', label: I18n.t('chat.fork'), icon: Glyphs.fork, disabled: this.library.isLocked(id) }] : []),
+   ...(this.onExport ? [{ name: 'export', label: I18n.t('chat.export'), icon: Glyphs.file, disabled: this.library.isLocked(id) || active }] : []),
+   ...(this.onCopyMarkdown ? [{ name: 'copy-markdown', label: I18n.t('chat.copyMarkdown'), icon: Glyphs.copy, disabled: this.library.isLocked(id) || active }] : []),
    ...(canMove ? [{ name: 'move-workspace', label: I18n.t(plain ? 'chat.moveToGhost' : 'chat.moveToChat'), icon: plain ? Glyphs.ghost : Glyphs.bubble, disabled: moveBusy }] : []),
    { name: 'lock', label: item.lock.getAttribute('aria-label') || I18n.t('chat.lock'), icon: Glyphs.padlock, disabled: item.lock.disabled },
    ...(reset ? [{ name: 'permissions', label: I18n.t('approve.reset'), icon: Glyphs.shield }] : []),

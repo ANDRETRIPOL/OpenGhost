@@ -293,6 +293,22 @@ ipcMain.handle('image:save', async (event, name, bytes) => {
  await fs.promises.writeFile(choice.filePath, Buffer.from(bytes));
  return true;
 });
+// A chat exported as Markdown, saved where the user picks, Downloads offered first.
+ipcMain.handle('markdown:save', async (event, name, text) => {
+ if (!fromApp(event) || typeof text !== 'string' || !text.length) return false;
+ const stem = String(name || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'chat';
+ let where = '';
+ try { where = app.getPath('downloads'); } catch {}
+ const window = BrowserWindow.fromWebContents(event.sender);
+ const choice = await dialog.showSaveDialog(window, { defaultPath: path.join(where, `${stem}.md`), filters: [{ name: 'Markdown', extensions: ['md'] }] });
+ if (choice.canceled || !choice.filePath) return false;
+ try {
+  await fs.promises.writeFile(choice.filePath, text, 'utf8');
+  return true;
+ } catch {
+  return false;
+ }
+});
 ipcMain.handle('path:terminal', (event, target) => fromApp(event) ? Reveal.terminal(target, process.platform, knownFolders()) : 'missing');
 ipcMain.handle('path:copy', async (event, target) => {
  if (!fromApp(event) || typeof target !== 'string') return false;

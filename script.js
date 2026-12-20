@@ -147,6 +147,8 @@ chatList = new ChatList({
   onCalendar: MAIN_WINDOW && window.CalendarStore?.available ? () => calendarPeek?.toggle() : null,
   // A fork of the whole chat, from its row's menu (chat.js).
   onFork: MAIN_WINDOW ? id => chat.forkChat(id) : null,
+  onExport: MAIN_WINDOW && window.openghost?.saveMarkdown ? id => chat.exportChat(id) : null,
+  onCopyMarkdown: MAIN_WINDOW ? id => chat.copyChatMarkdown(id) : null,
   onSplit: MAIN_WINDOW ? id => splitView?.open(id) : null,
   onMoveWorkspace: MAIN_WINDOW ? id => chat.moveWorkspace(id) : null,
 });

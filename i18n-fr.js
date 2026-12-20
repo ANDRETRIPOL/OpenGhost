@@ -49,6 +49,8 @@
  'chat.movedToGhost': 'Chat déplacé en mode Ghost',
  'chat.movedToChat': 'Chat déplacé en mode Chat',
  'chat.moveBusy': 'Attendez la fin de la réponse pour déplacer ce chat',
+ 'chat.export': 'Exporter en Markdown',
+ 'chat.copyMarkdown': 'Copier en Markdown',
  'fork.from': 'Bifurqué de « {name} »',
  'chat.more': 'Plus',
  'ask.label': 'Une question de l’agent',

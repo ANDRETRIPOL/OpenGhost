@@ -50,6 +50,8 @@
  'chat.movedToGhost': 'Чат перенесён в режим Ghost',
  'chat.movedToChat': 'Чат перенесён в режим Chat',
  'chat.moveBusy': 'Дождитесь завершения ответа, чтобы перенести чат',
+ 'chat.export': 'Экспорт в Markdown',
+ 'chat.copyMarkdown': 'Копировать как Markdown',
  'fork.from': 'Форк чата «{name}»',
  'chat.more': 'Ещё',
  'ask.label': 'Вопрос от агента',

@@ -60,6 +60,8 @@ contextBridge.exposeInMainWorld('openghost', {
  saveImage: (name, bytes) => ipcRenderer.invoke('image:save', name, bytes),
  // The app's font as base64, to be put into a picture of a diagram (diagram.js).
  font: () => ipcRenderer.invoke('app:font'),
+ // A chat exported as Markdown where the user says: true once it is written.
+ saveMarkdown: (name, text) => ipcRenderer.invoke('markdown:save', name, text),
  // Whether an agent is at work in this window: while one is, the window is not slowed down when it is out of sight.
  working: working => ipcRenderer.send('app:working', !!working),
  // A finished reply that came while the user was not looking (notify.js), and what has been seen since; the choice of
