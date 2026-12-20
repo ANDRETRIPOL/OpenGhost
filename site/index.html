@@ -1784,7 +1784,7 @@ html.is-still .rise {
 
       <div data-hero>
         <a class="hero-meta-line" href="#download">
-          <span class="ver-tag" data-version>v1.6.1</span>
+          <span class="ver-tag" data-version>v1.6.2</span>
           <span class="meta-sep" aria-hidden="true"></span>
           <span data-t="hero.pill">Free &amp; open source · MIT</span>
         </a>
@@ -1834,7 +1834,7 @@ html.is-still .rise {
         <div class="stage-chrome">
           <div class="chrome-left">
             <span class="chrome-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="chrome-title">OpenGhost <span data-version>v1.6.1</span></span>
+            <span class="chrome-title">OpenGhost <span data-version>v1.6.2</span></span>
             <span class="chrome-note" data-t="demo.note">Live browser demo · pre-written local replies, no API key needed</span>
           </div>
           <div class="chrome-actions">
@@ -2111,7 +2111,7 @@ html.is-still .rise {
     <div class="wrap">
       <div class="section-head-center rise">
         <span class="eyebrow is-oat" data-t="dl.eyebrow">Free &amp; open source</span>
-        <h2 class="h2" data-download-title>Download OpenGhost 1.6.1</h2>
+        <h2 class="h2" data-download-title>Download OpenGhost 1.6.2</h2>
         <p class="section-sub" data-t="dl.sub">
           Native installers for Windows, macOS and Linux. Always pulled directly from GitHub Releases.
         </p>
@@ -2121,7 +2121,7 @@ html.is-still .rise {
 
       <div class="news-card rise">
         <div class="news-head">
-          <h3 data-news-title>What’s new in 1.6.1</h3>
+          <h3 data-news-title>What’s new in 1.6.2</h3>
           <a class="news-link" id="all-releases" href="https://github.com/andretripol/OpenGhost/releases" target="_blank" rel="noopener">
             <span data-t="dl.all">All releases on GitHub</span>
             <span aria-hidden="true">→</span>
@@ -2157,7 +2157,7 @@ html.is-still .rise {
 'use strict';
 
 const REPO = 'andretripol/OpenGhost';
-const FALLBACK = '1.6.1';
+const FALLBACK = '1.6.2';
 const root = document.documentElement;
 const still = root.classList.contains('is-still');
 
@@ -2471,25 +2471,25 @@ const WORDS = {
 
 const NOTES = {
   en: [
-    'Smart composer: one tap fixes typos or turns a rough thought into a clear request; up to five ways of your own, and Restore brings your words back.',
-    'Files open in the app: PDFs, tables, Word, Excel and PowerPoint, code, Markdown, audio and video, from the composer or a message.',
-    'Ukrainian: the whole app speaks it, and the calendar understands Ukrainian phrases.',
-    'Comparison cards in glass, of one height, each scrolling inside; a wider hidden browser that never clicks a spot that moved.',
-    'Fixes: checklists and recipes stay inside their cards; the app behaves in Safari on the website demo.',
+    'Extensions hub: 66 official connectors with browser OAuth 2.1, Claude Code plugins & starter packs, and instant MCP setup by pasting JSON or a command in Ghost chat.',
+    'Generate images, video and audio in Chat with Hugging Face (including PRO), Google Gemini, fal.ai, Replicate, ElevenLabs, Suno, OpenAI and OpenRouter.',
+    'Pick each helper’s model and effort in one Routine-style card before 1 to 3 helpers launch, with per-helper compaction.',
+    'Full built-in browser in Quick Chat with live preview, plus Mini chat, question cards, and smooth auto-scroll in Chat mode.',
+    'Multiple Custom APIs, OpenCode Go usage limits, folded agent work steps, user Markdown, chat right-click menu, and macOS/Copilot fixes.',
   ],
   ru: [
-    'Умный композер: одно нажатие исправит опечатки или превратит сырую мысль в чёткую просьбу; до пяти своих вариантов, «Вернуть» отдаёт ваш текст.',
-    'Файлы открываются в приложении: PDF, таблицы, Word, Excel и PowerPoint, код, Markdown, аудио и видео — из поля ввода или сообщения.',
-    'Украинский язык: всё приложение на украинском, календарь понимает украинские фразы.',
-    'Карточки сравнения в стекле, одной высоты, с прокруткой внутри; скрытый браузер шире, и агент не кликает в сдвинувшуюся точку.',
-    'Исправления: чек-листы и рецепты не вылезают из карточек; демо на сайте работает в Safari.',
+    'Раздел Расширения: 66 официальных коннекторов с OAuth 2.1, плагины Claude Code и стартовые пакеты, плюс подключение MCP вставкой JSON или команды прямо в чат Ghost.',
+    'Генерация фото, видео и звука в Chat через Hugging Face (с PRO), Google Gemini, fal.ai, Replicate, ElevenLabs, Suno, OpenAI и OpenRouter.',
+    'Выбор модели и усилия для каждого из 1–3 помощников в одной карточке в стиле рутин перед запуском и компакт по окну их модели.',
+    'Полноценный встроенный браузер в быстром чате с живым превью, а в Chat — мини-чат, карточки вопросов и плавная автопрокрутка.',
+    'Несколько Custom API, лимиты OpenCode Go, сворачивание шагов работы агента, Markdown в ваших сообщениях, правый клик по чатам и фиксы macOS/Copilot.',
   ],
   uk: [
-    'Розумний композер: одне натискання виправить помилки або перетворить сиру думку на чітке прохання; до п’яти своїх варіантів, «Повернути» віддає ваш текст.',
-    'Файли відкриваються в застосунку: PDF, таблиці, Word, Excel і PowerPoint, код, Markdown, аудіо й відео — з поля введення або повідомлення.',
-    'Українська мова: увесь застосунок українською, календар розуміє українські фрази.',
-    'Картки порівняння у склі, однієї висоти, з прокручуванням усередині; прихований браузер ширший, і агент не клацає в точку, що зсунулася.',
-    'Виправлення: чек-листи й рецепти не вилазять за картки; демо на сайті працює в Safari.',
+    'Розділ Розширення: 66 офіційних конекторів з OAuth 2.1, плагіни Claude Code та стартові пакети, плюс підключення MCP вставкою JSON або команди просто в чат Ghost.',
+    'Генерація фото, відео та звуку в Chat через Hugging Face (з PRO), Google Gemini, fal.ai, Replicate, ElevenLabs, Suno, OpenAI та OpenRouter.',
+    'Вибір моделі та зусилля для кожного з 1–3 помічників в одній картці в стилі рутин перед запуском і компакт за вікном їхньої моделі.',
+    'Повноцінний вбудований браузер у швидкому чаті з живим прев’ю, а в Chat — міні-чат, картки запитань і плавне автопрокручування.',
+    'Кілька Custom API, ліміти OpenCode Go, згортання кроків роботи агента, Markdown у ваших повідомленнях, правий клік по чатах та виправлення macOS/Copilot.',
   ],
 };
 

@@ -26,7 +26,7 @@ const PRESETS = [15, 30, 60, 120, 180, 360, 720];
 const KINDS = ['once', 'every', 'daily', 'weekly', 'monthly'];
 // The week as most of the world's calendars set it out: from Monday.
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
-const GROUPS = { chatgpt: 'ChatGPT', openai: 'OpenAI API', anthropic: 'Anthropic', deepseek: 'DeepSeek', openrouter: 'OpenRouter', 'opencode-go': 'OpenCode Go', opencode: 'OpenCode', copilot: 'GitHub Copilot', local: 'Local', custom: 'Custom API' };
+const GROUPS = { chatgpt: 'ChatGPT', openai: 'OpenAI API', anthropic: 'Anthropic', deepseek: 'DeepSeek', openrouter: 'OpenRouter', 'opencode-go': 'OpenCode Go', opencode: 'OpenCode', copilot: 'GitHub Copilot', huggingface: 'Hugging Face', gemini: 'Google Gemini', local: 'Local', custom: 'Custom API' };
 // From how many models the model list gets a field to find one by its name.
 const FIND_FROM = 12;
 
@@ -179,8 +179,9 @@ function spring(s, goal, [k, c], dt) {
 // provider, the chat's own scrollbar beside them, and with many models a field to find one by its name. One highlight
 // glides to the model under the pointer or the keys, as in the dots' menu.
 class ModelMenu {
- constructor({ settings, onPick }) {
-  Object.assign(this, { settings, onPick });
+ constructor({ settings, onPick, filter = null }) {
+  Object.assign(this, { settings, onPick, filter: filter || (m => !m.media) });
+  this.pickHandler = onPick;
   this.anchor = null;
   this.leaving = null;
   this.g = { y: [0, 0], o: [0, 0] };
@@ -205,32 +206,43 @@ class ModelMenu {
   root.addEventListener('click', event => {
    const row = event.target.closest('.routine-model-row');
    if (!row) return;
-   this.onPick(row.dataset.model);
+   this.pickHandler?.(row.dataset.model);
    this.close({ focusAnchor: true });
   });
   root.addEventListener('keydown', event => this.onKey(event));
   this.rows.addEventListener('pointermove', event => this.point(event.target.closest?.('.routine-model-row') || null));
   this.rows.addEventListener('pointerleave', () => this.point(null));
   this.rows.addEventListener('focusin', event => this.point(event.target.closest?.('.routine-model-row') || null));
-  document.addEventListener('pointerdown', event => {
+  this._onPointerDown = event => {
    if (this.open && !root.contains(event.target) && !this.anchor?.contains(event.target)) this.close();
-  }, true);
-  window.addEventListener('resize', () => this.close({ instant: true }));
+  };
+  this._onResize = () => this.close({ instant: true });
+  document.addEventListener('pointerdown', this._onPointerDown, true);
+  window.addEventListener('resize', this._onResize);
  }
 
  get open() {
   return this.root.matches(':popover-open') && !this.leaving;
  }
 
- show(anchor, chosen) {
+ list() {
+  return (this.settings.models || []).filter(model => this.filter(model));
+ }
+
+ show(anchor, chosen, onPick = null) {
   if (this.leaving) this.finish();
+  if (this.anchor && this.anchor !== anchor) {
+   this.anchor.setAttribute('aria-expanded', 'false');
+   this.anchor.classList.remove('is-open');
+  }
   this.anchor = anchor;
   this.chosen = chosen;
-  const many = this.settings.models.length > FIND_FROM;
+  this.pickHandler = onPick || this.onPick;
+  const many = this.list().length > FIND_FROM;
   this.find.hidden = !many;
   this.find.value = '';
   this.fill();
-  this.root.showPopover();
+  if (!this.root.matches(':popover-open')) this.root.showPopover();
   this.place();
   this.bar.update();
   this.edges();
@@ -241,11 +253,12 @@ class ModelMenu {
  }
 
  fill(query = '') {
-  const models = this.settings.models, providers = [...new Set(models.map(model => model.provider))], q = query.trim().toLowerCase(), out = [];
+  const models = this.list(), providers = [...new Set(models.map(model => model.provider))], q = query.trim().toLowerCase(), out = [];
   for (const provider of providers) {
    const own = models.filter(model => model.provider === provider && (!q || (model.name || model.id).toLowerCase().includes(q)));
    if (!own.length) continue;
-   if (providers.length > 1) out.push(element('div', 'routine-model-group', escapeHtml(GROUPS[provider] || provider)));
+   const custom = window.Providers?.isCustom?.(provider) || provider === 'custom';
+   if (providers.length > 1) out.push(element('div', 'routine-model-group', escapeHtml((custom && localStorage.getItem(`${provider}.title`)?.trim()) || GROUPS[provider] || (custom ? GROUPS.custom : provider))));
    for (const model of own) {
     const row = button('routine-model-row', `<span>${escapeHtml(model.name || model.id)}</span>${model.id === this.chosen ? CHECK : ''}`);
     row.dataset.model = model.id;
@@ -341,6 +354,48 @@ class ModelMenu {
   for (const animation of this.root.getAnimations()) animation.cancel();
   if (this.root.matches(':popover-open')) this.root.hidePopover();
  }
+
+ destroy() {
+  this.close({ instant: true });
+  if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; }
+  document.removeEventListener('pointerdown', this._onPointerDown, true);
+  window.removeEventListener('resize', this._onResize);
+  this.root.remove();
+ }
+}
+
+// The effort as the composer's own button shows it: a short dash for each step, lit up to the one taken, and its name.
+function buildEffortBar({ efforts, value, onChange }) {
+ let current = value;
+ const bar = element('span', 'routine-effort'), marks = element('span', 'routine-effort-marks'), name = element('span', 'routine-effort-name');
+ marks.setAttribute('role', 'radiogroup');
+ marks.setAttribute('aria-label', t('routine.effort'));
+ for (const level of efforts) {
+  const mark = button('routine-effort-mark', '<i></i>', t(`effort.${level}`));
+  mark.dataset.value = level;
+  mark.title = `${t(`effort.${level}`)}: ${t(`effort.${level}.hint`)}`;
+  mark.setAttribute('role', 'radio');
+  marks.append(mark);
+ }
+ const paint = () => {
+  const at = efforts.indexOf(current);
+  [...marks.children].forEach((mark, k) => {
+   mark.classList.toggle('is-on', k <= at);
+   mark.setAttribute('aria-checked', String(k === at));
+  });
+  name.textContent = I18n.has(`effort.${current}`) ? t(`effort.${current}`) : current;
+ };
+ marks.addEventListener('click', event => {
+  const mark = event.target.closest('.routine-effort-mark');
+  if (!mark) return;
+  current = mark.dataset.value;
+  onChange?.(current);
+  paint();
+  if (!reducedMotion()) name.animate([{ opacity: 0, transform: 'translateY(3px)', filter: 'blur(3px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 260, easing: ROW.easing });
+ });
+ paint();
+ bar.append(marks, name);
+ return bar;
 }
 
 // The page a routine is set up or changed on.
@@ -494,34 +549,8 @@ class RoutineEditor {
 
  // The effort as the composer's own button shows it: a short dash for each step, lit up to the one taken, and its name.
  effortBar(efforts) {
-  const d = this.draft, bar = element('span', 'routine-effort'), marks = element('span', 'routine-effort-marks'), name = element('span', 'routine-effort-name');
-  marks.setAttribute('role', 'radiogroup');
-  marks.setAttribute('aria-label', t('routine.effort'));
-  for (const level of efforts) {
-   const mark = button('routine-effort-mark', '<i></i>', t(`effort.${level}`));
-   mark.dataset.value = level;
-   mark.title = `${t(`effort.${level}`)}: ${t(`effort.${level}.hint`)}`;
-   mark.setAttribute('role', 'radio');
-   marks.append(mark);
-  }
-  const paint = () => {
-   const at = efforts.indexOf(d.effort);
-   [...marks.children].forEach((mark, k) => {
-    mark.classList.toggle('is-on', k <= at);
-    mark.setAttribute('aria-checked', String(k === at));
-   });
-   name.textContent = t(`effort.${d.effort}`);
-  };
-  marks.addEventListener('click', event => {
-   const mark = event.target.closest('.routine-effort-mark');
-   if (!mark) return;
-   d.effort = mark.dataset.value;
-   paint();
-   if (!reducedMotion()) name.animate([{ opacity: 0, transform: 'translateY(3px)', filter: 'blur(3px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], { duration: 260, easing: ROW.easing });
-  });
-  paint();
-  bar.append(marks, name);
-  return bar;
+  const d = this.draft;
+  return buildEffortBar({ efforts, value: d.effort, onChange: level => { d.effort = level; } });
  }
 
  // The list of models opens under the name, as a menu of its own.
@@ -846,5 +875,8 @@ class RoutinePanel {
  }
 }
 
+RoutinePanel.ModelMenu = ModelMenu;
+RoutinePanel.effortBar = buildEffortBar;
+RoutinePanel.CHEVRON = CHEVRON;
 window.RoutinePanel = RoutinePanel;
 })();

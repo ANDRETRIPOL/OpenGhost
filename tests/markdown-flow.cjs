@@ -15,6 +15,12 @@ const html = window.Markdown.blocks('Проще говоря: **scanf кладё
 check('a line with arrows is drawn as chips', /md-flow/.test(html) && (html.match(/md-chip/g) || []).length === 3);
 check('bold across an arrow leaves no ** in any chip', !html.includes('**'), html);
 check('...and stays bold on both sides of the arrow', /<strong>scanf кладёт<\/strong>/.test(html) && /<strong>дай адрес/.test(html) && /<strong>printf берёт<\/strong>/.test(html) && /<strong>дай значение/.test(html), html);
+vm.runInContext(fs.readFileSync(path.join(root, 'composer-text.js'), 'utf8'), sandbox);
+const longQuote = 'x'.repeat(6001);
+const restored = window.ComposerText.prototype.parseRestored(`before\n> ${longQuote}\nafter\n\x60\x60\x60\n> code\n\x60\x60\x60`);
+check('restoring interleaved quotes preserves long text and ignores fenced code', restored.length === 3 && restored[1].text === longQuote && restored[2].text.includes('> code'));
+const userMd = window.Markdown.renderUser('Check **bold** and foo_bar_baz with 2*3*4 and `code_1`');
+check('user markdown renders bold and inline code without turning snake_case or math into italics', /<strong>bold<\/strong>/.test(userMd) && /<code>code_1<\/code>/.test(userMd) && userMd.includes('foo_bar_baz') && !userMd.includes('<em>'), userMd);
 const plain = window.Markdown.blocks('Ввод → **проверка** → вывод').join('');
 check('bold inside one chip is untouched', /<strong>проверка<\/strong>/.test(plain) && !plain.includes('**'), plain);
 // A drawing's label with quotes escaped as in code (DeepSeek: -->|"scanf(\"%d\", &a)"|) shows the quotes, no slashes.

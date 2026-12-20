@@ -89,7 +89,7 @@ class MiniChat {
   const mini = MiniChat.away.get(origin);
   if (!mini) return '';
   if (!mini.chat.busy) return 'ready';
-  return mini.chat.active?.turn?.approvals.size ? 'waiting' : 'working';
+  return mini.chat.active?.turn?.approvals.size || mini.chat.active?.ask ? 'waiting' : 'working';
  }
 
  static signal() {
@@ -169,11 +169,12 @@ class MiniChat {
   });
   // The mini chat's plus and mode have their own menus, inside it.
   this.addMenu = new AddMenu({ button: $('.composer-add'), host: dialog, attachments: this.attachments, input: this.input, anchor: `--mini-add-${origin.id}` });
-  if (AgentTools.available) {
+  if (AgentTools.available && !this.chat.isPlainChat()) {
    const mode = $('.composer-mode');
    mode.hidden = false;
    this.mode = new ModePicker({ button: mode, host: dialog, anchor: `--mini-mode-${origin.id}`, settings, chat: this.chat });
   }
+  window.WorkspaceMode?.watchComposer?.(this.composer);
   this.input.addEventListener('input', () => this.sync());
   this.input.addEventListener('keydown', event => this.onKey(event));
   this.send.addEventListener('composer-send', () => this.submit());
@@ -215,6 +216,7 @@ class MiniChat {
   this.grip.addEventListener('dblclick', () => this.reset({ w: null, h: null }));
   dialog.showPopover();
   if (quote) this.quote(quote);
+  else if (this.chat.active?.ask) this.chat.deck?.focus();
   else this.input.focus();
   this.sync();
   window.Notify?.look();
@@ -423,6 +425,8 @@ class MiniChat {
 
  sync() {
   this.mode?.sync();
+  this.chat?.syncAsk?.();
+  this.composer?.__syncChatMultiline?.(false);
   MiniChat.signal();
   this.send.configure({ busy: this.chat.busy, empty: !this.text.text().trim() && !this.attachments?.count, stopping: !!this.chat.active?.turn?.controller.signal.aborted });
   this.field.classList.toggle('has-value', this.input.value !== '');
@@ -516,6 +520,7 @@ class MiniChat {
   if (!this.open) this.dialog.showPopover();
   this.place();
   if (quote) this.quote(quote);
+  else if (this.chat.active?.ask) this.chat.deck?.focus();
   else this.input.focus();
   this.sync();
   window.Notify?.look();

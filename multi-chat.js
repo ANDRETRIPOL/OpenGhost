@@ -7,6 +7,12 @@
 
 const MAX_MODELS = 4;
 const PILL_SPRING = [440, 30];
+// Same smooth follow-bottom spring and release threshold as the main chat thread (chat.js).
+const FOLLOW_DISTANCE = 48;
+const USER_SCROLL_TIME = 700;
+const FOLLOW_SPRING = [130, 23];
+const BOTTOM_SHOW = 84;
+const JUMP = { base: 360, perPixel: 0.05, max: 780 };
 const EASE = {
  motion: 'cubic-bezier(0.32, 0.72, 0, 1)',
  out: 'cubic-bezier(0.22, 1, 0.36, 1)',
@@ -684,7 +690,9 @@ class MultiTurnView {
   this.scrollRo = new ResizeObserver(entries => {
    for (const item of entries) {
     const view = item.target.__cardView;
-    if (view) this.queueScrollSync(view);
+    if (!view) continue;
+    this.queueScrollSync(view);
+    if (view.follow && view.el.classList.contains('is-streaming')) this.followCardBottom(view);
    }
   });
   for (const resp of entry.responses) this.mountCard(resp, live && resp.slot !== FUSE);
@@ -762,6 +770,7 @@ class MultiTurnView {
     <div class="multi-card-body"><div class="message-content markdown"></div></div>
     <div class="multi-card-extra"></div>
    </div>
+   <scroll-button class="multi-card-bottom"></scroll-button>
    <footer class="multi-card-foot">
     <div class="multi-card-foot-left">
      <div class="multi-card-tools">
@@ -776,6 +785,7 @@ class MultiTurnView {
    </footer>`;
 
   const scroll = card.querySelector('.multi-card-scroll');
+  const bottomBtn = card.querySelector('.multi-card-bottom');
   const body = card.querySelector('.multi-card-body');
   const content = card.querySelector('.message-content');
   const status = card.querySelector('.multi-card-status');
@@ -794,7 +804,9 @@ class MultiTurnView {
   let view = null;
   const onChange = () => {
    this.chat.viewOf(this.conv)?.followBottom();
-   if (view) this.queueScrollSync(view);
+   if (!view) return;
+   this.queueScrollSync(view);
+   if (view.follow && view.el.classList.contains('is-streaming')) this.followCardBottom(view);
   };
   const stream = live ? new StreamView(content, { onChange }) : null;
 
@@ -803,6 +815,7 @@ class MultiTurnView {
    resp,
    slot: resp.slot,
    scroll,
+   bottomBtn,
    body,
    content,
    status,
@@ -821,12 +834,93 @@ class MultiTurnView {
    tab,
    onChange,
    scrollRaf: 0,
+   follow: !!live,
+   lastTop: 0,
+   userScrollUntil: 0,
+   userScrollHold: false,
+   followFrame: 0,
+   followLast: 0,
+   followPos: 0,
+   followVel: 0,
+   followMoving: false,
+   jumpFrame: 0,
   };
   if (scroll) {
    scroll.__cardView = view;
-   scroll.addEventListener('scroll', () => this.syncCardScroll(view), { passive: true });
+   const markCardScroll = (ms = USER_SCROLL_TIME) => {
+    view.userScrollUntil = Math.max(view.userScrollUntil, performance.now() + ms);
+   };
+   scroll.addEventListener('scroll', () => this.onCardScroll(view), { passive: true });
+   scroll.addEventListener('wheel', event => {
+    if (event.defaultPrevented || event.deltaY >= 0) return;
+    markCardScroll();
+    if (scroll.scrollTop > 0 && (view.follow || view.followFrame || view.jumpFrame)) {
+     view.follow = false;
+     this.stopCardMotion(view);
+     this.syncCardScroll(view);
+    }
+   }, { passive: true });
+   let touchY = null;
+   scroll.addEventListener('touchstart', event => {
+    view.userScrollHold = true;
+    touchY = event.touches?.[0]?.clientY ?? null;
+    markCardScroll();
+   }, { passive: true });
+   scroll.addEventListener('touchmove', event => {
+    markCardScroll();
+    const y = event.touches?.[0]?.clientY;
+    if (touchY !== null && typeof y === 'number' && y > touchY + 4 && view.follow && scroll.scrollTop > 0) {
+     this.stopCardMotion(view);
+    }
+   }, { passive: true });
+   const endTouch = () => { view.userScrollHold = false; touchY = null; markCardScroll(); };
+   scroll.addEventListener('touchend', endTouch, { passive: true });
+   scroll.addEventListener('touchcancel', endTouch, { passive: true });
+   const holdCardPointer = (ms = 900) => {
+    view.userScrollHold = true;
+    markCardScroll(ms);
+    const release = () => {
+     view.userScrollHold = false;
+     markCardScroll(ms);
+     window.removeEventListener('pointerup', release);
+     window.removeEventListener('pointercancel', release);
+    };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+   };
+   scroll.addEventListener('pointerdown', event => {
+    const box = scroll.getBoundingClientRect?.();
+    const onNativeBar = box && event.clientX >= box.left + scroll.clientWidth;
+    if (event.button === 1 || onNativeBar) {
+     holdCardPointer(900);
+     if (view.follow) this.stopCardMotion(view);
+     return;
+    }
+    const onMove = () => {
+     window.removeEventListener('pointermove', onMove);
+     window.removeEventListener('pointerup', clean);
+     window.removeEventListener('pointercancel', clean);
+     holdCardPointer(USER_SCROLL_TIME);
+    };
+    const clean = () => {
+     window.removeEventListener('pointermove', onMove);
+     window.removeEventListener('pointerup', clean);
+     window.removeEventListener('pointercancel', clean);
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerup', clean);
+    window.addEventListener('pointercancel', clean);
+   }, { passive: true });
+   scroll.addEventListener('keydown', event => {
+    if (event.defaultPrevented) return;
+    if (!['PageUp', 'ArrowUp', 'Home', ' '].includes(event.key)) return;
+    if (event.key === ' ' && !event.shiftKey) return;
+    markCardScroll();
+    if (view.follow && scroll.scrollTop > 0) this.stopCardMotion(view);
+   }, { passive: true });
    this.scrollRo?.observe?.(scroll);
   }
+  bottomBtn?.addEventListener('scroll-bottom', () => this.scrollCardToBottom(view));
   if (body) {
    body.__cardView = view;
    this.scrollRo?.observe?.(body);
@@ -877,15 +971,140 @@ class MultiTurnView {
   return view;
  }
 
+ stopCardMotion(view) {
+  if (!view) return;
+  cancelAnimationFrame(view.followFrame);
+  cancelAnimationFrame(view.jumpFrame);
+  view.followFrame = 0;
+  view.jumpFrame = 0;
+  view.followMoving = false;
+ }
+
+ cardUserScrolling(view) {
+  return Boolean(view?.userScrollHold) || performance.now() < (view?.userScrollUntil || 0);
+ }
+
+ cardAutoFollowing(view) {
+  return Boolean(view?.follow && (view.el?.classList?.contains('is-streaming') || view.followMoving || view.followFrame || view.jumpFrame));
+ }
+
+ onCardScroll(view) {
+  const sc = view?.scroll;
+  if (!sc) return;
+  const top = sc.scrollTop, distance = sc.scrollHeight - top - sc.clientHeight;
+  if (distance <= FOLLOW_DISTANCE) view.follow = true;
+  else if (top < view.lastTop - 1 && (!this.cardAutoFollowing(view) || this.cardUserScrolling(view))) {
+   view.follow = false;
+   this.stopCardMotion(view);
+  }
+  view.lastTop = top;
+  this.syncCardScroll(view);
+  if (view.follow && view.el?.classList?.contains('is-streaming') && distance > 1 && !this.cardUserScrolling(view)) this.followCardBottom(view);
+ }
+
+ followCardBottom(view) {
+  const sc = view?.scroll;
+  if (!sc || !view.follow || view.followFrame || view.jumpFrame) return;
+  if (!sc.clientHeight || sc.scrollHeight - sc.clientHeight <= 1) return;
+  if (!view.followMoving) {
+   view.followPos = sc.scrollTop;
+   view.followVel = 0;
+  }
+  view.followLast = performance.now();
+  view.followFrame = requestAnimationFrame(now => this.stepCardFollow(view, now));
+ }
+
+ stepCardFollow(view, now) {
+  view.followFrame = 0;
+  const sc = view?.scroll;
+  if (!sc || !sc.isConnected) { view.followMoving = false; return; }
+  const max = Math.max(0, sc.scrollHeight - sc.clientHeight);
+  if (!view.follow || reducedMotion()) {
+   if (view.follow) {
+    sc.scrollTop = max;
+    view.lastTop = sc.scrollTop;
+    view.followPos = sc.scrollTop;
+    this.syncCardScroll(view);
+   }
+   view.followMoving = false;
+   return;
+  }
+  if (Math.abs(sc.scrollTop - view.followPos) > 1.5) {
+   view.followPos = sc.scrollTop;
+   view.followVel = 0;
+  }
+  const dt = Math.min(Math.max((now - view.followLast) / 1000, 0), 0.05), [k, c] = FOLLOW_SPRING;
+  view.followLast = now;
+  const steps = Math.max(1, Math.ceil(dt / 0.004)), h = dt / steps;
+  for (let i = 0; i < steps; i++) {
+   view.followVel += ((max - view.followPos) * k - view.followVel * c) * h;
+   view.followPos += view.followVel * h;
+  }
+  if (view.followPos >= max) {
+   view.followPos = max;
+   view.followVel = Math.min(0, view.followVel);
+  }
+  if (max - view.followPos < 0.5 && Math.abs(view.followVel) < 4) {
+   sc.scrollTop = max;
+   view.followPos = sc.scrollTop;
+   view.lastTop = sc.scrollTop;
+   view.followMoving = false;
+   this.syncCardScroll(view);
+   return;
+  }
+  sc.scrollTop = view.followPos;
+  view.lastTop = sc.scrollTop;
+  view.followMoving = true;
+  this.syncCardScroll(view);
+  view.followFrame = requestAnimationFrame(next => this.stepCardFollow(view, next));
+ }
+
+ scrollCardToBottom(view) {
+  const sc = view?.scroll;
+  if (!sc) return;
+  const start = sc.scrollTop;
+  view.follow = true;
+  view.userScrollUntil = 0;
+  view.userScrollHold = false;
+  this.stopCardMotion(view);
+  this.syncCardScroll(view);
+  const gap = sc.scrollHeight - sc.clientHeight - start;
+  if (reducedMotion() || gap < 2) {
+   sc.scrollTop = sc.scrollHeight;
+   view.lastTop = sc.scrollTop;
+   view.followPos = sc.scrollTop;
+   this.syncCardScroll(view);
+   return;
+  }
+  const duration = Math.min(JUMP.max, JUMP.base + gap * JUMP.perPixel), begin = performance.now();
+  const step = now => {
+   view.jumpFrame = 0;
+   if (!view.follow || !sc.isConnected) return;
+   const p = Math.min(1, Math.max(0, (now - begin) / duration)), max = Math.max(0, sc.scrollHeight - sc.clientHeight);
+   sc.scrollTop = start + (max - start) * (1 - (1 - p) ** 4);
+   view.lastTop = sc.scrollTop;
+   this.syncCardScroll(view);
+   if (p < 1) { view.jumpFrame = requestAnimationFrame(step); return; }
+   view.followPos = sc.scrollTop;
+   this.followCardBottom(view);
+  };
+  view.jumpFrame = requestAnimationFrame(step);
+ }
+
  syncCardScroll(view) {
   const sc = view?.scroll;
   if (!sc) return;
+  const distance = sc.scrollHeight - sc.clientHeight - sc.scrollTop;
   const overflow = sc.scrollHeight - sc.clientHeight > 2;
   const top = overflow && sc.scrollTop > 4;
-  const bottom = overflow && (sc.scrollHeight - sc.clientHeight - sc.scrollTop) > 4;
+  const bottom = overflow && distance > 4;
   sc.classList.toggle('is-scrollable', overflow);
   sc.classList.toggle('fade-top', top);
   sc.classList.toggle('fade-bottom', bottom);
+  if (view.bottomBtn) {
+   const show = view.el.classList.contains('is-streaming') && !view.follow && distance > BOTTOM_SHOW;
+   view.bottomBtn.classList.toggle('is-shown', show);
+  }
  }
 
  queueScrollSync(view) {
@@ -926,6 +1145,9 @@ class MultiTurnView {
   this.syncFuse();
   view.tab.dataset.state = running ? 'streaming' : (view.resp.status || 'done');
   if (running) {
+   view.follow = true;
+   this.stopCardMotion(view);
+   view.lastTop = view.scroll?.scrollTop || 0;
    view.extra.replaceChildren();
    view.status.hidden = false;
    view.status.classList.remove('is-gone');
@@ -944,6 +1166,10 @@ class MultiTurnView {
   view.meta.replaceChildren();
   view.compactEl.hidden = true;
   if (view.scroll) view.scroll.scrollTop = 0;
+  view.follow = true;
+  view.lastTop = 0;
+  view.followPos = 0;
+  this.stopCardMotion(view);
   view.stream = new StreamView(view.content, { onChange: view.onChange });
   this.setCardLive(slotId, true);
   this.queueScrollSync(view);
@@ -1069,6 +1295,7 @@ class MultiTurnView {
   view.pickBtn.disabled = !hasText;
   this.syncFuse();
   this.queueScrollSync(view);
+  if (view.follow) this.followCardBottom(view);
  }
 
  // The pick, in three beats: the chosen button fills and its tick is drawn; the other answers go; the chosen card glides
@@ -1166,6 +1393,7 @@ class MultiTurnView {
   this.tabs.delete(slotId);
   cancelAnimationFrame(view.scrollRaf);
   view.scrollRaf = 0;
+  this.stopCardMotion(view);
   if (view.scroll) this.scrollRo?.unobserve?.(view.scroll);
   if (view.body) this.scrollRo?.unobserve?.(view.body);
   this.dropKept(item => item.slot === slotId);
@@ -1453,6 +1681,7 @@ class MultiTurnView {
    view.expandBtn.title = t(this.userFocused ? 'multi.view.grid' : 'multi.view.focus');
    view.expandBtn.innerHTML = this.userFocused ? ICONS.grid : ICONS.expand;
    this.queueScrollSync(view);
+   if (view.follow && view.el.classList.contains('is-streaming')) requestAnimationFrame(() => this.followCardBottom(view));
   }
   if (deck) {
    if (instant || changed || !this.pillPlaced) requestAnimationFrame(() => this.snapPill());
@@ -1499,7 +1728,11 @@ class MultiTurnView {
    view.tab.tabIndex = active ? 0 : -1;
   }
   this.wakePill();
-  this.queueScrollSync(this.cards.get(slotId));
+  const activeView = this.cards.get(slotId);
+  this.queueScrollSync(activeView);
+  if (activeView?.follow && activeView.el.classList.contains('is-streaming')) {
+   requestAnimationFrame(() => this.followCardBottom(activeView));
+  }
   if (animate && !reducedMotion()) {
    const card = this.cards.get(slotId)?.el;
    if (card) {
@@ -1561,6 +1794,7 @@ class MultiTurnView {
   for (const view of this.cards.values()) {
    cancelAnimationFrame(view.scrollRaf);
    view.scrollRaf = 0;
+   this.stopCardMotion(view);
   }
   cancelAnimationFrame(this.pillRaf);
   this.pillRaf = 0;

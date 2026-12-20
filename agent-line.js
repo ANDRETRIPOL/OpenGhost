@@ -85,7 +85,23 @@ function deed(name, args = {}, cwd = '', apart = null) {
   case 'wait_agent': return say('helpers');
   case 'send_message': return say('tellHelper', quote(args.target));
   case 'interrupt_agent': return say('stopHelper', quote(args.target));
-  default: return null;
+  case 'mcp_manage': {
+   if (args.action === 'connect') return say('mcpConnect', args.name || '');
+   if (args.action === 'login') return say('mcpAuth', args.name || '');
+   if (args.action === 'refresh') return say('mcpRefresh', args.name || '');
+   return null;
+  }
+  case 'plugin_manage': {
+   if (args.action === 'install') return say('pluginInstall', args.name || '');
+   return null;
+  }
+  case 'mcp_resource': return args.action === 'read' ? say('read', args.uri || '') : say('mcp', args.server || '');
+  case 'mcp_prompt': return say('mcp', args.name || args.server || '');
+  default: {
+   const mcp = window.MCP?.resolve?.(name);
+   if (mcp) return say('mcp', `${mcp.serverName} · ${mcp.toolTitle}`);
+   return null;
+  }
  }
 }
 

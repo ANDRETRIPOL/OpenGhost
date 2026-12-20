@@ -190,7 +190,7 @@ class HelperIsland {
   row.dataset.id = helper.id;
   const top = element('button', 'helper-row');
   top.type = 'button';
-  top.append(ghost(helper.tone), element('span', 'helper-name'), element('span', 'helper-time'), element('span', 'helper-deed'));
+  top.append(ghost(helper.tone), element('span', 'helper-name'), element('span', 'helper-time'), element('span', 'helper-model'), element('span', 'helper-deed'));
   const more = element('div', 'helper-more');
   const log = element('ol', 'helper-log');
   const form = element('form', 'helper-form');
@@ -216,6 +216,15 @@ class HelperIsland {
   top.setAttribute('aria-expanded', String(this.opened.has(helper.id)));
   top.querySelector('ghost-thinking').classList.toggle('is-resting', !working);
   top.querySelector('.helper-name').textContent = helper.title;
+  const modelEl = top.querySelector('.helper-model');
+  if (modelEl) {
+   const eff = helper.effort && helper.effort !== 'none' && helper.effort !== 'auto'
+    ? (I18n.has(`effort.${helper.effort}`) ? I18n.t(`effort.${helper.effort}`) : helper.effort)
+    : '';
+   const label = [helper.modelName, eff].filter(Boolean).join(' · ');
+   modelEl.textContent = label;
+   modelEl.hidden = !label;
+  }
   top.querySelector('.helper-time').textContent = clock((helper.ended || Date.now()) - helper.started);
   const deed = top.querySelector('.helper-deed');
   // Done, the first line of its report says what it made.

@@ -251,6 +251,9 @@ function check(name, value) {
   getZoomFactor: () => 1,
   capturePage: async () => fakeImage(captureSeq < 2 ? jpegA : jpegB),
  };
+ const prefs = { disableBlinkFeatures: 'ExistingFeature' };
+ check('Browser guest accepts the normal partition', Browser.guard(host, prefs, { partition: Browser.PARTITION, src: 'https://example.org/' }));
+ check('Webviews fall back from FedCM without dropping existing restrictions', prefs.disableBlinkFeatures === 'ExistingFeature,FedCm' && prefs.sandbox && prefs.webSecurity && !prefs.nodeIntegration);
  Browser.adopt(host, guest);
 
  (async () => {
@@ -392,6 +395,24 @@ function check(name, value) {
    const css = read('styles.css');
    check('styles.css scopes .is-hidden-wide strictly to unseen browser panels with opacity: 0',
     css.includes('.app:not(.is-browser-open) .browser.is-hidden-wide:not(.is-peek)') && css.includes('width: var(--browser-hidden-width'));
+
+   // Quick Chat full browser access checks
+   const quickMain = read('desktop/quick.js');
+   const agentToolsSrc = read('agent-tools.js');
+   const quickChatSrc = read('quick-chat.js');
+   const chatSrc = read('chat.js');
+   check('chat.js ensureBrowserCard allows BrowserLiveCard in Quick Chat',
+    /ensureBrowserCard\([^)]*\)\s*\{\s*if\s*\(!window\.BrowserLiveCard \|\| !panel \|\| !conv\?\.list \|\| this\.isPlainChat\(conv\)\)/.test(chatSrc));
+   check('desktop/quick.js enables webviewTag and registers Browser.guard/Browser.adopt',
+    quickMain.includes('webviewTag: true') && quickMain.includes('Browser.guard(') && quickMain.includes('Browser.adopt('));
+   check('desktop/quick.js forwards browserUrl on quick:expand to main window quick:open',
+    quickMain.includes("ipcMain.on('quick:expand', (event, id, browserUrl)") && quickMain.includes("send('quick:open', id, url)"));
+   check('agent-tools.js exposes browser_* schemas in Quick Chat as well as main window',
+    !agentToolsSrc.includes("window.openghost?.quick ? SCHEMAS.filter"));
+   check('quick-chat.js opens main browser panel on browserUrl when expanded from live preview card',
+    quickChatSrc.includes('expandWithBrowser(') && quickChatSrc.includes('window.browserPanel.setOpen(true)') && quickChatSrc.includes('window.browserPanel.go(browserUrl)'));
+   check('styles.css mounts quick browser panel off-screen on body without blocking pointer events',
+    css.includes('.browser.is-quick-browser') && css.includes('pointer-events: none;'));
   }
 
   console.log(`\n${count} checks passed`);

@@ -1004,5 +1004,54 @@ function blocks(text, { live = false, tones = TONES, cache = null } = {}) {
 
 const renderText = text => blocks(text).join('');
 
-window.Markdown = { TONES, COPY_ICON, blocks, render: renderText, inline };
+// Clean, modest Telegram Desktop-style Markdown for user message bubbles: headings, inline formatting, links,
+// bullet/numbered/task lists, quotes, fenced code blocks and tables — without charts, widgets or colored sections.
+function renderUserBlocks(parsed, depth = 0) {
+ return parsed.map(block => {
+  switch (block.type) {
+   case 'heading': {
+    const level = Math.min(block.level, 6);
+    return `<h${level} class="umd-h is-h${level}">${inline(block.text)}</h${level}>`;
+   }
+   case 'para':
+    return `<p>${inline(block.lines.join('\n'))}</p>`;
+   case 'list': {
+    const tag = block.ordered ? 'ol' : 'ul';
+    const start = block.ordered && block.start !== 1 ? ` start="${block.start}"` : '';
+    const items = block.items.map(item => {
+     const body = depth < MAX_DEPTH ? renderUserBlocks(parse(item.body), depth + 1) : `<p>${inline(item.body.join('\n'))}</p>`;
+     if (item.task === null) return `<li>${body}</li>`;
+     return `<li class="umd-task${item.task ? ' is-done' : ''}"><span class="umd-check" aria-hidden="true">${item.task ? '✓' : ''}</span>${body}</li>`;
+    }).join('');
+    return `<${tag}${start}>${items}</${tag}>`;
+   }
+   case 'quote': {
+    const body = depth < MAX_DEPTH ? renderUserBlocks(parse(block.lines), depth + 1) : `<p>${inline(block.lines.join('\n'))}</p>`;
+    return `<blockquote>${body}</blockquote>`;
+   }
+   case 'code': {
+    const lang = block.lang ? `<span class="umd-code-lang">${escapeHtml(block.lang)}</span>` : '';
+    return `<div class="md-code umd-code">${lang}<pre><code>${escapeHtml(block.body)}</code></pre><button class="md-copy" type="button" aria-label="${I18n.t('code.copy')}">${COPY_ICON}</button></div>`;
+   }
+   case 'table': {
+    const cell = (tag, text, k) => `<${tag}${block.align[k] ? ` style="text-align:${block.align[k]}"` : ''}>${inline(text || '')}</${tag}>`;
+    const head = `<thead><tr>${block.head.map((text, k) => cell('th', text, k)).join('')}</tr></thead>`;
+    const rows = block.rows.map(row => `<tr>${block.head.map((_, k) => cell('td', row[k], k)).join('')}</tr>`).join('');
+    return `<div class="umd-table"><table>${head}<tbody>${rows}</tbody></table></div>`;
+   }
+   case 'math':
+    return window.Tex ? `<div class="umd-math">${Tex.render(block.body, { display: true })}</div>` : `<pre class="umd-code"><code>${escapeHtml(block.body)}</code></pre>`;
+   case 'rule':
+    return '<hr class="umd-rule">';
+  }
+  return '';
+ }).join('');
+}
+
+function renderUser(text) {
+ const lines = String(text || '').replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').split('\n');
+ return renderUserBlocks(parse(lines, -1, false), 0);
+}
+
+window.Markdown = { TONES, COPY_ICON, blocks, render: renderText, renderUser, inline };
 })();

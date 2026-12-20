@@ -24,6 +24,7 @@ const SHOW = 20000;
 // The window the app asks Ollama for when the user names none and the model runs with less: what the agent needs to
 // work (Providers.NEED, about 107K), as the 128K the models are trained for. A model trained for less is not offered.
 const AUTO = 131072;
+const isCustom = provider => provider === 'custom' || /^custom-[a-z0-9_-]{1,32}$/.test(String(provider || ''));
 
 const error = (message, status = 0, code = '') => Object.assign(new Error(message), { status, code });
 
@@ -59,7 +60,7 @@ function origin(address) {
 // /v1 is tried after it, and what answered is remembered.
 const found = new Map();
 function place(request) {
- if (request.provider !== 'custom') {
+ if (!isCustom(request.provider)) {
   const root = origin(request.key);
   return { id: root, bases: [`${root}/v1`], root, token: '' };
  }
@@ -170,6 +171,7 @@ function chosen(values, standard) {
 }
 // Lists of models also hold ones that are no chat models, and say so only in their names.
 const NOT_CHAT = /whisper|tts|embed|rerank|moderation|speech|transcri|dall-e/i;
+const CUSTOM_IMAGE = /(?:dall-e|gpt-image|imagen|flux|sdxl|stable-diffusion|recraft|ideogram|kolors|playground-v|qwen-image)/i;
 
 // What a local server is, found out by which of its own pages answers, and remembered for the address.
 // Each kind answers with its models: `id`, and what the server tells of each. `context` is the window the model will
@@ -249,25 +251,28 @@ function kindOf(root) {
 const windowOf = item => number(item.context_length ?? item.context_window ?? item.max_context_length ?? item.max_model_len);
 
 // `at`: the server the model lives on. What a model turned down is remembered for that server alone.
-const described = (provider, at, { id, name = id, context = 0, limit = 0, vision, tools, think }) => ({
- id: `${provider}:${id}`,
- provider,
- api: id,
- name,
- // Zero: nobody said, and the settings' own number or the default stands in.
- context,
- // The largest window the model can take, where the server tells it: a number written by hand is held to it.
- limit,
- output: 0,
- // A local server says whether a model sees pictures. A service does not: its model is sent them, and is known not to
- // see them once it has turned one down.
- vision: (provider === 'custom' ? vision !== false : vision === true) && !refusedPictures.has(`${at} ${id}`),
- tools: tools !== false && !refusedTools.has(`${at} ${id}`),
- // A service does not say how its model thinks: the effort the OpenAI API takes is offered, "none" (an answer with no
- // thinking) among it, and a model that turns it down is left to itself from then on. A local server that says
- // nothing leaves the model to itself too.
- ...offered(`${at} ${id}`, think || (provider === 'custom' ? { efforts: ['none', 'auto', 'low', 'medium', 'high'], defaultEffort: 'auto', thinking: 'levels' } : UNTOLD)),
-});
+const described = (provider, at, { id, name = id, context = 0, limit = 0, vision, tools, think }) => {
+ const custom = isCustom(provider);
+ return {
+  id: `${provider}:${id}`,
+  provider,
+  api: id,
+  name,
+  // Zero: nobody said, and the settings' own number or the default stands in.
+  context,
+  // The largest window the model can take, where the server tells it: a number written by hand is held to it.
+  limit,
+  output: 0,
+  // A local server says whether a model sees pictures. A service does not: its model is sent them, and is known not to
+  // see them once it has turned one down.
+  vision: (custom ? vision !== false : vision === true) && !refusedPictures.has(`${at} ${id}`),
+  tools: tools !== false && !refusedTools.has(`${at} ${id}`),
+  // A service does not say how its model thinks: the effort the OpenAI API takes is offered, "none" (an answer with no
+  // thinking) among it, and a model that turns it down is left to itself from then on. A local server that says
+  // nothing leaves the model to itself too.
+  ...offered(`${at} ${id}`, think || (custom ? { efforts: ['none', 'auto', 'low', 'medium', 'high'], defaultEffort: 'auto', thinking: 'levels' } : UNTOLD)),
+ };
+};
 
 // A model's thinking as offered once it has turned some of it down: nothing to choose, or everything but "none".
 function offered(model, think) {
@@ -280,14 +285,14 @@ function offered(model, think) {
 // The models the server has. Reading the list is also the check that the address is right, the server is running and
 // the key, where there is one, is taken.
 async function models(request) {
- const where = place(request), provider = request.provider === 'custom' ? 'custom' : 'local';
+ const where = place(request), custom = isCustom(request.provider), provider = custom ? request.provider : 'local';
  // A server on this computer is asked what it is first: Ollama lists its models itself, by the names its own API takes.
  const seen = where.root ? await look(where.root) : { kind: 'plain', told: [] };
  if (where.root) kinds.set(where.root, Promise.resolve(seen.kind));
  if (seen.kind === 'ollama') return seen.told.filter(model => model.chat !== false && !NOT_CHAT.test(model.id)).map(model => described(provider, where.id, model));
  let list;
  try {
-  const response = await reach(where, '/models', { signal: AbortSignal.timeout(provider === 'custom' ? 4 * ASK : ASK) });
+  const response = await reach(where, '/models', { signal: AbortSignal.timeout(custom ? 4 * ASK : ASK) });
   if (!response.ok) throw await failure(response);
   list = (await response.json()).data;
  } catch (cause) {
@@ -296,15 +301,34 @@ async function models(request) {
  }
  if (!Array.isArray(list)) throw error('The server sent no list of models');
  const about = id => seen.told.find(model => model.id === id || model.id === '*' || model.also?.includes(id)) || {};
- return list.filter(model => typeof model?.id === 'string' && model.id && !NOT_CHAT.test(model.id) && about(model.id).chat !== false).map(model => {
+ return list.filter(model => {
+  if (typeof model?.id !== 'string' || !model.id) return false;
+  if (custom && CUSTOM_IMAGE.test(model.id)) return true;
+  return !NOT_CHAT.test(model.id) && about(model.id).chat !== false;
+ }).map(model => {
   const told = about(model.id);
+  if (custom && CUSTOM_IMAGE.test(model.id)) {
+   return {
+    id: `${provider}:${model.id}`,
+    provider,
+    api: model.id,
+    name: typeof model.display_name === 'string' && model.display_name ? model.display_name : model.id,
+    context: 0,
+    limit: 0,
+    output: 0,
+    vision: false,
+    tools: false,
+    ...NO_THINKING,
+    media: { kind: 'image', aspects: ['1:1', '16:9', '9:16', '4:3', '3:4'], qualities: ['1K', '2K'], counts: [1, 2, 4], i2i: false },
+   };
+  }
   return described(provider, where.id, {
    id: model.id,
    name: typeof model.display_name === 'string' && model.display_name ? model.display_name : model.id,
    // llama.cpp's own list tells what a model was trained for (`meta.n_ctx_train`), which is its limit, not its window.
    context: told.context || windowOf(model),
    // A service's own number is the most its model takes.
-   limit: told.limit || number(model.meta?.n_ctx_train) || (provider === 'custom' ? windowOf(model) : 0),
+   limit: told.limit || number(model.meta?.n_ctx_train) || (custom ? windowOf(model) : 0),
    vision: told.vision,
    tools: told.tools,
    think: told.think,

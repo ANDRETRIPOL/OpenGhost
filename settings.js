@@ -1,10 +1,14 @@
 (() => {
 'use strict';
 
-const STORAGE = { effort: 'deepseek.effort', mode: 'openghost.mode', model: 'openghost.model', catalog: 'openghost.catalog', copilot: 'copilot.enabled' };
-const KEYS = { openai: 'openai.apiKey', anthropic: 'anthropic.apiKey', deepseek: 'deepseek.apiKey', openrouter: 'openrouter.apiKey', 'opencode-go': 'opencode-go.apiKey', opencode: 'opencode.apiKey', copilot: 'copilot.token', local: 'local.address', custom: 'custom.apiKey' };
-// The order providers appear in, in the settings and in the model picker.
-const ORDER = ['chatgpt', 'openai', 'anthropic', 'deepseek', 'openrouter', 'opencode-go', 'opencode', 'copilot', 'local', 'custom'];
+const STORAGE = { effort: 'deepseek.effort', mode: 'openghost.mode', model: 'openghost.model', catalog: 'openghost.catalog', copilot: 'copilot.enabled', customProviders: 'openghost.customProviders' };
+const KEYS = {
+ openai: 'openai.apiKey', anthropic: 'anthropic.apiKey', deepseek: 'deepseek.apiKey', openrouter: 'openrouter.apiKey',
+ 'opencode-go': 'opencode-go.apiKey', opencode: 'opencode.apiKey', copilot: 'copilot.token', local: 'local.address',
+ huggingface: 'huggingface.apiKey', fal: 'fal.apiKey', replicate: 'replicate.apiKey', gemini: 'gemini.apiKey', elevenlabs: 'elevenlabs.apiKey', suno: 'suno.apiKey',
+};
+// The order built-in providers appear in, in the settings and in the model picker. Custom API providers follow them.
+const ORDER = ['chatgpt', 'openai', 'anthropic', 'deepseek', 'openrouter', 'opencode-go', 'opencode', 'copilot', 'local', 'huggingface', 'fal', 'replicate', 'gemini', 'elevenlabs', 'suno'];
 // The provider the app starts with: the settings ask for its key when nothing is connected, and new chats take its first
 // model until the user picks another.
 const FIRST_PROVIDER = 'deepseek';
@@ -20,6 +24,12 @@ const LINKS = {
  openrouter: ['https://openrouter.ai/keys', 'openrouter.ai'],
  'opencode-go': ['https://opencode.ai/console', 'opencode.ai'],
  opencode: ['https://opencode.ai/console', 'opencode.ai'],
+ huggingface: ['https://huggingface.co/settings/tokens', 'huggingface.co'],
+ fal: ['https://fal.ai/dashboard/keys', 'fal.ai'],
+ replicate: ['https://replicate.com/account/api-tokens', 'replicate.com'],
+ gemini: ['https://aistudio.google.com/apikey', 'aistudio.google.com'],
+ elevenlabs: ['https://elevenlabs.io/app/settings/api-keys', 'elevenlabs.io'],
+ suno: ['https://sunoapi.org', 'sunoapi.org'],
 };
 // What the user may write in by hand where a provider's own word is not enough. `models`: names of models its list
 // does not hold. `context`: the size of the window, for the providers whose servers may not tell it. `address`: where a
@@ -28,14 +38,27 @@ const HAND = {
  openai: { models: 'openai.models' },
  anthropic: { models: 'anthropic.models' },
  local: { models: 'local.models', context: 'local.context' },
- custom: { models: 'custom.models', context: 'custom.context', address: 'custom.address' },
+ huggingface: { models: 'huggingface.models' },
+ fal: { models: 'fal.models' },
+ replicate: { models: 'replicate.models' },
+ suno: { address: 'suno.address' },
 };
 // A local server stands where a key would: its address is kept as one. `window`: the window a model is taken to have
-// when neither the server nor the user says.
+// when neither the server nor the user says. For a remote custom API that omits context size, default above Providers.NEED.
 const LOCAL = { window: 32768, presets: [['Ollama', 'http://localhost:11434'], ['LM Studio', 'http://localhost:1234']] };
+const CUSTOM_WINDOW = 131072;
+const isCustom = provider => window.Providers?.isCustom ? window.Providers.isCustom(provider) : (provider === 'custom' || /^custom-[a-z0-9_-]{1,32}$/.test(String(provider || '')));
 // The providers reached by an address the user gives.
-const SERVED = new Set(['local', 'custom']);
-const PLACEHOLDERS = { anthropic: 'sk-ant-…', openrouter: 'sk-or-…', 'opencode-go': 'oc_sk_…', opencode: 'oc_sk_…', copilot: 'github_pat_…' };
+const isServed = provider => provider === 'local' || isCustom(provider);
+const keyStorage = provider => KEYS[provider] || `${provider}.apiKey`;
+const handKeys = provider => isCustom(provider)
+ ? { title: `${provider}.title`, models: `${provider}.models`, context: `${provider}.context`, address: `${provider}.address` }
+ : HAND[provider];
+const customService = id => ({ id, label: 'settings.custom.short', glyph: 'globe' });
+const PLACEHOLDERS = {
+ anthropic: 'sk-ant-…', openrouter: 'sk-or-…', 'opencode-go': 'oc_sk_…', opencode: 'oc_sk_…', copilot: 'github_pat_…',
+ huggingface: 'hf_…', fal: 'key_id:key_secret', replicate: 'r8_…', gemini: 'AIza…', elevenlabs: 'sk_…', suno: 'sk-…',
+};
 // The services of the Providers page as its grid shows them: the section each opens, its mark (provider-marks.js, or a
 // glyph of the app's own where no brand has one), the colour of a mark that has one, a tag where two share a mark, and
 // the sources whose models it gives (OpenAI gives those of ChatGPT and of its API key).
@@ -49,7 +72,14 @@ const SERVICES = [
  { id: 'copilot', name: 'GitHub Copilot', mark: 'copilot' },
  { id: 'local', label: 'settings.local.name', glyph: 'terminal' },
  { id: 'custom', label: 'settings.custom.short', glyph: 'globe' },
+ { id: 'huggingface', name: 'Hugging Face', mark: 'huggingface', color: '#FFD21E' },
+ { id: 'fal', name: 'fal.ai', mark: 'fal', color: '#9B72FF' },
+ { id: 'replicate', name: 'Replicate', mark: 'replicate' },
+ { id: 'gemini', name: 'Google Gemini', mark: 'gemini', color: '#4285F4' },
+ { id: 'elevenlabs', name: 'ElevenLabs', mark: 'elevenlabs' },
+ { id: 'suno', name: 'Suno', mark: 'suno', color: '#FF5C5C' },
 ];
+const CHEV = '<svg class="custom-api-chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3"/></svg>';
 // The mark flies between the grid and the head of its service's page; what is around it comes in after it.
 const FLIGHT = { duration: 520, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
 const BACK = '<svg class="provider-back-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>';
@@ -61,7 +91,10 @@ const PAGE = { duration: 460, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const escapeHtml = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-const checking = provider => I18n.t(I18n.has(`settings.${provider}.checking`) ? `settings.${provider}.checking` : 'settings.key.checking');
+const checking = provider => {
+ const key = isCustom(provider) ? 'custom' : provider;
+ return I18n.t(I18n.has(`settings.${key}.checking`) ? `settings.${key}.checking` : 'settings.key.checking');
+};
 
 function keyRow(provider) {
  const [href, host] = LINKS[provider];
@@ -84,7 +117,8 @@ function keyRow(provider) {
 
 // A field for what is written by hand: a model's name, the size of a window, an address.
 function handRow(provider, name, placeholder, extra = '') {
- const t = key => escapeHtml(I18n.t(`settings.${provider}.${key}`));
+ const key = isCustom(provider) ? 'custom' : provider;
+ const t = part => escapeHtml(I18n.t(`settings.${key}.${part}`));
  return `
   <div class="settings-row">
    <div class="settings-text">
@@ -117,21 +151,30 @@ function localRows() {
 
 // A service that speaks the OpenAI API: where it lives, the key it asks for if it asks for one, and by hand what it
 // does not tell.
-function customRows() {
+function customRows(provider) {
  const t = name => escapeHtml(I18n.t(`settings.custom.${name}`));
- return `${handRow('custom', 'address', 'https://api.example.com/v1', '\n    <p class="settings-status" data-provider="custom" role="status"></p>')}
+ return `${handRow(provider, 'title', 'Groq, Together, DeepSeek…')}${handRow(provider, 'address', 'https://api.example.com/v1', `\n    <p class="settings-status" data-provider="${provider}" role="status"></p>`)}
   <div class="settings-row">
    <div class="settings-text">
-    <label class="settings-label" for="settings-key-custom">${t('key')}</label>
+    <label class="settings-label" for="settings-key-${provider}">${t('key')}</label>
     <p class="settings-hint">${t('hint')}</p>
    </div>
    <div class="settings-control">
     <div class="settings-key-box">
-     <input id="settings-key-custom" class="settings-key" data-provider="custom" type="password" placeholder="sk-…" autocomplete="off" spellcheck="false">
+     <input id="settings-key-${provider}" class="settings-key" data-provider="${provider}" type="password" placeholder="sk-…" autocomplete="off" spellcheck="false">
      <button type="button" class="settings-key-eye" aria-label="${escapeHtml(I18n.t('settings.key.show'))}" aria-pressed="false">${Glyphs.eye}</button>
     </div>
    </div>
-  </div>${handRow('custom', 'models', 'model-id')}${handRow('custom', 'context', '131072')}`;
+  </div>${handRow(provider, 'models', 'model-id')}${handRow(provider, 'context', '131072')}
+  <div class="settings-row" data-remove-row="${provider}">
+   <div class="settings-text">
+    <span class="settings-label">${t('remove')}</span>
+    <p class="settings-hint">${t('remove.hint')}</p>
+   </div>
+   <div class="settings-control">
+    <button type="button" class="settings-button is-danger" data-remove-custom="${provider}">${t('remove.action')}</button>
+   </div>
+  </div>`;
 }
 
 function accountRow() {
@@ -195,12 +238,58 @@ function mark(service, className = '') {
 }
 
 // A service in the grid: its mark, its name, and under them what it takes, or, once connected, how many models it gives.
+function customHost(address) {
+ const raw = String(address || '').trim();
+ if (!raw) return '';
+ try { return new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).host; }
+ catch { return raw.replace(/^https?:\/\//i, '').split('/')[0]; }
+}
+
+function customCard(id, { draft = false, open = false } = {}) {
+ return `
+  <div class="custom-api-card${open ? ' is-open' : ''}${draft ? ' is-draft' : ''}" data-custom-card="${id}">
+   <button type="button" class="custom-api-card-head" data-toggle-custom="${id}" aria-expanded="${String(open)}">
+    <span class="custom-api-card-info">
+     <span class="custom-api-card-name"></span>
+     <span class="custom-api-card-host"></span>
+    </span>
+    <span class="custom-api-card-state"></span>
+    ${CHEV}
+   </button>
+   <div class="custom-api-card-body"${open ? '' : ' hidden'}>
+    ${customRows(id)}
+   </div>
+  </div>`;
+}
+
+function customHub() {
+ const t = name => escapeHtml(I18n.t(`settings.custom.${name}`));
+ return `
+  <div class="custom-api-hub">
+   <div class="custom-api-head" hidden>
+    <span class="custom-api-head-title">${t('list')}</span>
+    <span class="custom-api-count">0</span>
+   </div>
+   <div class="custom-api-list"></div>
+   <button type="button" class="custom-api-add" data-add-custom>
+    <span class="custom-api-add-plus" aria-hidden="true">+</span>
+    <span class="custom-api-add-text">
+     <span class="custom-api-add-title">${t('add')}</span>
+     <span class="custom-api-add-sub">${t('addSub')}</span>
+    </span>
+   </button>
+  </div>`;
+}
+
 function cell(service) {
  return `
   <button type="button" class="provider-cell" data-open="${service.id}">
    ${mark(service)}
-   <span class="provider-cell-name">${escapeHtml(serviceName(service))}</span>
-   <span class="provider-cell-sub"><i class="provider-led"></i><span class="provider-cell-word">${escapeHtml(I18n.t(`settings.sub.${service.id}`))}</span></span>
+   <span class="provider-cell-head">
+    <span class="provider-cell-name">${escapeHtml(serviceName(service))}</span>
+    <span class="provider-pro-badge" hidden>PRO</span>
+   </span>
+   <span class="provider-cell-sub"><span class="provider-cell-word">${escapeHtml(I18n.t(`settings.sub.${service.id}`))}</span><span class="provider-cell-count" hidden></span></span>
   </button>`;
 }
 
@@ -212,7 +301,10 @@ function section(service, rows) {
    <header class="provider-hero">
     ${mark(service, ' is-big')}
     <div class="provider-hero-text">
-     <h3 class="provider-title" id="provider-${id}">${escapeHtml(serviceName(service))}</h3>
+     <div class="provider-title-row">
+      <h3 class="provider-title" id="provider-${id}">${escapeHtml(serviceName(service))}</h3>
+      <span class="provider-pro-badge" hidden>PRO</span>
+     </div>
      <p class="provider-sub"><span>${escapeHtml(I18n.t(`settings.sub.${id}`))}</span> · <span class="provider-word"></span></p>
     </div>
    </header>
@@ -225,9 +317,13 @@ class Settings {
   this.dialog = dialog;
   this.list = dialog.querySelector('.settings-providers');
   this.unsaved = new Set();
+  this.draftCustom = '';
+  this.editingCustom = '';
+  this.customProviders = this.readCustomProviders();
   this.keys = this.readKeys();
   this.hand = this.readHand();
   this.account = { connected: false };
+  this.hfAccount = null;
   this.copilotEnabled = localStorage.getItem(STORAGE.copilot) === '1';
   this.copilot = { connected: this.copilotEnabled && !!window.openghost?.copilot, login: '' };
   this.catalog = this.readCatalog();
@@ -246,7 +342,7 @@ class Settings {
   this.checks = {};
   this.checked = new Set();
   // Keys saved in an earlier session count as working until a check says otherwise.
-  this.accepted = new Set(Object.keys(KEYS).filter(provider => this.has(provider)));
+  this.accepted = new Set(this.keyedProviders().filter(provider => this.has(provider)));
   this.build();
   this.pager();
   this.collect();
@@ -325,54 +421,98 @@ class Settings {
   style.transition = '';
  }
 
+ allProviders() {
+  return [...ORDER, ...this.customProviders];
+ }
+
+ keyedProviders() {
+  return [...Object.keys(KEYS), ...this.customProviders];
+ }
+
+ readCustomProviders() {
+  let list = [];
+  try {
+   const saved = JSON.parse(localStorage.getItem(STORAGE.customProviders));
+   if (Array.isArray(saved)) list = [...new Set(saved.filter(isCustom))];
+  } catch {}
+  const vault = window.openghost?.keys?.read?.() || {};
+  const hasData = id => !!(
+   localStorage.getItem(`${id}.address`)?.trim()
+   || localStorage.getItem(`${id}.title`)?.trim()
+   || localStorage.getItem(`${id}.models`)?.trim()
+   || localStorage.getItem(`${id}.context`)?.trim()
+   || vault[id]
+   || localStorage.getItem(`${id}.apiKey`)
+  );
+  if (!list.includes('custom') && hasData('custom')) list.unshift('custom');
+  for (const id of Object.keys(vault)) {
+   if (isCustom(id) && !list.includes(id) && hasData(id)) list.push(id);
+  }
+  return list;
+ }
+
+ saveCustomProviders() {
+  const saved = this.customProviders.filter(id => id !== this.draftCustom);
+  try { localStorage.setItem(STORAGE.customProviders, JSON.stringify(saved)); } catch {}
+ }
+
  readCatalog() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(STORAGE.catalog)) || {}; } catch {}
-  return { ...Object.fromEntries(ORDER.map(provider => [provider, []])), ...saved };
+  return { ...Object.fromEntries(this.allProviders().map(provider => [provider, []])), ...saved };
  }
 
  // What the user wrote by hand for each provider that takes it.
  readHand() {
   const read = name => name ? String(localStorage.getItem(name) || '').trim() : '';
-  return Object.fromEntries(Object.entries(HAND).map(([provider, at]) => {
+  const entry = at => {
    // A window smaller than the agent needs is not taken (Providers.NEED): the settings say so under the field.
    const context = Math.round(Number(read(at.context).replace(/[\s,._]/g, ''))) || 0;
-   return [provider, { names: [...new Set(read(at.models).split(',').map(name => name.trim()).filter(Boolean))], context: context >= Providers.NEED ? context : 0, address: read(at.address) }];
-  }));
+   return { title: read(at.title), names: [...new Set(read(at.models).split(',').map(name => name.trim()).filter(Boolean))], context: context >= Providers.NEED ? context : 0, address: read(at.address) };
+  };
+  const out = Object.fromEntries(Object.entries(HAND).map(([provider, at]) => [provider, entry(at)]));
+  for (const id of new Set(['custom', ...this.customProviders])) out[id] = entry(handKeys(id));
+  return out;
+ }
+
+ providerName(provider) {
+  if (isCustom(provider)) return this.hand?.[provider]?.title || '';
+  return '';
  }
 
  // The models of a server whose window is too small for the agent to work in, and so not in the model picker, said
  // under the address so the user learns why, and that a larger window written by hand brings them back.
  cramped(provider) {
-  if (!SERVED.has(provider)) return '';
-  const small = (this.catalog[provider] || []).filter(model => model.context < Providers.NEED);
+  if (!isServed(provider)) return '';
+  const small = (this.catalog[provider] || []).filter(model => model.context > 0 && model.context < Providers.NEED);
   if (!small.length) return '';
   return I18n.t('settings.window.small', { models: small.slice(0, 3).map(model => `${model.name} (${model.context.toLocaleString('en-US')})`).join(', '), need: Providers.NEED.toLocaleString('en-US') });
  }
 
  // Whether a provider has been given what it is reached by: its key, or for a service at an address, the address.
  has(provider) {
-  return provider === 'custom' ? !!this.hand.custom.address : !!this.keys[provider];
+  return isCustom(provider) ? !!this.hand?.[provider]?.address : !!this.keys[provider];
  }
 
  // What goes to a provider's list of models besides its key.
  extra(provider) {
-  if (provider === 'custom') return { address: this.hand.custom.address };
-  if (HAND[provider]) return { names: this.hand[provider].names };
+  if (isCustom(provider)) return { address: this.hand?.[provider]?.address || '' };
+  if (HAND[provider]) return { names: this.hand[provider]?.names || [], address: this.hand[provider]?.address || '' };
   return undefined;
  }
 
  // A server's list with the user's own word laid over it: a name written by hand is a model even if the server did
  // not list it, and a window written by hand is the window of every model of that provider.
  byHand(provider, models) {
-  const hand = this.hand[provider], listed = new Set(models.map(model => model.api));
+  const custom = isCustom(provider), hand = this.hand[provider] || { names: [], context: 0 }, listed = new Set(models.map(model => model.api));
   // A model named by hand is one nobody told anything about: a service's is offered the effort the OpenAI API takes,
   // "none" among it, as desktop/local.js offers it for a listed one; a local server's is left to think as it does.
-  const think = provider === 'custom' ? { efforts: ['none', 'auto', 'low', 'medium', 'high'], defaultEffort: 'auto', thinking: 'levels' } : { efforts: ['auto'], defaultEffort: 'auto', thinking: 'none' };
-  const own = hand.names.filter(name => !listed.has(name)).map(name => ({ id: `${provider}:${name}`, provider, api: name, name, context: 0, output: 0, vision: provider === 'custom', tools: true, ...think }));
+  const think = custom ? { efforts: ['none', 'auto', 'low', 'medium', 'high'], defaultEffort: 'auto', thinking: 'levels' } : { efforts: ['auto'], defaultEffort: 'auto', thinking: 'none' };
+  const own = hand.names.filter(name => !listed.has(name)).map(name => ({ id: `${provider}:${name}`, provider, api: name, name, context: 0, output: 0, vision: custom, tools: true, ...think }));
   // A window written by hand is held to the largest the model can take, where the server tells that.
-  const sized = model => hand.context ? (model.limit ? Math.min(hand.context, model.limit) : hand.context) : model.context || (model.limit ? Math.min(model.limit, LOCAL.window) : LOCAL.window);
-  return [...models, ...own].map(model => ({ ...model, context: sized(model) }));
+  const fallback = custom ? CUSTOM_WINDOW : LOCAL.window;
+  const sized = model => hand.context ? (model.limit ? Math.min(hand.context, model.limit) : hand.context) : model.context || (model.limit ? Math.min(model.limit, fallback) : fallback);
+  return [...models, ...own].map(model => (model.media ? model : { ...model, context: sized(model) }));
  }
 
  saveCatalog() {
@@ -383,22 +523,24 @@ class Settings {
  // so they move into the keychain once and leave localStorage only after it has them. Outside the desktop app they stay where they were.
  readKeys() {
   const vault = window.openghost?.keys, keys = { ...(vault?.read() || {}) };
-  for (const [provider, name] of Object.entries(KEYS)) {
-   const old = localStorage.getItem(name);
+  const list = [...new Set([...this.keyedProviders(), 'custom'])];
+  for (const provider of list) {
+   const name = keyStorage(provider), old = localStorage.getItem(name);
    if (!vault) { keys[provider] = old || ''; continue; }
    if (!old) continue;
    keys[provider] = old;
    vault.write(provider, old).then(saved => { if (saved) localStorage.removeItem(name); }).catch(() => {});
   }
-  return Object.fromEntries(Object.keys(KEYS).map(provider => [provider, keys[provider] || '']));
+  return Object.fromEntries(list.map(provider => [provider, keys[provider] || '']));
  }
 
  // A key that could not be saved still works until the app closes; the line under its field says so rather than lose it quietly.
  saveKey(provider, key) {
   const vault = window.openghost?.keys;
   if (!vault) {
-   if (key) localStorage.setItem(KEYS[provider], key);
-   else localStorage.removeItem(KEYS[provider]);
+   const name = keyStorage(provider);
+   if (key) localStorage.setItem(name, key);
+   else localStorage.removeItem(name);
    return;
   }
   vault.write(provider, key).then(saved => {
@@ -414,7 +556,7 @@ class Settings {
 
  // The eye beside a key shows it for a moment's check; closing the settings hides every key again.
  reveal(provider, shown) {
-  const input = this.inputs[provider], eye = input.nextElementSibling;
+  const input = this.inputs?.[provider], eye = input?.nextElementSibling;
   if (!eye) return;
   input.type = shown ? 'text' : 'password';
   input.parentElement.classList.toggle('is-revealed', shown);
@@ -443,7 +585,7 @@ class Settings {
  // A model whose window is too small for the agent to work in is not offered (Providers.NEED); one whose window nobody
  // told is.
  collect() {
-  this.models = ORDER.filter(provider => this.connected(provider)).flatMap(provider => this.catalog[provider] || []).filter(model => !(model.context > 0 && model.context < Providers.NEED));
+  this.models = this.allProviders().filter(provider => this.connected(provider)).flatMap(provider => this.catalog[provider] || []).filter(model => !(model.context > 0 && model.context < Providers.NEED));
   this.paint();
  }
 
@@ -453,13 +595,16 @@ class Settings {
 
  // A chat keeps its own model; one that is no longer offered falls back to the model new chats get.
  // Chats started before this was fixed kept the provider's model name rather than the picker's id, so that name is looked up too.
- resolve(id) {
-  if (id && this.find(id)) return id;
-  const named = id && this.models.find(item => item.api === id);
+ resolve(id, { allowMedia = true } = {}) {
+  const pool = allowMedia ? this.models : this.models.filter(item => !item.media);
+  const found = id && pool.find(item => item.id === id);
+  if (found) return found.id;
+  const named = id && pool.find(item => item.api === id);
   if (named) return named.id;
-  if (this.find(this.model)) return this.model;
-  // Before the user has picked one, new chats get the first model the app's first provider lists, or the first there is.
-  return (this.models.find(item => item.provider === FIRST_PROVIDER) || this.models[0])?.id || '';
+  const def = pool.find(item => item.id === this.model);
+  if (def) return def.id;
+  // Before the user has picked one, new chats get the first model the app's first provider lists, or the first non-media model.
+  return (pool.find(item => item.provider === FIRST_PROVIDER) || pool.find(item => !item.media) || pool[0])?.id || '';
  }
 
  configFor(id, preferred = '') {
@@ -473,9 +618,9 @@ class Settings {
    model: model?.api || id,
    name: model?.name || id,
    key: this.keys[provider] || '',
-   address: provider === 'custom' ? this.hand.custom.address : undefined,
+   address: (isCustom(provider) || provider === 'suno') ? this.hand?.[provider]?.address : undefined,
    // The window a model on a server of the user's works in: Ollama is asked for it with every request.
-   window: SERVED.has(provider) ? model?.context || LOCAL.window : undefined,
+   window: isServed(provider) ? model?.context || (isCustom(provider) ? CUSTOM_WINDOW : LOCAL.window) : undefined,
    ready: !!model && this.connected(provider),
    effort,
    efforts,
@@ -491,6 +636,7 @@ class Settings {
    thinking: model?.thinking,
    output: model?.output,
    route: model?.route,
+   media: model?.media || null,
   };
  }
 
@@ -547,9 +693,11 @@ class Settings {
  // What another window of the app has changed since this one read it: the keys, the sign-in, the providers' lists of
  // models, and the model and mode last chosen. Chat effort is kept in the library, not in these shared preferences.
  async reread() {
+  this.draftCustom = '';
+  this.customProviders = this.readCustomProviders();
   this.keys = this.readKeys();
   this.hand = this.readHand();
-  for (const provider of Object.keys(KEYS)) {
+  for (const provider of this.keyedProviders()) {
    if (this.has(provider)) this.accepted.add(provider);
    else this.accepted.delete(provider);
   }
@@ -559,6 +707,7 @@ class Settings {
   this.model = localStorage.getItem(STORAGE.model) || '';
   const mode = localStorage.getItem(STORAGE.mode);
   if (MODES.includes(mode)) this.mode = mode;
+  this.syncCustomDom();
   this.changed();
   await Promise.all([this.syncAccount(), this.syncCopilot()]);
  }
@@ -567,7 +716,7 @@ class Settings {
   this.read = Date.now();
   await Promise.all([this.syncAccount(), this.syncCopilot()]);
   await Promise.all([
-   ...Object.keys(KEYS).filter(provider => this.has(provider)).map(provider => this.checkKey(provider)),
+   ...this.keyedProviders().filter(provider => this.has(provider)).map(provider => this.checkKey(provider)),
    this.account.connected ? this.refresh('chatgpt').catch(() => {}) : null,
    this.copilot.connected && !this.has('copilot') ? this.refresh('copilot').catch(() => {}) : null,
   ]);
@@ -578,7 +727,7 @@ class Settings {
  freshen() {
   if (Date.now() - this.read < FRESH) return;
   this.read = Date.now();
-  for (const provider of ORDER) if (this.connected(provider)) this.refresh(provider).catch(() => {});
+  for (const provider of this.allProviders()) if (this.connected(provider)) this.refresh(provider).catch(() => {});
  }
 
  // A sign-in can lapse while the app runs, so the settings ask how it stands each time they open.
@@ -658,14 +807,213 @@ class Settings {
   } catch (error) {
    // A server that gives no list still serves the models the user named by hand. A key it does not take is another
    // matter: nothing would answer.
-   if (!SERVED.has(provider) || !this.hand[provider].names.length || error.status === 401 || error.status === 403) throw error;
+   if (!isServed(provider) || !this.hand[provider]?.names?.length || error.status === 401 || error.status === 403) throw error;
    models = [];
   }
   if (token !== this.checks[provider]) return false;
-  this.catalog[provider] = SERVED.has(provider) ? this.byHand(provider, models) : models;
+  this.catalog[provider] = isServed(provider) ? this.byHand(provider, models) : models;
+  if (provider === 'huggingface' && this.keys.huggingface) {
+   Providers.account('huggingface', this.keys.huggingface).then(info => {
+    this.hfAccount = info || null;
+    this.paint();
+   }).catch(() => {});
+  } else if (provider === 'huggingface') {
+   this.hfAccount = null;
+  }
   this.saveCatalog();
   this.changed();
   return true;
+ }
+
+ isEmptyCustom(id) {
+  if (!isCustom(id)) return false;
+  const h = this.hand?.[id];
+  const hasHand = !!(h?.title || h?.address || h?.names?.length || h?.context || localStorage.getItem(`${id}.context`)?.trim());
+  return !hasHand && !this.keys?.[id];
+ }
+
+ wireSection(root) {
+  for (const input of root.querySelectorAll('.settings-key[data-provider]')) {
+   const provider = input.dataset.provider;
+   this.inputs[provider] = input;
+   input.value = this.keys[provider] || '';
+   input.addEventListener('input', () => this.onKeyInput(provider));
+   input.nextElementSibling?.addEventListener('click', () => this.reveal(provider, input.type === 'password'));
+  }
+  for (const input of root.querySelectorAll('[data-hand]')) {
+   const [provider, name] = input.dataset.hand.split('.'), at = handKeys(provider)[name];
+   input.value = localStorage.getItem(at) || '';
+   input.addEventListener('input', () => {
+    const value = input.value.trim();
+    if (value) localStorage.setItem(at, value);
+    else localStorage.removeItem(at);
+    this.hand = this.readHand();
+    if (this.draftCustom === provider && !this.isEmptyCustom(provider)) this.commitCustom(provider);
+    if (name === 'title') { this.paint(); this.onModels?.(); return; }
+    if (this.has(provider) || name === 'address') this.onKeyInput(provider);
+   });
+   // A window written smaller than the agent needs is not taken: said once the field is left, not at every digit typed.
+   if (name === 'context') input.addEventListener('change', () => {
+    const typed = Math.round(Number(input.value.trim().replace(/[\s,._]/g, ''))) || 0;
+    if (typed > 0 && typed < Providers.NEED) this.setStatus(provider, I18n.t('settings.window.least', { need: Providers.NEED.toLocaleString('en-US') }), 'error');
+   });
+  }
+  for (const node of root.querySelectorAll('.settings-status')) {
+   this.statuses[node.dataset.provider] = node;
+  }
+  for (const button of root.querySelectorAll('[data-remove-custom]')) {
+   button.addEventListener('click', () => this.removeCustomProvider(button.dataset.removeCustom));
+  }
+ }
+
+ customCardOf(id) {
+  return this.customList?.querySelector(`.custom-api-card[data-custom-card="${id}"]`) || null;
+ }
+
+ toggleCustomCard(id, force = null) {
+  const next = force === null ? (this.editingCustom === id ? '' : id) : (force ? id : (this.editingCustom === id ? '' : this.editingCustom));
+  if (this.draftCustom && this.draftCustom !== next && this.isEmptyCustom(this.draftCustom)) {
+   this.dropEmptyCustom(this.draftCustom);
+  }
+  this.editingCustom = next;
+  if (!this.customList) return;
+  for (const card of this.customList.querySelectorAll('.custom-api-card')) {
+   const open = card.dataset.customCard === this.editingCustom;
+   card.classList.toggle('is-open', open);
+   const head = card.querySelector('.custom-api-card-head');
+   const body = card.querySelector('.custom-api-card-body');
+   if (head) head.setAttribute('aria-expanded', String(open));
+   if (body) body.hidden = !open;
+  }
+ }
+
+ mountCustomProvider(id, { draft = false, open = false } = {}) {
+  if (!this.customList) return;
+  const wrap = document.createElement('div');
+  wrap.innerHTML = customCard(id, { draft, open }).trim();
+  const card = wrap.firstElementChild;
+  const removeRow = card.querySelector(`[data-remove-row="${id}"]`);
+  if (removeRow && draft) removeRow.hidden = true;
+  this.customList.append(card);
+  this.wireSection(card);
+ }
+
+ syncCustomDom() {
+  if (!this.customList) return;
+  const wanted = new Set(this.customProviders);
+  if (this.editingCustom && !wanted.has(this.editingCustom)) this.editingCustom = '';
+  for (const card of [...this.customList.querySelectorAll('.custom-api-card')]) {
+   const id = card.dataset.customCard;
+   if (!wanted.has(id)) {
+    delete this.inputs?.[id];
+    delete this.statuses?.[id];
+    card.remove();
+   }
+  }
+  for (const id of this.customProviders) {
+   const existing = this.customCardOf(id);
+   if (!existing) this.mountCustomProvider(id, { open: this.editingCustom === id });
+   else if (!this.dialog.open) {
+    if (this.inputs[id]) this.inputs[id].value = this.keys[id] || '';
+    for (const input of existing.querySelectorAll('[data-hand]')) {
+     const [, name] = input.dataset.hand.split('.');
+     input.value = localStorage.getItem(handKeys(id)[name]) || '';
+    }
+   }
+  }
+ }
+
+ commitCustom(id) {
+  if (this.draftCustom !== id) return;
+  this.draftCustom = '';
+  const card = this.customCardOf(id);
+  card?.classList.remove('is-draft');
+  const removeRow = card?.querySelector(`[data-remove-row="${id}"]`);
+  if (removeRow) removeRow.hidden = false;
+  this.saveCustomProviders();
+  this.paint();
+ }
+
+ addCustomProvider({ focus = true } = {}) {
+  if (this.draftCustom && this.isEmptyCustom(this.draftCustom)) {
+   this.toggleCustomCard(this.draftCustom, true);
+   if (focus) this.customCardOf(this.draftCustom)?.querySelector('[data-hand$=".title"]')?.focus();
+   return this.draftCustom;
+  }
+  let id = this.customProviders.includes('custom') ? '' : 'custom';
+  if (!id) {
+   const base = `custom-${Date.now().toString(36)}`;
+   id = base;
+   for (let n = 2; this.customProviders.includes(id); n++) id = `${base}-${n}`;
+  }
+  this.customProviders.push(id);
+  this.draftCustom = id;
+  this.keys[id] = '';
+  this.hand[id] = { title: '', names: [], context: 0, address: '' };
+  this.catalog[id] = [];
+  this.mountCustomProvider(id, { draft: true, open: true });
+  this.toggleCustomCard(id, true);
+  this.paint();
+  if (focus) {
+   const card = this.customCardOf(id);
+   card?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+   card?.querySelector('[data-hand$=".title"]')?.focus();
+  }
+  return id;
+ }
+
+ dropEmptyCustom(id) {
+  clearTimeout(this.timer?.[id]);
+  this.checks[id] = (this.checks[id] || 0) + 1;
+  this.customProviders = this.customProviders.filter(item => item !== id);
+  if (this.draftCustom === id) this.draftCustom = '';
+  if (this.editingCustom === id) this.editingCustom = '';
+  this.accepted.delete(id);
+  this.checked.delete(id);
+  this.unsaved.delete(id);
+  delete this.catalog[id];
+  delete this.inputs?.[id];
+  delete this.statuses?.[id];
+  if (id === 'custom') {
+   this.keys.custom = '';
+   this.hand.custom = { title: '', names: [], context: 0, address: '' };
+  } else {
+   delete this.keys[id];
+   delete this.hand[id];
+  }
+  this.customCardOf(id)?.remove();
+  this.saveCustomProviders();
+  this.saveCatalog();
+ }
+
+ removeCustomProvider(id) {
+  if (!isCustom(id)) return;
+  clearTimeout(this.timer?.[id]);
+  this.checks[id] = (this.checks[id] || 0) + 1;
+  this.saveKey(id, '');
+  for (const key of Object.values(handKeys(id))) localStorage.removeItem(key);
+  localStorage.removeItem(keyStorage(id));
+  this.customProviders = this.customProviders.filter(item => item !== id);
+  if (this.draftCustom === id) this.draftCustom = '';
+  if (this.editingCustom === id) this.editingCustom = '';
+  this.accepted.delete(id);
+  this.checked.delete(id);
+  this.unsaved.delete(id);
+  delete this.catalog[id];
+  delete this.inputs?.[id];
+  delete this.statuses?.[id];
+  if (id === 'custom') {
+   this.keys.custom = '';
+   this.hand.custom = { title: '', names: [], context: 0, address: '' };
+  } else {
+   delete this.keys[id];
+   delete this.hand[id];
+  }
+  this.saveCustomProviders();
+  this.saveCatalog();
+  this.customCardOf(id)?.remove();
+  if (this.opened === 'custom' && !this.customProviders.length) this.addCustomProvider({ focus: false });
+  this.changed();
  }
 
  build() {
@@ -678,7 +1026,13 @@ class Settings {
    opencode: keyRow('opencode'),
    copilot: copilotRows(),
    local: localRows(),
-   custom: customRows(),
+   custom: customHub(),
+   huggingface: keyRow('huggingface') + handRow('huggingface', 'models', 'org/model-name'),
+   fal: keyRow('fal') + handRow('fal', 'models', 'fal-ai/…'),
+   replicate: keyRow('replicate') + handRow('replicate', 'models', 'owner/model'),
+   gemini: keyRow('gemini'),
+   elevenlabs: keyRow('elevenlabs'),
+   suno: keyRow('suno') + handRow('suno', 'address', 'https://api.sunoapi.org'),
   };
   this.list.innerHTML = `
    <div class="provider-grid">${SERVICES.map(cell).join('')}</div>
@@ -686,41 +1040,28 @@ class Settings {
    ${SERVICES.map(service => section(service, rows[service.id])).join('')}`;
   this.grid = this.list.querySelector('.provider-grid');
   this.back = this.list.querySelector('.provider-back');
+  this.customHead = this.list.querySelector('.custom-api-head');
+  this.customCount = this.list.querySelector('.custom-api-count');
+  this.customList = this.list.querySelector('.custom-api-list');
+  this.customAddBtn = this.list.querySelector('[data-add-custom]');
   this.opened = '';
   this.grid.addEventListener('click', event => {
    const pick = event.target.closest('.provider-cell');
    if (pick) this.service(pick.dataset.open);
   });
   this.back.addEventListener('click', () => this.service(''));
+  this.customList.addEventListener('click', event => {
+   const toggle = event.target.closest('[data-toggle-custom]');
+   if (toggle) this.toggleCustomCard(toggle.dataset.toggleCustom);
+  });
+  this.customAddBtn.addEventListener('click', () => this.addCustomProvider());
   this.inputs = {};
-  for (const input of this.list.querySelectorAll('.settings-key[data-provider]')) {
-   const provider = input.dataset.provider;
-   this.inputs[provider] = input;
-   input.value = this.keys[provider];
-   input.addEventListener('input', () => this.onKeyInput(provider));
-   input.nextElementSibling?.addEventListener('click', () => this.reveal(provider, input.type === 'password'));
-  }
+  this.statuses = {};
+  this.wireSection(this.list);
+  for (const id of this.customProviders) this.mountCustomProvider(id);
   for (const button of this.list.querySelectorAll('.settings-preset')) {
    button.addEventListener('click', () => { this.inputs.local.value = button.dataset.address; this.onKeyInput('local'); });
   }
-  // What is written by hand is kept as it is typed, and the provider's list is read again with it.
-  for (const input of this.list.querySelectorAll('[data-hand]')) {
-   const [provider, name] = input.dataset.hand.split('.'), at = HAND[provider][name];
-   input.value = localStorage.getItem(at) || '';
-   input.addEventListener('input', () => {
-    const value = input.value.trim();
-    if (value) localStorage.setItem(at, value);
-    else localStorage.removeItem(at);
-    this.hand = this.readHand();
-    if (this.has(provider) || name === 'address') this.onKeyInput(provider);
-   });
-   // A window written smaller than the agent needs is not taken: said once the field is left, not at every digit typed.
-   if (name === 'context') input.addEventListener('change', () => {
-    const typed = Math.round(Number(input.value.trim().replace(/[\s,._]/g, ''))) || 0;
-    if (typed > 0 && typed < Providers.NEED) this.setStatus(provider, I18n.t('settings.window.least', { need: Providers.NEED.toLocaleString('en-US') }), 'error');
-   });
-  }
-  this.statuses = Object.fromEntries([...this.list.querySelectorAll('.settings-status')].map(node => [node.dataset.provider, node]));
   this.accountBox = this.list.querySelector('[data-account="chatgpt"]');
   this.accountBox.addEventListener('click', event => {
    const action = event.target.closest('[data-action]')?.dataset.action;
@@ -744,6 +1085,9 @@ class Settings {
  service(id, instant = false) {
   if (id === this.opened || (id && !this.sectionOf(id))) return;
   const was = this.opened;
+  if (was === 'custom' && this.draftCustom && this.isEmptyCustom(this.draftCustom)) {
+   this.dropEmptyCustom(this.draftCustom);
+  }
   const markIn = (node, open) => node?.querySelector(open ? '.provider-hero .provider-mark' : '.provider-mark');
   const left = was ? this.sectionOf(was) : this.grid, from = was ? markIn(left, true) : markIn(this.cellOf(id), false);
   const moving = !instant && !reducedMotion() && !!from;
@@ -753,9 +1097,17 @@ class Settings {
   this.grid.hidden = !!id;
   this.back.hidden = !id;
   for (const node of this.list.querySelectorAll('.provider')) node.hidden = node.dataset.provider !== id;
+  if (id === 'custom') {
+   if (!this.customProviders.length) this.addCustomProvider({ focus: false });
+   else this.paint();
+  } else if (was === 'custom') {
+   this.toggleCustomCard('', false);
+   this.paint();
+  }
   this.scroller.scrollTop = 0;
   if (instant) return;
-  (id ? this.back : this.cellOf(was))?.focus({ preventScroll: true });
+  const home = this.cellOf(was);
+  (id ? this.back : home)?.focus({ preventScroll: true });
   if (!moving) return;
   // What was there stays a moment where it stood, a picture with no life in it, and melts; its mark has flown.
   const host = this.list.getBoundingClientRect();
@@ -763,15 +1115,19 @@ class Settings {
   copy.inert = true;
   copy.classList.add('provider-ghost');
   for (const node of [copy, ...copy.querySelectorAll('[id]')]) node.removeAttribute('id');
-  markIn(was ? copy : copy.querySelector(`[data-open="${id}"]`), !!was).style.visibility = 'hidden';
+  const ghostMark = markIn(was ? copy : copy.querySelector(`[data-open="${id}"]`), !!was);
+  if (ghostMark) ghostMark.style.visibility = 'hidden';
   Object.assign(copy.style, { left: `${place.left - host.left}px`, top: `${place.top - host.top}px`, width: `${place.width}px` });
   this.list.append(copy);
   copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out', fill: 'forwards' }).finished.then(() => copy.remove(), () => copy.remove());
-  const to = id ? markIn(this.sectionOf(id), true) : markIn(this.cellOf(was), false), last = to.getBoundingClientRect();
-  to.animate([
-   { transform: `translate(${first.left - last.left}px, ${first.top - last.top}px) scale(${first.width / last.width})` },
-   { transform: 'none' },
-  ], FLIGHT);
+  const to = id ? markIn(this.sectionOf(id), true) : markIn(home, false);
+  if (to) {
+   const last = to.getBoundingClientRect();
+   to.animate([
+    { transform: `translate(${first.left - last.left}px, ${first.top - last.top}px) scale(${first.width / last.width})` },
+    { transform: 'none' },
+   ], FLIGHT);
+  }
   const rise = (node, delay, distance = 10) => node.animate([{ opacity: 0, transform: `translateY(${distance}px)` }, { opacity: 1, transform: 'none' }], { ...PAGE, delay, fill: 'backwards' });
   if (id) {
    const page = this.sectionOf(id);
@@ -780,7 +1136,6 @@ class Settings {
    page.querySelectorAll(':scope > .settings-row:not([hidden])').forEach((row, at) => rise(row, 130 + at * 35));
    this.back.animate([{ opacity: 0, transform: 'translateX(6px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: FLIGHT.easing, delay: 120, fill: 'backwards' });
   } else {
-   const home = this.cellOf(was);
    [...this.grid.querySelectorAll('.provider-cell:not([hidden])')].forEach((node, at) => {
     if (node !== home) rise(node, 100 + at * 22, 8);
     else for (const part of node.querySelectorAll('.provider-cell-name, .provider-cell-sub')) part.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out', delay: 160, fill: 'backwards' });
@@ -798,16 +1153,64 @@ class Settings {
 
  paint() {
   if (!this.list) return;
+  const savedCustom = this.customProviders.filter(id => id !== this.draftCustom);
   for (const service of SERVICES) {
+   const sources = service.id === 'custom' ? savedCustom : (service.sources || [service.id]);
    // OpenAI combines two sources; a model both offer counts once.
-   const live = (service.sources || [service.id]).filter(source => this.working(source));
-   const on = live.length > 0, count = new Set(live.flatMap(source => this.catalog[source] || []).map(model => model.api)).size;
-   const word = on ? (count ? I18n.t('settings.models', { count }) : I18n.t('settings.connected')) : I18n.t('settings.off');
-   const cell = this.cellOf(service.id), state = this.sectionOf(service.id).querySelector('.provider-word');
-   cell.classList.toggle('is-on', on);
-   cell.querySelector('.provider-cell-word').textContent = on ? word : I18n.t(`settings.sub.${service.id}`);
+   const live = sources.filter(source => this.working(source));
+   const on = live.length > 0;
+   const count = service.id === 'custom'
+    ? live.reduce((sum, source) => sum + (this.catalog[source] || []).length, 0)
+    : new Set(live.flatMap(source => this.catalog[source] || []).map(model => model.api)).size;
+   let word = on ? (count ? I18n.t('settings.models', { count }) : I18n.t('settings.connected')) : I18n.t('settings.off');
+   if (service.id === 'custom' && live.length > 1) word = `${live.length} API · ${word}`;
+   const cellNode = this.cellOf(service.id), sec = this.sectionOf(service.id);
+   if (!cellNode || !sec) continue;
+   const state = sec.querySelector('.provider-word');
+   const wordEl = cellNode.querySelector('.provider-cell-word');
+   const countEl = cellNode.querySelector('.provider-cell-count');
+   cellNode.classList.toggle('is-on', on);
+   if (on && count > 0) {
+    wordEl.textContent = I18n.t('settings.models.word');
+    if (countEl) { countEl.textContent = String(count); countEl.hidden = false; }
+   } else if (on) {
+    wordEl.textContent = I18n.t('settings.connected');
+    if (countEl) { countEl.textContent = ''; countEl.hidden = true; }
+   } else {
+    wordEl.textContent = service.id === 'custom' && savedCustom.length ? `${savedCustom.length} API` : I18n.t(`settings.sub.${service.id}`);
+    if (countEl) { countEl.textContent = ''; countEl.hidden = true; }
+   }
+   const isPro = service.id === 'huggingface' && on && this.hfAccount?.pro === true;
+   const cellPro = cellNode.querySelector('.provider-pro-badge');
+   const secPro = sec.querySelector('.provider-pro-badge');
+   if (cellPro) cellPro.hidden = !isPro;
+   if (secPro) secPro.hidden = !isPro;
    state.textContent = word;
    state.classList.toggle('is-on', on);
+  }
+  if (this.customHead && this.customCount) {
+   this.customHead.hidden = savedCustom.length === 0;
+   this.customCount.textContent = String(savedCustom.length);
+  }
+  if (this.customAddBtn) {
+   this.customAddBtn.hidden = savedCustom.length === 0 && !!this.draftCustom;
+  }
+  for (const id of this.customProviders) {
+   const card = this.customCardOf(id);
+   if (!card) continue;
+   const on = this.working(id);
+   const count = (this.catalog[id] || []).length;
+   const label = this.providerName(id) || I18n.t('settings.custom.short');
+   const host = customHost(this.hand?.[id]?.address);
+   const word = on
+    ? (count ? I18n.t(count === 1 ? 'model.count.one' : 'model.count', { count }) : I18n.t('settings.connected'))
+    : I18n.t('settings.off');
+   card.classList.toggle('is-on', on);
+   card.querySelector('.custom-api-card-name').textContent = label;
+   const hostEl = card.querySelector('.custom-api-card-host');
+   hostEl.textContent = host;
+   hostEl.hidden = !host;
+   card.querySelector('.custom-api-card-state').textContent = word;
   }
   const box = this.accountBox;
   if (box) {
@@ -866,7 +1269,8 @@ class Settings {
   else if (opening) this.page('general', true);
   if (reason) {
    const target = provider || FIRST_PROVIDER;
-   this.service(target === 'chatgpt' ? 'openai' : target, true);
+   this.service(target === 'chatgpt' ? 'openai' : isCustom(target) ? 'custom' : target, true);
+   if (isCustom(target)) this.toggleCustomCard(target, true);
    this.setStatus(target, reason, 'error');
    const field = target === 'chatgpt' ? this.accountBox.querySelector('[data-action="login"]')
     : target === 'copilot' ? this.copilotBox?.querySelector('[data-action="login"]')
@@ -875,7 +1279,7 @@ class Settings {
    field?.focus();
    return;
   }
-  for (const provider of Object.keys(KEYS)) {
+  for (const provider of this.keyedProviders()) {
    if (this.has(provider) && !this.checked.has(provider)) this.checkKey(provider);
   }
  }
@@ -884,6 +1288,7 @@ class Settings {
   const key = this.inputs[provider].value.trim();
   this.keys[provider] = key;
   this.saveKey(provider, key);
+  if (this.draftCustom === provider && !this.isEmptyCustom(provider)) this.commitCustom(provider);
   clearTimeout(this.timer?.[provider]);
   this.timer = { ...this.timer };
   this.checked.delete(provider);
@@ -920,7 +1325,7 @@ class Settings {
    if (key !== this.keys[provider]) return;
    this.accepted.delete(provider);
    // A service that wants a key and was given none is not one that turned a key down.
-   const keyless = provider === 'custom' && !key && error.status === 401;
+   const keyless = isCustom(provider) && !key && error.status === 401;
    this.setStatus(provider, keyless ? I18n.t('settings.custom.needsKey') : error.message, 'error');
   }
   this.paint();

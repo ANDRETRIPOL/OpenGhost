@@ -6,20 +6,20 @@
 
 [![Discord](https://img.shields.io/badge/Discord-join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/FPfeqjEDNA) [![Website](https://img.shields.io/badge/Website-try%20it%20in%20your%20browser-171717)](https://andretripol.github.io/OpenGhost/)
 
-**v1.6.1 beta**
+**v1.6.2 beta**
 
-[Windows version 1.6.1](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.1/OpenGhost-1.6.1-Setup.exe)
+[Windows version 1.6.2](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.2/OpenGhost-1.6.2-Setup.exe)
 
-[Linux version 1.6.1](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.1/OpenGhost-1.6.1-linux.tar.gz)
+[Linux version 1.6.2](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.2/OpenGhost-1.6.2-linux.tar.gz)
 
-[macOS version 1.6.1](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.1/OpenGhost-1.6.1-mac.dmg)
+[macOS version 1.6.2](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.2/OpenGhost-1.6.2-mac.dmg)
 
 What's new:
-- Smart composer: the AI button in the message box fixes typos in one tap, or turns a rough thought into a clear request with the goal and the details. Add up to five ways of your own; Restore brings your words back.
-- Files open in the app: PDFs, tables, Word, Excel and PowerPoint, code, Markdown, audio and video open from the composer or a sent message, and the arrows leaf through them.
-- Ukrainian: the whole app speaks Ukrainian, and the calendar understands Ukrainian phrases.
-- Comparison cards in glass, of one height, each scrolling inside; the agent’s hidden browser is as wide as a desktop and never clicks a spot that moved since its screenshot.
-- Fixes: checklists and recipes no longer stick out of their cards; small fixes for Safari.
+- **Extensions hub (Connectors, Plugins & MCP):** connect 66 official cloud connectors (Notion, Linear, Figma, GitHub, Vercel, Supabase and more) with browser OAuth 2.1, static OAuth, or custom endpoints; install Claude Code plugins (`.zip`, folders, or 8 curated starter packs); and add MCP servers by pasting any JSON config, `npx`/`uvx`/`claude mcp add` command, or URL right into Ghost chat.
+- **Image, video and audio generation in Chat:** 6 new providers — Hugging Face (with HF PRO routing & text LLMs), Google Gemini (Imagen, Veo & Gemini 2.5 text LLMs), fal.ai, Replicate, ElevenLabs, and Suno — plus image generation via OpenAI, OpenRouter, and Custom APIs. Includes a dynamic media controls shelf in the composer, living dot-matrix placeholders, and Notes-style black audio waveform pills with instant playback and scrubbing.
+- **Per-helper model & effort picker:** when the main agent spawns 1 to 3 helpers, choose each helper's own model and reasoning effort in one Routine-style card before launch; each helper keeps its model across `send_message` and compacts against its own context window.
+- **Quick Chat browser & Chat mode upgrades:** the Quick Chat agent now drives the built-in browser with an inline live preview card that expands into the main window; Chat mode gains Mini chat, interactive question cards (`ask_user`), and smooth auto-scroll in solid-black multi-model cards.
+- **Providers, folded work & fixes:** add multiple Custom OpenAI-compatible APIs, track OpenCode Go usage limits, fold completed agent work steps cleanly under one button (copying only the final reply), right-click chat rows, render Markdown in user messages, keep drafts intact when approvals arrive, plus fixes for macOS Dock/Menu Bar, `Cmd+A` in browser typing, Copilot CLI paths on macOS/Linux, and ask-card digit handling.
 
 Older versions are on the [Releases](https://github.com/ANDRETRIPOL/OpenGhost/releases) page.
 
@@ -194,7 +194,7 @@ OpenGhost is free. Testing it on real models costs money for every release, and 
 
 [@kodachromez](https://github.com/kodachromez) found eight real bugs in a single report, and [@Bruno8R](https://github.com/Bruno8R) noticed that API keys were kept in plain text. All of it is fixed in v1.2.0. @kodachromez then went through 1.3.0 and found where the browser could not be stopped and where a tab hung: fixed in v1.4.0. Thank you both.
 
-Thanks also to everyone who sent a pull request, taken or not: [@mike13kohler](https://github.com/mike13kohler), [@OussemaHarrabi](https://github.com/OussemaHarrabi), [@anupamme](https://github.com/anupamme), [@onlinegill](https://github.com/onlinegill), [@abdulwalidal](https://github.com/abdulwalidal) and [@lohrynn](https://github.com/lohrynn), who also found where the quick chat's shadow was cut off by the edge of its window and where glass maps were drawn for buttons that no longer use them. Reading someone else's code and writing up what is wrong in it takes time, and it is what moves this app forward.
+Thanks also to everyone who sent a pull request, taken or not: [@mike13kohler](https://github.com/mike13kohler), [@OussemaHarrabi](https://github.com/OussemaHarrabi), [@anupamme](https://github.com/anupamme), [@onlinegill](https://github.com/onlinegill), [@abdulwalidal](https://github.com/abdulwalidal), [@scadavide55](https://github.com/scadavide55), [@giveen](https://github.com/giveen), [@howdeploy](https://github.com/howdeploy), [@SlyWater](https://github.com/SlyWater), [@omdecku](https://github.com/omdecku), and [@lohrynn](https://github.com/lohrynn), who also found where the quick chat's shadow was cut off by the edge of its window and where glass maps were drawn for buttons that no longer use them. Reading someone else's code and writing up what is wrong in it takes time, and it is what moves this app forward.
 
 ## Building on OpenGhost
 

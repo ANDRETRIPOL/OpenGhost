@@ -20,7 +20,10 @@ const Calendar = require('./calendar');
 const Skills = require('./skills');
 const Update = require('./update');
 const Pictures = require('./pictures');
+const GenMedia = require('./gen-media');
 const Rules = require('./rules');
+const MCP = require('./mcp');
+const Plugins = require('./plugins');
 
 const APP_ID = 'com.openghost.app';
 const ROOT = path.join(__dirname, '..');
@@ -136,7 +139,10 @@ async function removeStore(key) {
  await fs.promises.rm(file, { force: true });
  // A chat deleted for good takes the pictures its agent showed with it.
  const chat = /^chats\/([a-z0-9-]+)$/.exec(key)?.[1];
- if (chat) await Pictures.forget(chat);
+ if (chat) {
+  await Pictures.forget(chat);
+  await GenMedia.forget(chat);
+ }
 }
 
 function external(url) {
@@ -354,7 +360,17 @@ Skills.setup({ fromApp, chats: Tools.CHATS, changed: () => { for (const each of 
 ipcMain.handle('pdf:read', (event, source) => fromApp(event) ? Pdf.read(source) : { text: '', reason: 'unreadable' });
 // Rules (desktop/rules.js): kept in ~/OpenGhost/rules.json and a project's .openghost/rules.json; handlers run here.
 Rules.setup(fromApp);
+// MCP extensions (desktop/mcp.js): stdio & HTTP/SSE MCP servers kept in ~/OpenGhost/mcp.json with safeStorage secrets.
+MCP.setup({ fromApp, changed: snap => { for (const each of BrowserWindow.getAllWindows()) if (!each.isDestroyed()) each.webContents.send('mcp:changed', snap); } });
+// Plugins (desktop/plugins.js): Claude Code / Cursor / Codex & OpenGhost bundles kept in ~/OpenGhost/plugins.
+Plugins.setup({
+ fromApp,
+ getMcpManager: () => MCP.getManager(),
+ changed: snap => { for (const each of BrowserWindow.getAllWindows()) if (!each.isDestroyed()) each.webContents.send('plugins:changed', snap); },
+ skillsChanged: () => { for (const each of BrowserWindow.getAllWindows()) if (!each.isDestroyed()) each.webContents.send('skills:changed'); },
+});
 LLM.register(fromApp);
+GenMedia.register(fromApp);
 Keys.register(fromApp);
 Size.setup(fromApp);
 // The pictures the agent shows (desktop/pictures.js): one from the internet or a file, kept for its chat.
@@ -370,6 +386,7 @@ ipcMain.handle('pictures:copy', (event, from, to) => fromApp(event) ? Pictures.c
 const EDITS = new Set(['cut', 'copy', 'paste', 'selectAll']);
 ipcMain.handle('edit:do', (event, action) => { if (fromApp(event) && EDITS.has(action)) event.sender[action](); });
 Pictures.register();
+GenMedia.registerScheme();
 
 // An error no code here caught still comes up as Electron's own window, as it always did, with one exception: net.fetch
 // (pictures.js, update.js) throws inside Electron when a site answers with a status a web Response cannot hold (outside
@@ -425,8 +442,10 @@ if (process.argv.includes('--create-shortcut')) {
     if (Quick.on || Routines.alive || Calendar.alive) { LLM.cancelFrom(contents); return; }
     Tools.cancelAll();
     LLM.cancelAll();
+    GenMedia.cancelAll();
     Pdf.cancelAll();
     Proof.cancelAll();
+    MCP.stopAll();
     app.quit();
    });
   }
@@ -442,7 +461,14 @@ if (process.argv.includes('--create-shortcut')) {
    // A window made unseen and not drawn yet is shown once it is (createWindow); one already drawn, at once.
    const was = win.unseen;
    win.unseen = false;
-   if (!fresh && (!was || win.drawn)) { win.show(); win.focus(); }
+   if (!fresh && (!was || win.drawn)) {
+    if (process.platform === 'darwin') {
+     app.dock?.show?.();
+     app.focus({ steal: true });
+    }
+    win.show();
+    win.focus();
+   }
   }
   if (!then) return;
   if (win.webContents.isLoading()) win.webContents.once('did-finish-load', () => then(win));
@@ -460,6 +486,7 @@ if (process.argv.includes('--create-shortcut')) {
    });
   }
   Pictures.serve();
+  GenMedia.serve();
   // A notification pressed opens the app on its chat; one of the quick chat's opens there too, as the chat is in the
   // list with the others.
   Notify.setup({ fromApp, icon: ICON, window: () => win, open: key => showMain(main => main.webContents.send('notify:open', key)) });
@@ -475,6 +502,8 @@ if (process.argv.includes('--create-shortcut')) {
   Lang.load();
   Browser.setup();
   Keys.load();
+  Plugins.load();
+  MCP.load();
   Quick.setup({
    fromApp, glass: GLASS, look, external, showMain, zoom: display => Size.zoom(display), icon: ICON, trayIcon: path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : process.platform === 'darwin' ? 'trayTemplate.png' : 'icon.png'), stay: () => Routines.alive || Calendar.alive,
    preload: path.join(__dirname, 'preload.js'), page: path.join(ROOT, 'index.html'), languages,
@@ -487,8 +516,10 @@ if (process.argv.includes('--create-shortcut')) {
  app.on('before-quit', event => {
   Tools.cancelAll();
   Proof.cancelAll();
+  MCP.stopAll();
   if (!writes.size) return;
   event.preventDefault();
   Promise.allSettled([...writes.values()]).then(() => app.quit());
  });
+ app.on('will-quit', () => MCP.stopAll());
 }

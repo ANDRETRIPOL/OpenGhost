@@ -61,9 +61,15 @@ function sync(list) {
  const markers = [...list.children].filter(el => el.classList.contains('thread-day'));
  const rows = [...list.children].filter(el => !el.classList.contains('thread-day'));
  const old = new Map(markers.map(el => [el.__before, el])), unused = new Set(markers);
- const dates = boundaries(rows.map(el => ({ at: !el.hidden && el.hasAttribute('data-message-at') ? Number(el.dataset.messageAt) : null })));
+ const dates = boundaries(rows.map(el => ({
+  at: !el.hidden && !el.classList.contains('is-work-hidden') && el.hasAttribute('data-message-at') ? Number(el.dataset.messageAt) : null,
+ })));
  for (const date of dates) {
-  const before = rows[date.index];
+  let before = rows[date.index];
+  // If a work-fold button stands right above this answer (with only folded work between them), place the date above the button.
+  let prev = before.previousElementSibling;
+  while (prev && (prev.classList.contains('is-work-hidden') || prev.classList.contains('thread-day'))) prev = prev.previousElementSibling;
+  if (prev?.classList.contains('work-fold')) before = prev;
   let marker = old.get(before);
   if (!marker) {
    marker = document.createElement('div');

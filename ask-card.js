@@ -94,7 +94,7 @@ class AskDeck {
   this.deck.append(this.card);
   this.stack(false);
   this.focus();
-  if (reducedMotion()) return;
+  if (reducedMotion() || !from) return;
   // The composer's own box grows into the card; what the card holds comes in line by line.
   const card = this.card, to = card.offsetHeight;
   card.animate([{ height: `${from}px` }, { height: `${to}px` }], MORPH);
@@ -254,14 +254,15 @@ class AskDeck {
 
  onKey(event) {
   if (event.isComposing || !this.ask) return;
-  const own = this.card?.querySelector('.ask-own'), typing = event.target === own && own.value !== '';
+  const own = this.card?.querySelector('.ask-own');
+  const typing = event.target === own || event.target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName || '');
   if (event.key === 'Enter' && !event.shiftKey) {
    if (event.target.closest('.ask-option, .ask-skip, .ask-back, .ask-go')) return;
    event.preventDefault();
    if (given(this.ask.answers[this.ask.index])) this.go(1);
    return;
   }
-  // A number takes the choice it stands at, unless a number is being typed into the line.
+  // A number takes the choice it stands at, unless focus is in a text field (so answers starting with a digit like "4 days" type normally).
   if (!typing && !event.ctrlKey && !event.metaKey && !event.altKey && /^[1-9]$/.test(event.key)) {
    const k = Number(event.key) - 1;
    if (k < this.ask.questions[this.ask.index].options.length) { event.preventDefault(); this.pick(k); }

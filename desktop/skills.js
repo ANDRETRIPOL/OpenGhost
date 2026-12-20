@@ -25,6 +25,8 @@ const LIMIT = { files: 400, bytes: 40 * 1024 * 1024, file: 12 * 1024 * 1024, lis
 const SKIP = new Set(['.git', 'node_modules', '__pycache__', '.venv', '.DS_Store']);
 
 const cache = new Map();
+let pluginProvider = null;
+const setPluginProvider = fn => { pluginProvider = typeof fn === 'function' ? fn : null; };
 const userAgent = () => `OpenGhost/${app.getVersion()}`;
 
 // --- SKILL.md --------------------------------------------------------------------------------------------------------
@@ -130,6 +132,14 @@ async function list(cwd, chats) {
   const skills = await Promise.all(dirs.map(name => load(path.join(place.dir, name), place.from)));
   for (const skill of skills) if (skill && !found.has(skill.name)) found.set(skill.name, skill);
  }
+ if (pluginProvider) {
+  try {
+   const extra = await Promise.resolve(pluginProvider());
+   for (const skill of Array.isArray(extra) ? extra : []) {
+    if (skill && skill.name && skill.file && !found.has(skill.name)) found.set(skill.name, skill);
+   }
+  } catch {}
+ }
  return [...found.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -162,7 +172,8 @@ async function read(name, cwd, chats) {
  let body = frontmatter(text)?.body ?? text;
  const cut = body.length > LIMIT.body;
  if (cut) body = `${body.slice(0, LIMIT.body)}\n[… the rest of SKILL.md was cut: read it from the file itself]`;
- return { ...skill, body, files: await files(skill.dir) };
+ const listFiles = skill.isCommand ? [] : await files(skill.dir);
+ return { ...skill, body, files: listFiles };
 }
 
 // --- Putting one in --------------------------------------------------------------------------------------------------
@@ -442,4 +453,4 @@ function setup({ fromApp, chats, changed }) {
 // What was fetched and never answered goes away with the app.
 app.on('will-quit', () => { for (const { fresh } of staged.values()) { try { fs.rmSync(fresh, { recursive: true, force: true }); } catch {} } });
 
-module.exports = { setup, list, read, prepare, commit, discard, install, frontmatter, describe, unzip, HOME };
+module.exports = { setup, list, read, prepare, commit, discard, install, setPluginProvider, frontmatter, describe, unzip, HOME };

@@ -13,6 +13,7 @@
 const { app, BrowserWindow, Menu, Tray, globalShortcut, ipcMain, nativeImage, screen } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const Browser = require('./browser');
 const Lang = require('./lang');
 
 // The card as it first comes and the least it shrinks to.
@@ -153,10 +154,17 @@ function create() {
    contextIsolation: true,
    sandbox: true,
    spellcheck: true,
+   webviewTag: true,
   },
  });
  win.setAlwaysOnTop(true, 'floating');
- if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+ // On macOS, visibleOnFullScreen without skipTransformProcessType transforms the whole app into an Accessory/UIElement
+ // process, removing it from the Dock, Cmd-Tab and Menu Bar. Keep OpenGhost a regular macOS application.
+ if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+ win.webContents.on('will-attach-webview', (event, prefs, params) => {
+  if (!Browser.guard(win.webContents, prefs, params)) event.preventDefault();
+ });
+ win.webContents.on('did-attach-webview', (event, guest) => Browser.adopt(win.webContents, guest));
  win.on('close', event => {
   if (quitting) return;
   event.preventDefault();
@@ -493,11 +501,13 @@ function setup(options) {
   waiting.get(id)?.(answer);
   waiting.delete(id);
  });
- // The quick chat goes on in the main window: the quick window has let go of it, the main one opens it.
- ipcMain.on('quick:expand', (event, id) => {
+ // The quick chat goes on in the main window: the quick window has let go of it, the main one opens it
+ // (optionally opening the built-in browser panel on `browserUrl` when expanded from a live browser preview card).
+ ipcMain.on('quick:expand', (event, id, browserUrl) => {
   if (!mine(event) || typeof id !== 'string') return;
+  const url = typeof browserUrl === 'string' ? browserUrl : '';
   hide();
-  host.showMain(main => main.webContents.send('quick:open', id));
+  host.showMain(main => main.webContents.send('quick:open', id, url));
  });
  // What the quick chat has no room for (the keys of a provider, the memory) is shown in the main window's settings.
  ipcMain.on('quick:settings', (event, what) => {

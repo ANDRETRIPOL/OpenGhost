@@ -254,6 +254,7 @@ class WorkspaceMode {
    lastValue = value;
    const plain = document.documentElement.dataset.workspace === 'chat' && !document.documentElement.classList.contains('is-quick');
    if (!plain) { applyState(false, false); return; }
+   if (composer.classList.contains('is-asking')) return;
    const lineH = parseFloat(getComputedStyle(input).lineHeight) || 24;
    const predictedMulti = !value && field.classList.contains('is-predicted') && placeholder && placeholder.offsetHeight > lineH * 1.45;
    const already = composer.classList.contains('is-chat-multiline');
@@ -267,7 +268,8 @@ class WorkspaceMode {
    } else if (!already) {
     if (input.scrollHeight > lineH * 1.45) next = true;
    } else {
-    const safeChars = Math.max(10, Math.floor(((composer.clientWidth || 680) - 360) / 10));
+    const chrome = composer.closest('.mini') ? 104 : 360;
+    const safeChars = Math.max(10, Math.floor(((composer.clientWidth || 680) - chrome) / 10));
     if (value.length <= safeChars && input.scrollHeight <= lineH * 1.35) next = false;
    }
    const info = fromInput ? { wasEmpty: !prev, inserted: Math.max(0, value.length - prev.length) } : { wasEmpty: !prev, inserted: 0 };

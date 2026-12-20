@@ -11,13 +11,19 @@ const OpenRouter = require('./openrouter');
 const OpenCode = require('./opencode');
 const Copilot = require('./copilot');
 const Local = require('./local');
+const GenMedia = require('./gen-media');
 const Prices = require('./prices');
 
 const runs = new Map();
-const ENGINES = { openai: OpenAI, chatgpt: OpenAI, anthropic: Claude, openrouter: OpenRouter, 'opencode-go': OpenCode, opencode: OpenCode, copilot: Copilot, local: Local, custom: Local };
+const ENGINES = {
+ openai: OpenAI, chatgpt: OpenAI, anthropic: Claude, openrouter: OpenRouter, 'opencode-go': OpenCode, opencode: OpenCode, copilot: Copilot, local: Local, custom: Local,
+ huggingface: GenMedia, fal: GenMedia, replicate: GenMedia, gemini: GenMedia, elevenlabs: GenMedia, suno: GenMedia,
+};
 const PROVIDERS = new Set(Object.keys(ENGINES));
+const isCustom = provider => provider === 'custom' || /^custom-[a-z0-9_-]{1,32}$/.test(String(provider || ''));
+const hasProvider = provider => PROVIDERS.has(provider) || isCustom(provider);
 
-const engine = provider => ENGINES[provider];
+const engine = provider => ENGINES[provider] || (isCustom(provider) ? Local : null);
 
 async function start(sender, id, request) {
  const controller = new AbortController();
@@ -25,7 +31,7 @@ async function start(sender, id, request) {
  runs.set(id, controller);
  const send = data => { if (!sender.isDestroyed()) sender.send('llm:event', { id, ...data }); };
  try {
-  if (!PROVIDERS.has(request?.provider)) throw new Error('Unknown provider');
+  if (!hasProvider(request?.provider)) throw new Error('Unknown provider');
   const result = await engine(request.provider).stream(request, {
    signal: controller.signal,
    onEvent: send,
@@ -46,17 +52,22 @@ function register(fromApp) {
  ipcMain.on('llm:abort', (event, id) => { if (fromApp(event)) runs.get(id)?.abort(); });
  // `extra`: what a provider needs besides its key: the address of a service, the names of models written in by hand.
  ipcMain.handle('llm:models', async (event, provider, key, extra) => {
-  if (!fromApp(event) || !PROVIDERS.has(provider)) return { models: [] };
+  if (!fromApp(event) || !hasProvider(provider)) return { models: [] };
   const address = typeof extra?.address === 'string' ? extra.address : '', names = Array.isArray(extra?.names) ? extra.names.filter(name => typeof name === 'string' && name).slice(0, 50) : [];
   try {
-   return { models: await engine(provider).models({ provider, key, address, names }, { chatgpt: ChatGPT.credentials, version: app.getVersion() }) };
+   const list = await engine(provider).models({ provider, key, address, names }, { chatgpt: ChatGPT.credentials, version: app.getVersion() });
+   if (provider === 'openai' && Array.isArray(list)) {
+    const have = new Set(list.map(item => item.api));
+    for (const item of GenMedia.OPENAI_MEDIA_MODELS) if (!have.has(item.api)) list.push(item);
+   }
+   return { models: list };
   } catch (error) {
    return { error: { status: error.status || 0, code: error.code || '', message: error.message } };
   }
  });
  // A selected model's service tiers, without generating tokens or enumerating the whole catalogue's endpoints.
  ipcMain.handle('llm:speed', async (event, provider, key, model) => {
-  if (!fromApp(event) || !PROVIDERS.has(provider) || typeof model !== 'string' || !model || model.length > 512 || typeof engine(provider)?.speed !== 'function') return { fast: false };
+  if (!fromApp(event) || !hasProvider(provider) || typeof model !== 'string' || !model || model.length > 512 || typeof engine(provider)?.speed !== 'function') return { fast: false };
   try { return await engine(provider).speed({ key: typeof key === 'string' ? key : '', model }); }
   catch (error) { return { error: { status: error.status || 0, message: error.message } }; }
  });

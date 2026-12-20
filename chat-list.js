@@ -130,7 +130,7 @@ function place(parent, children) {
 }
 
 class ChatList {
- constructor({ root, library, chat, onNewFolder, onNewChat, onLock, onNewRoutine = null, onSkills = null, onCalendar = null, onFork = null, onSplit = null }) {
+ constructor({ root, library, chat, onNewFolder, onNewChat, onLock, onNewRoutine = null, onSkills = null, onMcp = null, onCalendar = null, onFork = null, onSplit = null }) {
   this.root = root;
   this.list = root.querySelector('.chats-list');
   this.library = library;
@@ -143,6 +143,9 @@ class ChatList {
   this.routinesFolded = folded();
   // The Skills row above them: a head like a group's that opens the search for skills (spotlight.js).
   this.onSkills = onSkills;
+  // The MCP Extensions row right under Skills (Ghost mode only): opens Settings → MCP Extensions.
+  this.onMcp = onMcp;
+  this.mcpActiveCount = 0;
   // The Calendar row under it opens the calendar's page in the chat's place (calendar.js); while it is open no chat's
   // row is the active one.
   this.onCalendar = onCalendar;
@@ -188,6 +191,7 @@ class ChatList {
   this.draft.row.setAttribute('aria-current', 'page');
   this.draft.title.textContent = I18n.t('chat.new');
   this.list.addEventListener('click', event => this.onClick(event));
+  this.list.addEventListener('contextmenu', event => this.onContextMenu(event));
   this.list.addEventListener('keydown', event => this.onKey(event));
   this.list.addEventListener('pointerover', event => this.hover(event.target.closest('.chat-row, .chats-folder-head, .chats-more')));
   this.list.addEventListener('pointerleave', () => this.hover(null));
@@ -578,6 +582,7 @@ class ChatList {
    // The stand-in row of a new chat stands where its first message will put it: in its folder, or among the chats.
    const draft = !query && this.chat.isDraft ? this.chat.folder || HOME : null;
    if (this.onSkills && !query) order.push(this.skillsRow());
+   if (this.onMcp && !query) order.push(this.mcpRow());
    if (this.onCalendar && !query) order.push(this.calendarRow());
    if (this.onNewRoutine && (!query || routines.length)) order.push(this.routinesGroup(routines, !!query, seen));
    if (pinned.length) order.push(this.pinnedHead, ...pinned.map(chat => this.item(chat, seen)));
@@ -648,6 +653,34 @@ class ChatList {
    group.add.remove();
   }
   return this.skillsGroup.section;
+ }
+
+ // The MCP Extensions row (Ghost mode only): opens Settings → MCP Extensions, with an optional live connected count.
+ mcpRow() {
+  if (!this.mcpGroup) {
+   const group = this.mcpGroup = this.group({ path: null, name: I18n.t('settings.mcp') }, true, true);
+   group.section.classList.add('is-skills', 'is-mcp-row');
+   group.mcp = true;
+   group.head.querySelector('.chats-folder-icon').innerHTML = Glyphs.mcp;
+   group.head.removeAttribute('aria-expanded');
+   group.head.setAttribute('aria-haspopup', 'dialog');
+   group.add.remove();
+   group.count = element('span', 'chats-calendar-count');
+   group.countText = element('span', 'chats-calendar-count-n');
+   group.count.append(group.countText);
+   group.count.hidden = !this.mcpActiveCount;
+   if (this.mcpActiveCount) group.countText.textContent = String(this.mcpActiveCount);
+   group.head.append(group.count);
+  }
+  return this.mcpGroup.section;
+ }
+
+ mcpCount(n) {
+  this.mcpActiveCount = Number(n) || 0;
+  const group = this.mcpGroup;
+  if (!group?.count) return;
+  group.count.hidden = !this.mcpActiveCount;
+  group.countText.textContent = this.mcpActiveCount ? String(this.mcpActiveCount) : '';
  }
 
  // The Calendar row: like the Skills row, a head with nothing under it, and at its end how many entries today still
@@ -901,6 +934,18 @@ class ChatList {
   if (row) this.chat.open(row.dataset.id);
  }
 
+ onContextMenu(event) {
+  if (event.target.closest('.chat-rename, input, textarea')) return;
+  const row = event.target.closest('.chat-row');
+  const id = row?.dataset.id;
+  if (!row || !id || row.classList.contains('is-draft')) return;
+  const button = row.querySelector('[data-action="more"]');
+  if (!button) return;
+  event.preventDefault();
+  event.stopPropagation();
+  this.menu.open(id, row, button);
+ }
+
  onDragStart(event) {
   const row = event.target.closest('.chat-row');
   const id = row?.dataset.id;
@@ -941,6 +986,7 @@ class ChatList {
  // A folder folds with the index; the routines' group keeps its fold in this window's own storage.
  toggleGroup(group) {
   if (group.skills) { this.onSkills?.(); return; }
+  if (group.mcp) { this.onMcp?.(); return; }
   if (group.calendar) { this.onCalendar?.(); return; }
   if (!group.routines) { this.library.toggleFolder(group.path); return; }
   this.routinesFolded = !this.routinesFolded;

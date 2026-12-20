@@ -53,7 +53,11 @@ const LIFTED = { below: 140, margin: 24 };
 const FIT = 0.62;
 // Many models turn the list into a drum: rows away from its middle drift right, tilt and shrink a little.
 const DRUM = { reach: 320, shift: 34, tilt: 3.2, shrink: 0.07 };
-const GROUPS = { chatgpt: 'ChatGPT', openai: 'OpenAI API', anthropic: 'Anthropic', deepseek: 'DeepSeek', openrouter: 'OpenRouter', 'opencode-go': 'OpenCode Go', opencode: 'OpenCode', copilot: 'GitHub Copilot', local: 'Local', custom: 'Custom API' };
+const GROUPS = {
+ chatgpt: 'ChatGPT', openai: 'OpenAI API', anthropic: 'Anthropic', deepseek: 'DeepSeek', openrouter: 'OpenRouter',
+ 'opencode-go': 'OpenCode Go', opencode: 'OpenCode', copilot: 'GitHub Copilot', local: 'Local', custom: 'Custom API',
+ huggingface: 'Hugging Face', fal: 'fal.ai', replicate: 'Replicate', gemini: 'Google Gemini', elevenlabs: 'ElevenLabs', suno: 'Suno',
+};
 // A provider with many models of many companies shows the companies, and a company opens into its models on a press:
 // from how many models on, how its models come out (the nearest first, a step apart, only as many as can be seen), and
 // how long the list takes to settle after a company opens or shuts.
@@ -89,6 +93,13 @@ function size(tokens) {
 }
 
 function meta(model) {
+ if (model.media) {
+  const kindKey = model.media.kind === 'video' ? 'media.kind.video' : model.media.kind === 'audio' ? 'media.kind.audio' : 'media.kind.image';
+  const extras = [];
+  if (model.media.i2i) extras.push(I18n.t('media.meta.edit'));
+  if (model.media.i2v) extras.push(I18n.t('media.meta.i2v'));
+  return [I18n.t(kindKey), ...extras].filter(Boolean).join(' · ');
+ }
  return [
   model.context ? I18n.t('model.context', { size: size(model.context) }) : '',
   I18n.t(model.vision === false ? 'model.text' : 'model.vision'),
@@ -234,7 +245,7 @@ class ModelStage {
   row.dataset.provider = model.provider;
   row.dataset.find = name.toLowerCase();
   if (company) row.dataset.of = company.key;
-  const multi = this.canMulti() && this.pickMode !== 'replace' && this.pickMode !== 'second';
+  const multi = !model.media && this.canMulti() && this.pickMode !== 'replace' && this.pickMode !== 'second';
   const pickedIds = multi ? this.selectedModelIds() : null;
   const inMulti = !!(pickedIds && pickedIds.has(model.id));
   const selected = this.pickMode === 'add' ? inMulti : model.id === this.activeModelId();
@@ -269,7 +280,9 @@ class ModelStage {
  // models of many companies shows the companies, by name; only the company of the chat's model starts open.
  build() {
   this.list.setAttribute('aria-label', I18n.t('model'));
-  const models = this.settings.models, providers = [...new Set(models.map(model => model.provider))];
+  const allowMedia = !!this.chat.isPlainChat?.() && this.pickMode === 'single';
+  const models = this.settings.models.filter(model => allowMedia || !model.media);
+  const providers = [...new Set(models.map(model => model.provider))];
   const chosen = this.settings.find(this.chat.model);
   const slots = [];
   this.rows = [];
@@ -282,7 +295,7 @@ class ModelStage {
     const label = document.createElement('div');
     label.className = 'model-group';
     label.dataset.provider = provider;
-    label.textContent = GROUPS[provider] || provider;
+    label.textContent = this.settings.providerName?.(provider) || GROUPS[provider] || (window.Providers?.isCustom?.(provider) ? GROUPS.custom : provider);
     this.groups.push(label);
     slots.push(slot(label));
    }

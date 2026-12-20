@@ -191,9 +191,11 @@ const SCHEMAS = [
   reason: { type: 'string', description: 'For drop and wait: why, one sentence in the user\'s language. For start while the plan has open steps: why the new plan replaces it' },
   after: { type: 'integer', description: 'For add: put the new steps after this step; at the end by default' },
  }, ['action']),
- fn('spawn_agent', 'Start a helper: another agent like you, with your model and your tools (except asking the user, the plan, the notepad, routines, the calendar, memory, the record, pictures in the reply and starting helpers), working at the same time as you in the same folder, with a browser tab of its own. It knows nothing but your message, so the message holds everything it needs: the goal, the files and places, what done looks like and how to check it, what not to touch. It goes on after your turn ends. It ends with a report that comes to you by itself: at your next step, or in a new turn the app starts for you once all your helpers have finished. The user sees your helpers at work and can write to them or stop them. See the instructions on helpers for when to start one.', {
-  task_name: { type: 'string', description: 'The part in one to four words of the user\'s language, the name the user sees, e.g. "Меню и цены"' },
-  message: { type: 'string', description: 'The whole task for the helper, in the user\'s language: what to do, where, what done looks like, how to check it, which files are its own and which to leave alone' },
+ fn('spawn_agent', 'Start a helper: another agent with your tools (except chat-only tools and spawning helpers), working in parallel in the same folder with its own browser tab. Uses the chat\'s model by default, or another connected tool-capable model and effort (the user confirms or picks before launch). Give it the full task, files, and verification steps. Its report arrives automatically; wait_agent only when needed.', {
+  task_name: { type: 'string', description: 'Short name (1–4 words) in the user\'s language' },
+  message: { type: 'string', description: 'Full task for the helper in the user\'s language: goal, files, checks, boundaries' },
+  model: { type: 'string', description: 'Optional connected tool-capable model ID/name (defaults to chat model)' },
+  effort: { type: 'string', description: 'Optional effort ("none", "low", "medium", "high")' },
  }, ['task_name', 'message']),
  fn('wait_agent', 'Wait until one of your helpers finishes, then get the reports of all that have finished since you were last told, and how the others stand. Use it only when your next step needs a helper\'s result now: reports also come to you by themselves. It also returns when the user writes to you or when the time is up. Prefer long waits: minutes, not seconds.', {
   timeout_seconds: { type: 'integer', description: 'How long to wait at most, in seconds; 600 by default, 1800 at most' },
@@ -220,6 +222,32 @@ const SCHEMAS = [
   action: { type: 'string', enum: ['use', 'add'] },
   name: { type: 'string', description: 'For use: the name of the skill, as in the note. For add: which skill, when the link holds several' },
   url: { type: 'string', description: 'For add: the link to the skill' },
+ }, ['action']),
+ fn('mcp_manage', 'Manage MCP extensions. connect: pass raw JSON, CLI command, TOML, or URL in input (or servers); shows confirmation card, keys & browser OAuth, then exposes mcp__* tools. list/login/enable/disable/refresh/remove: manage by name or id.', {
+  action: { type: 'string', enum: ['connect', 'list', 'login', 'enable', 'disable', 'refresh', 'remove'] },
+  input: { type: 'string', description: 'Raw MCP JSON, CLI command, TOML, or URL' },
+  servers: {
+   type: 'array',
+   description: 'Optional structured servers',
+   items: {
+    type: 'object',
+    properties: {
+     name: { type: 'string' },
+     transport: { type: 'string', enum: ['stdio', 'http', 'sse'] },
+     command: { type: 'string' },
+     args: { type: 'array', items: { type: 'string' } },
+     url: { type: 'string' },
+     env: { type: 'object' },
+     headers: { type: 'object' },
+    },
+   },
+  },
+  name: { type: 'string', description: 'Server name or id' },
+ }, ['action']),
+ fn('plugin_manage', 'Install/manage plugins (Claude Code/Cursor/Codex/OpenGhost bundles). install: pass GitHub URL, owner/repo, .zip URL, folder, or starter:<id> in source (optional name for marketplaces); confirms via card. list/enable/disable/remove.', {
+  action: { type: 'string', enum: ['install', 'list', 'enable', 'disable', 'remove'] },
+  source: { type: 'string', description: 'GitHub URL, owner/repo, .zip URL, or path' },
+  name: { type: 'string', description: 'Plugin name or id' },
  }, ['action']),
  fn('routine', 'Routines: tasks the app gives you by itself, on time, in this chat, for as long as the user wants: every hour, every morning, on Mondays, once at 19:00. The routines of this chat come in a note from the app, each with its id. add: set one up when something is to be done, checked or said at a time or a date, again and again, or while the user is away: also when the user only says "tell me when", or only describes such a need; a reminder of something the user does themselves is the calendar tool. edit: change what one does or when. pause and resume: stop one for a while and start it again. remove: take one away. The answer tells the time on the computer now and when the routine runs next.', {
   action: { type: 'string', enum: ['add', 'edit', 'pause', 'resume', 'remove'] },
@@ -841,7 +869,18 @@ function needsApproval(name, args, { mode, cwd, attached = [], apart = null, pan
   case 'show_pictures': return ask && pictureList(args).some(item => item.url || (item.path && !inside(cwd, item.path)));
   // Loading a skill only reads its instructions. Adding one asks the user with a card of its own, in every mode (chat.js).
   case 'skill': return false;
-  default: return true;
+  // Connecting or removing an MCP extension / plugin asks the user with a confirmation card in every mode (chat.js).
+  case 'mcp_manage':
+  case 'plugin_manage': return false;
+  default: {
+   if (name === 'mcp_resource' || name === 'mcp_prompt') return ask;
+   const mcp = window.MCP?.resolve?.(name);
+   if (mcp) {
+    if (mcp.autoApprove) return false;
+    return ask ? true : !mcp.readOnly;
+   }
+   return true;
+  }
  }
 }
 
@@ -892,6 +931,9 @@ function approvalRule(name, args, { cwd = '', apart = null, panel = null } = {})
  if (name === 'browser_type') return args.submit ? null : rule('without-submit', 'browser');
  if (name === 'browser_press') return /^(escape|esc|tab|arrow(up|down|left|right)|page(up|down)|home|end)$/i.test(String(args.key || '')) ? rule(String(args.key).toLowerCase(), 'browser') : null;
  if (name === 'browser_select') return RISKY_CLICK.test(`${refsOf(apart, panel)[args.ref] || ''} ${args.option || ''}`) ? null : rule('', 'browser');
+ if (name === 'mcp_resource' || name === 'mcp_prompt') return rule();
+ const mcp = window.MCP?.resolve?.(name);
+ if (mcp && !mcp.destructive) return rule(mcp.serverId, 'mcp');
  return null;
 }
 
@@ -949,7 +991,22 @@ function describe(name, args, cwd, apart = null, panel = null) {
   case 'browser_type': return { kind: 'web', title: I18n.t('approve.type'), effect: 'online', places: [], quote: `“${String(args.text ?? '')}”${refs[args.ref] ? ` into ${refs[args.ref]}` : ''}${args.submit ? ', then Enter' : ''}` };
   case 'browser_select': return { kind: 'web', title: I18n.t('approve.choose'), effect: 'online', places: [], quote: `“${String(args.option ?? '')}” in ${refs[args.ref] || `[${args.ref}]`}` };
   case 'browser_press': return { kind: 'web', title: I18n.t('approve.press'), effect: 'online', places: [], quote: String(args.key || '') };
-  default: return { kind: 'command', title: name, effect: 'run', places: [], code: JSON.stringify(args), reveal: 'command' };
+  default: {
+   if (name === 'mcp_resource') return { kind: 'mcp', title: I18n.t('approve.mcpResource'), effect: 'read', places: [], quote: String(args.uri || args.server || '') };
+   if (name === 'mcp_prompt') return { kind: 'mcp', title: I18n.t('approve.mcpPrompt'), effect: 'read', places: [], quote: String(args.name || args.server || '') };
+   const mcp = window.MCP?.resolve?.(name);
+   if (mcp) {
+    const code = args && Object.keys(args).length ? JSON.stringify(args, null, 2) : '';
+    return {
+     kind: 'mcp',
+     title: `${mcp.serverName}: ${mcp.toolTitle}`,
+     effect: mcp.destructive ? 'danger' : mcp.readOnly ? 'read' : 'run',
+     places: [],
+     ...(code ? { code, reveal: 'command' } : {}),
+    };
+   }
+   return { kind: 'command', title: name, effect: 'run', places: [], code: JSON.stringify(args), reveal: 'command' };
+  }
  }
 }
 
@@ -1233,9 +1290,13 @@ let env = null;
 window.AgentTools = {
  runs,
  available: !!bridge,
- // The quick chat's window has no built-in browser, so its agent is given no tools for one.
- // The calendar's tool only where the app keeps a calendar (desktop/calendar.js).
- schemas: (window.openghost?.quick ? SCHEMAS.filter(tool => !tool.function.name.startsWith('browser_')) : SCHEMAS).filter(tool => tool.function.name !== 'calendar' || !!window.openghost?.calendar),
+ // Full agent toolset in both main and quick chat windows (including built-in browser).
+ // The calendar's tool only where the app keeps a calendar (desktop/calendar.js); mcp_manage only where MCP is present.
+ schemas: SCHEMAS
+  .filter(tool => (tool.function.name !== 'calendar' || !!window.openghost?.calendar)
+  && (tool.function.name !== 'mcp_manage' || !!window.openghost?.mcp)
+  && (tool.function.name !== 'plugin_manage' || !!window.openghost?.plugins)),
+ mcpSchemas: () => window.MCP?.available ? window.MCP.schemas() : [],
  modes: MODES,
  needsApproval,
  approvalRule,
@@ -1271,6 +1332,7 @@ window.AgentTools = {
  ports: () => bridge?.ports ? bridge.ports().catch(() => []) : Promise.resolve([]),
  // `apart`: the agent works in a browser tab of its own (a mini chat's).
  async run(name, args, { id, cwd, apart = null, panel = null }) {
+  if (window.MCP?.isTool?.(name)) return window.MCP.call(id, name, args);
   if (!bridge) return 'Error: tools are only available in the desktop app';
   if (name.startsWith('browser_')) return browser(name, args, id, cwd, apart, panel);
   if (name === 'web_search') return search(args.query, id, cwd);
@@ -1280,6 +1342,7 @@ window.AgentTools = {
  },
  cancel(id) {
   bridge?.cancel(id);
+  window.MCP?.cancel?.(id);
   // A browser step still waiting for its turn at the keyboard does not start.
   if (window.BrowserPanel?.cancel) window.BrowserPanel.cancel(id);
   else window.browserPanel?.cancel(id);

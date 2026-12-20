@@ -121,8 +121,11 @@ function textOf(page) {
    const words = child.innerText.replace(/\u200b/g, '').replace(/\s+/g, ' ').trim();
    if (!words) continue;
    if (child.tagName === 'LI') {
-    const checks = child.parentElement.classList.contains('notepad-checks');
-    lines.push(`${checks ? (child.dataset.done === 'true' ? '[x] ' : '[ ] ') : '- '}${words}`);
+    const parent = child.parentElement;
+    const checks = parent.classList.contains('notepad-checks');
+    const prefix = checks ? (child.dataset.done === 'true' ? '[x] ' : '[ ] ')
+     : parent.tagName === 'OL' ? `${[...parent.children].indexOf(child) + 1}. ` : '- ';
+    lines.push(`${prefix}${words}`);
    } else lines.push(words);
   }
  };
@@ -385,10 +388,11 @@ class Notepad {
    if (!path.includes(root) && !path.includes(button)) this.close();
   }, true);
   window.addEventListener('resize', () => this.close({ instant: true }));
-  // A pill of the notes in the chat opens them at its note.
+  // A pill of the notes in the chat opens them at its note; the pills of other things that stand in the chat the same
+  // way (memory, routines, skills, the calendar, extensions) keep to themselves.
   thread.addEventListener('click', event => {
-   const pill = event.target.closest('.thread-note-pill')?.closest('.thread-note');
-   if (pill && !pill.classList.contains('is-memory') && !pill.classList.contains('is-routine')) this.open({ show: pill.dataset.note });
+   const pill = NotePill.owns(event.target);
+   if (pill) this.open({ show: pill.dataset.note });
   });
  }
 
@@ -1018,6 +1022,14 @@ const NotePill = {
   el.append(pill);
   NotePill.mark(el, false);
   return el;
+ },
+
+ // The pill of a note, when a press in the chat lands on one: the notes' own pills are is-remind and is-add. Memory, a
+ // routine, a skill, the calendar and an extension stand in the chat with the same .thread-note look and open their
+ // own things, so they are not the notes' to open.
+ owns(target) {
+  const pill = target?.closest?.('.thread-note-pill')?.closest?.('.thread-note');
+  return pill && pill.matches?.('.is-remind, .is-add') ? pill : null;
  },
 
  // Whether the note of a reminder has been ticked off since: the sign gives way to a tick and the pill grows quiet.

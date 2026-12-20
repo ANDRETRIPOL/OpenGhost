@@ -84,12 +84,14 @@ const blank = url => !url || url === 'about:blank';
 const shortDate = time => new Date(time).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 class BrowserPanel {
- constructor({ app, main, toggle, split = false }) {
+ constructor({ app, main, toggle = null, split = false, quick = false, onReveal = null }) {
   this.app = app;
   this.main = main;
   this.toggle = toggle;
   this.split = !!split;
-  this.storeKey = this.split ? SPLIT_STORE : STORE;
+  this.quick = !!quick;
+  this.onReveal = onReveal;
+  this.storeKey = this.quick ? '' : (this.split ? SPLIT_STORE : STORE);
   PANELS.add(this);
   this.tabs = [];
   // How wide each site needs to be, in its own pixels, for a page of it to be seen whole (fitPage).
@@ -98,7 +100,7 @@ class BrowserPanel {
   this.open = false;
   // Whether the window has room for the panel beside the chat (side-panels.js); without it an open panel is out of sight
   // until its button brings it over the chat (`peek`). `onLayout`: the panel opened, closed or took another width.
-  this.docked = !this.split;
+  this.docked = !this.split && !this.quick;
   this.peek = false;
   this.onLayout = null;
   // The chat's least room beside the panel (side-panels.js), WIDTH.chat when nothing tells it.
@@ -136,7 +138,7 @@ class BrowserPanel {
   this.mineAt = -Infinity;
   this.cursorAt = null;
   this.accounts = read(ACCOUNTS) || [];
-  const saved = read(this.storeKey) || {};
+  const saved = this.storeKey ? (read(this.storeKey) || {}) : {};
   this.width = saved.width || 0;
   this.build();
   for (const item of (saved.tabs || []).slice(0, TABS_MAX)) this.addTab(item.url || '', { title: item.title || '' });
@@ -145,9 +147,9 @@ class BrowserPanel {
   this.syncHiddenWide({ immediate: true });
   bridge?.onEvent(data => this.onEvent(data));
   this.onToggle = () => this.press();
-  toggle.addEventListener('browser-toggle', this.onToggle);
+  toggle?.addEventListener('browser-toggle', this.onToggle);
   window.addEventListener('resize', () => this.fit());
-  if (saved.open && !this.split) this.setOpen(true);
+  if (saved.open && !this.split && !this.quick) this.setOpen(true);
   const yieldKeys = event => {
    const target = event.target;
    if (target instanceof Element && [...PANELS].some(panel => panel.root.contains(target))) return;
@@ -185,7 +187,8 @@ class BrowserPanel {
  set holding(value) { keyHolding = value; }
 
  build() {
-  const root = this.root = element('aside', this.split ? 'browser is-split-browser' : 'browser');
+  const cls = this.quick ? 'browser is-quick-browser' : (this.split ? 'browser is-split-browser' : 'browser');
+  const root = this.root = element('aside', cls);
   root.setAttribute('aria-label', I18n.t('browser.label'));
   root.inert = true;
   root.innerHTML = `
@@ -218,7 +221,7 @@ class BrowserPanel {
      <div class="browser-toast" hidden></div>
     </div>
    </div>`;
-  this.app.append(root);
+  (this.quick ? document.body : this.app).append(root);
   const $ = selector => root.querySelector(selector);
   this.list = $('.browser-tab-list');
   this.stage = $('.browser-stage');
@@ -460,7 +463,7 @@ class BrowserPanel {
    root.classList.toggle('is-peek', this.seen && !this.docked);
   };
   root.inert = !seen;
-  this.toggle.toggleAttribute('open', seen);
+  this.toggle?.toggleAttribute('open', seen);
   root.getAnimations().forEach(animation => animation.cancel());
   if (seen) this.syncHiddenWide({ immediate: true });
   if (was && !over && !this.docked && !reducedMotion()) {
@@ -481,6 +484,10 @@ class BrowserPanel {
 
  // Opens the panel on `tab` (docked when there is room, peek overlay otherwise) without interrupting running steps.
  reveal(tab = null) {
+  if (this.quick) {
+   this.onReveal?.(tab || this.active || null);
+   return;
+  }
   if (tab && this.tabs.includes(tab) && this.active !== tab) this.select(tab);
   if (this.seen) return;
   if (this.docked) {
@@ -711,6 +718,7 @@ class BrowserPanel {
  }
 
  save() {
+  if (!this.storeKey) return;
   write(this.storeKey, {
    open: this.open,
    width: this.width,

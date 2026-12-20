@@ -8,7 +8,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { app, ipcMain, safeStorage } = require('electron');
 
-const PROVIDERS = new Set(['openai', 'anthropic', 'deepseek', 'openrouter', 'opencode-go', 'opencode', 'copilot', 'local', 'custom']);
+const PROVIDERS = new Set([
+ 'openai', 'anthropic', 'deepseek', 'openrouter', 'opencode-go', 'opencode', 'copilot', 'local', 'custom',
+ 'huggingface', 'fal', 'replicate', 'gemini', 'elevenlabs', 'suno',
+]);
+const isProvider = provider => PROVIDERS.has(provider) || /^custom-[a-z0-9_-]{1,32}$/.test(String(provider || ''));
 // Windows can refuse for a moment to replace a file something still has open, as an antivirus scan does right after a write.
 const RETRY = { times: 6, wait: 15, codes: new Set(['EPERM', 'EACCES', 'EBUSY']) };
 
@@ -22,7 +26,7 @@ function load() {
  try {
   const data = fs.readFileSync(file());
   const saved = JSON.parse(encrypted() ? safeStorage.decryptString(data) : data.toString('utf8'));
-  keys = Object.fromEntries(Object.entries(saved).filter(([provider, key]) => PROVIDERS.has(provider) && typeof key === 'string' && key));
+  keys = Object.fromEntries(Object.entries(saved).filter(([provider, key]) => isProvider(provider) && typeof key === 'string' && key));
  } catch {
   keys = {};
  }
@@ -56,7 +60,7 @@ function write(provider, key) {
 function register(fromApp) {
  ipcMain.on('keys:read', event => { event.returnValue = fromApp(event) ? { ...keys } : {}; });
  ipcMain.handle('keys:write', (event, provider, key) => {
-  if (!fromApp(event) || !PROVIDERS.has(provider) || typeof key !== 'string') return false;
+  if (!fromApp(event) || !isProvider(provider) || typeof key !== 'string') return false;
   write(provider, key.trim());
   return true;
  });

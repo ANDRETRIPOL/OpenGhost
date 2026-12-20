@@ -545,13 +545,19 @@ class ComposerImprove {
     this.ro.observe(el);
    }
   };
+  const watchExtras = () => {
+   watch(this.composer.querySelector('.composer-folder'));
+   const roster = this.composer.querySelector('.multi-roster');
+   watch(roster);
+   watch(roster?.querySelector('.multi-roster-track'));
+   watch(roster?.querySelector('.multi-pick-banner'));
+   watch(this.composer.querySelector('.approval-pill'));
+  };
   watch(this.composer);
-  watch(this.composer.querySelector('.composer-folder'));
-  watch(this.composer.querySelector('.multi-roster'));
+  watchExtras();
 
   this.moComposer = new MutationObserver(() => {
-   watch(this.composer.querySelector('.composer-folder'));
-   watch(this.composer.querySelector('.multi-roster'));
+   watchExtras();
    this.syncPosition();
   });
   this.moComposer.observe(this.composer, { childList: true, attributes: true, attributeFilter: ['class'] });
@@ -598,12 +604,48 @@ class ComposerImprove {
    && folder.offsetWidth > 0;
   const shift = folderVisible ? Math.ceil(folder.offsetWidth + 8) : 0;
 
+  let lift = 0;
   const roster = this.composer.querySelector('.multi-roster');
   const rosterVisible = !!roster
    && !roster.hidden
    && getComputedStyle(roster).display !== 'none'
    && roster.offsetHeight > 0;
-  const lift = rosterVisible ? Math.ceil(roster.offsetHeight + 8) : 0;
+  if (rosterVisible) {
+   const compRect = this.composer.getBoundingClientRect();
+   const track = roster.querySelector('.multi-roster-track');
+   const banner = roster.querySelector('.multi-pick-banner');
+   const trackVisible = !!track && !track.hidden && track.offsetWidth > 0;
+   const bannerVisible = !!banner && !banner.hidden && banner.offsetWidth > 0;
+   const baseLeft = isChat && !isQuick ? 8 : 2;
+   const btnH = this.go?.offsetHeight || 30;
+   const busy = this.root.classList.contains('is-busy') || this.root.classList.contains('is-status');
+   const hasUndo = !!this.undoSlot?.classList.contains('is-shown');
+   const btnW = busy
+    ? Math.max(btnH, this.root.offsetWidth || 0, (this.labelEl?.scrollWidth || 0) + btnH + 8)
+    : (hasUndo ? btnH * 2 + 6 : btnH);
+   const rightEdge = baseLeft + shift + btnW + 10;
+
+   const collides = el => {
+    if (!compRect.width) return true;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && (r.left - compRect.left) < rightEdge;
+   };
+
+   if (trackVisible && !collides(track)) {
+    // Centered model tray leaves clean space on the left: sit alongside it on the same vertical midline.
+    lift = Math.max(0, Math.round((track.offsetHeight - btnH) / 2));
+   } else if (trackVisible && bannerVisible && !collides(banner)) {
+    // Model tray reaches the left edge (e.g. 4 models), while the centered pick banner does not: clear only the tray.
+    lift = Math.ceil(track.offsetHeight + 8);
+   } else {
+    lift = Math.ceil(roster.offsetHeight + 8);
+   }
+  }
+  const approvalPill = this.composer.querySelector('.approval-pill:not(.is-leaving)');
+  if (approvalPill && !approvalPill.hidden && approvalPill.offsetHeight > 0) {
+   const pillLift = Math.ceil(approvalPill.offsetHeight + 10) + (rosterVisible ? Math.ceil(roster.offsetHeight + 10) : 0);
+   lift = Math.max(lift, pillLift);
+  }
 
   this.root.style.setProperty('--improve-shift', `${shift}px`);
   this.root.style.setProperty('--improve-lift', `${lift}px`);

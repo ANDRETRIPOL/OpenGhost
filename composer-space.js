@@ -11,16 +11,20 @@ function watch(main, composer) {
  const tell = () => {
   const gap = parseFloat(getComputedStyle(main).getPropertyValue('--composer-bottom-gap')) || 0;
   const roster = composer.querySelector('.multi-roster');
-  const extra = roster && !roster.hidden && roster.offsetHeight > 0 ? roster.offsetHeight + 10 : 0;
-  main.style.setProperty(NAME, `${Math.ceil(composer.offsetHeight + extra + gap)}px`);
+  const pill = composer.querySelector('.approval-pill:not(.is-leaving)');
+  const rosterExtra = roster && !roster.hidden && roster.offsetHeight > 0 ? roster.offsetHeight + 10 : 0;
+  const pillExtra = pill && !pill.hidden && pill.offsetHeight > 0 ? pill.offsetHeight + 10 : 0;
+  main.style.setProperty(NAME, `${Math.ceil(composer.offsetHeight + rosterExtra + pillExtra + gap)}px`);
   main.dispatchEvent(new Event('composer-space'));
  };
  const size = new ResizeObserver(tell);
  size.observe(composer);
  const seen = new WeakSet([composer]);
  const attach = () => {
-  const roster = composer.querySelector('.multi-roster');
-  if (roster && !seen.has(roster)) { seen.add(roster); size.observe(roster); }
+  for (const sel of ['.multi-roster', '.approval-pill']) {
+   const node = composer.querySelector(sel);
+   if (node && !seen.has(node)) { seen.add(node); size.observe(node); }
+  }
  };
  attach();
  const mut = new MutationObserver(() => { attach(); tell(); });

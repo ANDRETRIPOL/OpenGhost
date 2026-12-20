@@ -7,7 +7,7 @@
 const PREVIEW_LINES = 14;
 const LEAVE = { duration: 300, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' };
 const REVEAL = { duration: 420, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
-const ICONS = { command: 'terminal', file: 'file', web: 'globe', calendar: 'calendar' };
+const ICONS = { command: 'terminal', file: 'file', web: 'globe', calendar: 'calendar', mcp: 'mcp' };
 const PLACES = { folder: 'folder', file: 'file', site: 'globe' };
 const MAX_PLACES = 3;
 const KEY = 'openghost.approval.details';
@@ -58,6 +58,7 @@ function place({ kind, label, title }) {
 
 class ApprovalCard {
  constructor(info) {
+  this.info = info;
   this.settled = false;
   this.answer = new Promise(resolve => { this.resolve = resolve; });
   const el = this.el = element('div', `approval is-${info.kind} is-${info.effect || 'run'}`);
@@ -212,13 +213,23 @@ const UNDER = [null, { y: -10, scale: 0.955, opacity: 1 }, { y: -19, scale: 0.91
 const pose = at => at ? `translateY(${at.y}px) scale(${at.scale})` : 'none';
 // Asked while the composer is still a question's card, the deck waits for it to be the composer again.
 const AFTER_ASK = 340;
+const PILL_IN = { duration: 320, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
+const PILL_OUT = { duration: 180, easing: 'ease-in', fill: 'forwards' };
+const CHEV_UP = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 7.5 6 4l3.5 3.5"/></svg>';
+const CHEV_DOWN = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>';
 
 class ApprovalDeck {
  constructor(host) {
   this.host = host;
+  this.input = host.querySelector('.composer-input');
   this.root = null;
   this.deck = null;
   this.card = null;
+  this.deferBtn = null;
+  this.pill = null;
+  this.deferredCards = new WeakSet();
+  this.expandedCards = new WeakSet();
+  this.lastFirst = null;
   this.plates = [];
   this.list = [];
   this.timer = 0;
@@ -226,54 +237,192 @@ class ApprovalDeck {
   this.closing = null;
  }
 
+ hasDraft() {
+  if (this.input?.value.trim()) return true;
+  const files = this.host.querySelector('.attachments-row');
+  return !!(files && files.childElementCount > 0);
+ }
+
+ resetCard(card) {
+  if (!card?.el) return;
+  for (const animation of card.el.getAnimations({ subtree: true })) animation.cancel();
+  card.el.classList.remove('is-leaving');
+  card.el.style.removeProperty('height');
+  card.el.style.removeProperty('overflow');
+ }
+
+ clearClosing() {
+  if (!this.closing) return;
+  this.closing.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
+  this.closing.remove();
+  this.closing = null;
+  if (!this.root) this.host.classList.remove('is-approving');
+ }
+
  // The cards of the chat on screen still waiting, in the order they came; the first is in hand.
+ // If the user already has text or attachments in the composer, keep the composer unobstructed and show a waiting
+ // banner above it instead until they click to review or send their message.
  show(cards) {
   const list = cards.filter(card => !card.settled);
   this.list = list;
   clearTimeout(this.timer);
-  if (!list.length) { this.hide(); return; }
+  if (!list.length) {
+   this.lastFirst = null;
+   this.hidePill();
+   this.hide();
+   return;
+  }
+  const first = list[0], switched = first !== this.lastFirst;
+  this.lastFirst = first;
   if (this.host.classList.contains('is-asking')) { this.timer = setTimeout(() => this.show(this.list), AFTER_ASK); return; }
-  if (!this.root) this.open(list[0]);
-  else if (this.card !== list[0]) this.next(list[0]);
-  this.stack(this.root && this.card === list[0]);
+  const draft = this.hasDraft();
+  if (switched && !draft) this.deferredCards.delete(first);
+  const keepDeferred = this.deferredCards.has(first) || draft;
+  if (!this.expandedCards.has(first) && keepDeferred && (!this.root || switched)) {
+   this.deferredCards.add(first);
+   this.clearClosing();
+   if (this.root) this.hide(true);
+   this.showPill(list);
+   return;
+  }
+  this.hidePill(true);
+  if (!this.root) this.open(first);
+  else if (this.card !== first) this.next(first);
+  this.syncDeferButton();
+  this.stack(this.root && this.card === first);
+ }
+
+ showPill(list) {
+  const first = list[0], info = first?.info || {};
+  const effect = info.effect || 'run', kind = info.kind || 'command';
+  const fresh = !this.pill;
+  let pill = this.pill;
+  if (!pill) {
+   pill = this.pill = element('button', 'approval-pill');
+   pill.type = 'button';
+   pill.innerHTML = `
+    <span class="approval-pill-icon" aria-hidden="true"></span>
+    <span class="approval-pill-body">
+     <span class="approval-pill-label"></span>
+     <span class="approval-pill-title"></span>
+    </span>
+    <span class="approval-pill-action"><span class="approval-pill-cta"></span>${CHEV_UP}</span>`;
+   pill.addEventListener('click', () => this.expand());
+   this.host.append(pill);
+  }
+  pill.className = `approval-pill is-${kind} is-${effect}`;
+  pill.querySelector('.approval-pill-icon').innerHTML = Glyphs[ICONS[kind] || 'terminal'] || '';
+  const label = list.length > 1 ? I18n.t('approve.waiting.many', { count: list.length }) : I18n.t('approve.waiting');
+  pill.querySelector('.approval-pill-label').textContent = label;
+  pill.querySelector('.approval-pill-title').textContent = info.title || '';
+  pill.querySelector('.approval-pill-cta').textContent = I18n.t('approve.waiting.open');
+  pill.setAttribute('aria-label', info.title ? `${label}: ${info.title}` : label);
+  this.host.__updateSpace?.();
+  if (fresh && !reducedMotion()) {
+   pill.animate([
+    { opacity: 0, transform: 'translateY(8px) scale(0.97)', filter: 'blur(4px)' },
+    { opacity: 1, transform: 'none', filter: 'blur(0)' },
+   ], PILL_IN);
+  }
+ }
+
+ hidePill(instant = false) {
+  const pill = this.pill;
+  if (!pill) return;
+  this.pill = null;
+  if (instant || reducedMotion()) {
+   pill.remove();
+   this.host.__updateSpace?.();
+   return;
+  }
+  pill.classList.add('is-leaving');
+  pill.style.pointerEvents = 'none';
+  this.host.__updateSpace?.();
+  const done = () => { pill.remove(); this.host.__updateSpace?.(); };
+  pill.animate([
+   { opacity: 1, transform: 'none', filter: 'blur(0)' },
+   { opacity: 0, transform: 'translateY(6px) scale(0.97)', filter: 'blur(3px)' },
+  ], PILL_OUT).finished.then(done, done);
+ }
+
+ expand() {
+  if (!this.list.length) return;
+  const first = this.list[0];
+  this.deferredCards.delete(first);
+  this.expandedCards.add(first);
+  if (this.host.classList.contains('is-asking')) { this.timer = setTimeout(() => this.show(this.list), AFTER_ASK); return; }
+  this.hidePill(true);
+  if (!this.root) this.open(first);
+  else if (this.card !== first) this.next(first);
+  this.syncDeferButton();
+  this.stack(this.root && this.card === first);
+ }
+
+ defer() {
+  if (!this.list.length) return;
+  const first = this.list[0];
+  this.deferredCards.add(first);
+  this.expandedCards.delete(first);
+  this.hide(true);
+  this.showPill(this.list);
+  this.input?.focus({ preventScroll: true });
+ }
+
+ syncDeferButton() {
+  if (!this.root) return;
+  const can = this.hasDraft();
+  this.root.classList.toggle('can-defer', can);
+  if (this.deferBtn) this.deferBtn.hidden = !can;
  }
 
  open(card) {
   const host = this.host, from = host.offsetHeight;
-  if (this.closing) {
-   this.closing.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
-   this.closing.remove();
-   this.closing = null;
-  }
+  this.clearClosing();
+  this.resetCard(card);
   const root = this.root = element('div', 'approvals');
   this.deck = element('div', 'approvals-deck');
-  root.append(this.deck);
+  const deferBtn = this.deferBtn = element('button', 'approval-defer');
+  deferBtn.type = 'button';
+  deferBtn.innerHTML = CHEV_DOWN;
+  deferBtn.title = I18n.t('approve.waiting.back');
+  deferBtn.setAttribute('aria-label', I18n.t('approve.waiting.back'));
+  deferBtn.hidden = !this.hasDraft();
+  deferBtn.addEventListener('click', () => this.defer());
+  root.addEventListener('keydown', event => {
+   if (event.key === 'Escape' && this.hasDraft()) {
+    event.preventDefault();
+    event.stopPropagation();
+    this.defer();
+   }
+  });
+  root.append(this.deck, deferBtn);
   host.classList.add('is-approving');
   host.append(root);
   this.card = card;
-  card.el.classList.remove('is-leaving');
   this.deck.append(card.el);
   this.plates = [];
+  this.syncDeferButton();
   if (reducedMotion()) return;
   // The composer's own box grows into the card; the card's pieces come in one after another, by their own motion.
   card.el.animate([{ height: `${from}px` }, { height: `${card.el.offsetHeight}px` }], MORPH);
  }
 
- // The card in hand was answered (or the chat's cards changed): it is drawn off to the side, and the next comes up
- // from behind it.
+ // The card in hand was answered (or the chat's cards changed): an answered card is drawn off to the side, and the next
+ // comes up from behind it. Switching to another chat swaps immediately so the left-behind card never keeps a forwards-filled
+ // opacity: 0 animation when that chat is reopened.
  next(card) {
   const old = this.card, deck = this.deck, from = deck.offsetHeight;
   this.card = card;
-  card.el.classList.remove('is-leaving');
-  if (reducedMotion() || !old) {
-   old?.el.remove();
+  this.resetCard(card);
+  if (reducedMotion() || !old || !old.settled) {
+   if (old) { this.resetCard(old); old.el.remove(); }
    deck.append(card.el);
    return;
   }
   old.el.classList.add('is-leaving');
   deck.append(card.el);
   deck.animate([{ height: `${from}px` }, { height: `${card.el.offsetHeight}px` }], MORPH);
-  const gone = () => { if (this.card !== old) old.el.remove(); };
+  const gone = () => { if (this.card !== old) { this.resetCard(old); old.el.remove(); } };
   old.el.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(-10px, -12px) rotate(-1.6deg)', opacity: 1, offset: 0.3, easing: 'cubic-bezier(0.4, 0, 1, 1)' }, { transform: 'translate(-150px, 34px) rotate(-9deg)', opacity: 0 }], OFF).finished.then(gone, gone);
   card.el.animate([{ transform: pose(UNDER[1]), opacity: UNDER[1].opacity }, { transform: 'none', opacity: 1 }], RISE);
  }
@@ -298,10 +447,10 @@ class ApprovalDeck {
  }
 
  // No card waits in the chat on screen: the last one draws in to the composer's height, and the composer is there again.
- hide() {
+ hide(instant = false) {
   const root = this.root, card = this.card, host = this.host;
   if (!root) return;
-  this.root = this.deck = this.card = null;
+  this.root = this.deck = this.card = this.deferBtn = null;
   this.plates = [];
   this.closing = root;
   const end = () => {
@@ -312,8 +461,8 @@ class ApprovalDeck {
    if (reducedMotion()) return;
    for (const child of host.children) child.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
   };
-  // A card still waiting (its chat was left) goes with no motion: it is shown again when its chat is back.
-  if (reducedMotion() || !card?.settled || !card.el.isConnected) { card?.el.remove(); end(); return; }
+  // A card still waiting (its chat was left, or folded back into the waiting banner) goes with no motion.
+  if (instant || reducedMotion() || !card?.settled || !card.el.isConnected) { this.resetCard(card); card?.el.remove(); end(); return; }
   host.classList.remove('is-approving');
   root.hidden = true;
   const to = host.offsetHeight;
@@ -325,7 +474,193 @@ class ApprovalDeck {
  }
 }
 
+// Card shown in ApprovalDeck when the main agent calls spawn_agent (1 to 3 helpers at once), styled after the manual
+// Routine editor (routine-panel.js): clean Routine header, native glass ModelMenu, Routine effort dash-bar, and footer.
+class HelperLaunchCard {
+ constructor({ items = [], settings }) {
+  this.settled = false;
+  this.settings = settings;
+  this.menu = null;
+  this.entries = items.map((item, index) => ({
+   callId: item.callId || `h-${index}`,
+   title: item.title || '',
+   task: String(item.task || '').replace(/\s+/g, ' ').trim(),
+   tone: item.tone || '120, 178, 255',
+   model: item.model || '',
+   effort: item.effort || '',
+   agentSuggested: !!item.agentSuggested,
+  }));
+  const multi = this.entries.length > 1;
+  const label = multi
+   ? I18n.t('helpers.launch.titleMany', { count: this.entries.length })
+   : I18n.t('helpers.launch.title', { name: this.entries[0]?.title || '' });
+  this.info = { title: label, kind: 'helper', effect: 'run' };
+  this.answer = new Promise(resolve => { this.resolve = resolve; });
+
+  const el = this.el = element('div', `approval is-helper is-helper-launch${multi ? ' is-multi' : ''}`);
+  el.setAttribute('role', 'group');
+  el.setAttribute('aria-label', label);
+
+  // Header: clean Routine panel title typography (for multiple helpers, unified Extensions section-head chip).
+  const head = element('div', 'helper-launch-head');
+  if (multi) {
+   const chip = element('div', 'mcp-section-head helper-launch-chip-head');
+   chip.append(
+    element('span', 'settings-label', I18n.t('helpers.launch.many')),
+    element('span', 'mcp-count', String(this.entries.length)),
+   );
+   head.append(chip);
+  } else {
+   const top = element('div', 'helper-launch-top');
+   const one = this.entries[0];
+   top.append(element('span', 'helper-launch-title', one?.title || I18n.t('helpers.launch.one')));
+   if (one?.agentSuggested) top.append(element('span', 'helper-launch-badge', I18n.t('helpers.launch.suggested')));
+   head.append(top);
+   if (one?.task) head.append(element('p', 'helper-launch-task', one.task));
+  }
+  el.append(head);
+
+  const chevron = window.RoutinePanel?.CHEVRON || '';
+  const openMenu = (entry, btn, paint) => {
+   const Menu = window.RoutinePanel?.ModelMenu;
+   if (!Menu) return;
+   if (!this.menu) {
+    this.menu = new Menu({
+     settings: this.settings,
+     filter: m => m && !m.media && m.tools !== false && (!this.settings?.connected || this.settings.connected(m.provider)),
+    });
+   }
+   if (this.menu.open && this.menu.anchor === btn) {
+    this.menu.close();
+    return;
+   }
+   btn.setAttribute('aria-expanded', 'true');
+   btn.classList.add('is-open');
+   this.menu.show(btn, entry.model, id => {
+    entry.model = id;
+    paint();
+   });
+  };
+
+  const buildControls = (entry, single) => {
+   const modelBtn = element('button', 'routine-model');
+   modelBtn.type = 'button';
+   modelBtn.setAttribute('aria-haspopup', 'listbox');
+   modelBtn.setAttribute('aria-expanded', 'false');
+   const effortBox = element('span', 'routine-effort-box');
+
+   const paint = () => {
+    const model = this.settings?.find?.(entry.model);
+    const config = this.settings?.configFor?.(entry.model) || { efforts: [], effort: entry.effort || 'none' };
+    modelBtn.innerHTML = '';
+    modelBtn.append(element('span', 'routine-model-name', model?.name || entry.model || I18n.t('routine.noModelName')));
+    if (chevron) modelBtn.insertAdjacentHTML('beforeend', chevron);
+    const efforts = config.efforts || [];
+    if (!efforts.includes(entry.effort)) entry.effort = config.effort;
+    if (efforts.length > 1 && window.RoutinePanel?.effortBar) {
+     effortBox.replaceChildren(window.RoutinePanel.effortBar({
+      efforts,
+      value: entry.effort,
+      onChange: level => { entry.effort = level; },
+     }));
+    } else {
+     const only = efforts[0] || entry.effort || 'auto';
+     const text = I18n.has(`effort.${only}`) ? I18n.t(`effort.${only}`) : only;
+     effortBox.replaceChildren(element('span', 'routine-effort-name', text));
+    }
+   };
+   modelBtn.addEventListener('click', () => openMenu(entry, modelBtn, paint));
+   paint();
+
+   if (single) {
+    const section = element('section', 'routine-section routine-ai helper-launch-ai');
+    const modelLine = element('div', 'routine-line');
+    modelLine.append(element('span', 'routine-line-label', I18n.t('routine.model')), modelBtn);
+    const effortLine = element('div', 'routine-line');
+    effortLine.append(element('span', 'routine-line-label', I18n.t('routine.effort')), effortBox);
+    section.append(modelLine, effortLine);
+    return section;
+   }
+
+   const itemEl = element('div', 'helper-launch-item');
+   const itemHead = element('div', 'helper-launch-item-head');
+   const ghost = document.createElement('ghost-thinking');
+   ghost.className = 'helper-launch-ghost';
+   ghost.style.setProperty('--ghost-rgb', entry.tone);
+   itemHead.append(ghost, element('span', 'helper-launch-item-name', entry.title));
+   if (entry.agentSuggested) itemHead.append(element('span', 'helper-launch-badge', I18n.t('helpers.launch.suggested')));
+   if (entry.task) itemHead.append(element('span', 'helper-launch-item-task', entry.task));
+   const row = element('div', 'helper-launch-item-row');
+   row.append(modelBtn, effortBox);
+   itemEl.append(itemHead, row);
+   return itemEl;
+  };
+
+  if (multi) {
+   const list = element('div', 'helper-launch-list');
+   for (const entry of this.entries) list.append(buildControls(entry, false));
+   el.append(list);
+  } else if (this.entries[0]) {
+   el.append(buildControls(this.entries[0], true));
+  }
+
+  // Footer: Routine panel action buttons (Cancel + accent Start).
+  const foot = element('div', 'routine-foot helper-launch-foot');
+  this.deny = element('button', 'routine-action helper-launch-cancel', I18n.t('approve.deny'));
+  this.allow = element('button', 'routine-action routine-save helper-launch-start', multi
+   ? I18n.t('helpers.launch.startCount', { count: this.entries.length })
+   : I18n.t('helpers.launch.start'));
+  this.deny.type = this.allow.type = 'button';
+  this.deny.addEventListener('click', () => this.settle('deny'));
+  this.allow.addEventListener('click', () => this.confirm());
+  foot.append(this.deny, this.allow);
+  el.append(foot);
+
+  el.addEventListener('keydown', event => {
+   if (this.settled || event.isComposing) return;
+   if (event.key === 'Escape') {
+    event.preventDefault();
+    if (this.menu?.open) { this.menu.close({ focusAnchor: true }); return; }
+    this.settle('deny');
+   } else if (event.key === 'Enter' && !this.menu?.open && !event.target.closest('button, input')) {
+    event.preventDefault();
+    this.confirm();
+   }
+  });
+ }
+
+ confirm() {
+  const picks = {};
+  for (const entry of this.entries) picks[entry.callId] = { model: entry.model, effort: entry.effort };
+  this.settle({ action: 'allow', picks });
+ }
+
+ settle(choice) {
+  if (this.settled) return;
+  this.settled = true;
+  this.menu?.destroy();
+  this.menu = null;
+  for (const btn of this.el.querySelectorAll('button')) btn.disabled = true;
+  this.resolve(choice);
+ }
+
+ dismiss() {
+  this.menu?.destroy();
+  this.menu = null;
+  const el = this.el;
+  if (!el.isConnected) return;
+  if (reducedMotion()) { el.remove(); return; }
+  const style = getComputedStyle(el);
+  el.style.overflow = 'hidden';
+  el.animate([
+   { height: `${el.offsetHeight}px`, marginTop: style.marginTop, paddingTop: style.paddingTop, paddingBottom: style.paddingBottom, opacity: 1, transform: 'none', filter: 'blur(0px)' },
+   { height: '0px', marginTop: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0, transform: 'scale(0.97)', filter: 'blur(4px)' },
+  ], LEAVE).finished.then(() => el.remove(), () => el.remove());
+ }
+}
+
 ApprovalCard.next = 0;
 window.ApprovalCard = ApprovalCard;
 window.ApprovalDeck = ApprovalDeck;
+window.HelperLaunchCard = HelperLaunchCard;
 })();

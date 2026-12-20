@@ -142,7 +142,7 @@ html[data-workspace="chat"]:not(.is-quick) .composer.needs-multi-pick .composer-
   display: none;
 }
 
-html[data-workspace="chat"]:not(.is-quick) .multi-roster:not([hidden]) {
+html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking) > .multi-roster:not([hidden]) {
   position: absolute;
   bottom: calc(100% + 10px);
   left: 0;
@@ -1010,7 +1010,6 @@ html[data-workspace="chat"]:not(.is-quick) .multi-roster:not([hidden]) {
   transition:
     transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.28s ease;
-  will-change: transform, opacity;
 }
 
 .multi-turn[data-count="4"]:not(.is-deck) .multi-card:not(.is-fuse) {
@@ -1029,33 +1028,23 @@ html[data-workspace="chat"]:not(.is-quick) .multi-roster:not([hidden]) {
   max-height: clamp(260px, 62vh, 660px);
 }
 
-/* Dedicated glass shell: deep pure black on top melting smoothly into clear frosted blur at the bottom (no painted glow). */
+/* Dedicated opaque black shell (matches live og-block cards; zero backdrop-filter avoids Chromium GPU tile seams while streaming). */
 .multi-card-glass {
   position: absolute;
   inset: 0;
   z-index: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.98) 0%,
-    rgba(0, 0, 0, 0.96) 46%,
-    rgba(0, 0, 0, 0.86) 64%,
-    rgba(0, 0, 0, 0.44) 82%,
-    rgba(0, 0, 0, 0.1) 94%,
-    rgba(0, 0, 0, 0) 100%
-  );
-  -webkit-backdrop-filter: blur(22px) saturate(1.55);
-  backdrop-filter: blur(22px) saturate(1.55);
+  background: #060608;
   box-shadow:
-    inset 0 0.75px 0 rgba(255, 255, 255, 0.08),
-    inset 0 -1px 0.5px rgba(255, 255, 255, 0.14),
-    0 24px 60px -16px rgba(0, 0, 0, calc(0.55 * var(--shadow))),
-    0 6px 18px -6px rgba(0, 0, 0, calc(0.3 * var(--shadow)));
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.05),
+    0 24px 58px -16px rgba(0, 0, 0, calc(0.62 * var(--shadow))),
+    0 6px 18px -6px rgba(0, 0, 0, calc(0.36 * var(--shadow)));
   transition: box-shadow 0.32s ease, opacity 0.28s ease;
 }
 
-/* Cut-glass Fresnel rim: quiet around the pitch-black top, catching light around the transparent lower curve. */
+/* Subtle uniform specular hairline border around the solid black card. */
 .multi-card-glass::before {
   content: "";
   position: absolute;
@@ -1064,10 +1053,9 @@ html[data-workspace="chat"]:not(.is-quick) .multi-roster:not([hidden]) {
   padding: 1px;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.12) 0%,
-    rgba(255, 255, 255, 0.055) 52%,
-    rgba(255, 255, 255, 0.14) 80%,
-    rgba(255, 255, 255, 0.32) 100%
+    rgba(255, 255, 255, 0.13) 0%,
+    rgba(255, 255, 255, 0.065) 50%,
+    rgba(255, 255, 255, 0.11) 100%
   );
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
@@ -1102,78 +1090,29 @@ html[data-workspace="chat"]:not(.is-quick) .multi-roster:not([hidden]) {
 
 .multi-card:hover > .multi-card-glass {
   box-shadow:
-    inset 0 0.75px 0 rgba(255, 255, 255, 0.12),
-    inset 0 -1px 0.5px rgba(255, 255, 255, 0.2),
-    0 30px 70px -16px rgba(0, 0, 0, calc(0.62 * var(--shadow))),
-    0 8px 22px -6px rgba(0, 0, 0, calc(0.35 * var(--shadow)));
+    inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.07),
+    0 30px 68px -16px rgba(0, 0, 0, calc(0.7 * var(--shadow))),
+    0 8px 22px -6px rgba(0, 0, 0, calc(0.42 * var(--shadow)));
 }
 
-/* Light theme: same pure black melting smoothly into true frosted transparency at the bottom edge. */
+/* Light theme: identical solid black card with balanced drop shadow against bright pages. */
 html[data-theme="light"] .multi-card-glass {
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.98) 0%,
-    rgba(0, 0, 0, 0.96) calc(100% - 170px),
-    rgba(0, 0, 0, 0.88) calc(100% - 116px),
-    rgba(0, 0, 0, 0.48) calc(100% - 62px),
-    rgba(0, 0, 0, 0.12) calc(100% - 22px),
-    rgba(0, 0, 0, 0.02) 100%
-  );
   box-shadow:
-    inset 0 0.75px 0 rgba(255, 255, 255, 0.1),
-    inset 0 -1px 0.5px rgba(255, 255, 255, 0.55),
-    0 0 0 0.75px rgba(0, 0, 0, 0.12),
-    0 22px 52px -18px rgba(10, 14, 24, 0.26),
-    0 6px 16px -6px rgba(10, 14, 24, 0.12);
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.05),
+    0 0 0 0.75px rgba(0, 0, 0, 0.16),
+    0 22px 52px -18px rgba(10, 14, 24, 0.34),
+    0 6px 18px -6px rgba(10, 14, 24, 0.16);
 }
 
 html[data-theme="light"] .multi-card:hover > .multi-card-glass {
   box-shadow:
-    inset 0 0.75px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 0.5px rgba(255, 255, 255, 0.72),
-    0 0 0 0.75px rgba(0, 0, 0, 0.16),
-    0 28px 62px -18px rgba(10, 14, 24, 0.34),
-    0 8px 20px -6px rgba(10, 14, 24, 0.16);
-}
-
-/* Footer rests over the clear bottom glass, so on light pages give actions crisp dark-ink contrast. */
-html[data-theme="light"] .multi-card-tools {
-  opacity: 0.72;
-}
-
-html[data-theme="light"] .multi-card:hover .multi-card-tools,
-html[data-theme="light"] .multi-card:focus-within .multi-card-tools {
-  opacity: 1;
-}
-
-html[data-theme="light"] .multi-card-tools .md-copy {
-  --fg-rgb: 16, 20, 28;
-  --icon-rgb: 16, 20, 28;
-  color: rgba(16, 20, 28, 0.74);
-}
-
-html[data-theme="light"] .multi-card-tools .md-copy:hover:not(:disabled),
-html[data-theme="light"] .multi-card-tools .md-copy:focus-visible:not(:disabled) {
-  color: rgba(16, 20, 28, 0.98);
-  background: rgba(16, 20, 28, 0.08);
-}
-
-html[data-theme="light"] .multi-card-meta {
-  color: rgba(16, 20, 28, 0.64);
-}
-
-html[data-theme="light"] .multi-card-foot .multi-pick {
-  background: linear-gradient(180deg, rgba(16, 18, 24, 0.72), rgba(10, 12, 16, 0.64));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 0 0 0.75px rgba(255, 255, 255, 0.16),
-    0 4px 12px rgba(0, 0, 0, 0.18);
-  color: rgba(255, 255, 255, 0.94);
-}
-
-html[data-theme="light"] .multi-card-foot .multi-pick:hover:not(:disabled) {
-  background: linear-gradient(180deg, rgba(16, 18, 24, 0.86), rgba(10, 12, 16, 0.78));
-  color: #fff;
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.07),
+    0 0 0 0.75px rgba(0, 0, 0, 0.2),
+    0 28px 62px -18px rgba(10, 14, 24, 0.42),
+    0 8px 22px -6px rgba(10, 14, 24, 0.2);
 }
 
 /* Restore dark-surface markdown tone accents when the app itself is in light theme. */
@@ -1558,6 +1497,7 @@ html[data-theme="light"] .multi-card .t-green { --tone: 128, 218, 134; }
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior-y: auto;
+  overflow-anchor: none;
   margin: 0 -14px 0 0;
   padding: 6px 14px 14px 0;
 }
@@ -1601,6 +1541,48 @@ html[data-theme="light"] .multi-card .t-green { --tone: 128, 218, 134; }
 .multi-card-scroll.fade-top.fade-bottom {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 calc(100% - 30px), transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 calc(100% - 30px), transparent 100%);
+}
+
+/* Floating return-to-stream pill inside a card when the user scrolled up while it is still writing. */
+.multi-card-bottom {
+  --icon-button-size: 30px;
+  --icon-size: 16px;
+  --icon-rgb: 255, 255, 255;
+  --icon-opacity: 0.82;
+  --icon-hover-opacity: 1;
+  position: absolute;
+  left: 50%;
+  bottom: 60px;
+  z-index: 3;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 30px;
+  border-radius: 999px;
+  background: rgba(24, 25, 30, 0.94);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.16),
+    0 8px 20px rgba(0, 0, 0, 0.52);
+  opacity: 0;
+  transform: translate(-50%, 8px) scale(0.92);
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.34s cubic-bezier(0.34, 1.46, 0.64, 1),
+    visibility 0s linear 0.2s;
+}
+
+.multi-card-bottom.is-shown {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity 0.22s ease,
+    transform 0.42s cubic-bezier(0.34, 1.46, 0.64, 1),
+    visibility 0s;
 }
 
 /* Card Markdown Body */

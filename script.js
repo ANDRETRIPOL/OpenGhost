@@ -37,6 +37,7 @@ let workspaceMode = null;
 const MAIN_WINDOW = !window.openghost?.quick;
 Routines.load();
 Skills.load();
+window.MCP?.load();
 
 new SmoothHeight(composerField, composerInput);
 ComposerSpace.watch(main, composer);
@@ -97,6 +98,10 @@ const chat = new Chat({
 if (MAIN_WINDOW) planIsland = new PlanIsland({ main, chat });
 // Settings → Rules (settings-rules.js): words become rules with the chat's model; trying one reads the chats.
 new RulesSettings({ root: document.querySelector('#settings-rules'), chat: () => chat, settings });
+// Settings → Extensions (settings-mcp.js): Connectors, Plugins & MCP servers in one unified hub.
+const extensionsSettings = window.McpSettings ? new McpSettings({ root: document.querySelector('#settings-mcp') }) : null;
+if (window.McpPill) McpPill.onOpen = () => { settings.open(); settings.page('mcp'); extensionsSettings?.setTab?.('mcp'); };
+if (window.PluginPill) PluginPill.onOpen = () => { settings.open(); settings.page('mcp'); extensionsSettings?.setTab?.('plugins'); };
 // The agent's helpers, beside the plan (helper-island.js). The quick chat's window has none.
 if (MAIN_WINDOW) helperIsland = new HelperIsland({ main, chat, plan: planIsland });
 // A widget's timer has run out (blocks.js): the sound of notifications while its chat is on screen, the system's
@@ -139,12 +144,24 @@ chatList = new ChatList({
   onNewRoutine: MAIN_WINDOW && Routines.available ? head => routineMaker?.open({ anchor: head }) : null,
   // The Skills row above the routines opens the search for skills alone.
   onSkills: MAIN_WINDOW && Skills.available ? () => spotlight.showSkills() : null,
+  // The MCP Extensions row right under Skills (Ghost mode only) opens Settings → MCP Extensions.
+  onMcp: MAIN_WINDOW && window.MCP?.available ? () => { settings.open(); settings.page('mcp'); } : null,
   // The Calendar row under it opens the calendar's page in the chat's place, and closes it (calendar.js).
   onCalendar: MAIN_WINDOW && window.CalendarStore?.available ? () => calendarPage?.toggle() : null,
   // A fork of the whole chat, from its row's menu (chat.js).
   onFork: MAIN_WINDOW ? id => chat.forkChat(id) : null,
   onSplit: MAIN_WINDOW ? id => splitView?.open(id) : null,
 });
+// Keep the Ghost sidebar Extensions row's live active count badge (connected MCP/Connectors + enabled Plugins) in sync.
+if (MAIN_WINDOW && (window.MCP?.available || window.Plugins?.available)) {
+  const syncExtensionsBadge = () => {
+    const mcpConnected = (window.MCP?.servers?.() || []).filter(s => s.enabled && s.status === 'connected').length;
+    const pluginsActive = window.Plugins?.enabledCount?.() || 0;
+    chatList.mcpCount(mcpConnected + pluginsActive);
+  };
+  if (window.MCP?.available) { MCP.watch(syncExtensionsBadge); MCP.load().then(syncExtensionsBadge); }
+  if (window.Plugins?.available) { Plugins.watch(syncExtensionsBadge); Plugins.load().then(syncExtensionsBadge); }
+}
 // The calendar (calendar.js): its page lies over the chat; opening a chat or starting a new one puts it away.
 let calendarPage = null;
 if (MAIN_WINDOW && window.CalendarStore?.available) {
@@ -166,10 +183,19 @@ let browserPanel = null;
 if (AgentTools.available) {
   modeButton.hidden = false;
   window.modePicker = new ModePicker({ button: modeButton, host: main, settings, chat });
-  // The quick chat's window has no built-in browser.
+  // Main window gets the visible side browser panel; quick chat gets an off-screen headless panel so the agent
+  // has full browser_* access with an inline live preview card that expands into the main app's browser on click.
   if (!window.openghost?.quick) {
     browserToggle.hidden = false;
     browserPanel = window.browserPanel = new BrowserPanel({ app, main, toggle: browserToggle });
+  } else {
+    browserPanel = window.browserPanel = new BrowserPanel({
+      app,
+      main,
+      toggle: browserToggle,
+      quick: true,
+      onReveal: tab => window.quickChat?.expandWithBrowser?.(tab?.url || ''),
+    });
   }
 }
 const attachments = new Attachments({
@@ -216,9 +242,8 @@ new SelectionMenu({
     composerText.insertQuote(text);
     syncComposer();
   },
-  onMini: text => {
-    if (workspaceMode?.isChat) return;
-    const source = splitView?.currentChat || chat;
+  onMini: (text, box) => {
+    const source = box?.closest?.('.is-split-secondary') && splitView?.pane?.chat ? splitView.pane.chat : (splitView?.currentChat || chat);
     if (source.active?.record) MiniChat.open({ settings: source.settings, source, library, quote: text });
   },
 });
@@ -245,6 +270,9 @@ if (MAIN_WINDOW && window.MultiChat?.MultiRoster) {
   chat.onNeedPick = () => multiRoster?.nudgePick();
   // Compare with… under the last reply: the model list opens where it always does, over the composer.
   chat.onSecondOpinion = (button, done, from) => modelStage?.openSecond(null, done, from);
+}
+if (window.MediaBar) {
+  window.mediaBar = new MediaBar({ composer, settings, chat, attachments });
 }
 notepad = new Notepad({ chat, thread, button: notesToggle });
 if (MAIN_WINDOW && Routines.available) {
@@ -358,11 +386,11 @@ if (MAIN_WINDOW && window.WorkspaceMode) {
         spotlight?.close?.({ focus: false });
         routinePanel?.close({ instant: true });
         routineMaker?.close({ instant: true });
+        for (const mini of [...MiniChat.visible]) mini.close();
         if (next === 'chat') {
           window.BrowserPanel?.releaseHeld?.();
           browserPanel?.setOpen(false);
           splitView?.pane?.browser?.setOpen(false);
-          for (const mini of MiniChat.all()) mini.close();
           window.modePicker?.dock?.close();
         }
       },
@@ -410,6 +438,7 @@ function syncComposer() {
     composerInput.setAttribute('aria-placeholder', predicted || idleText);
   }
   composerField.classList.toggle('has-value', composerInput.value !== '');
+  window.mediaBar?.sync();
   if (typeof composerImprove !== 'undefined') composerImprove?.sync();
 }
 
@@ -468,6 +497,7 @@ function bringOut() {
     // Bringing the words out puts the keyboard in the field; it goes back to where it was.
     if (before instanceof HTMLElement && before !== document.activeElement && before.isConnected && before !== document.body) before.focus({ preventScroll: true });
     syncComposer();
+    chat.syncAsk();
   };
   if (typeof kept?.text === 'string') place(kept.text);
   else library.draft(want.keptAs).then(place);
@@ -487,9 +517,9 @@ function syncAll() {
   splitView?.remember();
   chatList.render();
   lockScreen.sync();
-  chat.syncAsk();
   // After the lock screen has let go of the field: words can't be put into a field it holds.
   bringOut();
+  chat.syncAsk();
   syncComposer();
   settings.show(chat.model);
   effortSlider?.follow();
@@ -512,7 +542,7 @@ function syncAll() {
 // answer ready, and says which.
 MiniChat.onSignal = () => {
   splitView?.pane?.signalMini();
-  const state = workspaceMode?.isChat ? '' : (chat.active ? MiniChat.state(chat.active) : '');
+  const state = chat.active ? MiniChat.state(chat.active) : '';
   miniToggle.hidden = !state;
   if (!state) return;
   miniToggle.dataset.state = state;
@@ -592,7 +622,7 @@ if (!window.openghost?.quick) {
     workspaceMode?.followRecord(record);
     await chat.open(id);
     const source = splitView?.viewOfId(id) || chat;
-    if (kind === 'mini' && !workspaceMode?.isChat && source.activeId === id) MiniChat.open({ settings: source.settings, source, library });
+    if (kind === 'mini' && source.activeId === id) MiniChat.open({ settings: source.settings, source, library });
     Notify.look();
   });
 }

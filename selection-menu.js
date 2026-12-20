@@ -139,7 +139,7 @@ class SelectionMenu {
   this.range = range;
   this.box = box;
   this.text = text;
-  this.mini.hidden = this.divider.hidden = !!box.closest('dialog, .mini') || document.documentElement.dataset.workspace === 'chat';
+  this.mini.hidden = this.divider.hidden = !!box.closest('dialog, .mini');
   this.keepButton.hidden = this.keepDivider.hidden = !this.canKeep?.(box);
   if (this.el.parentElement !== thread) {
    this.el.classList.remove('is-shown');

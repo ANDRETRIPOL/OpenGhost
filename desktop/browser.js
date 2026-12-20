@@ -645,6 +645,8 @@ function setup() {
 function guard(host, prefs, params) {
  delete prefs.preload;
  prefs.preload = path.join(__dirname, 'browser-preload.js');
+ // Electron exposes FedCM but cannot show its account chooser. Let sites use their popup flow.
+ prefs.disableBlinkFeatures = [prefs.disableBlinkFeatures, 'FedCm'].filter(Boolean).join(',');
  Object.assign(prefs, { nodeIntegration: false, nodeIntegrationInSubFrames: false, contextIsolation: true, sandbox: true, webSecurity: true, allowRunningInsecureContent: false, spellcheck: true });
  return params.partition === PARTITION && /^(https?|file|about|data):/i.test(params.src || 'about:blank');
 }
@@ -1020,11 +1022,18 @@ function keyOf(combo) {
  return { key: last, code, vk: upper.charCodeAt(0), text: modifiers & 7 ? '' : last, modifiers };
 }
 
-async function press(guest, combo) {
+async function press(guest, combo, commands = null) {
  const { key, code, vk, text, modifiers } = keyOf(combo);
  const base = { key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, modifiers };
- await guest.debugger.sendCommand('Input.dispatchKeyEvent', { ...base, type: text ? 'keyDown' : 'rawKeyDown', text, unmodifiedText: text });
+ const down = { ...base, type: text ? 'keyDown' : 'rawKeyDown', text, unmodifiedText: text, ...(commands?.length ? { commands } : {}) };
+ await guest.debugger.sendCommand('Input.dispatchKeyEvent', down);
  await guest.debugger.sendCommand('Input.dispatchKeyEvent', { ...base, type: 'keyUp' });
+}
+
+// On macOS, Select All is Cmd+A (with CDP editing command so Chromium selects the field instead of sending Ctrl+A).
+async function selectAll(guest) {
+ if (process.platform === 'darwin') await press(guest, 'Meta+A', ['selectAll']);
+ else await press(guest, 'Control+A');
 }
 
 // Text typed key by key, for a field that refuses text put in at once (an input mask that takes only keys one by
@@ -1370,7 +1379,7 @@ async function act(found, name, args, signal, files) {
    }
    check();
    if (args.clear !== false) {
-    await press(guest, 'Control+A');
+    await selectAll(guest);
     if (!text) await press(guest, 'Delete');
    }
    check();
@@ -1381,7 +1390,7 @@ async function act(found, name, args, signal, files) {
     const after = await onRef(found, ref, 'field').catch(() => null);
     if (after?.focused && after.value === before.value && after.value.trim() !== text.trim()) {
      check();
-     if (args.clear !== false) { await press(guest, 'Control+A'); await press(guest, 'Delete'); }
+     if (args.clear !== false) { await selectAll(guest); await press(guest, 'Delete'); }
      await typeKeys(guest, text, check);
      await wait(60);
      const keyed = await onRef(found, ref, 'field').catch(() => null);

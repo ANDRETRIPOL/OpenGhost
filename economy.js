@@ -194,7 +194,7 @@ class Economy {
  // `kind` says what the saving is in: money, or the subscription's limits. A model on the user's own computer costs
  // nothing, and gets no figure.
  priceOf(model) {
-  if (!model || model.provider === 'local' || model.provider === 'custom') return null;
+  if (!model || model.provider === 'local' || model.provider === 'custom' || window.Providers?.isCustom?.(model.provider)) return null;
   if (model.provider === 'chatgpt' || model.provider === 'opencode-go' || model.provider === 'copilot') return { kind: 'limit', price: LIMIT_WEIGHTS };
   const price = model.price || this.listing(model)?.price;
   return { kind: 'money', price: price?.in > 0 ? price : USUAL_WEIGHTS, known: !!(price?.in > 0) };

@@ -74,7 +74,7 @@ class RowMenu {
   this.open(id, row, button);
  }
 
- async open(id, row, button) {
+ async open(id, row, button, point = null) {
   this.finish();
   const request = ++this.opening;
   this.pending = id;
@@ -83,11 +83,11 @@ class RowMenu {
   if (request !== this.opening) return false;
   this.pending = '';
   if (!lines?.length || row?.isConnected === false || button?.isConnected === false) return false;
-  this.show(id, row, button, lines);
+  this.show(id, row, button, lines, point);
   return true;
  }
 
- show(id, row, button, lines) {
+ show(id, row, button, lines, point = null) {
   Object.assign(this, { id, row, button });
   this.glide = Object.assign(document.createElement('span'), { className: 'row-menu-glide' });
   this.glide.setAttribute('aria-hidden', 'true');
@@ -102,16 +102,23 @@ class RowMenu {
    return line;
   }));
   this.root.showPopover();
-  this.place();
+  this.place(point);
   row.classList.add('is-carding');
   button.setAttribute('aria-expanded', 'true');
   this.root.querySelector('.row-menu-line:not(:disabled)')?.focus({ preventScroll: true });
   this.root.animate(reducedMotion() ? [{ opacity: 0 }, { opacity: 1 }] : [FROM, REST], OPEN);
  }
 
- // The menu stands just right of the list, level with the row, inside the window.
- place() {
-  const rect = this.row.getBoundingClientRect(), root = this.root;
+ // The menu stands at the pointer when opened via context menu, or right of the row beside the three dots.
+ place(point = null) {
+  const root = this.root;
+  if (point) {
+   const left = Math.round(Math.min(Math.max(EDGE, point.x + 2), innerWidth - root.offsetWidth - EDGE));
+   const top = Math.round(Math.min(Math.max(EDGE, point.y + 2), innerHeight - root.offsetHeight - EDGE));
+   Object.assign(root.style, { left: `${left}px`, top: `${top}px` });
+   return;
+  }
+  const rect = this.row.getBoundingClientRect();
   const left = Math.round(Math.min(rect.right + GAP, innerWidth - root.offsetWidth - EDGE));
   const top = Math.round(Math.min(Math.max(EDGE, rect.top + rect.height / 2 - 24), innerHeight - root.offsetHeight - EDGE));
   Object.assign(root.style, { left: `${left}px`, top: `${top}px` });

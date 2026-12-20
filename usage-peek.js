@@ -11,8 +11,8 @@
 // out as it nears the pane and is out of sight under it for as long as the pane is there.
 //
 // It is the quick look: for each provider whose account tells something, what matters most about it — the ChatGPT
-// plan and its limits, each on a small gauge, the balance on a DeepSeek account, what an OpenRouter key has left or
-// has spent. Counts of tokens and the rest are on the whole page, which the line at the foot opens.
+// plan and its limits, OpenCode Go's own limits, each on a small gauge, the balance on a DeepSeek account, what an
+// OpenRouter key has left or has spent. Counts of tokens and the rest are on the whole page, which the line at the foot opens.
 //
 // What the providers say takes a moment to come, so nothing here waits on it. The panel opens with what they said last
 // (kept on this computer), every row already in its place; where nothing is known yet, quiet bars hold the place of the
@@ -20,7 +20,7 @@
 // there was no room for opens its own. Pointing at the button asks ahead of the press.
 // The providers whose accounts tell something: a plan and limits, a balance, what a key has left. The others have
 // only counts of tokens to show, and those are on the whole page.
-const ORDER = ['chatgpt', 'deepseek', 'openrouter'];
+const ORDER = ['chatgpt', 'opencode-go', 'deepseek', 'openrouter'];
 const PLANS = {
  free: 'Free', go: 'Go', plus: 'Plus', prolite: 'Pro 5x', pro: 'Pro 20x', team: 'Team', business: 'Business',
  self_serve_business_usage_based: 'Business', enterprise: 'Enterprise', enterprise_cbp_usage_based: 'Enterprise', edu: 'Edu',
@@ -30,6 +30,8 @@ const KEEP = 'openghost.usage.peek';
 const REFRESH = 60000;
 const FRESH = 15000;
 const HOUR = 3600, DAY = 86400;
+// OpenCode Go's usage endpoint names its meters: rolling (5 hours), weekly and monthly (a billing cycle).
+const GO_WINDOWS = [['rolling', 5 * HOUR], ['weekly', 7 * DAY], ['monthly', 30 * DAY]];
 // No more limits than this are listed here; the page in the settings has them all. While the first answer is on its
 // way, this many rows hold the limits' place.
 const LIMITS = 4;
@@ -87,13 +89,30 @@ function resetText(at) {
  return I18n.t('usage.reset.at', { when });
 }
 
+// OpenCode Go's usage as its usage endpoint gives it: rolling (5 hours), weekly and monthly, each with how much of
+// it is used, as a share of 100, and when it starts over, an ISO instant. A status other than ok or rate-limited, or
+// a share that is no number, is no answer at all.
+function parseGoUsage(body) {
+ const usage = body?.usage;
+ if (!usage || typeof usage !== 'object') return null;
+ const windows = [];
+ for (const [key, seconds] of GO_WINDOWS) {
+  const raw = usage[key];
+  if (!raw || typeof raw !== 'object' || !['ok', 'rate-limited'].includes(raw.status)) return null;
+  if (typeof raw.percent !== 'number' || !Number.isFinite(raw.percent)) return null;
+  const resets = Date.parse(raw.resetsAt);
+  windows.push({ seconds, used: raw.status === 'rate-limited' ? 100 : Math.max(0, Math.min(100, raw.percent)), resets: Number.isFinite(resets) ? resets : 0 });
+ }
+ return { windows };
+}
+
 // What was read from the providers the last time, on this computer or in this sitting: 'asking' while they are asked,
 // 'failed' once an answer did not come.
 function kept() {
  let saved = {};
  try { saved = JSON.parse(localStorage.getItem(KEEP)) || {}; } catch {}
  const part = data => ({ data: data || null, asking: false, failed: false });
- return { limits: part(saved.limits), balance: part(Array.isArray(saved.balance) ? saved.balance : null), credits: part(saved.credits) };
+ return { limits: part(saved.limits), go: part(saved.go), balance: part(Array.isArray(saved.balance) ? saved.balance : null), credits: part(saved.credits) };
 }
 
 class UsagePeek {
@@ -220,6 +239,7 @@ class UsagePeek {
   if (!again && now - this.asked < FRESH) return;
   this.asked = now;
   this.ask('limits', this.settings.account.connected && window.openghost?.auth?.limits, async () => (await window.openghost.auth.limits())?.limits);
+  this.ask('go', this.settings.keys['opencode-go'], async () => parseGoUsage(await Providers.account('opencode-go', this.settings.keys['opencode-go'])));
   this.ask('balance', this.settings.keys.deepseek, async () => { const list = await DeepSeek.balance(this.settings.keys.deepseek); return list?.length ? list : null; });
   this.ask('credits', this.settings.keys.openrouter, () => Providers.account('openrouter', this.settings.keys.openrouter));
  }
@@ -234,7 +254,7 @@ class UsagePeek {
   part.asking = false;
   part.failed = !data;
   if (data) part.data = data;
-  try { localStorage.setItem(KEEP, JSON.stringify({ limits: this.limits.data, balance: this.balance.data, credits: this.credits.data })); } catch {}
+  try { localStorage.setItem(KEEP, JSON.stringify({ limits: this.limits.data, go: this.go.data, balance: this.balance.data, credits: this.credits.data })); } catch {}
   this.repaint();
  }
 
@@ -263,6 +283,7 @@ class UsagePeek {
    if (spent) return { label: I18n.t('usage.spent'), value: money(spent, 'USD') };
    return this.credits.asking && !this.credits.data ? { waiting: true } : plain;
   }
+  if (provider === 'opencode-go') return { label: '', value: '' };
   return plain;
  }
 
@@ -288,7 +309,7 @@ class UsagePeek {
     <span class="peek-name">${escapeHtml(I18n.t(`usage.name.${provider}`))}</span>
     <span class="peek-fact"><span class="peek-fact-label"></span><b class="peek-fact-value"></b></span>
    </header>
-   ${provider === 'chatgpt' ? '<div class="peek-limits"><p class="peek-note" hidden></p></div>' : ''}`);
+   ${provider === 'chatgpt' || provider === 'opencode-go' ? '<div class="peek-limits"><p class="peek-note" hidden></p></div>' : ''}`);
   section.dataset.provider = provider;
   return section;
  }
@@ -303,24 +324,28 @@ class UsagePeek {
   // The words the bar was holding the place of come up out of it.
   if (was && !fact.waiting && !opening && !reducedMotion()) for (const el of [label, value]) el.animate([{ opacity: 0, filter: 'blur(4px)' }, { opacity: 1, filter: 'blur(0px)' }], WORDS);
   const limits = $('.peek-limits');
-  if (limits) this.paintLimits(limits, on, opening);
+  if (limits) this.paintLimits(limits, on, opening, provider);
  }
 
  // The ChatGPT limits, the plan's own first and then those some models have; under them a line for the credits, or for
  // what went wrong. While the first answer is on its way, quiet rows hold their place. A window that has started over
- // since it was read is unknown again until the answer comes.
- paintLimits(box, on, opening) {
-  const { data, asking, failed } = this.limits, now = Date.now(), note = box.querySelector('.peek-note');
+ // since it was read is unknown again until the answer comes. OpenCode Go's three meters are drawn the same way.
+ paintLimits(box, on, opening, provider = 'chatgpt') {
+  const go = provider === 'opencode-go', part = go ? this.go : this.limits;
+  const { data, asking, failed } = part, now = Date.now(), note = box.querySelector('.peek-note');
   let rows = [], words = '';
   if (!on) rows = [];
   else if (data) {
-   rows = [
-    ...data.windows.map(span => ({ span, name: windowName(span.seconds) })),
-    ...(data.models || []).flatMap(model => model.windows.map(span => ({ span, name: `${model.name} · ${windowName(span.seconds)}` }))),
-   ].slice(0, LIMITS).map(row => ({ ...row, waiting: asking && !!row.span.resets && row.span.resets <= now }));
-   words = data.credits ? (data.credits.unlimited ? I18n.t('usage.credits.unlimited') : I18n.t('usage.credits', { n: data.credits.balance })) : rows.length ? '' : I18n.t('usage.limits.none');
+   rows = go
+    ? data.windows.map(span => ({ span, name: windowName(span.seconds) }))
+    : [
+     ...data.windows.map(span => ({ span, name: windowName(span.seconds) })),
+     ...(data.models || []).flatMap(model => model.windows.map(span => ({ span, name: `${model.name} · ${windowName(span.seconds)}` }))),
+    ];
+   rows = rows.slice(0, LIMITS).map(row => ({ ...row, waiting: asking && !!row.span.resets && row.span.resets <= now }));
+   if (!go) words = data.credits ? (data.credits.unlimited ? I18n.t('usage.credits.unlimited') : I18n.t('usage.credits', { n: data.credits.balance })) : rows.length ? '' : I18n.t('usage.limits.none');
   } else if (asking) rows = Array.from({ length: WAITING }, () => ({ waiting: true }));
-  else if (failed) words = I18n.t('usage.limits.error');
+  else if (failed) words = I18n.t(go ? 'usage.opencode.error' : 'usage.limits.error');
   const have = [...box.querySelectorAll('.peek-limit:not(.is-leaving)')];
   rows.forEach((row, k) => {
    let el = have[k];
@@ -399,5 +424,6 @@ class UsagePeek {
  }
 }
 
+UsagePeek.parseGoUsage = parseGoUsage;
 window.UsagePeek = UsagePeek;
 })();

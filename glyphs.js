@@ -94,6 +94,8 @@ window.Glyphs = {
  // An open book: a skill, instructions for a kind of task. Its pages are paths of their own, so they can turn.
  calendar: svg('<rect x="37.5" y="42" width="45" height="39" rx="9"/><path d="M37.5 54h45"/><path d="M49 36.5v10M71 36.5v10"/><circle class="calendar-today" cx="60" cy="67.5" r="3" fill="currentColor" stroke="none"/>', 'glyph-calendar'),
  skill: svg('<path class="skill-left" d="M60 45.5c-5.5-4.2-12.5-5.8-21-5.5v34c8.5-.3 15.5 1.3 21 5.5"/><path class="skill-right" d="M60 45.5c5.5-4.2 12.5-5.8 21-5.5v34c-8.5-.3-15.5 1.3-21 5.5"/><path d="M60 45.5v34"/>', 'glyph-skill'),
+ // Modular 2x2 extension blocks whose top-right tile docks into place: MCP extensions.
+ mcp: svg('<rect x="40" y="40" width="17" height="17" rx="5"/><rect x="40" y="63" width="17" height="17" rx="5"/><rect x="63" y="63" width="17" height="17" rx="5"/><rect class="mcp-tile" x="63" y="40" width="17" height="17" rx="5"/>', 'glyph-mcp'),
  // A chat started in the quick window wears a bolt in the list.
  bolt: svg('<path d="M64 36 44 64h15l-3 20 20-28H61z"/>'),
  ghost: `<svg class="glyph glyph-ghost" viewBox="-1 -1 60 62" aria-hidden="true"><path d="${GHOST}" fill="currentColor"/><ellipse cx="17" cy="29.5" rx="3.8" ry="4.1" class="glyph-ghost-eye"/><ellipse cx="41" cy="29.5" rx="3.8" ry="4.1" class="glyph-ghost-eye"/></svg>`,

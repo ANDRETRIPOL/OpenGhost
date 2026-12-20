@@ -141,6 +141,10 @@ const TOOL_NOTES = {
  recordEmpty: '- The record is empty.',
  skills: 'This note comes from the app, not from the user: the skills you can use, as they stand now. Load one with the skill tool when a task fits it.',
  skillsNone: '- No skills are set up now.',
+ mcp: 'This note comes from the app, not from the user: the MCP extensions configured in OpenGhost, as they stand now. Connected servers\' tools are available directly as mcp__* tools.',
+ mcpNone: '- No MCP extensions are configured now.',
+ plugins: 'This note comes from the app, not from the user: the plugins currently enabled in OpenGhost (their skills and /commands are already listed under Skills, and their MCP servers under MCP).',
+ pluginsNone: '- No plugins are enabled now.',
  picked: 'This comes from the app, not from the user: the user picked these skills for this message with /name, and their instructions follow. They are the user\'s choice for this task: work by them alone and load no other skill for it.',
  pickedAgain: 'The user picked a skill whose instructions are already above in this conversation; use it for this message:',
  plan: 'This note comes from the app, not from the user: your plan for the task under way, as it stands now. The user sees it at the top of the chat.',
@@ -156,12 +160,12 @@ const UNDONE = new Set([TOOL_NOTES.declined, TOOL_NOTES.cancelled, TOOL_NOTES.me
 // command goes on in the background instead (Chat.keepRunning). Every other step (a file written, a note, the plan) is
 // quick and changes something: it is let finish, so what it did is not lost and the agent learns its real result.
 const CUT_FOR_MESSAGE = new Set(['web_search', 'fetch_url', 'find_media']);
-const cuttable = name => !!name && (name === AgentTools.shell || name.startsWith('browser_') || CUT_FOR_MESSAGE.has(name));
+const cuttable = name => !!name && (name === AgentTools.shell || name.startsWith('browser_') || CUT_FOR_MESSAGE.has(name) || !!window.MCP?.isTool?.(name));
 const FOR_MESSAGE = new Set([TOOL_NOTES.message, TOOL_NOTES.browserMessage, TOOL_NOTES.cut, TOOL_NOTES.notDone, TOOL_NOTES.background]);
 // The user's rules (rules.js) at the moments of the work. What they tell the agent comes as notes of the app, only when a
 // rule acted: a chat with no rules has nothing of it. The app's own tools (the notepad, memory, the plan...) are no steps
 // a rule watches: the plan's steps have moments of their own (TaskCreated, TaskCompleted).
-const RULE_FREE = new Set(['notepad', 'routine', 'calendar', 'memory', 'record', 'plan', 'ask_user', 'skill']);
+const RULE_FREE = new Set(['notepad', 'routine', 'calendar', 'memory', 'record', 'plan', 'ask_user', 'skill', 'mcp_manage', 'plugin_manage']);
 const RULE_ANSWER = 400;
 const ruleNames = names => (names.length ? names : ['(unnamed)']).map(name => `“${name}”`).join(', ');
 const RULE_NOTES = {
@@ -677,16 +681,36 @@ function splitQuotes(text) {
  return { quotes: quotes.filter(Boolean), rest: rest.trim() };
 }
 
-function snapshot(messages) {
+function cleanSteps(steps) {
+ const out = [];
+ for (let k = 0; k < steps.length; k++) {
+  const step = steps[k], calls = step.tool_calls?.length || 0;
+  if (calls && steps.slice(k + 1, k + 1 + calls).filter(next => next.role === 'tool').length < calls) break;
+  out.push(step);
+ }
+ return out;
+}
+
+function snapshot(messages, { allMulti = false } = {}) {
  const out = [];
  for (const entry of messages) {
-  if (entry.role !== 'assistant' || !entry.steps) { out.push(entry); continue; }
-  const steps = [];
-  for (let k = 0; k < entry.steps.length; k++) {
-   const step = entry.steps[k], calls = step.tool_calls?.length || 0;
-   if (calls && entry.steps.slice(k + 1, k + 1 + calls).filter(next => next.role === 'tool').length < calls) break;
-   steps.push(step);
+  if (entry.role === 'multi') {
+   const chosen = entry.picked ? window.MultiChat?.pickedResponse?.(entry) : null;
+   if (chosen || !allMulti) {
+    const resp = chosen || window.MultiChat?.pickedResponse?.(entry) || (entry.responses || []).find(r => r.content?.trim() || r.steps?.length);
+    if (!resp) continue;
+    const steps = resp.steps ? cleanSteps(resp.steps) : null;
+    if (steps?.length) out.push({ role: 'assistant', model: resp.model, content: resp.content || '', steps });
+    else if (resp.content) out.push({ role: 'assistant', content: resp.content });
+    continue;
+   }
+   const visible = (entry.responses || []).filter(r => r.content?.trim());
+   if (visible.length === 1) out.push({ role: 'assistant', content: visible[0].content });
+   else if (visible.length >= 2) out.push({ role: 'assistant', content: visible.map(r => `[${r.name || r.model || r.slot}]\n${r.content.trim()}`).join('\n\n---\n\n') });
+   continue;
   }
+  if (entry.role !== 'assistant' || !entry.steps) { out.push(entry); continue; }
+  const steps = cleanSteps(entry.steps);
   if (steps.length) out.push({ ...entry, steps });
   else if (entry.content) out.push({ role: 'assistant', content: entry.content });
  }
@@ -1132,12 +1156,13 @@ class Chat {
   return this.chatToolsFor(conv, this.config(conv));
  }
 
- chatToolsFor(conv, config) {
+ chatToolsFor(conv, config, { ask = true } = {}) {
   if (!config?.tools) return [];
   const allow = new Set();
   if (AgentTools.available) { allow.add('web_search'); allow.add('fetch_url'); }
+  if (ask && this.main?.querySelector?.('.composer')) allow.add('ask_user');
   if (conv?.pad || this.library?.notes) allow.add('notepad');
-  if (Routines.available) allow.add('routine');
+  if (Routines.available && !(this instanceof SideChat)) allow.add('routine');
   if (window.CalendarAgent && AgentTools.schemas.some(tool => tool.function.name === 'calendar')) allow.add('calendar');
   if (Memory.on) allow.add('memory');
   return AgentTools.schemas.filter(tool => allow.has(tool.function.name));
@@ -1417,6 +1442,7 @@ class Chat {
   const idA = MultiChat.makeSlotId([]), idB = MultiChat.makeSlotId([{ id: idA }]);
   Object.assign(slotB, { id: idB, model: cfgB.id, effort: cfgB.effort || '', speed: cfgB.speed || 'standard' });
   const last = parts.at(-1), modelA = parts.findLast(part => part.model)?.model || own.id, mine = modelA === own.id;
+  const splitLast = window.WorkFold?.split(last) || null;
   const respA = {
    slot: idA,
    own: true,
@@ -1424,7 +1450,7 @@ class Chat {
    name: this.settings.find(modelA)?.name || last.modelName || modelA,
    effort: last.effort ?? (mine ? own.effort : ''),
    speed: last.speed || (mine ? own.speed : 'standard'),
-   content: parts.map(part => part.content?.trim()).filter(Boolean).join('\n\n'),
+   content: splitLast ? splitLast.answer : parts.map(part => part.content?.trim()).filter(Boolean).join('\n\n'),
    steps: parts.flatMap(part => part.steps || []),
    at: parts[0].at ?? Date.now(),
    doneAt: 0,
@@ -1445,8 +1471,17 @@ class Chat {
   };
   const multiEntry = { role: 'multi', turn: last.turn || parts[0].turn || '', at: parts[0].at ?? Date.now(), picked: '', second: true, responses: [respA, respB] };
 
-  // Where the reply's words stand now, for them to glide from into the first card.
-  const fromRect = els[0].querySelector('.message-content')?.getBoundingClientRect() || null;
+  // Where the reply's visible words stand now, for them to glide from into the first card.
+  const visibleEl = els.find(el => !el.classList.contains('is-work-hidden')) || els.at(-1);
+  const fromRect = visibleEl.querySelector('.message-content')?.getBoundingClientRect() || null;
+  // Clean up any work-fold button belonging to this reply so it is never left orphaned above the comparison cards.
+  const foldBtn = els.find(el => el.__workFold)?.__workFold || null;
+  if (foldBtn) {
+   for (const hiddenEl of foldBtn.__workHidden || []) {
+    if (!els.includes(hiddenEl)) hiddenEl.classList.remove('is-work-hidden');
+   }
+   foldBtn.remove();
+  }
   const at = conv.messages.indexOf(parts[0]);
   for (const part of parts) conv.messages.splice(conv.messages.indexOf(part), 1);
   conv.messages.splice(at, 0, multiEntry);
@@ -1559,7 +1594,7 @@ class Chat {
  }
 
  modelOf(conv) {
-  return this.settings.resolve(conv?.record?.model || conv?.model);
+  return this.settings.resolve(conv?.record?.model || conv?.model, { allowMedia: this.isPlainChat(conv) });
  }
 
  config(conv) {
@@ -2285,6 +2320,7 @@ class Chat {
    MessageFold.settle(bubble);
    this.main.classList.remove('is-empty');
    if (multi) this.runMulti(conv, prompt, bubble, slots);
+   else if (this.isPlainChat(conv) && config.media && window.MediaCard) this.runMedia(conv, prompt, config, bubble);
    else this.run(conv, prompt, config, bubble);
   }
   this.followBottom();
@@ -2311,6 +2347,8 @@ class Chat {
   }
   for (const pending of turn.approvals) pending.card.settle('deny');
   turn.skillCard?.settle('deny');
+  turn.mcpCard?.settle('deny');
+  turn.pluginCard?.settle('deny');
   conv.ask?.settle(TOOL_NOTES.cancelled);
  }
 
@@ -2485,7 +2523,15 @@ class Chat {
 
  copyText(el) {
   const entry = el.__entry;
-  if (!entry?.turn) return entry?.content ?? '';
+  if (!entry) return '';
+  // When the turn's intermediate work is currently folded, copy only the final answer the user sees.
+  const foldBtn = el.__workFold || null;
+  const isFolded = foldBtn ? foldBtn.getAttribute('aria-expanded') !== 'true' : (typeof entry.finalAt === 'number');
+  if (isFolded) {
+   const split = window.WorkFold?.split(entry);
+   if (split) return split.answer;
+  }
+  if (!entry.turn) return entry.content ?? '';
   const messages = el.closest('.thread-list')?.__conversation?.messages || [];
   const parts = messages.filter(item => item.role === 'assistant' && item.turn === entry.turn && item.content?.trim());
   return parts.length ? parts.map(item => item.content.trim()).join('\n\n') : entry.content;
@@ -2507,6 +2553,68 @@ class Chat {
   // An answer counts as the work of open steps only in the turn it was given.
   conv.planAnswered = false;
   return conv.turn = { id, controller: new AbortController(), config, browser: this.browserOf(conv), part: null, parts: [], next: null, queue: [], pills: [], approvals: new Set(), tool: '', text: false, writing: false, retryBudget: { used: 0 }, reconnecting: false };
+ }
+
+ async runMedia(conv, prompt, config, bubble) {
+  const turn = this.begin(conv, config);
+  turn.media = true;
+  const userEntry = { role: 'user', text: prompt.text, attachments: prompt.attachments.map(slim), content: prompt.text, at: prompt.at ?? Date.now() };
+  conv.messages.push(userEntry);
+  if (bubble) this.nodes.set(userEntry, bubble);
+  const options = window.mediaBar?.options?.() || window.MediaBar?.defaultFor?.(config.media) || { kind: config.media?.kind || 'image' };
+  const reply = document.createElement('div');
+  reply.className = 'message is-assistant is-media-message';
+  const pending = window.MediaCard.createPending({
+   kind: options.kind || config.media?.kind || 'image',
+   aspect: options.aspect,
+   count: options.count,
+   modelName: config.name,
+  });
+  reply.append(pending.el);
+  conv.list.append(reply);
+  this.onChange();
+  this.followBottom();
+  try {
+   await this.compose(conv, userEntry, prompt);
+   const images = Array.isArray(userEntry.content)
+    ? userEntry.content.filter(part => part.type === 'image_url' && part.image_url?.url).map(part => part.image_url.url)
+    : [];
+   const result = await Providers.generateMedia(config, {
+    prompt: prompt.text || '',
+    options,
+    images,
+    chatId: conv.id,
+    signal: turn.controller.signal,
+    onStatus: stage => pending.setStage(stage),
+   });
+   const mediaMeta = {
+    kind: options.kind || config.media?.kind || 'image',
+    aspect: options.aspect || '',
+    quality: options.quality || '',
+    resolution: options.resolution || '',
+    duration: options.duration || 0,
+    modelName: config.name || config.model,
+    prompt: prompt.text || '',
+   };
+   const items = result?.items || [];
+   pending.resolve(items, mediaMeta);
+   const assistantEntry = { role: 'assistant', content: '', media: items, mediaMeta, model: config.id, at: Date.now() };
+   conv.messages.push(assistantEntry);
+   this.nodes.set(assistantEntry, reply);
+   window.MessageDates?.mark(reply, assistantEntry.at);
+   this.save(conv);
+  } catch (error) {
+   if (error?.name === 'AbortError' || turn.controller.signal.aborted) {
+    pending.destroy();
+    reply.remove();
+   } else {
+    pending.fail(error?.message || I18n.t('media.failed'));
+   }
+  } finally {
+   if (conv.turn === turn) conv.turn = null;
+   this.onChange();
+   this.followBottom();
+  }
  }
 
  run(conv, prompt, config, bubble) {
@@ -2588,6 +2696,8 @@ class Chat {
   // The ghost waits under the message now, and still says what the agent does: the message is read once that is done.
   if (turn.deed && !turn.writing) this.say(turn, turn.next, turn.deed);
   for (const pending of turn.approvals) pending.card.settle(TOOL_NOTES.message);
+  turn.mcpCard?.settle('message');
+  turn.pluginCard?.settle('message');
   conv.ask?.settle(ASK.message);
   turn.release?.('message');
  }
@@ -2779,7 +2889,7 @@ class Chat {
  }
 
  ensureBrowserCard(conv, panel, seat = null) {
-  if (!window.BrowserLiveCard || !panel || !conv?.list || window.openghost?.quick || this.isPlainChat(conv)) return null;
+  if (!window.BrowserLiveCard || !panel || !conv?.list || this.isPlainChat(conv)) return null;
   if (conv.browserCard && !conv.browserCard.disposed && conv.browserCard.panel === panel) {
    conv.browserCard.seat = seat || null;
    conv.browserCard.sync();
@@ -2900,6 +3010,7 @@ class Chat {
    const { part, calls, finish } = response;
    const images = [];
    let told = false;
+   if (calls.length && this.prepareHelperBatch) await this.prepareHelperBatch(conv, turn, calls);
    for (const call of calls) {
     const result = turn.controller.signal.aborted ? TOOL_NOTES.cancelled
      : this.heldForMessage(turn, call.function.name) ? TOOL_NOTES.notDone
@@ -2977,11 +3088,11 @@ class Chat {
  // from the settings, and the project's AGENTS.md. Both are rebuilt for every request, so the user's own words are always
  // there, whatever compaction did to the history. Neither holds anything that changes as a chat goes on: that comes in
  // notes, see `notes`. (AGENTS.md is read anew every time and seldom changes; when it does, the agent has it at once.)
- async systemFor(conv, config) {
+ async systemFor(conv, config, options) {
   await Promise.all([UserContext.ready, Memory.ready]);
   const own = UserContext.prompt(), check = VISUAL_CHECK;
-  const names = new Set(this.chatToolsFor(conv, config).map(tool => tool.function.name));
-  const prompt = `${AgentPrompt.chat({ search: names.has('web_search'), notepad: names.has('notepad'), routines: names.has('routine'), calendar: names.has('calendar'), memory: names.has('memory') })}\n\n# Formatting\n${FORMAT_GUIDE}`;
+  const names = new Set(this.chatToolsFor(conv, config, options).map(tool => tool.function.name));
+  const prompt = `${AgentPrompt.chat({ search: names.has('web_search'), ask: names.has('ask_user'), notepad: names.has('notepad'), routines: names.has('routine'), calendar: names.has('calendar'), memory: names.has('memory') })}\n\n# Formatting\n${FORMAT_GUIDE}`;
   return [prompt, [own, check].filter(Boolean).join('\n\n')].filter(Boolean);
  }
 
@@ -3055,6 +3166,18 @@ class Chat {
   // The skills the agent can use, the same way: none gets no note, unless an earlier note named some.
   const skills = Skills.lines(this.cwd(conv)), listed = told(TOOL_NOTES.skills), shelf = skills || listed ? `${TOOL_NOTES.skills}\n${skills || TOOL_NOTES.skillsNone}` : '';
   if (shelf && shelf !== listed) out.push({ role: 'user', content: shelf });
+  // Connected/configured MCP extensions, the same way.
+  if (window.MCP?.available) {
+   const mcp = MCP.lines(), knownMcp = told(TOOL_NOTES.mcp);
+   const mcpNote = mcp || knownMcp ? `${TOOL_NOTES.mcp}\n${mcp || TOOL_NOTES.mcpNone}` : '';
+   if (mcpNote && mcpNote !== knownMcp) out.push({ role: 'user', content: mcpNote });
+  }
+  // Enabled plugins (and any plugin rule guidelines), the same way.
+  if (window.Plugins?.available) {
+   const plg = Plugins.lines(), knownPlg = told(TOOL_NOTES.plugins);
+   const plgNote = plg || knownPlg ? `${TOOL_NOTES.plugins}\n${plg || TOOL_NOTES.pluginsNone}` : '';
+   if (plgNote && plgNote !== knownPlg) out.push({ role: 'user', content: plgNote });
+  }
   // Other agents at work in the same folder, the same way: nobody gets no note, unless an earlier note named somebody.
   const lines = this.peerLines(conv), named = told(TOOL_NOTES.peers), peers = lines || named ? `${TOOL_NOTES.peers}\n${lines || TOOL_NOTES.peersNone}` : '';
   if (peers && peers !== named) out.push({ role: 'user', content: peers });
@@ -3412,8 +3535,9 @@ class Chat {
 
  async compactIfNeededForSlot(conv, turn, lane, multiEntry, userEntry) {
   const { slot, config, slotState: state, resp, multiView } = lane;
-  const system = (await this.systemFor(conv, config)).map(content => ({ role: 'system', content }));
-  const tools = this.chatToolsFor(conv, config);
+  const allowAsk = !lane.fuse && !turn.second;
+  const system = (await this.systemFor(conv, config, { ask: allowAsk })).map(content => ({ role: 'system', content }));
+  const tools = this.chatToolsFor(conv, config, { ask: allowAsk });
   const rawBase = estimate(system) + estimate(this.notes(conv, [])) + Math.ceil(JSON.stringify(tools || []).length / CONTEXT.chars) + UserContext.pictures().length * CONTEXT.image;
   state.base = Math.ceil(rawBase * (state.ratio || 1));
   const plan = this.spanForSlot(conv, config, state);
@@ -3548,8 +3672,9 @@ class Chat {
  async requestSlot(conv, turn, lane, multiEntry) {
   const { slot, config, slotState: state, resp, view, multiView } = lane;
   const base = resp.content || '';
-  const system = (await this.systemFor(conv, config)).map(content => ({ role: 'system', content }));
-  const tools = lane.fuse ? [] : this.chatToolsFor(conv, config);
+  const allowAsk = !lane.fuse && !turn.second;
+  const system = (await this.systemFor(conv, config, { ask: allowAsk })).map(content => ({ role: 'system', content }));
+  const tools = lane.fuse ? [] : this.chatToolsFor(conv, config, { ask: allowAsk });
   const history = this.historyForSlot(conv, lane.history || slot.id, config.id, multiEntry, lane.fuse ? null : resp);
   if (lane.fuse) history.push({ role: 'user', content: lane.fuse }, ...resp.steps);
   const messages = [...system, ...withPictures(history, UserContext.pictures())];
@@ -3669,6 +3794,13 @@ class Chat {
    catch (error) { return `Error: ${error.message}`; }
    finally { lane.tool = ''; lane.toolName = ''; }
   }
+  if (name === 'ask_user') {
+   turn.askLock ||= Promise.resolve();
+   const runAsk = () => this.useSlotAsk(conv, turn, lane, args);
+   const ticket = turn.askLock.then(runAsk, runAsk);
+   turn.askLock = ticket.catch(() => {});
+   return ticket;
+  }
   if (!['notepad', 'routine', 'calendar', 'memory'].includes(name)) {
    return 'Error: that tool is not available in Chat mode.';
   }
@@ -3691,6 +3823,57 @@ class Chat {
   const ticket = turn.toolLock.then(runSerialized, runSerialized);
   turn.toolLock = ticket.catch(() => {});
   return ticket;
+ }
+
+ // Question cards (`ask_user`) inside a multi-model Chat turn: serialized via `turn.askLock` so only one deck opens
+ // at a time, and once the user answers, any sibling lane that also calls `ask_user` in the same turn receives the
+ // same answers immediately without asking the user twice.
+ async useSlotAsk(conv, turn, lane, args) {
+  const questions = AskDeck.clean(args.questions);
+  if (!questions.length) return ASK.bad;
+  if (lane.controller.signal.aborted) return TOOL_NOTES.cancelled;
+  if (turn.multiAskReport) return turn.multiAskReport;
+  if (!this.main?.querySelector?.('.composer')) return ASK.side;
+  lane.multiView?.dismissCardGhost?.(lane.slot.id);
+  let myAsk = null;
+  const answers = await new Promise(resolve => {
+   let settled = false;
+   const finish = result => {
+    if (settled) return;
+    settled = true;
+    lane.controller.signal.removeEventListener('abort', onAbort);
+    resolve(result);
+   };
+   const onAbort = () => finish(TOOL_NOTES.cancelled);
+   lane.controller.signal.addEventListener('abort', onAbort, { once: true });
+   myAsk = conv.ask = { questions, settle: finish };
+   this.syncAsk();
+   this.onChange();
+   if (!this.viewOf(conv) && conv.record && this.library.chat(conv.id)) this.library.update(conv.id, { unread: true });
+   this.replied(conv, I18n.t('notify.asks', { text: questions[0].question }));
+  });
+  if (conv.ask === myAsk) conv.ask = null;
+  this.syncAsk();
+  this.onChange();
+  if (typeof answers === 'string') return answers;
+  const entry = { role: 'asked', items: AskDeck.record(questions, answers) };
+  const multiEntry = lane.multiView?.entry;
+  const at = multiEntry ? conv.messages.indexOf(multiEntry) : -1;
+  if (at >= 0) conv.messages.splice(at, 0, entry);
+  else conv.messages.push(entry);
+  const el = this.entryView(entry);
+  this.nodes.set(entry, el);
+  if (lane.multiView?.el?.isConnected) lane.multiView.el.before(el);
+  else conv.list.append(el);
+  AskRecord.enter(el);
+  this.viewOf(conv)?.followBottom();
+  const report = AskDeck.report(questions, answers);
+  turn.multiAskReport = `${report}\n\nAnother model in this comparison already asked the user these questions. Use these answers (make sensible choices for anything not covered) and do not call ask_user again.`;
+  if (!lane.controller.signal.aborted && lane.view?.status) {
+   lane.view.status.hidden = false;
+   lane.view.status.classList.remove('is-gone');
+  }
+  return report;
  }
 
  async endMulti(conv, turn, multiEntry, multiView) {
@@ -4356,6 +4539,7 @@ class Chat {
    if (name === 'routine') return this.useRoutine(conv, turn, args);
    if (name === 'calendar') return this.useCalendar(conv, turn, view, args);
    if (name === 'memory') return this.useMemory(conv, turn, args);
+   if (name === 'ask_user') return this.useAsk(conv, turn, view, args);
    if (name !== 'web_search' && name !== 'fetch_url') return 'Error: that tool is not available in Chat mode.';
    if (turn.controller.signal.aborted) return TOOL_NOTES.cancelled;
    this.say(turn, view, AgentLine.deed(name, args, cwd, null));
@@ -4419,6 +4603,8 @@ class Chat {
   }
   if (turn.controller.signal.aborted) return TOOL_NOTES.cancelled;
   if (name === 'skill') return this.useSkill(conv, turn, view, args);
+  if (name === 'mcp_manage') return this.useMcp(conv, turn, view, args);
+  if (name === 'plugin_manage') return this.usePlugin(conv, turn, view, args);
   if (name === 'show_pictures') return this.usePictures(conv, turn, view, args, { cwd, apart });
   // What the step does, in the line beside the ghost; the next step's words take its place (agent-line.js).
   this.say(turn, view, AgentLine.deed(name, args, cwd, apart));
@@ -4605,6 +4791,7 @@ class Chat {
    conv.ask = { questions, settle: resolve };
    this.syncAsk();
    this.onPlan?.(conv);
+   this.onChange();
    // Asked in a chat that is not on screen: its row is marked, as for a reply that came in.
    if (!this.viewOf(conv) && conv.record && this.library.chat(conv.id)) this.library.update(conv.id, { unread: true });
    // The agent now waits for the user: one who is not looking is told so, as of a finished reply.
@@ -4614,6 +4801,7 @@ class Chat {
   conv.ask = null;
   this.syncAsk();
   this.onPlan?.(conv);
+  this.onChange();
   if (typeof answers === 'string') return answers;
   turn.pills.push({ role: 'asked', items: AskDeck.record(questions, answers) });
   if (!turn.controller.signal.aborted) this.showGhost(turn.next || view);
@@ -4678,7 +4866,8 @@ class Chat {
   this.closePart(conv, old);
   this.postPills(conv, turn, old.view.el);
   for (const { prompt, bubble } of queued) {
-   const entry = { role: 'user', text: prompt.text, at: prompt.at ?? Date.now() };
+   // The message is marked with the turn it was read in: with the answer's turn it folds away under the answer.
+   const entry = { role: 'user', text: prompt.text, at: prompt.at ?? Date.now(), turn: turn.id };
    await this.compose(conv, entry, prompt);
    conv.messages.push(entry);
    this.nodes.set(entry, bubble);
@@ -4770,6 +4959,7 @@ class Chat {
    else last.el.append(tools);
   }
   if (!text && !noted) collapse(view.el);
+  this.foldWork(conv, turn, error, aborted);
   window.MessageDates?.sync(conv.list);
   this.viewOf(conv)?.followBottom();
   // A protected chat left while it was replying locks fully once the reply is saved.
@@ -4806,7 +4996,7 @@ class Chat {
    if (messages[at]) messages[at] = { ...messages[at], cache: true };
    messages.push({ role: 'user', content: Predictions.PROMPT });
    if (conv.guess !== guess || conv.turn) return;
-   const said = await Providers.predict(turn.config, { messages, tools: this.agent(conv) ? AgentTools.schemas : this.activeTools(conv), signal: guess.controller.signal, session: this.session(conv) });
+   const said = await Providers.predict(turn.config, { messages, tools: this.activeTools(conv), signal: guess.controller.signal, session: this.session(conv) });
    if (conv.guess !== guess || conv.turn) return;
    guess.text = Predictions.clean(said);
    if (guess.text) this.onPredict(conv);
@@ -5381,6 +5571,237 @@ class Chat {
   return turn.controller.signal.aborted ? 'deny' : answer;
  }
 
+ // MCP extension management directly from chat (mcp.js): parses pasted JSON / CLI commands / URLs / TOML,
+ // asks the user via McpCard (with secure inline secret fields if needed) in every permission mode,
+ // connects the servers live, posts McpPill capsules, and returns discovered tool names immediately.
+ async useMcp(conv, turn, view, args) {
+  if (!window.MCP?.available) return 'Error: MCP extensions are only available in the desktop app.';
+  const action = String(args.action || '').trim().toLowerCase();
+  if (action === 'list') {
+   await MCP.refreshList();
+   const list = MCP.servers();
+   if (!list.length) return 'No MCP extensions are configured yet.';
+   return list.map(s => {
+    const disabled = new Set(s.disabledTools || []);
+    const tools = (s.tools || []).filter(t => !disabled.has(t.name));
+    const toolNames = tools.slice(0, 15).map(t => t.name).join(', ') + (tools.length > 15 ? `, +${tools.length - 15} more` : '');
+    const where = s.transport === 'stdio' ? [s.command, ...(s.args || [])].join(' ') : s.url;
+    return `- ${s.name} (id: ${s.id}, ${s.transport}, status: ${s.status})${where ? ` — ${where}` : ''}${toolNames ? `\n  Tools (${tools.length}): ${toolNames}` : ''}${s.error ? `\n  Error: ${s.error}` : ''}`;
+   }).join('\n');
+  }
+  if (action === 'connect') {
+   let parsed = { servers: [] };
+   if (typeof args.input === 'string' && args.input.trim()) {
+    parsed = await MCP.parse(args.input);
+   } else if (Array.isArray(args.servers) && args.servers.length) {
+    parsed = await MCP.parse(JSON.stringify(args.servers));
+   } else {
+    return 'Error: pass the MCP configuration (JSON, command, TOML, or URL) in input, or structured servers array.';
+   }
+   if (!parsed?.servers?.length) {
+    return `Error: ${parsed?.error || 'Could not recognize an MCP server configuration in the input.'}`;
+   }
+   const specs = parsed.servers.map(s => ({ ...s }));
+   if (args.name && specs.length === 1) specs[0].name = String(args.name).trim() || specs[0].name;
+   const reply = turn.queue.length ? { choice: 'message', servers: [] } : await this.askMcp(conv, turn, view, { action: 'connect', servers: specs });
+   if (reply.choice !== 'allow') {
+    return reply.choice === 'message' ? TOOL_NOTES.message : `The user chose not to connect ${specs.map(s => s.name).join(', ')} right now.`;
+   }
+   const results = [];
+   for (const spec of reply.servers) {
+    this.say(turn, view, AgentLine.deed('mcp_manage', { action: 'connect', name: spec.name }, this.cwd(conv), null));
+    let res = await MCP.add({ ...spec, replaceExisting: true }, { connectNow: true });
+    if (!res?.ok) {
+     results.push(`- ${spec.name}: failed to save (${res?.error || 'unknown error'})`);
+     continue;
+    }
+    let srv = res.server;
+    // Cloud MCP servers using OAuth 2.1 (Notion, Linear, Figma, etc.) respond 401 -> launch browser sign-in right away!
+    if (res.authRequired && srv?.id && !turn.controller.signal.aborted) {
+     this.say(turn, view, AgentLine.deed('mcp_manage', { action: 'login', name: srv.name }, this.cwd(conv), null));
+     const onStop = () => MCP.authCancel(srv.id);
+     turn.controller.signal.addEventListener('abort', onStop, { once: true });
+     try {
+      const authRes = await MCP.authLogin(srv.id);
+      if (authRes?.connected) {
+       res = { ...res, connected: true, authRequired: false, server: authRes.server };
+       srv = authRes.server || srv;
+      } else {
+       res = { ...res, connected: false, authRequired: !!authRes?.cancelled, connectError: authRes?.error || res.connectError, server: authRes?.server || srv };
+       srv = authRes?.server || srv;
+      }
+     } finally {
+      turn.controller.signal.removeEventListener('abort', onStop);
+     }
+    }
+    const count = (srv?.tools || []).length;
+    if (res.connected) {
+     turn.pills.push({ role: 'mcp', kind: res.updated ? 'updated' : 'connected', name: srv.name, tools: count });
+     await MCP.refreshList();
+     const activeTools = MCP.schemas().filter(t => MCP.resolve(t.function.name)?.serverId === srv.id).map(t => t.function.name);
+     results.push(`- ${srv.name}: connected (${count} ${count === 1 ? 'tool' : 'tools'}${activeTools.length ? `: ${activeTools.slice(0, 20).join(', ')}${activeTools.length > 20 ? `, +${activeTools.length - 20} more` : ''}` : ''})`);
+    } else if (res.authRequired) {
+     results.push(`- ${srv?.name || spec.name}: saved, sign-in required. The user can click "Sign in with browser" in Settings → MCP Extensions or ask to sign in.`);
+    } else {
+     turn.pills.push({ role: 'mcp', kind: 'error', name: srv?.name || spec.name, detail: res.connectError || '' });
+     results.push(`- ${srv?.name || spec.name}: saved, but failed to connect (${res.connectError || 'connection error'}). The user can inspect or adjust it in Settings → MCP Extensions.`);
+    }
+   }
+   await MCP.refreshList();
+   return `MCP extensions processed:\n${results.join('\n')}\nNewly connected mcp__* tools are now active and ready to call on the next step.`;
+  }
+  if (action === 'login') {
+   await MCP.refreshList();
+   const target = MCP.findServer(args.name);
+   if (!target) return `Error: MCP server "${args.name || ''}" was not found.`;
+   this.say(turn, view, AgentLine.deed('mcp_manage', { action: 'login', name: target.name }, this.cwd(conv), null));
+   const onStop = () => MCP.authCancel(target.id);
+   turn.controller.signal.addEventListener('abort', onStop, { once: true });
+   let res;
+   try { res = await MCP.authLogin(target.id); }
+   finally { turn.controller.signal.removeEventListener('abort', onStop); }
+   await MCP.refreshList();
+   if (res?.connected) {
+    const count = (res.server?.tools || []).length;
+    turn.pills.push({ role: 'mcp', kind: 'connected', name: target.name, tools: count });
+    return `Signed in and connected "${target.name}" (${count} ${count === 1 ? 'tool' : 'tools'}). Its mcp__* tools are now ready.`;
+   }
+   if (res?.cancelled) return `Browser sign-in for "${target.name}" was cancelled.`;
+   return `Error signing in to "${target.name}": ${res?.error || 'sign-in failed'}`;
+  }
+  if (action === 'remove') {
+   await MCP.refreshList();
+   const target = MCP.findServer(args.name);
+   if (!target) return `Error: MCP server "${args.name || ''}" was not found.`;
+   const reply = turn.queue.length ? { choice: 'message' } : await this.askMcp(conv, turn, view, { action: 'remove', target });
+   if (reply.choice !== 'allow') return reply.choice === 'message' ? TOOL_NOTES.message : `The user chose to keep ${target.name}.`;
+   const res = await MCP.remove(target.id);
+   if (!res?.ok) return `Error: ${res?.error || 'Could not remove MCP server'}`;
+   await MCP.refreshList();
+   turn.pills.push({ role: 'mcp', kind: 'removed', name: target.name });
+   return `Removed MCP extension "${target.name}".`;
+  }
+  if (action === 'enable' || action === 'disable' || action === 'refresh') {
+   await MCP.refreshList();
+   const target = MCP.findServer(args.name);
+   if (!target) return `Error: MCP server "${args.name || ''}" was not found.`;
+   if (action === 'refresh') {
+    this.say(turn, view, AgentLine.deed('mcp_manage', { action: 'refresh', name: target.name }, this.cwd(conv), null));
+    const res = await MCP.refresh(target.id);
+    await MCP.refreshList();
+    if (!res?.ok) return `Error refreshing "${target.name}": ${res?.error || 'failed'}`;
+    const count = (res.server?.tools || []).length;
+    return `Refreshed "${target.name}": connected with ${count} ${count === 1 ? 'tool' : 'tools'}.`;
+   }
+   const res = await MCP.toggle(target.id, action === 'enable');
+   await MCP.refreshList();
+   if (!res?.ok) return `Error: ${res?.error || 'Could not update MCP server'}`;
+   if (action === 'enable' && res.connected) {
+    turn.pills.push({ role: 'mcp', kind: 'connected', name: target.name, tools: (res.server?.tools || []).length });
+   }
+   return action === 'enable'
+    ? (res.connected ? `Enabled and connected "${target.name}" (${(res.server?.tools || []).length} tools).` : `Enabled "${target.name}", but connection failed: ${res.connectError || 'error'}.`)
+    : `Disabled MCP extension "${target.name}".`;
+  }
+  return 'Error: action must be one of connect, list, enable, disable, refresh, or remove.';
+ }
+
+ async askMcp(conv, turn, view, options) {
+  this.dismissGhost(view);
+  if (turn.next) this.dismissGhost(turn.next);
+  const card = new McpCard(options);
+  view.el.append(card.el);
+  turn.mcpCard = card;
+  this.viewOf(conv)?.followBottom();
+  const reply = await card.answer;
+  turn.mcpCard = null;
+  card.dismiss();
+  if (reply.choice === 'allow' && !turn.controller.signal.aborted) this.showGhost(turn.next || view);
+  return turn.controller.signal.aborted ? { choice: 'deny', servers: [] } : reply;
+ }
+
+ // Plugin management directly from chat (plugins.js + desktop/plugins.js): supports GitHub repos,
+ // marketplaces, .zip archives, local folders, and starter packs — always asking via PluginCard first.
+ async usePlugin(conv, turn, view, args) {
+  if (!window.Plugins?.available) return 'Error: Plugins are only available in the desktop app.';
+  const action = String(args.action || '').trim().toLowerCase();
+  if (action === 'list') {
+   await Plugins.refresh();
+   const list = Plugins.list();
+   if (!list.length) return 'No plugins are installed yet.';
+   return list.map(p => {
+    const parts = [];
+    if (p.skills?.length) parts.push(`${p.skills.length} skills`);
+    if (p.commands?.length) parts.push(`commands: ${p.commands.map(c => `/${c.name}`).join(', ')}`);
+    if (p.mcpServers?.length) parts.push(`MCP: ${p.mcpServers.map(m => m.name).join(', ')}`);
+    return `- ${p.displayName || p.name} (id: ${p.id}, ${p.enabled ? 'enabled' : 'disabled'}${p.version ? `, v${p.version}` : ''})${parts.length ? ` — ${parts.join('; ')}` : ''}`;
+   }).join('\n');
+  }
+  if (action === 'install') {
+   const source = String(args.source || '').trim();
+   if (!source) return 'Error: pass a GitHub URL, owner/repo, .zip URL, local folder path, or starter:<id> in source.';
+   this.say(turn, view, AgentLine.deed('plugin_manage', { action: 'install', name: args.name || source }, this.cwd(conv), null));
+   const ready = await Plugins.prepare(source, String(args.name || ''));
+   if (ready?.marketplace) {
+    const names = (ready.marketplace.plugins || []).map(p => `- ${p.name}${p.description ? `: ${p.description}` : ''}`).slice(0, 30).join('\n');
+    return `This link is a plugin marketplace ("${ready.marketplace.name}") containing ${ready.marketplace.plugins.length} plugins:\n${names}\nAsk the user which one to install, or call plugin_manage again with name set to the chosen plugin.`;
+   }
+   if (!ready?.token) return `Error: ${ready?.error || 'Could not prepare plugin.'}`;
+   const reply = turn.queue.length ? { choice: 'message', secretsByServer: {} } : await this.askPlugin(conv, turn, view, { action: 'install', plugin: ready.plugin });
+   if (reply.choice !== 'allow') {
+    await Plugins.discard(ready.token);
+    return reply.choice === 'message' ? TOOL_NOTES.message : `The user chose not to install "${ready.plugin.displayName || ready.plugin.name}" right now.`;
+   }
+   const res = await Plugins.commit(ready.token, { secretsByServer: reply.secretsByServer || {}, connectMcp: true });
+   if (!res?.ok) return `Error: ${res?.error || 'Could not install plugin.'}`;
+   await Promise.all([Plugins.refresh(), window.MCP?.refreshList?.(), Skills.refresh?.(this.cwd(conv))]);
+   const p = res.plugin;
+   const summary = [
+    p.skills?.length ? `${p.skills.length} skill${p.skills.length === 1 ? '' : 's'}` : '',
+    p.commands?.length ? `${p.commands.length} command${p.commands.length === 1 ? '' : 's'}` : '',
+    p.mcpServers?.length ? `${p.mcpServers.length} MCP` : '',
+   ].filter(Boolean).join(' · ');
+   turn.pills.push({ role: 'plugin', kind: res.updated ? 'updated' : 'installed', name: p.displayName || p.name, detail: summary });
+   return `Installed plugin "${p.displayName || p.name}"${summary ? ` (${summary})` : ''}. Its skills, slash commands, and MCP tools are now active across your Ghost chats.`;
+  }
+  if (action === 'remove') {
+   await Plugins.refresh();
+   const target = Plugins.find(args.name);
+   if (!target) return `Error: Plugin "${args.name || ''}" was not found.`;
+   const reply = turn.queue.length ? { choice: 'message' } : await this.askPlugin(conv, turn, view, { action: 'remove', plugin: target });
+   if (reply.choice !== 'allow') return reply.choice === 'message' ? TOOL_NOTES.message : `The user chose to keep "${target.displayName || target.name}".`;
+   const res = await Plugins.remove(target.id);
+   if (!res?.ok) return `Error: ${res?.error || 'Could not remove plugin.'}`;
+   await Promise.all([Plugins.refresh(), window.MCP?.refreshList?.(), Skills.refresh?.(this.cwd(conv))]);
+   turn.pills.push({ role: 'plugin', kind: 'removed', name: target.displayName || target.name });
+   return `Removed plugin "${target.displayName || target.name}".`;
+  }
+  if (action === 'enable' || action === 'disable') {
+   await Plugins.refresh();
+   const target = Plugins.find(args.name);
+   if (!target) return `Error: Plugin "${args.name || ''}" was not found.`;
+   const res = await Plugins.toggle(target.id, action === 'enable');
+   if (!res?.ok) return `Error: ${res?.error || 'Could not update plugin.'}`;
+   await Promise.all([Plugins.refresh(), window.MCP?.refreshList?.(), Skills.refresh?.(this.cwd(conv))]);
+   return `${action === 'enable' ? 'Enabled' : 'Disabled'} plugin "${target.displayName || target.name}".`;
+  }
+  return 'Error: action must be one of install, list, enable, disable, or remove.';
+ }
+
+ async askPlugin(conv, turn, view, options) {
+  this.dismissGhost(view);
+  if (turn.next) this.dismissGhost(turn.next);
+  const card = new PluginCard(options);
+  view.el.append(card.el);
+  turn.pluginCard = card;
+  this.viewOf(conv)?.followBottom();
+  const reply = await card.answer;
+  turn.pluginCard = null;
+  card.dismiss();
+  if (reply.choice === 'allow' && !turn.controller.signal.aborted) this.showGhost(turn.next || view);
+  return turn.controller.signal.aborted ? { choice: 'deny', secretsByServer: {} } : reply;
+ }
+
  // Why a command or a git step is not run while another agent works in this folder, or ''.
  sharedRefusal(conv, cwd, shared) {
   const peers = Desk.others(conv, cwd);
@@ -5492,8 +5913,11 @@ class Chat {
  // The schemas this chat's agent is given. The mini chat over this chat gets the same record tool.
  toolSchemas(conv = null) {
   const most = conv ? this.recordLimit(conv) : RECORD.chars;
-  if (most === RECORD.chars) return AgentTools.schemas;
-  return AgentTools.schemas.map(tool => tool.function.name !== 'record' ? tool : { ...tool, function: { ...tool.function, description: tool.function.description.replace(RECORD.most(RECORD.chars), RECORD.most(most)) } });
+  const base = most === RECORD.chars
+   ? AgentTools.schemas
+   : AgentTools.schemas.map(tool => tool.function.name !== 'record' ? tool : { ...tool, function: { ...tool.function, description: tool.function.description.replace(RECORD.most(RECORD.chars), RECORD.most(most)) } });
+  const mcp = AgentTools.mcpSchemas?.() || [];
+  return mcp.length ? [...base, ...mcp] : base;
  }
 
  // ---- Ghost Max (economy.js)
@@ -5814,14 +6238,95 @@ class Chat {
     }
     turn.remembered = entry;
    }
+   // A pill the turn posted goes with the turn's work: folded under the answer and shown when it is opened.
+   entry.turn = turn.id;
    conv.messages.push(entry);
    const el = this.entryView(entry);
    this.nodes.set(entry, el);
    if (after.isConnected) after.after(el);
    else conv.list.append(el);
    after = el;
-   (entry.role === 'memory' ? MemoryPill : entry.role === 'asked' ? AskRecord : entry.role === 'routine' ? RoutinePill : entry.role === 'calendar' ? CalendarPill : entry.role === 'skill' ? SkillPill : NotePill).enter(el);
+   (entry.role === 'memory' ? MemoryPill : entry.role === 'asked' ? AskRecord : entry.role === 'routine' ? RoutinePill : entry.role === 'calendar' ? CalendarPill : entry.role === 'skill' ? SkillPill : entry.role === 'mcp' ? McpPill : entry.role === 'plugin' ? PluginPill : NotePill).enter(el);
    this.viewOf(conv)?.followBottom();
+  }
+ }
+
+ // ---- Work behind a reply (work-fold.js)
+
+ // The answer stands: everything the turn said on its way to it is folded under one small button above the answer,
+ // opened again by a press (applyWorkFold). That is the reply's own words before the answer, the earlier parts of the
+ // reply, the messages the user sent while it worked and the pills it posted. Only a turn that ended with its answer;
+ // a stopped or failed one stays open as it is.
+ foldWork(conv, turn, error, aborted) {
+  if (error || aborted || turn.ruleStop || turn.quiet) return;
+  const part = turn.parts.findLast(item => item.entry.content?.trim());
+  if (!part) return;
+  const entry = part.entry, at = window.WorkFold?.answerStart(entry) ?? -1;
+  if (at < 0) return;
+  const work = [];
+  for (const item of turn.parts) if (item !== part && item.view.el?.isConnected) work.push(item.view.el);
+  for (const item of conv.messages) {
+   if (item === entry || item.turn !== turn.id || item.role === 'assistant') continue;
+   const el = this.nodes.get(item);
+   if (el?.isConnected) work.push(el);
+  }
+  if (!at && !work.length) return;
+  entry.finalAt = at;
+  if (at > 0) {
+   // What was said on the way keeps its own block above the answer, so the answer can stand alone with the work shut.
+   const view = part.view, before = document.createElement('div');
+   before.className = 'message-work markdown';
+   StreamView.render(before, entry.content.slice(0, at).trimEnd(), entry.__tones || null);
+   view.content.before(before);
+   StreamView.render(view.content, entry.content.slice(at).trim(), entry.__tones || null);
+  }
+  this.applyWorkFold(conv, part.view.el, work);
+  this.save(conv);
+ }
+
+ // Puts the button that opens the work above the answer and hides the work under it: the elements of the turn before
+ // the answer and the answer's own block of what was said on the way (when the reply has both). `finalEl` is the
+ // answer's message.
+ applyWorkFold(conv, finalEl, work) {
+  const list = conv.list, order = new Map([...list.children].map((el, k) => [el, k]));
+  const items = [...new Set(work.filter(el => el?.isConnected && order.has(el)))].sort((a, b) => order.get(a) - order.get(b));
+  const inner = finalEl.querySelector(':scope > .message-work');
+  const hidden = inner ? [...items, inner] : items;
+  if (!hidden.length || !finalEl.isConnected) return;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'work-fold';
+  button.setAttribute('aria-expanded', 'false');
+  button.innerHTML = '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path/></svg><span></span>';
+  button.querySelector('span').textContent = I18n.t('work.fold');
+  button.__workHidden = hidden;
+  finalEl.__workFold = button;
+  for (const el of hidden) el.classList.add('is-work-hidden');
+  (items[0] || finalEl).before(button);
+  button.addEventListener('click', () => {
+   const open = button.getAttribute('aria-expanded') !== 'true';
+   button.setAttribute('aria-expanded', String(open));
+   for (const el of hidden) el.classList.toggle('is-work-hidden', !open);
+   window.MessageDates?.sync(conv.list);
+   if (!open) button.scrollIntoView({ block: 'nearest' });
+   this.viewOf(conv)?.followBottom();
+  });
+ }
+
+ // The same folds in a chat read from the disk: an entry whose turn was folded (entry.finalAt) brings its work with
+ // it, the entries of the same turn right before it (the reply's earlier parts, the messages the user sent meanwhile,
+ // the pills it posted) and right after it.
+ restoreFolds(conv) {
+  const entries = conv.messages;
+  for (let k = 0; k < entries.length; k++) {
+   const entry = entries[k];
+   if (entry.role !== 'assistant' || !entry.turn || typeof entry.finalAt !== 'number') continue;
+   const finalEl = this.nodes.get(entry);
+   if (!finalEl?.isConnected) continue;
+   const work = [];
+   for (let j = k - 1; j >= 0 && entries[j].turn === entry.turn; j--) { const el = this.nodes.get(entries[j]); if (el?.isConnected) work.push(el); }
+   for (let j = k + 1; j < entries.length && entries[j].turn === entry.turn; j++) { const el = this.nodes.get(entries[j]); if (el?.isConnected) work.push(el); }
+   this.applyWorkFold(conv, finalEl, work);
   }
  }
 
@@ -5990,6 +6495,7 @@ class Chat {
    conv.list.append(el);
    this.nodes.set(entry, el);
   }
+  this.restoreFolds(conv);
   this.syncPills(conv);
   window.MessageDates?.sync(conv.list);
   MessageFold.settle(conv.list);
@@ -6020,11 +6526,20 @@ class Chat {
   if (entry.role === 'routine') return RoutinePill.build(entry);
   if (entry.role === 'calendar' && window.CalendarPill) return CalendarPill.build(entry);
   if (entry.role === 'skill') return SkillPill.build(entry);
+  if (entry.role === 'mcp' && window.McpPill) return McpPill.build(entry);
+  if (entry.role === 'plugin' && window.PluginPill) return PluginPill.build(entry);
   if (entry.role === 'memory') return MemoryPill.build(entry);
   if (entry.role === 'asked') return AskRecord.build(entry);
   if (entry.role === 'stats') {
    const el = StatsCard.build(entry.stats);
    el.__entry = entry;
+   return el;
+  }
+  if (entry.role === 'assistant' && Array.isArray(entry.media) && entry.media.length && window.MediaCard) {
+   const el = document.createElement('div');
+   el.className = 'message is-assistant is-media-message';
+   el.append(window.MediaCard.renderSaved(entry.media, entry.mediaMeta || {}));
+   window.MessageDates?.mark(el, entry.at);
    return el;
   }
   if (entry.content?.trim()) return this.restoredMessage(entry, last, later);
@@ -6045,22 +6560,32 @@ class Chat {
   el.className = `message is-assistant${entry.chosen ? ' is-chosen-reply' : ''}`;
   const badge = entry.chosen && window.MultiChat?.MultiTurnView?.modelBadge?.(entry, this.settings);
   if (badge) el.append(badge);
+  // A folded reply (WorkFold): what was said while it worked stands in its own block above the answer, and the
+  // answer is the message itself.
+  const split = window.WorkFold?.split(entry) || null;
+  if (split?.work) {
+   const work = document.createElement('div');
+   work.className = 'message-work markdown';
+   el.append(work);
+   StreamView.render(work, split.work, entry.__tones);
+  }
+  const shown = split ? split.answer : entry.content;
   const content = document.createElement('div');
   content.className = 'message-content markdown';
   el.append(content);
   if (later) {
    // Its words stand in for it, unseen, so that the whole chat can still be selected and copied.
-   content.textContent = entry.content;
+   content.textContent = shown;
    el.classList.add('is-undrawn', 'is-far');
-   el.style.containIntrinsicBlockSize = `auto ${this.guess(entry.content)}px`;
+   el.style.containIntrinsicBlockSize = `auto ${this.guess(shown)}px`;
    el.__fill = () => {
     el.__fill = null;
     content.textContent = '';
-    StreamView.render(content, entry.content, entry.__tones);
+    StreamView.render(content, shown, entry.__tones);
     el.classList.remove('is-undrawn');
     settle(el);
    };
-  } else StreamView.render(content, entry.content, entry.__tones);
+  } else StreamView.render(content, shown, entry.__tones);
   el.__entry = entry;
   window.MessageDates?.mark(el, entry.at);
   el.append(this.toolbar(true, entry.at, true));
@@ -6333,7 +6858,11 @@ class Chat {
   } else {
    el.append(...this.attachmentViews(attachments));
   }
-  const { quotes, rest } = splitQuotes(text);
+  const split = splitQuotes(text);
+  // Keep interleaved quote → comment pairs together inside the bubble so every item renders consistently as a column.
+  const interleaved = split.quotes.length > 0 && /^>/m.test(split.rest);
+  const quotes = interleaved ? [] : split.quotes;
+  const rest = interleaved ? text.trim() : split.rest;
   for (const quote of quotes) {
    const box = document.createElement('div');
    box.className = 'message-quote';
@@ -6348,7 +6877,16 @@ class Chat {
   if (rest) {
    const bubble = document.createElement('div');
    bubble.className = 'message-bubble';
-   Skills.fill(bubble, rest);
+   if (window.Markdown?.renderUser) {
+    bubble.classList.add('is-md');
+    const body = document.createElement('div');
+    body.className = 'user-md';
+    body.innerHTML = Markdown.renderUser(rest);
+    this.hydrateSkills(body);
+    bubble.append(body);
+   } else {
+    Skills.fill(bubble, rest);
+   }
    MessageFold.watch(bubble);
    el.append(bubble);
   }
@@ -6356,6 +6894,36 @@ class Chat {
   el.__entry = { content: text, at };
   window.MessageDates?.mark(el, at);
   return el;
+ }
+
+ // Turns /skill tokens in rendered user Markdown into inline skill chips without touching code blocks or links.
+ hydrateSkills(root, folder = Skills.folder) {
+  if (!window.Skills?.spans) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  for (let node; (node = walker.nextNode());) {
+   if (!node.data.includes('/')) continue;
+   if (node.parentElement?.closest('code, pre, a, .skill-chip-inline')) continue;
+   nodes.push(node);
+  }
+  for (const node of nodes) {
+   const spans = Skills.spans(node.data, folder);
+   if (!spans.length) continue;
+   const frag = document.createDocumentFragment();
+   let last = 0;
+   for (const span of spans) {
+    if (span.index > last) frag.append(node.data.slice(last, span.index));
+    const chip = document.createElement('span');
+    chip.className = 'link-chip skill-chip-inline';
+    chip.innerHTML = `<span class="skill-chip-icon" aria-hidden="true">${Glyphs.skill}</span>`;
+    chip.append(span.name);
+    chip.title = Skills.find(span.name, folder)?.description || '';
+    frag.append(chip);
+    last = span.index + span.length;
+   }
+   if (last < node.data.length) frag.append(node.data.slice(last));
+   node.replaceWith(frag);
+  }
  }
 
  // Photos and videos with a frame go into the stack of pictures; everything else is a file's card.
@@ -6435,7 +7003,16 @@ const SIDE = {
   '- Nothing from the mini chat goes into the main conversation: the agent working there never sees these questions or your answers.',
   '- The mini chat keeps its messages while the user goes back to the main conversation. Where the main conversation moved on in between, a note says so: answers before such a note may be out of date, so go by the main conversation as it is now.',
  ].join('\n'),
+ noteChat: [
+  'This note comes from the app, not from the user.',
+  '# Mini chat',
+  'Everything above is the main conversation, as it stands right now. What follows is the mini chat: a small side window the user opened over it for quick questions about it, or about anything else.',
+  '- Answer briefly and to the point.',
+  '- Nothing from the mini chat goes into the main conversation: the model there never sees these questions or your answers.',
+  '- The mini chat keeps its messages while the user goes back to the main conversation. Where the main conversation moved on in between, a note says so: answers before such a note may be out of date, so go by the main conversation as it is now.',
+ ].join('\n'),
  busy: '- The agent of the main conversation is still working on its latest request, so its last steps may be missing above.',
+ busyChat: '- The main conversation is still writing its latest reply, so parts of it may still be coming in above.',
  moved: 'This note comes from the app, not from the user: here the user went back to the main conversation, and it has moved on since. The main conversation above is as it stands now; the side questions and answers before this note were asked earlier.',
  compacted: 'This note comes from the app, not from the user. It is about the mini chat, not the main conversation.',
  // The mini chat folds its own messages away only once they take this share of the model's window: the chat compacts itself.
@@ -6460,7 +7037,7 @@ function movedNotice() {
 class SideChat extends Chat {
  constructor({ library, origin, model, effort = '', ...options }) {
   const state = { seen: 0 };
-  const record = { id: origin.id, title: '', folder: origin.record.folder, created: 0, updated: 0, pinned: false, named: true, model, economy: origin.record.economy, ghost: origin.record.ghost, effort: effort || origin.record.effort || origin.effort || '', speed: origin.record.speed || origin.speed || 'standard', mode: origin.record.mode || origin.mode || options.settings.mode };
+  const record = { id: origin.id, title: '', folder: origin.record.folder, kind: origin.record.kind || '', created: 0, updated: 0, pinned: false, named: true, model, economy: origin.record.economy, ghost: origin.record.ghost, effort: effort || origin.record.effort || origin.effort || '', speed: origin.record.speed || origin.speed || 'standard', mode: origin.record.mode || origin.mode || options.settings.mode };
   if (library.isHome(origin.record)) record.space = origin.record.space;
   if (origin.record.session) record.session = origin.record.session;
   super({ ...options, library: {
@@ -6485,6 +7062,7 @@ class SideChat extends Chat {
    permissions: () => library.permissions(origin.id),
    allowPermission: (_id, rule, signal) => library.allowPermission(origin.id, rule, signal),
   } });
+  this.workspaceMode = origin.record.kind === 'chat' ? 'chat' : 'ghost';
   this.warmLimit = Infinity;
   this.state = state;
   this.origin = origin;
@@ -6573,16 +7151,17 @@ class SideChat extends Chat {
    if (entry.role === 'assistant' && entry.steps && entry.model && entry.model !== model) return { ...entry, steps: entry.steps.map(({ native, ...step }) => step) };
    return entry;
   });
-  const note = [SIDE.note, this.origin.turn ? SIDE.busy : ''].filter(Boolean).join('\n');
+  const plain = this.isPlainChat(conv);
+  const note = [plain ? SIDE.noteChat : SIDE.note, this.origin.turn ? (plain ? SIDE.busyChat : SIDE.busy) : ''].filter(Boolean).join('\n');
   // A summary of the mini chat's own start stays a note after the chat: as a system message it would change the prompt's start.
   const side = super.history({ messages: own }).map(message => message.role === 'system' ? { role: 'user', content: `${SIDE.compacted}\n\n${message.content}` } : message);
-  return [...super.history({ messages: snapshot(this.origin.messages) }), { role: 'user', content: note }, ...side];
+  return [...super.history({ messages: snapshot(this.origin.messages, { allMulti: true }) }), { role: 'user', content: note }, ...side];
  }
 
  // The mini chat's request opens with the chat itself, and the chat has paid for a cache that ends where it ends: the
  // mark goes on the chat's last message, however many of the mini chat's own have come after it.
  seam(conv, messages) {
-  return messages.findIndex(message => message.role === 'user' && typeof message.content === 'string' && message.content.startsWith(SIDE.note)) - 1;
+  return messages.findIndex(message => message.role === 'user' && typeof message.content === 'string' && (message.content.startsWith(SIDE.note) || message.content.startsWith(SIDE.noteChat))) - 1;
  }
 
  async compactIfNeeded(conv, turn) {

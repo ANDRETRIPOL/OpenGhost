@@ -100,8 +100,15 @@ function effortsOf(model) {
  return { efforts, defaultEffort, thinking: own ? 'switch' : 'levels' };
 }
 
+function writesImage(model) {
+ const arch = model.architecture || {};
+ const sides = typeof arch.modality === 'string' ? arch.modality.split('->') : [];
+ const output = Array.isArray(arch.output_modalities) ? arch.output_modalities : (sides[1] || 'text').split('+');
+ return output.includes('image') && arch.tokenizer !== 'Router';
+}
+
 function described(list) {
- const usable = list.filter(model => model?.id && writesText(model));
+ const usable = list.filter(model => model?.id && (writesText(model) || writesImage(model)));
  const known = new Map();
  for (const model of usable) {
   const full = String(model.name || ''), at = full.indexOf(': '), author = authorOf(model.id);
@@ -111,6 +118,24 @@ function described(list) {
   const { group, name } = split(model, known), arch = model.architecture || {};
   const input = Array.isArray(arch.input_modalities) ? arch.input_modalities : String(arch.modality || '').split('->')[0].split('+');
   const params = Array.isArray(model.supported_parameters) ? model.supported_parameters : null;
+  const imageOut = writesImage(model);
+  if (imageOut) {
+   return {
+    id: `openrouter:${model.id}`,
+    provider: 'openrouter',
+    api: model.id,
+    name,
+    group,
+    context: 0,
+    output: 0,
+    vision: input.includes('image'),
+    tools: false,
+    efforts: ['none'],
+    defaultEffort: 'none',
+    thinking: 'none',
+    media: { kind: 'image', aspects: ['1:1', '16:9', '9:16', '4:3', '3:4'], qualities: ['1K'], counts: [1], i2i: input.includes('image') },
+   };
+  }
   return {
    id: `openrouter:${model.id}`,
    provider: 'openrouter',

@@ -31,7 +31,7 @@ const HELPERS = { most: 3, wait: 600, longest: 1800, log: 6, compact: 0.82, full
 // Calm tones a helper's ghost is drawn in, one each, in the order they start.
 const TONES = ['120, 178, 255', '186, 150, 255', '110, 214, 168', '240, 188, 110'];
 const OWN = new Set(['spawn_agent', 'wait_agent', 'send_message', 'interrupt_agent', 'list_agents']);
-const KEPT = new Set([...OWN, 'ask_user', 'plan', 'notepad', 'routine', 'calendar', 'memory', 'record', 'show_pictures']);
+const KEPT = new Set([...OWN, 'ask_user', 'plan', 'notepad', 'routine', 'calendar', 'memory', 'record', 'show_pictures', 'mcp_manage']);
 // Who stopped a helper: the user (End, or its Stop in the island), the agent (interrupt_agent), or the app closing.
 // Only a helper that finished by itself, or that the agent stopped, starts a turn of the agent's: one the user stopped
 // waits for the user's next word.
@@ -108,6 +108,7 @@ const flat = content => Array.isArray(content) ? content.map(part => part.type =
 function stored(helper) {
  return {
   id: helper.id, title: helper.title, task: helper.task, tone: helper.tone, state: helper.state, stoppedBy: helper.stoppedBy, started: helper.started, ended: helper.ended,
+  model: helper.model || '', modelName: helper.modelName || '', effort: helper.effort || '',
   final: helper.final, error: helper.error, reported: helper.reported, spent: !!helper.spent, files: [...helper.files], log: helper.log, compacted: helper.compacted || 0,
   messages: helper.messages.map(message => Array.isArray(message.content) ? { ...message, content: flat(message.content) } : message),
  };
@@ -118,6 +119,7 @@ function restored(item) {
  const stopped = item.state === 'working';
  return {
   id: item.id, title: item.title, task: item.task, tone: item.tone || TONES[0], conv: null, state: stopped ? 'stopped' : item.state, stoppedBy: stopped ? 'restart' : item.stoppedBy || '',
+  model: item.model || '', modelName: item.modelName || '', effort: item.effort || '', ratio: 1,
   started: item.started || Date.now(), ended: item.ended || Date.now(), deed: null, log: Array.isArray(item.log) ? item.log : [], files: new Set(item.files || []),
   final: item.final || '', error: item.error || '', reported: stopped ? false : !!item.reported, spent: !!item.spent, inbox: [], messages: Array.isArray(item.messages) ? item.messages : [],
   warned: false, compacted: item.compacted || 0,
@@ -147,7 +149,7 @@ proto.useTool = function (conv, turn, view, call) {
  // What the step does, in the line beside the agent's ghost, as for its other steps (agent-line.js).
  const deed = AgentLine.deed(name, args, this.cwd(conv));
  if (deed && view) this.say(turn, view, deed);
- if (name === 'spawn_agent') return this.spawnHelper(conv, turn, args);
+ if (name === 'spawn_agent') return this.spawnHelper(conv, turn, args, call.id);
  if (name === 'wait_agent') return this.waitHelpers(conv, turn, args);
  if (name === 'send_message') return this.messageHelper(conv, turn, args);
  if (name === 'interrupt_agent') return this.interruptHelper(conv, args);
@@ -157,31 +159,185 @@ proto.useTool = function (conv, turn, view, call) {
 // A helper as the user's rules know it (agent_id, agent_type in a hook's JSON).
 const ruleAgent = helper => ({ id: helper.id, type: 'helper', name: helper.title });
 
-// A helper's own conversation, with the chat's model, effort and mode as they are now.
+// A helper's own conversation: keeps its own chosen model & effort while sharing the parent's permission mode & folder.
 proto.helperConv = function (parent, helper) {
  helper.conv ||= new (Object.getPrototypeOf(parent).constructor)(parent.record);
- Object.assign(helper.conv, { helperOf: parent, brief: parent.brief, pad: null, model: parent.model, effort: parent.effort, speed: parent.speed, mode: parent.mode });
+ Object.assign(helper.conv, {
+  helperOf: parent, brief: parent.brief, pad: null,
+  model: helper.model || parent.model,
+  effort: helper.effort || parent.effort,
+  speed: parent.speed, mode: parent.mode,
+ });
  helper.conv.helper = helper;
  return helper.conv;
 };
 
-proto.spawnHelper = function (conv, turn, args) {
+// All connected non-media tool-capable models available for running a helper.
+proto.helperModels = function () {
+ const all = this.settings?.models || [];
+ return all.filter(m => m && !m.media && m.tools !== false && (!this.settings?.connected || this.settings.connected(m.provider)));
+};
+
+// Resolve an optional model/effort request for a helper; fails closed if unavailable, non-tool, or ambiguous.
+proto.resolveHelperConfig = function (parent, fallbackConfig, wantedModel = '', wantedEffort = '') {
+ const rawModel = words(wantedModel), rawEffort = words(wantedEffort).toLowerCase();
+ const pool = this.helperModels();
+ if (!rawModel) {
+  if (!rawEffort || !this.settings?.configFor) return { config: fallbackConfig };
+  return { config: this.settings.configFor(fallbackConfig.id, rawEffort) };
+ }
+ const lower = rawModel.toLowerCase();
+ const exact = pool.filter(m => m.id.toLowerCase() === lower || String(m.api || '').toLowerCase() === lower);
+ const byName = exact.length ? exact : pool.filter(m => String(m.name || '').toLowerCase() === lower);
+ const fuzzy = byName.length ? byName : pool.filter(m => m.id.toLowerCase().includes(lower) || String(m.name || '').toLowerCase().includes(lower));
+ if (!fuzzy.length) {
+  const any = (this.settings?.models || []).find(m => m.id.toLowerCase() === lower || String(m.api || '').toLowerCase() === lower || String(m.name || '').toLowerCase() === lower);
+  if (any?.media) return { error: `Error: model “${rawModel}” is a media-generation model and cannot run as a helper.` };
+  if (any && any.tools === false) return { error: `Error: model “${any.name || any.id}” does not support tools and cannot run as a helper.` };
+  return { error: `Error: model “${rawModel}” is not connected or not available for helpers. Connected models: ${pool.slice(0, 12).map(m => m.id).join(', ') || 'none'}.` };
+ }
+ if (fuzzy.length > 1) {
+  return { error: `Error: model “${rawModel}” is ambiguous. Specify one of: ${fuzzy.slice(0, 8).map(m => m.id).join(', ')}.` };
+ }
+ const chosen = fuzzy[0];
+ const config = this.settings.configFor(chosen.id, rawEffort || '');
+ if (!config?.ready) return { error: `Error: provider for model “${chosen.id}” is not connected.` };
+ if (config.tools === false || config.media) return { error: `Error: model “${chosen.id}” cannot run as a helper.` };
+ return { config };
+};
+
+// Reconstruct the helper's persisted model/effort config on resume/send_message so it never silently reverts to parent's model.
+proto.helperConfigOf = function (parent, helper, fallbackConfig) {
+ if (!helper?.model || helper.model === fallbackConfig?.id) {
+  if (helper?.effort && this.settings?.configFor && fallbackConfig?.id) {
+   return { config: this.settings.configFor(fallbackConfig.id, helper.effort) };
+  }
+  return { config: fallbackConfig };
+ }
+ return this.resolveHelperConfig(parent, fallbackConfig, helper.model, helper.effort || '');
+};
+
+// Ask the user to confirm (or pick another model & effort for each helper) in ApprovalDeck before launching 1–3 helpers.
+proto.confirmHelpers = async function (conv, turn, items) {
+ const out = new Map();
+ const pool = this.helperModels();
+ const deck = !!this.main?.querySelector?.('.composer');
+ const canUI = !!(window.HelperLaunchCard && window.RoutinePanel?.ModelMenu && deck && pool.length);
+ const anySuggested = items.some(item => item.agentSuggested);
+ if (!canUI || (pool.length < 2 && !anySuggested)) {
+  for (const item of items) out.set(item.callId, { config: item.suggestedConfig });
+  return out;
+ }
+ const card = new window.HelperLaunchCard({
+  items: items.map(item => ({
+   callId: item.callId,
+   title: item.title,
+   task: item.task,
+   tone: item.tone,
+   model: item.suggestedConfig.id,
+   effort: item.suggestedConfig.effort,
+   agentSuggested: item.agentSuggested,
+  })),
+  settings: this.settings,
+ });
+ const pending = { name: 'spawn_agent', args: { task_name: items[0]?.title || '' }, card };
+ if (!turn.approvals.size) this.replied?.(conv, I18n.t('notify.approve', { text: card.info.title }));
+ turn.approvals.add(pending);
+ (this.viewOf?.(conv) || this).syncAsk?.();
+ this.onPlan?.(conv);
+ this.viewOf?.(conv)?.followBottom?.();
+ const onAbort = () => card.settle('deny');
+ turn.controller?.signal?.addEventListener('abort', onAbort, { once: true });
+ const choice = await card.answer;
+ turn.controller?.signal?.removeEventListener('abort', onAbort);
+ turn.approvals.delete(pending);
+ this.onPlan?.(conv);
+ (this.viewOf?.(conv) || this).syncAsk?.();
+ if (turn.controller?.signal?.aborted) {
+  for (const item of items) out.set(item.callId, { cancelled: true });
+  return out;
+ }
+ if (!choice || choice === 'deny') {
+  for (const item of items) out.set(item.callId, { declined: true });
+  return out;
+ }
+ for (const item of items) {
+  const pick = choice.picks?.[item.callId];
+  const next = this.resolveHelperConfig(conv, item.suggestedConfig, pick?.model || '', pick?.effort || '');
+  out.set(item.callId, next.error ? { error: next.error } : { config: next.config });
+ }
+ return out;
+};
+
+// When the agent invokes 1–3 spawn_agent calls in a single turn, batch their confirmation into one Routine-styled card.
+proto.prepareHelperBatch = async function (conv, turn, calls) {
+ if (!this.helpersOn || conv.helperOf || !Array.isArray(calls) || !calls.length) return;
+ if (turn.controller?.signal?.aborted || this.heldForMessage?.(turn, 'spawn_agent')) return;
+ const slots = HELPERS.most - working(conv).length;
+ if (slots <= 0) return;
+ const items = [], seen = new Set();
+ for (const call of calls) {
+  if (call?.function?.name !== 'spawn_agent' || items.length >= slots) continue;
+  let args;
+  try { args = JSON.parse(call.function.arguments || '{}') || {}; } catch { continue; }
+  const title = short(args.task_name || args.title, HELPERS.title), task = String(args.message || '').trim();
+  if (!title || !task) continue;
+  const key = title.toLowerCase();
+  if (find(conv, title) || seen.has(key)) continue;
+  const resolved = this.resolveHelperConfig(conv, turn.config, args.model, args.effort);
+  if (resolved.error) continue;
+  seen.add(key);
+  items.push({
+   callId: call.id || `spawn-${items.length}`,
+   title,
+   task,
+   tone: TONES[((conv.helperSeq || 0) + items.length) % TONES.length],
+   suggestedConfig: resolved.config,
+   agentSuggested: !!(words(args.model) || words(args.effort)),
+  });
+ }
+ if (!items.length) return;
+ turn.helperBatch = await this.confirmHelpers(conv, turn, items);
+};
+
+proto.spawnHelper = async function (conv, turn, args, callId = '') {
  const title = short(args.task_name || args.title, HELPERS.title), task = String(args.message || '').trim();
  if (!title || !task) return 'Error: spawn_agent needs task_name (a short name of the part, in the user\'s language) and message (the whole task for the helper).';
  if (working(conv).length >= HELPERS.most) return `Error: ${HELPERS.most} helpers are at work already, the most there can be at once: ${working(conv).map(helper => `“${helper.title}”`).join(', ')}. Wait for one to finish (wait_agent), or do this part yourself.`;
  if (find(conv, title)) return `Error: there is a helper named “${title}” already. Give this one another name, or send that one more work with send_message.`;
+ const agentSuggested = !!(words(args.model) || words(args.effort));
+ const resolved = this.resolveHelperConfig(conv, turn.config, args.model, args.effort);
+ if (resolved.error) return resolved.error;
+ let picked;
+ if (callId && turn.helperBatch?.has(callId)) {
+  picked = turn.helperBatch.get(callId);
+  turn.helperBatch.delete(callId);
+ } else {
+  const tone = TONES[((conv.helperSeq || 0)) % TONES.length];
+  const idKey = callId || 'single';
+  const batch = await this.confirmHelpers(conv, turn, [{ callId: idKey, title, task, tone, suggestedConfig: resolved.config, agentSuggested }]);
+  picked = batch.get(idKey) || { config: resolved.config };
+ }
+ if (picked.cancelled) return TOOL_NOTES.cancelled;
+ if (picked.declined) return `The user declined to start helper “${title}”. Handle this part yourself or ask the user how to proceed.`;
+ if (picked.error) return picked.error;
+ if (working(conv).length >= HELPERS.most) return `Error: ${HELPERS.most} helpers are at work already, the most there can be at once: ${working(conv).map(helper => `“${helper.title}”`).join(', ')}. Wait for one to finish (wait_agent), or do this part yourself.`;
+ if (find(conv, title)) return `Error: there is a helper named “${title}” already. Give this one another name, or send that one more work with send_message.`;
+ const helperConfig = picked.config || turn.config;
  conv.helpers ||= new Map();
  conv.helperSeq = (conv.helperSeq || 0) + 1;
  const id = `h${conv.helperSeq}`;
  const helper = {
   id, title, task, conv: null, tone: TONES[(conv.helperSeq - 1) % TONES.length], state: 'working', started: Date.now(), ended: 0,
+  model: helperConfig.id, modelName: helperConfig.name || helperConfig.model || '', effort: helperConfig.effort || '', ratio: 1,
   deed: null, log: [], files: new Set(), final: '', error: '', reported: false, stoppedBy: '', inbox: [], messages: [{ role: 'user', content: NOTE.role(task, title) }], warned: false,
  };
  this.helperConv(conv, helper);
  conv.helpers.set(id, helper);
- this.runHelper(conv, helper, turn.config);
+ this.runHelper(conv, helper, helperConfig);
  changed(conv);
- return `Helper “${title}” started. It works on its own, at the same time as you, in the same folder, and goes on after your turn ends; the user sees it at work. Do your own part meanwhile (not its part). Its report comes to you by itself when it finishes: at your next step, or in a new turn the app starts for you once all your helpers have finished, if yours has ended by then. Wait for it with wait_agent only when your next step needs its result.`;
+ const onModel = helperConfig.id !== turn.config.id ? ` on ${helperConfig.name || helperConfig.id} (${helperConfig.effort})` : '';
+ return `Helper “${title}” started${onModel}. It works on its own, at the same time as you, in the same folder, and goes on after your turn ends; the user sees it at work. Do your own part meanwhile (not its part). Its report comes to you by itself when it finishes: at your next step, or in a new turn the app starts for you once all your helpers have finished, if yours has ended by then. Wait for it with wait_agent only when your next step needs its result.`;
 };
 
 // A helper's turn: its own requests and steps, until it answers without a step. Never thrown out of: what went wrong
@@ -198,7 +354,7 @@ proto.runHelper = async function (parent, helper, config) {
  this.keepHelpers(parent);
  this.onChange?.();
  const room = this.settings.windowOf(config.id) || 128000;
- const tools = this.agent(conv) ? AgentTools.schemas.filter(tool => !KEPT.has(tool.function.name)) : null;
+ const tools = this.agent(conv) ? [...AgentTools.schemas, ...(AgentTools.mcpSchemas?.() || [])].filter(tool => !KEPT.has(tool.function.name)) : null;
  try {
   // The user's rules see a helper start (SubagentStart): what they say goes to it with its task.
   if (!helper.ruled) {
@@ -227,6 +383,12 @@ proto.runHelper = async function (parent, helper, config) {
    const step = assistantStep(result);
    helper.messages.push(...notes, step);
    this.owe(parent, result.usage);
+   // Track this helper's own token/char ratio when running on a different model so auto-compaction stays accurate.
+   const realIn = Number(result.usage?.prompt_tokens ?? result.usage?.input_tokens) || 0;
+   if (realIn > 1000) {
+    const estIn = estimate(messages) + Math.ceil(JSON.stringify(tools || []).length / CONTEXT.chars);
+    if (estIn > 0) helper.ratio = Math.min(2.5, Math.max(0.5, realIn / estIn));
+   }
    if (typeof result.content === 'string' && result.content.trim()) helper.final = result.content;
    const calls = step.tool_calls || [];
    if (!calls.length) {
@@ -253,9 +415,10 @@ proto.runHelper = async function (parent, helper, config) {
    // has its helpers summed up at its own limit, their instructions counted in.
    const used = estimate(helper.messages);
    const plan = this.span(parent, config);
-   // What the helper sends besides its messages (its instructions and tools), and how the chat's counts compared with
-   // the provider's, so its request is held under the limit as the chat's are.
-   const fixed = estimate(system) + Math.ceil(JSON.stringify(tools || []).length / CONTEXT.chars), ratio = parent.ratio || 1;
+   // What the helper sends besides its messages (its instructions and tools), and how its counts compared with
+   // the provider's, so its request is held under the limit of its own model as the chat's are.
+   const fixed = estimate(system) + Math.ceil(JSON.stringify(tools || []).length / CONTEXT.chars);
+   const ratio = config.id === this.modelOf?.(parent) ? (parent.ratio || 1) : (helper.ratio || 1);
    const due = plan.on ? Math.max(plan.limit / ratio - fixed, plan.limit / 2) : room * HELPERS.compact;
    if (used > due && !helper.warned) {
     if (await this.compactHelper(parent, helper, config).catch(error => { if (error?.name === 'AbortError') throw error; return false; })) continue;
@@ -495,6 +658,8 @@ proto.messageHelper = function (conv, turn, args) {
   return `Sent: “${helper.title}” reads it after its current step.`;
  }
  if (working(conv).length >= HELPERS.most) return `Error: ${HELPERS.most} helpers are at work already. Wait for one to finish first.`;
+ const resolved = this.helperConfigOf(conv, helper, turn.config);
+ if (resolved.error) return resolved.error;
  const again = helper.state === 'stopped';
  if (again) helper.messages.push({ role: 'user', content: NOTE.resumed(helper.stoppedBy) });
  helper.messages.push({ role: 'user', content: NOTE.fromAgent(text) });
@@ -503,7 +668,7 @@ proto.messageHelper = function (conv, turn, args) {
  helper.error = '';
  helper.stoppedBy = '';
  helper.started = Date.now();
- this.runHelper(conv, helper, turn.config);
+ this.runHelper(conv, helper, resolved.config);
  changed(conv);
  return again ? `“${helper.title}” goes on from where it stopped, with your message. Its report comes to you when it finishes.` : `“${helper.title}” is at work again on your message. Its report comes to you when it finishes.`;
 };

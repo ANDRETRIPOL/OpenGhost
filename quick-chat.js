@@ -20,12 +20,20 @@ if (!bridge.quick) {
   return open(id, options);
  };
  // A chat sent on from the quick window: the list is read anew, and the chat as the disk has it.
- quick.onOpen(async id => {
-  await library.reload();
-  if (!library.chat(id)) return;
-  if (chat.activeId !== id) chat.remove(id);
-  await open(id);
-  composerInput.focus();
+ // If `browserUrl` is passed (user clicked the inline browser preview card in Quick Chat), also open the full browser panel on that URL.
+ quick.onOpen(async (id, browserUrl = '') => {
+  if (id) {
+   await library.reload();
+   if (library.chat(id)) {
+    if (chat.activeId !== id) chat.remove(id);
+    await open(id);
+    composerInput.focus();
+   }
+  }
+  if (browserUrl && window.browserPanel) {
+   window.browserPanel.setOpen(true);
+   window.browserPanel.go(browserUrl);
+  }
  });
  // What the quick chat has no room for is shown in the settings here.
  quick.onSettings(({ reason = '', provider = '', page = '' } = {}) => {
@@ -557,7 +565,7 @@ class QuickChat {
  }
 
  // On into the app: this window lets go of the chat once all of it is on the disk, and the app's window opens it.
- async expand() {
+ async expand(browserUrl = '') {
   const conv = this.chat.active;
   if (!conv?.record || conv.turn) return;
   const id = conv.id;
@@ -566,7 +574,15 @@ class QuickChat {
   if (conv.turn) return;
   this.chat.remove(id);
   this.sync();
-  quick.expand(id);
+  quick.expand(id, browserUrl);
+ }
+
+ // Clicking the inline live browser card in Quick Chat opens the main app window and shows the full browser on the same page.
+ async expandWithBrowser(url = '') {
+  const conv = this.chat.active;
+  if (conv?.record && !conv.turn) return this.expand(url);
+  // While the agent is still actively running in Quick Chat, open the main app's browser directly without aborting the turn.
+  quick.expand('', url);
  }
 
  // Deleting asks twice, the way deleting a chat in the list does: the first press opens the lid and turns it red.

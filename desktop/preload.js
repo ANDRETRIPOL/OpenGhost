@@ -22,7 +22,7 @@ contextBridge.exposeInMainWorld('openghost', {
   over: over => ipcRenderer.send('quick:over', !!over),
   drag: (phase, dx = 0, dy = 0) => ipcRenderer.send('quick:drag', phase, dx, dy),
   size: (size, done) => ipcRenderer.send('quick:size', size, !!done),
-  expand: id => ipcRenderer.send('quick:expand', id),
+  expand: (id, browserUrl = '') => ipcRenderer.send('quick:expand', id, browserUrl),
   settings: what => ipcRenderer.send('quick:settings', what),
   working: working => ipcRenderer.send('quick:working', !!working),
   // A photo opened large stands in a window of its own: what to show, stop showing, and what that window says back.
@@ -40,7 +40,7 @@ contextBridge.exposeInMainWorld('openghost', {
   // The main window's page: whether the quick window keeps a chat (its agent is at work in it there), a chat sent on
   // from the quick window, the settings asked for from there.
   claim: id => ipcRenderer.invoke('quick:claim', id),
-  onOpen: callback => ipcRenderer.on('quick:open', (event, id) => callback(id)),
+  onOpen: callback => ipcRenderer.on('quick:open', (event, id, browserUrl) => callback(id, browserUrl || '')),
   onSettings: callback => ipcRenderer.on('quick:settings', (event, what) => callback(what)),
  },
  // Where a dropped or picked file lives on disk, so the agent can open it again later.
@@ -117,6 +117,42 @@ contextBridge.exposeInMainWorld('openghost', {
   commit: token => ipcRenderer.invoke('skills:commit', token),
   discard: token => ipcRenderer.invoke('skills:discard', token),
   onChange: callback => ipcRenderer.on('skills:changed', () => callback()),
+ },
+ // MCP extensions (desktop/mcp.js): stdio & HTTP/SSE servers, smart config parsing, tools, resources & prompts.
+ mcp: {
+  list: () => ipcRenderer.invoke('mcp:list'),
+  parse: raw => ipcRenderer.invoke('mcp:parse', raw),
+  discover: () => ipcRenderer.invoke('mcp:discover'),
+  add: (spec, opts) => ipcRenderer.invoke('mcp:add', spec, opts),
+  update: (id, changes, opts) => ipcRenderer.invoke('mcp:update', id, changes, opts),
+  remove: id => ipcRenderer.invoke('mcp:remove', id),
+  toggle: (id, enabled) => ipcRenderer.invoke('mcp:toggle', id, enabled),
+  toggleTool: (id, toolName, enabled) => ipcRenderer.invoke('mcp:toggle-tool', id, toolName, enabled),
+  connect: id => ipcRenderer.invoke('mcp:connect', id),
+  disconnect: id => ipcRenderer.invoke('mcp:disconnect', id),
+  refresh: id => ipcRenderer.invoke('mcp:refresh', id),
+  authLogin: id => ipcRenderer.invoke('mcp:auth-login', id),
+  authCancel: id => ipcRenderer.invoke('mcp:auth-cancel', id),
+  authLogout: id => ipcRenderer.invoke('mcp:auth-logout', id),
+  call: (callId, serverId, toolName, args) => ipcRenderer.invoke('mcp:call', callId, serverId, toolName, args),
+  cancel: callId => ipcRenderer.invoke('mcp:cancel', callId),
+  readResource: (callId, serverId, uri) => ipcRenderer.invoke('mcp:read-resource', callId, serverId, uri),
+  getPrompt: (callId, serverId, name, args) => ipcRenderer.invoke('mcp:get-prompt', callId, serverId, name, args),
+  openConfig: () => ipcRenderer.invoke('mcp:open-config'),
+  onChange: callback => ipcRenderer.on('mcp:changed', (event, snap) => callback(snap)),
+ },
+ // Plugins (desktop/plugins.js): Claude Code / Cursor / Codex / OpenGhost bundles (skills, commands, rules & MCP).
+ plugins: {
+  list: () => ipcRenderer.invoke('plugins:list'),
+  prepare: (source, name) => ipcRenderer.invoke('plugins:prepare', source, name),
+  commit: (token, opts) => ipcRenderer.invoke('plugins:commit', token, opts),
+  discard: token => ipcRenderer.invoke('plugins:discard', token),
+  install: (source, opts) => ipcRenderer.invoke('plugins:install', source, opts),
+  toggle: (id, enabled) => ipcRenderer.invoke('plugins:toggle', id, enabled),
+  remove: id => ipcRenderer.invoke('plugins:remove', id),
+  pickLocal: kind => ipcRenderer.invoke('plugins:pick-local', kind),
+  openFolder: id => ipcRenderer.invoke('plugins:open-folder', id),
+  onChange: callback => ipcRenderer.on('plugins:changed', (event, snap) => callback(snap)),
  },
  // Rules (desktop/rules.js): the user's and a project's, Claude Code's hooks to bring over, a handler run with the
  // moment's JSON, the journal of what the rules did; and that the user's file changed.
@@ -215,6 +251,12 @@ contextBridge.exposeInMainWorld('openghost', {
   account: (provider, key) => ipcRenderer.invoke('llm:account', provider, key),
   speed: (provider, key, model) => ipcRenderer.invoke('llm:speed', provider, key, model),
   steps: () => ipcRenderer.invoke('llm:steps'),
+ },
+ media: {
+  generate: (id, request) => ipcRenderer.send('media:generate', id, request),
+  abort: id => ipcRenderer.send('media:abort', id),
+  save: (url, suggestedName) => ipcRenderer.invoke('media:save', url, suggestedName),
+  onEvent: callback => ipcRenderer.on('media:event', (event, data) => callback(data)),
  },
  // The keys come from the main process's memory, read before the window opened, so asking for them never waits on the disk.
  keys: {

@@ -216,7 +216,7 @@ class SplitPane {
  }
 
  signalMini() {
-  const state = this.chat?.workspaceMode === 'chat' ? '' : (this.chat?.active ? MiniChat.state(this.chat.active) : '');
+  const state = this.chat?.active ? MiniChat.state(this.chat.active) : '';
   this.miniTool.hidden = this.miniButton.hidden = !state;
   this.main.classList.toggle('has-split-mini', !!state);
   if (!state) return;

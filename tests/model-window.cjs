@@ -27,7 +27,9 @@ check('...so 128K models are offered and 64K ones are not', Providers.NEED <= 12
 
 const s = Object.create(Settings.prototype);
 Object.assign(s, {
+ customProviders: ['custom', 'custom-second'],
  catalog: {
+  'custom-second': [{ id: 'custom-second:wide', provider: 'custom-second', context: 131072 }],
   deepseek: [{ id: 'deepseek:big', provider: 'deepseek', context: 128000 }],
   openrouter: [{ id: 'or:small', provider: 'openrouter', context: 32768 }, { id: 'or:mid', provider: 'openrouter', context: 65536 }, { id: 'or:large', provider: 'openrouter', context: 1000000 }, { id: 'or:untold', provider: 'openrouter', context: 0 }],
   local: [{ id: 'local:qwen', provider: 'local', name: 'qwen', context: 32768 }, { id: 'local:wide', provider: 'local', name: 'wide', context: 131072 }],
@@ -37,6 +39,7 @@ Object.assign(s, {
 });
 s.collect();
 const ids = s.models.map(model => model.id);
+check('A second custom provider contributes its own models to the picker', ids.includes('custom-second:wide'), ids.join(' '));
 check('A model with too small a window is not in the picker', !ids.includes('or:small') && !ids.includes('or:mid') && !ids.includes('local:qwen'), ids.join(' '));
 check('...one with enough, and one whose window nobody told, are', ['deepseek:big', 'or:large', 'or:untold', 'local:wide'].every(id => ids.includes(id)), ids.join(' '));
 check('A chat on a model no longer offered moves to one that is', s.find('local:qwen') === null && s.resolve('local:qwen') !== 'local:qwen');

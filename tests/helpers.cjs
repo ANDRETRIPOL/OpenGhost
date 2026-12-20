@@ -50,5 +50,190 @@ for (const file of ['i18n.js', 'i18n-ru.js', 'i18n-fr.js', 'i18n-it.js']) {
 check('A helper\'s conversation is summed up near its model\'s limit, with the chat\'s own words for it, and it goes on', /proto\.compactHelper = async function/.test(helpers) && /content: COMPACT\.prompt/.test(helpers) && /: room \* HELPERS\.compact;\s*if \(used > due && !helper\.warned[\s\S]{0,160}compactHelper\(parent, helper, config\)[\s\S]{0,120}\) continue;/.test(helpers));
 check('The plan island leaves room for the helpers\' one', /- \(this\.beside \|\| 0\)/.test(read('plan-island.js')));
 check('A class on the plan island is set only when it changes (no endless watch)', /const flag = \(el, name, on\) => \{ if \(el\.classList\.contains\(name\) !== on\)/.test(island) && !/plan\.root\.classList\.(remove|add)\(/.test(island));
+
+// Runtime tests for per-helper model/effort selection, persistence, resume, fail-closed validation, and own-window auto-compaction
+{
+ const vm = require('node:vm');
+ const dispatched = [];
+ const streamed = [];
+ const compacted = [];
+ class FakeConv { constructor(record) { this.record = record; this.messages = []; } }
+ function FakeChat() {
+  this.helpersOn = true;
+  this.main = null;
+  this.tools = 0;
+  this.library = { chat: () => ({ id: 'c1' }), saveHelpers: async () => {} };
+  this.settings = {
+   models: [
+    { id: 'openai:gpt-5', provider: 'openai', api: 'gpt-5', name: 'GPT-5', context: 400000, tools: true, efforts: ['low', 'medium', 'high'], defaultEffort: 'high' },
+    { id: 'deepseek:deepseek-chat', provider: 'deepseek', api: 'deepseek-chat', name: 'DeepSeek Chat', context: 128000, tools: true, efforts: ['none', 'high'], defaultEffort: 'high' },
+    { id: 'deepseek:deepseek-reasoner', provider: 'deepseek', api: 'deepseek-reasoner', name: 'DeepSeek Reasoner', context: 128000, tools: true, efforts: ['high'], defaultEffort: 'high' },
+    { id: 'openrouter:no-tools', provider: 'openrouter', api: 'no-tools', name: 'Plain', context: 128000, tools: false, efforts: ['none'], defaultEffort: 'none' },
+    { id: 'fal:flux-pro', provider: 'fal', api: 'flux-pro', name: 'FLUX Pro', context: 0, tools: false, media: { kind: 'image' } },
+   ],
+   connected: p => p === 'openai' || p === 'deepseek' || p === 'openrouter' || p === 'fal',
+   windowOf: id => ({ 'openai:gpt-5': 400000, 'deepseek:deepseek-chat': 128000, 'deepseek:deepseek-reasoner': 128000 }[id] || 128000),
+   configFor(id, preferred = '') {
+    const m = this.models.find(item => item.id === id);
+    if (!m) return { id, ready: false };
+    const efforts = m.efforts || ['none'];
+    const effort = efforts.includes(preferred) ? preferred : (m.defaultEffort || efforts[0]);
+    return { id: m.id, provider: m.provider, model: m.api, name: m.name, ready: this.connected(m.provider), tools: m.tools !== false, media: m.media || null, effort, efforts, window: m.context };
+   },
+  };
+ }
+ FakeChat.prototype.toolSchemas = function () { return []; };
+ FakeChat.prototype.useTool = function () { return ''; };
+ FakeChat.prototype.planBack = function () { return ''; };
+ FakeChat.prototype.abort = function () {};
+ FakeChat.prototype.stop = function () {};
+ FakeChat.prototype.isBusy = function () { return false; };
+ FakeChat.prototype.end = function () {};
+ FakeChat.prototype.run = function () {};
+ FakeChat.prototype.load = function () { return Promise.resolve(); };
+ FakeChat.prototype.seat = function () { return null; };
+ FakeChat.prototype.peerName = function () { return 'peer'; };
+ FakeChat.prototype.taskOf = function () { return 'task'; };
+ FakeChat.prototype.notes = function () { return []; };
+ FakeChat.prototype.browserOf = function () { return null; };
+ FakeChat.prototype.agent = function () { return true; };
+ FakeChat.prototype.session = function () { return 's1'; };
+ FakeChat.prototype.resume = function () {};
+ FakeChat.prototype.viewOf = function () { return null; };
+ FakeChat.prototype.modelOf = function (c) { return c.model || 'openai:gpt-5'; };
+ FakeChat.prototype.config = function (c) { return this.settings.configFor(this.modelOf(c), c.effort || 'high'); };
+ FakeChat.prototype.system = async function () { return ['sys']; };
+ FakeChat.prototype.rules = async function () { return null; };
+ FakeChat.prototype.ruleStopping = async function () { return ''; };
+ FakeChat.prototype.span = function (parent, cfg) { return { on: false, limit: Math.floor((cfg.window || 128000) * 0.9) }; };
+ FakeChat.internals = {
+  Desk: { enter() {}, leave() {}, refresh: async () => {}, holder: () => null, claim() {} },
+  TOOL_NOTES: { cancelled: 'cancelled', reconnect: 'reconnect', declined: 'declined' },
+  assistantStep: r => ({ role: 'assistant', content: r.content || '', tool_calls: r.toolCalls || [] }),
+  imageStep: () => ({ role: 'user', content: 'img' }),
+  estimate: msgs => msgs.reduce((n, m) => n + Math.ceil(String(m.content || '').length / 4), 0),
+  spend: () => {},
+  sharedKinds: () => null,
+  CONTEXT: { chars: 4 },
+  COMPACT: { total: 120000, prompt: 'sum', head: 'HEAD', resume: 'RESUME' },
+  compactRoom: () => 2000,
+  parts: arr => [arr.join('\n')],
+ };
+ const ctx = {
+  Chat: FakeChat,
+  AgentTools: { schemas: [] },
+  I18n: { t: k => k, has: () => true },
+  Providers: {
+   stream: async (cfg, opts) => {
+    streamed.push({ id: cfg.id, effort: cfg.effort, len: opts.messages.length });
+    return { content: 'Done!', toolCalls: [], usage: { prompt_tokens: 1500 } };
+   },
+   complete: async (cfg) => { compacted.push(cfg.id); return 'Compact summary'; },
+   retry: async () => false,
+  },
+  CustomEvent: class CustomEvent { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
+  AbortController,
+  window: { dispatchEvent: e => dispatched.push(e) },
+  setTimeout, clearTimeout,
+ };
+ vm.runInNewContext(helpers, ctx);
+ const chat = new FakeChat();
+ const parent = new FakeConv({ id: 'c1' });
+ parent.id = 'c1';
+ parent.model = 'openai:gpt-5';
+ parent.effort = 'high';
+ const turn = { id: 't1', controller: new AbortController(), config: chat.settings.configFor('openai:gpt-5', 'high'), approvals: new Set() };
+
+ (async () => {
+  // 1. Fail-closed validation checks
+  const rBad = await chat.spawnHelper(parent, turn, { task_name: 'Bad', message: 'do', model: 'anthropic:claude-nonexistent' });
+  check('spawnHelper rejects disconnected/unknown model', rBad.startsWith('Error:'));
+  const rMedia = await chat.spawnHelper(parent, turn, { task_name: 'Media', message: 'do', model: 'fal:flux-pro' });
+  check('spawnHelper rejects media-generation model', rMedia.includes('media-generation'));
+  const rNoTools = await chat.spawnHelper(parent, turn, { task_name: 'NoTools', message: 'do', model: 'openrouter:no-tools' });
+  check('spawnHelper rejects model without tools', rNoTools.includes('does not support tools'));
+  const rAmbig = await chat.spawnHelper(parent, turn, { task_name: 'Ambig', message: 'do', model: 'deepseek' });
+  check('spawnHelper rejects ambiguous model query with candidates', rAmbig.includes('ambiguous') && rAmbig.includes('deepseek:deepseek-chat'));
+
+  // 2. Spawn GPT parent -> DeepSeek helper with effort clamping
+  const rOk = await chat.spawnHelper(parent, turn, { task_name: 'Research', message: 'Check docs', model: 'deepseek:deepseek-chat', effort: 'none' });
+  await new Promise(r => setTimeout(r, 20));
+  check('spawnHelper starts helper on chosen connected model & effort', rOk.includes('DeepSeek Chat') && streamed[0]?.id === 'deepseek:deepseek-chat' && streamed[0]?.effort === 'none');
+  const h = [...parent.helpers.values()][0];
+  check('helper stores its own model, modelName, effort & updates helperConv', h.model === 'deepseek:deepseek-chat' && h.effort === 'none' && h.conv.model === 'deepseek:deepseek-chat');
+
+  // 3. Resume via send_message keeps helper's own model (never reverts to parent GPT)
+  streamed.length = 0;
+  chat.messageHelper(parent, turn, { target: 'Research', message: 'Follow up' });
+  await new Promise(r => setTimeout(r, 20));
+  check('send_message resumes helper on its own persisted model & effort', streamed[0]?.id === 'deepseek:deepseek-chat' && streamed[0]?.effort === 'none');
+
+  // 4. Compact helper runs against the helper's own model config
+  h.controller = new AbortController();
+  const didCompact = await chat.compactHelper(parent, h, chat.settings.configFor(h.model, h.effort));
+  check('compactHelper summarizes using the helper\'s own model config', didCompact === true && compacted[0] === 'deepseek:deepseek-chat' && h.compacted === 1);
+
+  // 5. Batch launch of 3 helpers at once opens one HelperLaunchCard with all 3 items and honors per-helper picks
+  const seenBatches = [];
+  ctx.window.RoutinePanel = { ModelMenu: class {} };
+  ctx.window.HelperLaunchCard = class {
+   constructor({ items }) {
+    seenBatches.push(items);
+    this.info = { title: 'Helpers' };
+    this.answer = Promise.resolve({
+     action: 'allow',
+     picks: {
+      c_1: { model: 'deepseek:deepseek-chat', effort: 'none' },
+      c_2: { model: 'deepseek:deepseek-reasoner', effort: 'high' },
+      c_3: { model: 'openai:gpt-5', effort: 'medium' },
+     },
+    });
+   }
+   settle() {}
+  };
+  chat.main = { querySelector: () => ({}) };
+  const parent2 = new FakeConv({ id: 'c2' });
+  parent2.id = 'c2'; parent2.model = 'openai:gpt-5'; parent2.effort = 'high';
+  const turn2 = { id: 't2', controller: new AbortController(), config: chat.settings.configFor('openai:gpt-5', 'high'), approvals: new Set() };
+  const calls3 = [
+   { id: 'c_1', function: { name: 'spawn_agent', arguments: JSON.stringify({ task_name: 'Docs', message: 'Read docs' }) } },
+   { id: 'c_2', function: { name: 'spawn_agent', arguments: JSON.stringify({ task_name: 'Audit', message: 'Check code' }) } },
+   { id: 'c_3', function: { name: 'spawn_agent', arguments: JSON.stringify({ task_name: 'Tests', message: 'Run tests' }) } },
+  ];
+  streamed.length = 0;
+  await chat.prepareHelperBatch(parent2, turn2, calls3);
+  for (const call of calls3) await chat.spawnHelper(parent2, turn2, JSON.parse(call.function.arguments), call.id);
+  await new Promise(r => setTimeout(r, 20));
+  const started2 = [...parent2.helpers.values()];
+  check('prepareHelperBatch opens one card for 3 parallel spawn_agent calls and launches each on its picked model & effort',
+   seenBatches.length === 1 && seenBatches[0].length === 3 &&
+   started2.length === 3 &&
+   started2[0].model === 'deepseek:deepseek-chat' && started2[0].effort === 'none' &&
+   started2[1].model === 'deepseek:deepseek-reasoner' && started2[1].effort === 'high' &&
+   started2[2].model === 'openai:gpt-5' && started2[2].effort === 'medium');
+
+  // 6. Declining a batch declines all helpers without prompting again
+  seenBatches.length = 0;
+  ctx.window.HelperLaunchCard = class {
+   constructor({ items }) { seenBatches.push(items); this.info = { title: 'Helpers' }; this.answer = Promise.resolve('deny'); }
+   settle() {}
+  };
+  const parent3 = new FakeConv({ id: 'c3' });
+  parent3.id = 'c3'; parent3.model = 'openai:gpt-5'; parent3.effort = 'high';
+  const turn3 = { id: 't3', controller: new AbortController(), config: chat.settings.configFor('openai:gpt-5', 'high'), approvals: new Set() };
+  await chat.prepareHelperBatch(parent3, turn3, calls3);
+  const declReplies = [];
+  for (const call of calls3) declReplies.push(await chat.spawnHelper(parent3, turn3, JSON.parse(call.function.arguments), call.id));
+  check('declining a 3-helper batch declines all 3 in a single prompt',
+   seenBatches.length === 1 && declReplies.every(r => r.includes('declined')) && (!parent3.helpers || parent3.helpers.size === 0));
+
+  clearTimeout(parent.helperSave);
+  clearTimeout(parent2.helperSave);
+  clearTimeout(parent3.helperSave);
+  for (const name of results) console.log(`ok  ${name}`);
+  console.log(`\n${results.length} checks passed`);
+ })().catch(err => { console.error(err); process.exit(1); });
+ return;
+}
 for (const name of results) console.log(`ok  ${name}`);
 console.log(`\n${results.length} checks passed`);
