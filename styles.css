@@ -2171,6 +2171,16 @@ html[data-picture]:not(.is-quick) .main.is-veiled > .thread-view::before {
   font-weight: 600;
 }
 
+.markdown .md-work > summary {
+  cursor: pointer;
+  width: fit-content;
+  font-size: .88em;
+  opacity: .8;
+}
+.markdown .md-work > summary:hover, .markdown .md-work > summary:focus-visible { opacity: 1; }
+.markdown .md-work[open] > * + * { margin-top: .65em; }
+.markdown .md-work[open] { border-inline-start: 2px solid var(--composer-border); padding-inline-start: 12px; }
+
 .message-status {
   transform-origin: left top;
   animation: ghost-in 0.45s var(--motion-easing) both;

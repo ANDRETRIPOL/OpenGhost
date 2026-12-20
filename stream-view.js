@@ -37,11 +37,30 @@ function seeded(text) {
  };
 }
 
+// Fold only visible text already paired with tool calls, never tool payloads or private reasoning.
+function workDetails(source, steps) {
+ if (!steps?.length) return source;
+ const work = [], visible = [];
+ let rest = source;
+ for (const step of steps) {
+  if (step.role !== 'assistant' || !step.tool_calls?.length || typeof step.content !== 'string') continue;
+  const text = step.content.trim();
+  if (!text) continue;
+  if (rest !== text && !rest.startsWith(text + '\n\n')) break;
+  rest = rest.slice(text.length).trimStart();
+  const keep = /\[!(?:IMPORTANT|WARNING|CAUTION|TIP|DETAILS)\]|!\[|```(?:mermaid|widget)|\?\s*$/im.test(text) || step.tool_calls.some(c => c.function?.name === 'ask_user');
+  (keep ? visible : work).push(text);
+ }
+ if (!work.length) return source;
+ const quote = '> [!DETAILS]\n' + work.join('\n\n').replace(/^/gm, '> ');
+ return [quote, ...visible, rest].filter(Boolean).join('\n\n');
+}
+
 class StreamView {
  // `tones`: the order of colours to draw the headings in, when the words were already seen drawn in it.
- static render(root, source, tones = null) {
+ static render(root, source, tones = null, steps = null) {
   tones ||= shuffle(Markdown.TONES, seeded(source));
-  root.innerHTML = Markdown.blocks(source, { live: false, tones, cache: new Map() }).join('');
+  root.innerHTML = Markdown.blocks(workDetails(source, steps), { live: false, tones, cache: new Map() }).join('');
   if (window.MediaEmbed) for (const el of root.querySelectorAll('.md-media')) MediaEmbed.mount(el);
   if (!window.Diagram) return;
   for (const el of root.querySelectorAll('.md-diagram')) {
@@ -52,7 +71,8 @@ class StreamView {
   }
  }
 
- constructor(root, { onChange } = {}) {
+ constructor(root, { onChange, steps } = {}) {
+  this.steps = steps;
   this.root = root;
   this.onChange = onChange;
   this.tones = shuffle(Markdown.TONES);
@@ -166,7 +186,7 @@ class StreamView {
   this.boundary = boundary;
   // Confirm the fragment's last line without changing stored text or inventing a fence. In particular a closing
   // ``` at the end of a tool-call response must not remain a pending live line until the next model response.
-  const text = this.source.slice(0, count);
+  const text = workDetails(this.source.slice(0, count), this.steps?.());
   const blocks = Markdown.blocks(boundary && !text.endsWith('\n') ? `${text}\n` : text, { live: !final, tones: this.tones, cache: this.cache });
   const wave = { spans: [], animate: !reducedMotion() };
   const kids = this.root.children;
@@ -225,7 +245,7 @@ class StreamView {
 
  attributes(el, target) {
   // A widget keeps the marks it gave itself (pinned, done); its data does not change once its fence is closed.
-  if (el.tagName === 'OG-BLOCK') return;
+  if (el.tagName === 'OG-BLOCK' || el.tagName === 'DETAILS') return;
   for (const { name, value } of target.attributes) if (el.getAttribute(name) !== value) el.setAttribute(name, value);
   for (const name of el.getAttributeNames()) if (name !== 'style' && !target.hasAttribute(name)) el.removeAttribute(name);
  }

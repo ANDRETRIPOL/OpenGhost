@@ -532,6 +532,7 @@ const FORMAT_GUIDE = [
  '- Write math as \\( … \\) inline and \\[ … \\] on its own line.',
  '- For a quotation use > with the quote itself and put the author on its own last line starting with —, for example > — Steve Jobs, Apple.',
  '  For notes, tips and warnings use > [!NOTE], > [!TIP] or > [!WARNING] instead of a plain quote.',
+ '  Routine text before tool calls folds automatically. Keep the final reply short. For optional technical notes and test details use > [!DETAILS] on its own line, then prefix each line with > . Keep the result, questions, approvals and risks outside.',
  '- Show column arithmetic (long multiplication, addition, subtraction, division) in a plain ``` block: digits right-aligned in columns (decimals aligned by the point),',
  '  the operator before the second number, a line of ─ under the operands and before the result, short comments after ← on the right. The app draws it as a clean worksheet.',
  '  A multi-step calculation can stay in one such block: a short title line, Label: value lines, each column right under its label, a blank line between steps,',
@@ -6056,11 +6057,11 @@ class Chat {
    el.__fill = () => {
     el.__fill = null;
     content.textContent = '';
-    StreamView.render(content, entry.content, entry.__tones);
+    StreamView.render(content, entry.content, entry.__tones, entry.steps);
     el.classList.remove('is-undrawn');
     settle(el);
    };
-  } else StreamView.render(content, entry.content, entry.__tones);
+  } else StreamView.render(content, entry.content, entry.__tones, entry.steps);
   el.__entry = entry;
   window.MessageDates?.mark(el, entry.at);
   el.append(this.toolbar(true, entry.at, true));
@@ -6419,7 +6420,7 @@ class Chat {
   el.className = 'message is-assistant is-streaming';
   el.innerHTML = '<div class="message-status"><ghost-thinking></ghost-thinking></div><div class="message-content markdown"></div>';
   const content = el.querySelector('.message-content');
-  return { el, status: el.querySelector('.message-status'), content, stream: new StreamView(content, { onChange: () => { conv.browserCard?.trackLayout?.(); this.viewOf(conv)?.followBottom(); } }),
+  return { el, status: el.querySelector('.message-status'), content, stream: new StreamView(content, { steps: () => el.__entry?.steps, onChange: () => { conv.browserCard?.trackLayout?.(); this.viewOf(conv)?.followBottom(); } }),
    showTools: at => { if (!el.querySelector('.message-tools')) el.append(this.toolbar(true, at, true)); },
   };
  }

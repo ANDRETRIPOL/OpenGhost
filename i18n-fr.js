@@ -1071,6 +1071,7 @@
  'message.copy': 'Copier le message',
  'message.fork': 'Bifurquer à partir d’ici',
  'message.expand': 'Développer',
+ 'message.workDetails': 'Détails du travail',
  'message.collapse': 'Réduire',
  'queued.now': 'Envoyer maintenant : l’agent le lit tout de suite',
  'queued.nowLabel': 'Envoyer maintenant',

@@ -796,7 +796,7 @@ class MultiTurnView {
    this.chat.viewOf(this.conv)?.followBottom();
    if (view) this.queueScrollSync(view);
   };
-  const stream = live ? new StreamView(content, { onChange }) : null;
+  const stream = live ? new StreamView(content, { onChange, steps: () => resp.steps }) : null;
 
   view = {
    el: card,
@@ -868,7 +868,7 @@ class MultiTurnView {
 
   // Initial state if restored from disk
   if (!live) {
-   if (resp.content?.trim()) StreamView.render(content, resp.content);
+   if (resp.content?.trim()) StreamView.render(content, resp.content, null, resp.steps);
    this.syncCardState(resp.slot);
   } else {
    this.setCardLive(resp.slot, true);
@@ -944,7 +944,7 @@ class MultiTurnView {
   view.meta.replaceChildren();
   view.compactEl.hidden = true;
   if (view.scroll) view.scroll.scrollTop = 0;
-  view.stream = new StreamView(view.content, { onChange: view.onChange });
+  view.stream = new StreamView(view.content, { onChange: view.onChange, steps: () => view.resp.steps });
   this.setCardLive(slotId, true);
   this.queueScrollSync(view);
   return view;

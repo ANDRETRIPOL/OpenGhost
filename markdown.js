@@ -892,6 +892,9 @@ function renderList(block, state, live) {
 
 function renderQuote(block, state, live) {
  const inner = { ...state, depth: state.depth + 1 };
+ if (/^\[!DETAILS\]\s*$/i.test(block.lines[0])) {
+  return `<details class="md-work" data-nowave><summary>${I18n.t('message.workDetails')}</summary>${renderNested(block.lines.slice(1), inner, live)}</details>`;
+ }
  const m = block.lines[0].match(CALLOUT);
  if (m) {
   const kind = m[1].toLowerCase(), body = [m[2], ...block.lines.slice(1)];

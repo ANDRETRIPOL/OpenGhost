@@ -1074,6 +1074,7 @@ window.I18nMore.pt = {
  'message.copy': 'Copiar mensagem',
  'message.fork': 'Bifurcar daqui',
  'message.expand': 'Expandir',
+ 'message.workDetails': 'Detalhes do trabalho',
  'message.collapse': 'Recolher',
  'queued.now': 'Enviar agora: o agente lê imediatamente',
  'queued.nowLabel': 'Enviar agora',
