@@ -123,6 +123,7 @@ async function main() {
  assert.equal(Copilot.findCli({ env: { COPILOT_CLI_PATH: 'C:\\bin\\copilot.exe' }, exists: f => f === 'C:\\bin\\copilot.exe', platform: 'win32' }), 'C:\\bin\\copilot.exe');
  assert.equal(Copilot.findCli({ env: { LOCALAPPDATA: 'C:\\Users\\A\\AppData\\Local', PATH: '' }, home: 'C:\\Users\\A', platform: 'win32', exists: f => f.endsWith('WinGet\\Links\\copilot.exe') }), 'C:\\Users\\A\\AppData\\Local\\Microsoft\\WinGet\\Links\\copilot.exe');
  assert.equal(Copilot.findCli({ env: { PATH: '' }, home: '/Users/a', platform: 'darwin', exists: f => f === '/opt/homebrew/bin/copilot' }), '/opt/homebrew/bin/copilot');
+ assert.equal(Copilot.findCli({ env: { PATH: '' }, home: '/home/a', platform: 'linux', exists: f => f === '/home/a/.local/bin/copilot' }), '/home/a/.local/bin/copilot');
  assert.equal(Copilot.findCli({ env: { PATH: '' }, home: '/home/a', platform: 'linux', exists: () => false }), '');
 
  // 2. Missing CLI handling (non-throwing status, clear error code on models)
