@@ -51,6 +51,7 @@ LinkChip.watch(thread);
 const settings = new Settings(document.querySelector('.settings'));
 new GeneralSettings({ root: document.querySelector('#settings-general'), context: UserContext });
 new MemorySettings({ root: document.querySelector('#settings-memory'), memory: Memory });
+if (window.openghost?.mcp && MAIN_WINDOW) new McpSettings(document.querySelector('#settings-mcp'));
 new ComposerSettings({ root: document.querySelector('#settings-composer'), predictions: Predictions });
 new NotifySettings({ root: document.querySelector('#settings-notifications') });
 // A pill in the chat that says what the agent remembered opens the memory itself.

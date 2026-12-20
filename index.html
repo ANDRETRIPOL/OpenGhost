@@ -141,6 +141,10 @@
           <svg class="settings-tab-icon is-rule" viewBox="26.6 30 60 60" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="43" cy="60" r="7"/><path d="M50 60h28"/><path class="rule-head" d="M69 51l9 9-9 9"/></svg>
           <span data-i18n="settings.rules">Rules</span>
         </button>
+        <button type="button" class="settings-tab" role="tab" data-page="mcp" aria-controls="settings-mcp" aria-selected="false" tabindex="-1">
+          <svg class="settings-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="6" height="6" rx="2"/><path d="M9 12h2a2 2 0 0 0 2-2V7a2 2 0 0 1 2-2h1M9 12h2a2 2 0 0 1 2 2v3a2 2 0 0 0 2 2h1"/><circle cx="19" cy="5" r="2.5"/><circle cx="19" cy="19" r="2.5"/></svg>
+          <span data-i18n="settings.mcp">MCP</span>
+        </button>
         <button type="button" class="settings-tab" role="tab" data-page="providers" aria-controls="settings-providers" aria-selected="false" tabindex="-1">
           <svg class="settings-tab-icon is-plug" viewBox="30 30 60 60" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="plug"><path d="M52 36v10M68 36v10"/><path d="M44 46h32v7a15 15 0 0 1-15 15h-2a15 15 0 0 1-15-15z"/></g><path d="M60 68v8a6 6 0 0 1-6 6h-4"/></svg>
           <span data-i18n="settings.providers">Providers</span>
@@ -169,6 +173,7 @@
       <div class="settings-panel" id="settings-notifications" role="tabpanel" data-page="notifications" aria-labelledby="settings-page-title" hidden></div>
       <div class="settings-panel" id="settings-memory" role="tabpanel" data-page="memory" aria-labelledby="settings-page-title" hidden></div>
       <div class="settings-panel rules-panel" id="settings-rules" role="tabpanel" data-page="rules" aria-labelledby="settings-page-title" hidden></div>
+      <div class="settings-panel" id="settings-mcp" role="tabpanel" data-page="mcp" aria-labelledby="settings-page-title" hidden></div>
       <div class="settings-panel" id="settings-providers" role="tabpanel" data-page="providers" aria-labelledby="settings-page-title" hidden>
         <p class="settings-lead" data-i18n="settings.lead">Connect the services whose models OpenGhost can use. Keys and sign-ins stay on this computer.</p>
         <div class="settings-providers"></div>
@@ -269,6 +274,7 @@
   <script src="memory.js"></script>
   <script src="settings-memory.js"></script>
   <script src="settings-rules.js"></script>
+  <script src="settings-mcp.js"></script>
   <script src="predictions.js"></script>
   <script src="fact-keeper.js"></script>
   <script src="settings-composer.js"></script>

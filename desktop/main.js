@@ -7,6 +7,7 @@ const Tools = require('./tools');
 const Browser = require('./browser');
 const LLM = require('./llm');
 const Keys = require('./keys');
+const MCP = require('./mcp-host');
 const Pdf = require('./pdf');
 const Proof = require('./proof');
 const Size = require('./size');
@@ -475,6 +476,7 @@ if (process.argv.includes('--create-shortcut')) {
   Lang.load();
   Browser.setup();
   Keys.load();
+  MCP.setup(() => win);
   Quick.setup({
    fromApp, glass: GLASS, look, external, showMain, zoom: display => Size.zoom(display), icon: ICON, trayIcon: path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : process.platform === 'darwin' ? 'trayTemplate.png' : 'icon.png'), stay: () => Routines.alive || Calendar.alive,
    preload: path.join(__dirname, 'preload.js'), page: path.join(ROOT, 'index.html'), languages,
@@ -487,8 +489,9 @@ if (process.argv.includes('--create-shortcut')) {
  app.on('before-quit', event => {
   Tools.cancelAll();
   Proof.cancelAll();
-  if (!writes.size) return;
+  const closing = MCP.shutdown();
+  if (!writes.size && !closing) return;
   event.preventDefault();
-  Promise.allSettled([...writes.values()]).then(() => app.quit());
+  Promise.allSettled([...writes.values(), closing]).then(() => app.quit());
  });
 }

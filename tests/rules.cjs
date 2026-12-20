@@ -99,7 +99,7 @@ const hooks = {
 const brought = plain(R.importClaude(hooks, { file: 'C:/u/.claude/settings.json' }));
 check('Each handler is a rule of its own', brought.map(r => [r.event, r.matcher || '', r.ccIf || '', r.then[0].type]), [['PreToolUse', 'Bash', 'Bash(rm *)', 'command'], ['PostToolUse', 'Edit|Write', '', 'command'], ['PostToolUse', 'Edit|Write', '', 'mcp_tool'], ['WorktreeCreate', '', '', 'command'], ['Stop', '', '', 'prompt']]);
 check('What runs here as it is, and what needs adapting', brought.map(r => R.problems(r).length > 0), [false, false, true, true, false]);
-check('The reason an MCP tool cannot run is said plainly', R.problems(brought[2])[0], 'It calls a tool of an MCP server, and OpenGhost has no MCP servers');
+check('Imported MCP actions cannot invoke chat tools directly', R.problems(brought[2])[0], 'Rules cannot call MCP directly. MCP tools are available in Ghost mode.');
 check('Pasted settings, pasted hooks alone and pasted rules are all read', [R.readPasted(JSON.stringify({ hooks })).kind, R.readPasted(JSON.stringify(hooks)).rules.length, R.readPasted(JSON.stringify({ rules: [rule] })).kind, R.readPasted('nonsense')], ['claude-code', 5, 'rules', null]);
 check('A native action a moment cannot take is a problem', R.problems({ event: 'Notification', then: [{ type: 'deny' }] }), ['At Notification a rule cannot deny']);
 

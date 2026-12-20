@@ -103,6 +103,23 @@ OpenGhost understands the open Agent Skills format. Send a link to a skill and a
 
 ![A skill installation card, with its source, contents and an Add skill button](images/readme-skills.png)
 
+## MCP tools in Ghost mode
+
+Open **Settings → MCP → Edit JSON**, paste your `mcpServers` configuration, then choose **Save and check**. This checks new or changed servers, including running local commands. Only add servers you trust. For example, replace these placeholders with your own endpoints:
+
+```json
+{
+  "mcpServers": {
+    "local": { "command": "node", "args": ["/absolute/path/server.js"] },
+    "remote": { "url": "https://example.org/mcp", "enabled": false }
+  }
+}
+```
+
+Local programs use stdio, without a shell. `cwd` defaults to your home folder; `env` adds variables. Streamable HTTP accepts `headers` (or `http_headers`). Keep secrets out of chat and avoid sharing the JSON editor on screen. Settings use the same local protection as provider keys. `enabled_tools` and `disabled_tools` filter original tool names. Ask and Auto request approval by default; Full Access permits calls. MCP servers are trusted programs and may access data outside a project.
+
+The tool list is cached; starting the app opens no connections. **Check** refreshes a server’s tools. All chats share one session per server, including any server-side state. Idle sessions close after two minutes. Turning a server off or removing its entry stops it. Startup and tool timeouts default to 15 and 60 seconds (`startup_timeout_sec`, `tool_timeout_sec`). Calls are not automatically replayed on failure. Run `npm run test:mcp` for local transport tests.
+
 ## Find or fork a chat
 
 The magnifier, or Ctrl+K, opens a search in the middle of the chat. Type, and the chats it finds come out under it, each under its folder.

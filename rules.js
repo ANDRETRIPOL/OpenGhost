@@ -372,7 +372,7 @@ function issues(rule) {
  if (!then.length) add('noAction', 'It does nothing: it has no action');
  for (const action of then) {
   const type = action?.type;
-  if (type === 'mcp_tool') add('mcp', 'It calls a tool of an MCP server, and OpenGhost has no MCP servers');
+  if (type === 'mcp_tool') add('mcp', 'Rules cannot call MCP directly. MCP tools are available in Ghost mode.');
   else if (type === 'agent') add('agent', 'It starts a helper with tools to judge, which OpenGhost does not do in a rule');
   else if (!HANDLERS.has(type) && !NATIVE.has(type)) add('unknownAction', `The action ${type || '(none)'} is unknown`, { type: type || '' });
   else if (NATIVE.has(type) && EVENTS[rule.event] && !(CAN[rule.event] || []).includes(type)) add('cannot', `At ${rule.event} a rule cannot ${type}`, { event: rule.event, type });

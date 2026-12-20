@@ -186,6 +186,14 @@ contextBridge.exposeInMainWorld('openghost', {
  },
  // Cut, copy, paste or select all, done by the window where its keyboard is (the menu of a right click).
  edit: action => ipcRenderer.invoke('edit:do', action),
+ mcp: {
+  state: () => ipcRenderer.invoke('mcp:state'),
+  edit: () => ipcRenderer.invoke('mcp:edit'),
+  change: request => ipcRenderer.invoke('mcp:change', request),
+  onChange: callback => ipcRenderer.on('mcp:changed', (_, state) => callback(state)),
+  call: (id, name, args) => ipcRenderer.invoke('mcp:call', id, name, args),
+  cancel: id => ipcRenderer.invoke('mcp:cancel', id),
+ },
  tools: {
   run: (id, name, args, cwd) => ipcRenderer.invoke('tool:run', id, name, args, cwd),
   cancel: id => ipcRenderer.invoke('tool:cancel', id),

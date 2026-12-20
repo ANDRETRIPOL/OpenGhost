@@ -50,6 +50,7 @@ function thought(text) {
 // a question, pictures, a skill) and those that change nothing a person would follow say nothing here.
 function deed(name, args = {}, cwd = '', apart = null) {
  const say = (verb, what = '') => ({ verb: I18n.t(`deed.${verb}`), what: String(what).replace(/\s+/g, ' ').trim() });
+ if (name?.startsWith('mcp__')) return say('run', name.slice(5).replace('__', ' · '));
  switch (name) {
   case AgentTools.shell: return say('run', first(args.command));
   case 'git': return say('run', `git ${(Array.isArray(args.args) ? args.args : [args.args]).filter(Boolean).join(' ')}`);

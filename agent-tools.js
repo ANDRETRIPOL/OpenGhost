@@ -905,6 +905,10 @@ function relative(cwd, path) {
 // file changes), what the step does (`effect`, worked out by the app), the places it touches, and the technical
 // details for whoever wants them.
 function describe(name, args, cwd, apart = null, panel = null) {
+ if (name.startsWith('mcp__')) return {
+  kind: 'command', title: `MCP · ${name.slice(5).replace('__', ' · ')}`, effect: 'run', places: [],
+  code: JSON.stringify(args, null, 2), reveal: 'content',
+ };
  const refs = refsOf(apart, panel);
  // A change to an entry of the user's own calendar (calendar-agent.js): what and when, as it stands now.
  if (name === 'calendar') return { kind: 'calendar', title: I18n.t(`approve.calendar.${args.action}`), effect: 'change', places: [], quote: `“${String(args.title || '')}” · ${String(args.when || '')}` };
@@ -1230,12 +1234,29 @@ async function browser(name, args, id, cwd, apart, panel = null) {
 
 let env = null;
 
+const builtin = SCHEMAS.filter(({ function: { name } }) =>
+ (!window.openghost?.quick || !name.startsWith('browser_')) && (name !== 'calendar' || !!window.openghost?.calendar));
+const mcp = window.openghost?.mcp, pendingMcp = new Set();
+let schemas = builtin;
+function catalog(state) {
+ const extra = [];
+ for (const server of state?.servers || []) {
+  if (!server.enabled) continue;
+  for (const { name, description, parameters, allowed } of server.tools) {
+   if (allowed && name.startsWith('mcp__')) extra.push({ type: 'function', function: { name, description, parameters } });
+  }
+ }
+ schemas = builtin.concat(extra);
+}
+if (mcp) {
+ mcp.onChange(catalog);
+ mcp.state().then(catalog).catch(() => {});
+}
+
 window.AgentTools = {
  runs,
  available: !!bridge,
- // The quick chat's window has no built-in browser, so its agent is given no tools for one.
- // The calendar's tool only where the app keeps a calendar (desktop/calendar.js).
- schemas: (window.openghost?.quick ? SCHEMAS.filter(tool => !tool.function.name.startsWith('browser_')) : SCHEMAS).filter(tool => tool.function.name !== 'calendar' || !!window.openghost?.calendar),
+ get schemas() { return schemas; },
  modes: MODES,
  needsApproval,
  approvalRule,
@@ -1272,6 +1293,12 @@ window.AgentTools = {
  // `apart`: the agent works in a browser tab of its own (a mini chat's).
  async run(name, args, { id, cwd, apart = null, panel = null }) {
   if (!bridge) return 'Error: tools are only available in the desktop app';
+  if (name.startsWith('mcp__')) {
+   if (!mcp || !schemas.some(t => t.function.name === name)) return 'Error: MCP tool unavailable';
+   pendingMcp.add(id);
+   try { return await mcp.call(id, name, args); }
+   finally { pendingMcp.delete(id); }
+  }
   if (name.startsWith('browser_')) return browser(name, args, id, cwd, apart, panel);
   if (name === 'web_search') return search(args.query, id, cwd);
   if (name === 'find_media') return media(args, id, cwd);
@@ -1279,6 +1306,7 @@ window.AgentTools = {
   return name === 'fetch_url' ? page(result, args.start) : format(name, args, result);
  },
  cancel(id) {
+  if (pendingMcp.has(id)) return mcp.cancel(id);
   bridge?.cancel(id);
   // A browser step still waiting for its turn at the keyboard does not start.
   if (window.BrowserPanel?.cancel) window.BrowserPanel.cancel(id);
