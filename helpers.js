@@ -32,13 +32,17 @@ const HELPERS = { most: 3, wait: 600, longest: 1800, log: 6, compact: 0.82, full
 const TONES = ['120, 178, 255', '186, 150, 255', '110, 214, 168', '240, 188, 110'];
 const OWN = new Set(['spawn_agent', 'wait_agent', 'send_message', 'interrupt_agent', 'list_agents']);
 const KEPT = new Set([...OWN, 'ask_user', 'plan', 'notepad', 'routine', 'calendar', 'memory', 'record', 'show_pictures']);
+// Tools a read-only helper may use: reading local files, media and the web, never changing files, running commands or acting on pages.
+const READ_ONLY = new Set(['read_file', 'pdf_pages', 'video_frames', 'list_files', 'web_search', 'fetch_url', 'find_media', 'browser_navigate', 'browser_snapshot', 'browser_scroll', 'browser_screenshot', 'browser_read', 'browser_wait', 'browser_tabs']);
 // Who stopped a helper: the user (End, or its Stop in the island), the agent (interrupt_agent), or the app closing.
 // Only a helper that finished by itself, or that the agent stopped, starts a turn of the agent's: one the user stopped
 // waits for the user's next word.
 const BY_USER = new Set(['user', 'restart']);
 
 const NOTE = {
- role: (task, title) => `This message comes from the app, not from the user. You are a helper of the main agent of this chat: it gave you one part of the user's task, named “${title}”, and works on other parts meanwhile, as other helpers may. Everyone works in the same folder at the same time, so change only the files your part needs, and leave the others' files to them. You cannot ask the user anything and nobody sees your work while you do it: when something only the user can decide comes up, take the safest reasonable choice, or stop there, and say so in your report. Check your work as the instructions say before you call it done. When you are done, end your turn with your report to the main agent: what you did, which files you changed, how you checked it and what you saw, and what is left or uncertain. Short and plain. Your report goes to the main agent, not to the user.\n\nYour part of the task:\n${task}`,
+ role: (task, title, readonly = false) => readonly
+  ? `This message comes from the app, not from the user. You are a read-only helper of the main agent of this chat: it gave you one part of the user's task, named “${title}”, and works on other parts meanwhile, as other helpers may. You can read files, media and web pages, never edit files, run commands or submit forms. You cannot ask the user anything and nobody sees your work while you do it. When you are done, end your turn with your report to the main agent: what you inspected, what you found (with exact file paths or sources), and what is uncertain. Short and plain. Your report goes to the main agent, not to the user.\n\nYour part of the task:\n${task}`
+  : `This message comes from the app, not from the user. You are a helper of the main agent of this chat: it gave you one part of the user's task, named “${title}”, and works on other parts meanwhile, as other helpers may. Everyone works in the same folder at the same time, so change only the files your part needs, and leave the others' files to them. You cannot ask the user anything and nobody sees your work while you do it: when something only the user can decide comes up, take the safest reasonable choice, or stop there, and say so in your report. Check your work as the instructions say before you call it done. When you are done, end your turn with your report to the main agent: what you did, which files you changed, how you checked it and what you saw, and what is left or uncertain. Short and plain. Your report goes to the main agent, not to the user.\n\nYour part of the task:\n${task}`,
  fromAgent: text => `A message from the main agent:\n${text}`,
  fromUser: text => `This message comes from the app: the user wrote to you directly, in the window where they watch the helpers. Take it into account from now on:\n${text}`,
  finish: 'This note comes from the app: your conversation is nearly as long as this model can hold. Finish now: end your turn with your report of what is done and what is left.',
@@ -107,7 +111,7 @@ const SEEN = '[A picture the helper looked at was here.]';
 const flat = content => Array.isArray(content) ? content.map(part => part.type === 'image_url' ? { type: 'text', text: SEEN } : part) : content;
 function stored(helper) {
  return {
-  id: helper.id, title: helper.title, task: helper.task, tone: helper.tone, state: helper.state, stoppedBy: helper.stoppedBy, started: helper.started, ended: helper.ended,
+  id: helper.id, title: helper.title, task: helper.task, readonly: !!helper.readonly, tone: helper.tone, state: helper.state, stoppedBy: helper.stoppedBy, started: helper.started, ended: helper.ended,
   final: helper.final, error: helper.error, reported: helper.reported, spent: !!helper.spent, files: [...helper.files], log: helper.log, compacted: helper.compacted || 0,
   messages: helper.messages.map(message => Array.isArray(message.content) ? { ...message, content: flat(message.content) } : message),
  };
@@ -117,7 +121,7 @@ function stored(helper) {
 function restored(item) {
  const stopped = item.state === 'working';
  return {
-  id: item.id, title: item.title, task: item.task, tone: item.tone || TONES[0], conv: null, state: stopped ? 'stopped' : item.state, stoppedBy: stopped ? 'restart' : item.stoppedBy || '',
+  id: item.id, title: item.title, task: item.task, readonly: !!item.readonly, tone: item.tone || TONES[0], conv: null, state: stopped ? 'stopped' : item.state, stoppedBy: stopped ? 'restart' : item.stoppedBy || '',
   started: item.started || Date.now(), ended: item.ended || Date.now(), deed: null, log: Array.isArray(item.log) ? item.log : [], files: new Set(item.files || []),
   final: item.final || '', error: item.error || '', reported: stopped ? false : !!item.reported, spent: !!item.spent, inbox: [], messages: Array.isArray(item.messages) ? item.messages : [],
   warned: false, compacted: item.compacted || 0,
@@ -173,15 +177,16 @@ proto.spawnHelper = function (conv, turn, args) {
  conv.helpers ||= new Map();
  conv.helperSeq = (conv.helperSeq || 0) + 1;
  const id = `h${conv.helperSeq}`;
+ const readonly = args.readonly === true;
  const helper = {
-  id, title, task, conv: null, tone: TONES[(conv.helperSeq - 1) % TONES.length], state: 'working', started: Date.now(), ended: 0,
-  deed: null, log: [], files: new Set(), final: '', error: '', reported: false, stoppedBy: '', inbox: [], messages: [{ role: 'user', content: NOTE.role(task, title) }], warned: false,
+  id, title, task, readonly, conv: null, tone: TONES[(conv.helperSeq - 1) % TONES.length], state: 'working', started: Date.now(), ended: 0,
+  deed: null, log: [], files: new Set(), final: '', error: '', reported: false, stoppedBy: '', inbox: [], messages: [{ role: 'user', content: NOTE.role(task, title, readonly) }], warned: false,
  };
  this.helperConv(conv, helper);
  conv.helpers.set(id, helper);
  this.runHelper(conv, helper, turn.config);
  changed(conv);
- return `Helper “${title}” started. It works on its own, at the same time as you, in the same folder, and goes on after your turn ends; the user sees it at work. Do your own part meanwhile (not its part). Its report comes to you by itself when it finishes: at your next step, or in a new turn the app starts for you once all your helpers have finished, if yours has ended by then. Wait for it with wait_agent only when your next step needs its result.`;
+ return `${readonly ? 'Read-only helper' : 'Helper'} “${title}” started. It works on its own, at the same time as you, in the same folder, and goes on after your turn ends; the user sees it at work. Do your own part meanwhile (not its part). Its report comes to you by itself when it finishes: at your next step, or in a new turn the app starts for you once all your helpers have finished, if yours has ended by then. Wait for it with wait_agent only when your next step needs its result.`;
 };
 
 // A helper's turn: its own requests and steps, until it answers without a step. Never thrown out of: what went wrong
@@ -198,7 +203,8 @@ proto.runHelper = async function (parent, helper, config) {
  this.keepHelpers(parent);
  this.onChange?.();
  const room = this.settings.windowOf(config.id) || 128000;
- const tools = this.agent(conv) ? AgentTools.schemas.filter(tool => !KEPT.has(tool.function.name)) : null;
+ const allowed = helper.readonly ? tool => READ_ONLY.has(tool.function.name) : tool => !KEPT.has(tool.function.name);
+ const tools = this.agent(conv) ? AgentTools.schemas.filter(allowed) : null;
  try {
   // The user's rules see a helper start (SubagentStart): what they say goes to it with its task.
   if (!helper.ruled) {
@@ -292,6 +298,10 @@ proto.helperTool = async function (parent, helper, call) {
   return `Error: the arguments are not valid JSON: ${String(call.function.arguments).slice(0, 300)}. Call the tool again with valid JSON.`;
  }
  if (KEPT.has(name)) return `Error: a helper cannot use ${name}. Say what you need in your report instead.`;
+ if (helper.readonly) {
+  if (!READ_ONLY.has(name)) return `Error: this helper is read-only and cannot use ${name}. Inspect and report what you find instead.`;
+  if ((name === 'video_frames' || name === 'browser_screenshot') && args.save_to) return `Error: this helper is read-only and cannot save files with ${name} (omit save_to).`;
+ }
  if (name === 'write_file' || name === 'edit_file') {
   const path = AgentTools.place(cwd, args.path), held = path && Desk.holder(conv, path);
   if (held) {
@@ -689,5 +699,5 @@ proto.notes = function (conv, messages) {
 };
 
 Chat.HELPERS = HELPERS;
-window.Helpers = { HELPERS, TONES, listOf, working, unread };
+window.Helpers = { HELPERS, TONES, READ_ONLY, listOf, working, unread };
 })();

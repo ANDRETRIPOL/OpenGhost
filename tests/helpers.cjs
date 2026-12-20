@@ -13,6 +13,18 @@ check('The agent has the five tools of helpers', OWN.every(name => tools.include
 check('Only a chat with an island of helpers gets them', /return this\.helpersOn \? all : all\.filter\(tool => !OWN\.has/.test(helpers) && /chat\.helpersOn = true/.test(island));
 const kept = /const KEPT = new Set\(\[\.\.\.OWN, ([^\]]+)\]\)/.exec(helpers)?.[1] || '';
 check('A helper cannot ask the user, plan, keep notes, routines, memory, the record or show pictures', ['ask_user', 'plan', 'notepad', 'routine', 'memory', 'record', 'show_pictures'].every(name => kept.includes(`'${name}'`)), kept);
+const ro = /const READ_ONLY = new Set\(\[([^\]]+)\]\)/.exec(helpers)?.[1] || '';
+const spawnSchema = tools.slice(tools.indexOf("fn('spawn_agent'"), tools.indexOf("fn('wait_agent'"));
+check('spawn_agent accepts an optional readonly flag', /readonly:\s*\{\s*type:\s*'boolean'/.test(spawnSchema) && /\['task_name', 'message'\]/.test(spawnSchema));
+check('A read-only helper allowlist contains only reading tools and never write, shell, git or page-mutating tools',
+ ['read_file', 'list_files', 'web_search', 'fetch_url', 'browser_read', 'browser_snapshot'].every(name => ro.includes(`'${name}'`)) &&
+ ['write_file', 'edit_file', 'git', 'run_powershell', 'run_bash', 'run_zsh', 'browser_click', 'browser_type', 'browser_upload', 'skill'].every(name => !ro.includes(`'${name}'`)),
+ ro);
+check('A read-only helper filters its tool list, blocks disallowed calls and save_to at runtime, and keeps readonly across restarts',
+ /const allowed = helper\.readonly \? tool => READ_ONLY\.has\(tool\.function\.name\) : tool => !KEPT\.has\(tool\.function\.name\);/.test(helpers) &&
+ /if \(helper\.readonly\) \{\s*if \(!READ_ONLY\.has\(name\)\) return/.test(helpers) &&
+ /\(name === 'video_frames' \|\| name === 'browser_screenshot'\) && args\.save_to/.test(helpers) &&
+ /readonly: !!helper\.readonly/.test(helpers) && /readonly: !!item\.readonly/.test(helpers));
 check('A helper starts no helpers of its own', /if \(!this\.helpersOn \|\| conv\.helperOf\) return 'Error: helpers are not available here\.'/.test(helpers));
 const chatJs = read('chat.js'), endWrap = /proto\.end = function[\s\S]*?\n\};/.exec(helpers)?.[0] || '';
 check('End stops the chat\'s agent and its helpers together, also with the agent not at work', /proto\.abort = function \(conv\) \{\s*abort\.call\(this, conv\);\s*this\.stopHelpers\(conv\);/.test(helpers) && /proto\.stop = function[\s\S]{0,140}if \(working\(conv\)\.length\) this\.stopHelpers\(conv\)/.test(helpers));
@@ -50,5 +62,32 @@ for (const file of ['i18n.js', 'i18n-ru.js', 'i18n-fr.js', 'i18n-it.js']) {
 check('A helper\'s conversation is summed up near its model\'s limit, with the chat\'s own words for it, and it goes on', /proto\.compactHelper = async function/.test(helpers) && /content: COMPACT\.prompt/.test(helpers) && /: room \* HELPERS\.compact;\s*if \(used > due && !helper\.warned[\s\S]{0,160}compactHelper\(parent, helper, config\)[\s\S]{0,120}\) continue;/.test(helpers));
 check('The plan island leaves room for the helpers\' one', /- \(this\.beside \|\| 0\)/.test(read('plan-island.js')));
 check('A class on the plan island is set only when it changes (no endless watch)', /const flag = \(el, name, on\) => \{ if \(el\.classList\.contains\(name\) !== on\)/.test(island) && !/plan\.root\.classList\.(remove|add)\(/.test(island));
-for (const name of results) console.log(`ok  ${name}`);
-console.log(`\n${results.length} checks passed`);
+(async () => {
+ // Runtime check: a read-only helper refuses mutating tools and save_to before touching AgentTools.run.
+ function FakeChat() {}
+ FakeChat.internals = { Desk: {}, TOOL_NOTES: { cancelled: 'cancelled' }, assistantStep: x => x, imageStep: x => x, estimate: () => 0, spend: () => {}, sharedKinds: () => null, CONTEXT: { chars: 4 }, COMPACT: {}, compactRoom: () => 0, parts: () => [] };
+ FakeChat.prototype = { toolSchemas: () => [], useTool: () => '', planBack: () => '', abort: () => {}, stop: () => {}, isBusy: () => false, end: () => {}, run: () => {}, load: () => {}, seat: c => c, peerName: () => '', taskOf: () => '', notes: () => [], cwd: () => '/proj' };
+ let ran = 0;
+ const ctx = {
+  Chat: FakeChat,
+  AgentTools: { shell: 'run_bash', run: () => { ran++; return 'ok'; } },
+  AgentLine: { deed: () => null },
+  window: { dispatchEvent: () => {} },
+  CustomEvent: function (t, d) { this.type = t; this.detail = d; },
+  console, setTimeout, clearTimeout,
+ };
+ require('node:vm').runInNewContext(helpers, ctx);
+ const chat = new FakeChat();
+ const helper = { id: 'h1', title: 'Audit', readonly: true, conv: { turn: { controller: new AbortController() } }, files: new Set(), log: [] };
+ const call = (name, args) => ({ id: 'c1', function: { name, arguments: JSON.stringify(args) } });
+ const [w, s, v] = await Promise.all([
+  chat.helperTool({}, helper, call('write_file', { path: 'a.js', content: 'x' })),
+  chat.helperTool({}, helper, call('browser_screenshot', { save_to: 'shot.png' })),
+  chat.helperTool({}, helper, call('video_frames', { path: 'v.mp4', save_to: 'frames' })),
+ ]);
+ check('Runtime: read-only helper refuses write_file and save_to without calling AgentTools.run',
+  /^Error: this helper is read-only/.test(w) && /^Error: this helper is read-only/.test(s) && /^Error: this helper is read-only/.test(v) && ran === 0,
+  `${w} | ${s} | ${v} | ran=${ran}`);
+ for (const name of results) console.log(`ok  ${name}`);
+ console.log(`\n${results.length} checks passed`);
+})().catch(error => { console.error(error); process.exitCode = 1; });
