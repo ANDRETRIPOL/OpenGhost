@@ -205,7 +205,7 @@ function sideComplete(config, { messages, signal, maxTokens, waited = false, ...
 // - A model on the user's own computer has no price and no cache to lose, only time: it thinks as little as it can.
 // - The answer is a few words: the room for it is small, larger where the model thinks first, and an answer that runs
 //   on is cut off.
-const PREDICT = { plain: 80, thinking: 2048, most: 400, steep: ['xhigh', 'max', 'ultra'], openai: ['openai', 'chatgpt'] };
+const PREDICT = { plain: 80, thinking: 2048, most: 400, steep: ['xhigh', 'max', 'ultra', 'persistent'], openai: ['openai', 'chatgpt'] };
 async function predict(config, { messages, tools, signal, session }) {
  const efforts = config.efforts || [];
  let effort = config.effort;
