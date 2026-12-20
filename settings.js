@@ -462,6 +462,27 @@ class Settings {
   return (this.models.find(item => item.provider === FIRST_PROVIDER) || this.models[0])?.id || '';
  }
 
+ rememberEffort(id, value) {
+  const model = this.find(id);
+  if (model && (model.efforts?.length ? model.efforts : EFFORTS).includes(value)) {
+   localStorage.setItem(`openghost.modelEffort.${model.id}`, value);
+  }
+ }
+
+ rememberSpeed(id, value) {
+  const model = this.find(id);
+  if (model?.fast === true && ['standard', 'fast'].includes(value)) {
+   localStorage.setItem(`openghost.modelSpeed.${model.id}`, value);
+  }
+ }
+
+ draftConfig(id, preferred = '') {
+  const model = this.find(id);
+  const config = this.configFor(id, preferred || (model && localStorage.getItem(`openghost.modelEffort.${model.id}`)));
+  if (config.fast && localStorage.getItem(`openghost.modelSpeed.${model.id}`) === 'fast') config.speed = 'fast';
+  return config;
+ }
+
  configFor(id, preferred = '') {
   const model = this.find(id);
   const provider = model?.provider || FIRST_PROVIDER;

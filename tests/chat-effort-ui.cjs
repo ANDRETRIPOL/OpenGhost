@@ -73,7 +73,7 @@ app.whenReady().then(async () => {
  check('Switching A back recovers its prior XHigh', await js(`chat.model==='gpt'&&chat.effort==='xhigh'&&control.value===3`));
  await click('[data-chat="c"]'); await click('#fixture-new');
  check('A new chat still uses the last manually picked GPT', await js(`chat.model==='gpt'&&!chat.active.record`));
- check('A new chat gets the GPT default Medium, not another chat’s last level', await js(`chat.effort==='medium'&&control.value===1`));
+ check('A new chat gets the last explicitly selected GPT level', await js(`chat.effort==='xhigh'&&control.value===3`));
  await click('.composer-effort'); await js(`control.slider.focus()`); await key('Home'); await key('Escape');
  check('A draft choice does not affect any saved chat', await js(`chat.active.effort==='low'&&lib.chat('a').effort==='xhigh'&&lib.chat('b').effort==='medium'`));
  await click('[data-chat="a"]'); await js(`window.running=chat.begin(chat.active,chat.config(chat.active));sync()`); await settle();

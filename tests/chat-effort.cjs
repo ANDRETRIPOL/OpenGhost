@@ -78,7 +78,7 @@ async function main() {
  check('Switching back recovers A’s stored supported level', chat.config(a).effort === 'xhigh');
  chat.draft = conv(); chat.draft.effort = 'low'; chat.newChat();
  check('A new chat uses the last manually selected model', chat.model === 'gpt');
- check('A fresh draft starts at the model default, not another chat’s effort', chat.effort === 'medium');
+ check('A fresh draft remembers the last explicit effort for this model', chat.effort === 'xhigh' && settings().draftConfig('gpt').effort === 'xhigh');
  check('The draft accepts its own choice', chat.setEffort('low') && chat.active.effort === 'low');
  check('Editing a draft cannot change saved chats', chat.config(a).effort === 'xhigh' && chat.config(b).effort === 'low');
  chat.active = a; chat.setModel('claude'); chat.active = b; chat.newChat();
@@ -169,6 +169,7 @@ async function main() {
  const initialEffort = chat.effort;
  check('Legacy chats start at standard speed', chat.speed === 'standard');
  check('A supported chat accepts Fast', chat.setSpeed('fast') && a.record.speed === 'fast');
+ check('Fast is remembered for drafts of that model only', settings().draftConfig('gpt').speed === 'fast' && settings().draftConfig('claude').speed === 'standard');
  check('Fast never changes the selected effort', chat.effort === initialEffort);
  check('Another chat does not inherit Fast', chat.config(b).speed === 'standard');
  chat.active = b; chat.setSpeed('fast'); chat.active = a;
