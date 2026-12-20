@@ -645,6 +645,8 @@ function setup() {
 function guard(host, prefs, params) {
  delete prefs.preload;
  prefs.preload = path.join(__dirname, 'browser-preload.js');
+ // Electron exposes FedCM but cannot show its account chooser. Let sites use their popup flow.
+ prefs.disableBlinkFeatures = [prefs.disableBlinkFeatures, 'FedCm'].filter(Boolean).join(',');
  Object.assign(prefs, { nodeIntegration: false, nodeIntegrationInSubFrames: false, contextIsolation: true, sandbox: true, webSecurity: true, allowRunningInsecureContent: false, spellcheck: true });
  return params.partition === PARTITION && /^(https?|file|about|data):/i.test(params.src || 'about:blank');
 }

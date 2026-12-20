@@ -251,6 +251,9 @@ function check(name, value) {
   getZoomFactor: () => 1,
   capturePage: async () => fakeImage(captureSeq < 2 ? jpegA : jpegB),
  };
+ const prefs = { disableBlinkFeatures: 'ExistingFeature' };
+ check('Browser guest accepts the normal partition', Browser.guard(host, prefs, { partition: Browser.PARTITION, src: 'https://example.org/' }));
+ check('Webviews fall back from FedCM without dropping existing restrictions', prefs.disableBlinkFeatures === 'ExistingFeature,FedCm' && prefs.sandbox && prefs.webSecurity && !prefs.nodeIntegration);
  Browser.adopt(host, guest);
 
  (async () => {
