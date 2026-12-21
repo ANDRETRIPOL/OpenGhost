@@ -11002,6 +11002,98 @@ h6.md-h {
   rotate: 90deg;
 }
 
+.model-row-effort {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  margin-left: 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--fg-rgb), 0.16);
+  background: rgba(var(--fg-rgb), 0.06);
+  color: rgba(var(--fg-rgb), 0.66);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+  transform: scale(0.92);
+  cursor: pointer;
+  transition: opacity 0.2s ease, transform 0.22s ease, color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.model-row.is-focus .model-row-effort,
+.model-row:hover .model-row-effort {
+  opacity: 0.88;
+  transform: scale(1);
+}
+
+.model-row-effort:hover {
+  border-color: rgba(var(--fg-rgb), 0.34);
+  background: rgba(var(--fg-rgb), 0.12);
+  color: rgba(var(--fg-rgb), 0.96);
+}
+
+.model-row-effort.is-set {
+  opacity: 0.95;
+  transform: scale(1);
+  border-color: rgba(var(--composer-accent-rgb), 0.42);
+  background: rgba(var(--composer-accent-rgb), 0.14);
+  color: rgb(var(--composer-accent-rgb));
+}
+
+.model-row-pin {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-left: 4px;
+  border-radius: 50%;
+  color: rgba(var(--fg-rgb), 0.52);
+  opacity: 0;
+  transform: scale(0.84);
+  cursor: pointer;
+  transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.34, 1.46, 0.64, 1), color 0.18s ease, background-color 0.18s ease;
+}
+
+.model-row-pin svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.model-row.is-focus .model-row-pin,
+.model-row:hover .model-row-pin {
+  opacity: 0.78;
+  transform: scale(1);
+}
+
+.model-row-pin:hover {
+  background: rgba(var(--fg-rgb), 0.12);
+  color: rgba(var(--fg-rgb), 0.94);
+  transform: scale(1.08);
+}
+
+.model-row-pin.is-pinned {
+  opacity: 0.94;
+  transform: scale(1);
+  color: rgb(var(--composer-accent-rgb));
+}
+
+.model-row-pin.is-pinned svg {
+  fill: currentColor;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .model-row-effort,
+  .model-row-pin {
+    transition: none;
+  }
+}
+
 .model-mark {
   position: relative;
   flex: none;
