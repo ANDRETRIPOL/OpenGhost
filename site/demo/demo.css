@@ -150,7 +150,8 @@ body::after {
   background: rgba(var(--fg-rgb), 0.09);
 }
 .routine-model.demo-ring,
-.multi-fuse-btn.demo-ring {
+.multi-fuse-btn.demo-ring,
+.media-chip.demo-ring {
   box-shadow: 0 0 0 2px var(--composer-bg), 0 0 0 4.5px rgba(var(--composer-accent-rgb), 0.42);
   transition: box-shadow 0.22s ease;
 }

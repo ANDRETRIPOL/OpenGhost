@@ -2442,55 +2442,58 @@ const IMPROVE = {
   },
 };
 
-// ---- Flagship v1.6.2 Showcase Scenario (Ghost full build -> Mini Chat -> Split View -> 4-Model Chat + Fuse) ----
+// ---- Flagship v1.6.2 Showcase Scenario: Coffee Shop Website + Mini-CRM (Ghost -> Mini Chat -> Split View -> 4-Model Chat + Fuse -> Photo Gen) ----
 const SHOWCASE_SCRIPT = {
   en: {
-    photo: { url: 'demo-photos/coffee.jpg', name: 'kite-roast-mood.jpg' },
-    note: 'Use this warm minimal palette and card layout for the coffee pre-order app.',
-    draft: 'build kite roast coffee preorder web app with live menu api tests linear tasks and launch schedule',
+    photo: { url: 'demo-photos/coffee.jpg', name: 'roast-desk-mood.jpg' },
+    note: 'Use this warm palette for the coffee shop website and CRM guest cards.',
+    draft: 'build website for my coffee shop with preorder menu plus mini crm for guests loyalty stamps csv export and launch plan',
     rephrase: [
-      'Build the **Kite Roast** coffee pre-order web app (warm minimal palette matching the attached photo):',
-      '- scaffold the checkout pre-order API with retry backoff and run automated tests;',
-      '- build the responsive menu UI with live order tracking;',
-      '- sync the release tasks to Linear & GitHub via MCP, add a launch review to Calendar, set a daily CI routine, and write a release checklist in Notes.',
+      'Build a website + mini-CRM for our specialty coffee shop (**Roast & Desk**, warm minimal palette from the photo):',
+      '- storefront with drink menu, pickup time slot, and instant pre-order checkout;',
+      '- mini-CRM for baristas: guest profiles, favourite drink, 6th-coffee-free loyalty stamps, and daily revenue summary;',
+      '- sync sprint tasks to Linear & GitHub via MCP, schedule Friday’s launch demo in Calendar, set a morning revenue Routine, and save a checklist in Notes.',
     ].join('\n'),
-    helperDirect: 'Also add a unit test for HTTP 429 retry backoff.',
-    followUp: 'Also verify dark-mode contrast on the checkout button.',
-    prediction: 'Run a mobile checkout walkthrough before Friday launch',
-    miniAsk: 'Which font pairing fits a warm minimal coffee shop best?',
-    chat4Ask: 'Stripe vs Paddle vs Lemon Squeezy for a global indie SaaS in 2026 — concise trade-offs?',
+    helperDirect: 'Add CSV export for CRM',
+    followUp: 'Add a VIP regulars filter in the CRM guest list.',
+    prediction: 'Set up automatic SMS alert when an order is ready at the bar',
+    miniAsk: 'How should loyalty stamps work in the CRM without plastic cards?',
+    chat4Ask: 'Stripe, Paddle or Square POS for a coffee shop with online pre-order & CRM — concise trade-offs?',
+    mediaPrompt: 'Sunlit specialty coffee bar counter with ceramic pour-over, warm editorial hero photo for website',
   },
   ru: {
-    photo: { url: 'demo-photos/coffee.jpg', name: 'kite-roast-mood.jpg' },
-    note: 'Возьми эту тёплую минималистичную палитру и ритм карточек для приложения предзаказа кофе.',
-    draft: 'сделай веб приложение предзаказа кофе kite roast с апи тестами задачами в linear и графиком запуска',
+    photo: { url: 'demo-photos/coffee.jpg', name: 'roast-desk-mood.jpg' },
+    note: 'Возьми эту тёплую палитру для сайта кофейни и карточки гостя в CRM.',
+    draft: 'сделай сайт для моей кофейни с предзаказом плюс мини срм для гостей с бонусами задачами и планом запуска',
     rephrase: [
-      'Собери веб-приложение предзаказа кофе **Kite Roast** (тёплая минималистичная палитра как на прикреплённом фото):',
-      '- сделай checkout API предзаказа с ретраями и прогони автотесты;',
-      '- собери адаптивное меню с живым статусом заказа;',
-      '- засинхронизируй задачи в Linear и GitHub через MCP, добавь ревью релиза в Календарь, поставь ежедневную рутину проверки CI и запиши чек-лист в Заметки.',
+      'Собери сайт кофейни + мини-CRM (**Roast & Desk**, тёплая минималистичная палитра как на фото):',
+      '- витрина с меню напитков, выбором времени самовывоза и предзаказом без очереди;',
+      '- мини-CRM для бариста: карточки гостей, любимый напиток, бонусные штампы «6-й кофе бесплатно» и дневная выручка;',
+      '- засинхронизируй задачи в Linear и GitHub через MCP, добавь демо запуска в Календарь, поставь утреннюю рутину отчёта и сохрани чек-лист в Заметки.',
     ].join('\n'),
-    helperDirect: 'Добавь ещё юнит-тест на повтор запроса при HTTP 429.',
-    followUp: 'Проверь ещё контраст кнопки заказа в тёмной теме.',
-    prediction: 'Прогнать мобильный чекаут перед пятничным запуском',
-    miniAsk: 'Какая шрифтовая пара лучше подойдёт для тёплой кофейни?',
-    chat4Ask: 'Stripe, Paddle или Lemon Squeezy для глобального SaaS в 2026 — коротко по плюсам и рискам?',
+    helperDirect: 'Добавь экспорт CRM в CSV',
+    followUp: 'Добавь фильтр постоянных VIP-гостей в списке CRM.',
+    prediction: 'Настроить авто-SMS гостю, когда заказ готов на стойке',
+    miniAsk: 'Как сделать бонусные штампы в CRM без пластиковых карт?',
+    chat4Ask: 'Stripe, Paddle или Square POS для кофейни с онлайн-предзаказом и CRM — коротко по плюсам и рискам?',
+    mediaPrompt: 'Уютная кофейня в утреннем солнце, керамический пуровер, тёплое главное фото для сайта',
   },
   uk: {
-    photo: { url: 'demo-photos/coffee.jpg', name: 'kite-roast-mood.jpg' },
-    note: 'Візьми цю теплу мінімалістичну палітру й ритм карток для застосунку передзамовлення кави.',
-    draft: 'зроби веб застосунок передзамовлення кави kite roast з апі тестами задачами в linear та графіком запуску',
+    photo: { url: 'demo-photos/coffee.jpg', name: 'roast-desk-mood.jpg' },
+    note: 'Візьми цю теплу палітру для сайту кав’ярні й картки гостя в CRM.',
+    draft: 'зроби сайт для моєї кавʼярні з передзамовленням плюс міні срм для гостей з бонусами задачами і планом запуску',
     rephrase: [
-      'Збери веб-застосунок передзамовлення кави **Kite Roast** (тепла мінімалістична палітра як на прикріпленому фото):',
-      '- зроби checkout API передзамовлення з ретраями й прожени автотести;',
-      '- збери адаптивне меню з живим статусом замовлення;',
-      '- синхронізуй задачі в Linear і GitHub через MCP, додай рев’ю релізу в Календар, постав щоденну рутину перевірки CI й запиши чек-лист у Нотатки.',
+      'Збери сайт кав’ярні + міні-CRM (**Roast & Desk**, тепла мінімалістична палітра як на фото):',
+      '- вітрина з меню напоїв, вибором часу самовивозу й передзамовленням без черги;',
+      '- міні-CRM для бариста: картки гостей, улюблений напій, бонусні штампи «6-та кава безкоштовно» та денна виручка;',
+      '- синхронізуй задачі в Linear і GitHub через MCP, додай демо запуску в Календар, постав ранкову рутину звіту й збережи чек-лист у Нотатки.',
     ].join('\n'),
-    helperDirect: 'Додай ще юніт-тест на повтор запиту при HTTP 429.',
-    followUp: 'Перевір ще контраст кнопки замовлення в темній темі.',
-    prediction: 'Прогнати мобільний чекаут перед п’ятничним запуском',
-    miniAsk: 'Яка шрифтова пара найкраще пасує до теплої кав’ярні?',
-    chat4Ask: 'Stripe, Paddle чи Lemon Squeezy для глобального SaaS у 2026 — коротко про плюси й ризики?',
+    helperDirect: 'Додай експорт CRM у CSV',
+    followUp: 'Додай фільтр постійних VIP-гостей у списку CRM.',
+    prediction: 'Налаштувати авто-SMS гостю, коли замовлення готове на барі',
+    miniAsk: 'Як зробити бонусні штампи в CRM без пластикових карток?',
+    chat4Ask: 'Stripe, Paddle чи Square POS для кав’ярні з онлайн-передзамовленням і CRM — коротко про плюси й ризики?',
+    mediaPrompt: 'Затишна кав’ярня в ранковому сонці, керамічний пуровер, тепле головне фото для сайту',
   },
 };
 
@@ -2506,26 +2509,26 @@ const SHOWCASE_SCENARIO = (() => {
   const make = (lang) => {
     const ru = lang === 'ru', uk = lang === 'uk';
     const stepsPlan = uk
-      ? ['Checkout API, ретраї та тести', 'Адаптивний UI меню та палітра', 'MCP-синхронізація, Календар і Нотатки']
+      ? ['Сайт кав’ярні й меню передзамовлення', 'Міні-CRM: гості, штампи та експорт', 'MCP, Календар, рутина й Нотатки']
       : ru
-        ? ['Checkout API, ретраи и тесты', 'Адаптивный UI меню и палитра', 'MCP-синхронизация, Календарь и Заметки']
-        : ['Checkout API, retries & tests', 'Responsive menu UI & palette', 'MCP sync, Calendar & Notes'];
-    const h1 = uk ? 'API та тести' : ru ? 'API и тесты' : 'API & Tests';
-    const h2 = uk ? 'UI та палітра' : ru ? 'UI и палитра' : 'UI & Theme';
+        ? ['Сайт кофейни и меню предзаказа', 'Мини-CRM: гости, штампы и экспорт', 'MCP, Календарь, рутина и Заметки']
+        : ['Coffee shop site & pre-order menu', 'Mini-CRM: guests, stamps & export', 'MCP sync, Calendar, Routine & Notes'];
+    const h1 = uk ? 'CRM і бонуси' : ru ? 'CRM и бонусы' : 'CRM & Loyalty';
+    const h2 = uk ? 'Сайт і вітрина' : ru ? 'Сайт и витрина' : 'Storefront UI';
     return {
-      title: uk ? 'Kite Roast · веб-застосунок' : ru ? 'Kite Roast · веб-приложение' : 'Kite Roast · web app',
+      title: 'Roast & Desk · ' + (uk ? 'Сайт + CRM' : ru ? 'Сайт + CRM' : 'Site + CRM'),
       thinking: uk
-        ? 'Велике завдання: створю план, запущу 2 паралельних помічників на різних моделях, підключу Linear і GitHub MCP, внесу правки в код, прожену тести, додам подію в Календар, рутину й нотатку.'
+        ? 'Зберу сайт кав’ярні й міні-CRM: зафіксую план, запущу 2 помічників на різних моделях (CRM і вітрина), підключу Linear/GitHub/Figma MCP, додам логіку бонусів, тести, зустріч у Календар, рутину й нотатку.'
         : ru
-          ? 'Комплексный проект: составлю план, запущу 2 параллельных помощников на разных моделях, подключу Linear и GitHub MCP, отредактирую код, прогоню тесты, добавлю встречу в Календарь, рутину и заметку.'
-          : 'Full project build: create a plan, launch 2 parallel helpers on distinct models, sync Linear & GitHub via MCP, edit & test checkout code, add a Calendar launch review, set a CI Routine, and save Notes.',
+          ? 'Соберу сайт кофейни и мини-CRM: зафиксирую план, запущу 2 помощников на разных моделях (CRM и витрина), подключу Linear/GitHub/Figma MCP, допишу логику бонусов, прогоню тесты, добавлю встречу в Календарь, рутину и заметку.'
+          : 'Building the coffee shop website + mini-CRM: create a 3-step plan, launch 2 parallel helpers on distinct models (CRM & storefront), sync Linear/GitHub/Figma via MCP, patch loyalty logic, run tests, add Calendar demo, Routine & Notes.',
       steps: [
         {
           reply: [uk
-            ? 'Беру **Kite Roast** у роботу. Спочатку зафіксую план із 3 етапів, щоб прогрес був перед очима.'
+            ? 'Беру **Roast & Desk (сайт + міні-CRM)** у роботу. Спочатку зафіксую план із 3 етапів, щоб прогрес був перед очима.'
             : ru
-              ? 'Беру **Kite Roast** в работу. Сначала зафиксирую план из 3 этапов, чтобы прогресс был перед глазами.'
-              : 'Starting **Kite Roast**. First I’ll lay out a 3-step plan so you can track every milestone at the top.'],
+              ? 'Беру **Roast & Desk (сайт + мини-CRM)** в работу. Сначала зафиксирую план из 3 этапов, чтобы прогресс был перед глазами.'
+              : 'Starting **Roast & Desk (Website + Mini-CRM)**. First I’ll set a 3-step plan at the top so you can track every milestone.'],
           call: { name: 'plan', args: { action: 'start', steps: stepsPlan } },
           after: 'peekPlan',
         },
@@ -2533,14 +2536,14 @@ const SHOWCASE_SCENARIO = (() => {
           reply: [uk
             ? 'Розділю розробку на двох паралельних помічників — можна обрати кожному свою модель перед запуском:'
             : ru
-              ? 'Разделю работу на двух параллельных помощников — можно выбрать каждому свою модель перед запуском:'
+              ? 'Разделю разработку на двух параллельных помощников — можно выбрать каждому свою модель перед запуском:'
               : 'Splitting the build across two parallel helpers — pick a model & effort for each before launch:'],
           calls: [
             {
               name: 'spawn_agent',
               args: {
                 task_name: h1,
-                message: uk ? 'Реалізувати /api/preorder із backoff при 429 та написати юніт-тести.' : ru ? 'Реализовать /api/preorder с backoff при 429 и написать юнит-тесты.' : 'Implement /api/preorder with 429 retry backoff and write unit tests.',
+                message: uk ? 'Зібрати міні-CRM гостей: профіль, улюблений напій, штампи «6-та кава безкоштовно» і тести.' : ru ? 'Собрать мини-CRM гостей: карточка, любимый напиток, штампы «6-й кофе бесплатно» и тесты.' : 'Build the barista mini-CRM: guest cards, favourite drink, 6th-coffee-free stamps, and unit tests.',
                 model: 'openai:gpt-5.2',
                 effort: 'medium',
               },
@@ -2549,7 +2552,7 @@ const SHOWCASE_SCENARIO = (() => {
               name: 'spawn_agent',
               args: {
                 task_name: h2,
-                message: uk ? 'Зібрати картки меню в теплій палітрі фото й перевірити мобільний екран.' : ru ? 'Собрать карточки меню в тёплой палитре фото и проверить мобильный экран.' : 'Build warm minimal menu cards matching the photo palette and verify mobile layout.',
+                message: uk ? 'Зверстати вітрину кав’ярні й кошик передзамовлення в теплій палітрі фото.' : ru ? 'Сверстать витрину кофейни и корзину предзаказа в тёплой палитре фото.' : 'Build the warm minimal coffee storefront and pickup pre-order drawer matching the photo.',
                 model: 'anthropic:claude-sonnet-5-5',
                 effort: 'medium',
               },
@@ -2559,53 +2562,53 @@ const SHOWCASE_SCENARIO = (() => {
         },
         {
           reply: [uk
-            ? 'Помічники в роботі — синхронізую спринт через **Linear MCP** і **GitHub MCP**, вношу правку ретраїв у `src/checkout.js` і запускаю тести.'
+            ? 'Помічники завершують — синхронізую спринт через **Linear MCP**, створюю гілку в **GitHub MCP**, вношу логіку бонусів і CSV-експорту в `src/crm-loyalty.js` та проганяю автотести.'
             : ru
-              ? 'Помощники в работе — синхронизирую спринт через **Linear MCP** и **GitHub MCP**, правлю ретраи в `src/checkout.js` и прогоняю тесты.'
-              : 'Helpers are running — syncing the sprint through **Linear MCP** & **GitHub MCP**, patching `src/checkout.js`, and running the test suite.'],
+              ? 'Помощники отрабатывают — синхронизирую спринт через **Linear MCP**, создаю ветку в **GitHub MCP**, обновляю логику бонусов и CSV-экспорта в `src/crm-loyalty.js` и прогоняю тесты.'
+              : 'Helpers are wrapping up — syncing the sprint via **Linear MCP**, branching via **GitHub MCP**, updating loyalty & CSV export in `src/crm-loyalty.js`, and running the test suite.'],
           calls: [
-            { name: 'mcp__linear__create_issue', args: { title: 'Kite Roast · Pre-order checkout & 429 retry backoff', team: 'KITE', priority: 2 } },
-            { name: 'edit_file', args: { path: 'src/checkout.js', old_string: 'return fetch(url, opts);', new_string: 'return fetchWithBackoff(url, opts, { retries: 3, on429: true });', description: 'Add 429 exponential backoff to checkout' } },
-            { name: 'run_zsh', args: { command: 'npm test', description: 'Run checkout & UI test suite' } },
-            { name: 'plan', args: { action: 'done', step: 1, proof: 'npm test: 18/18 checkout & 429 retry tests passed' } },
-            { name: 'mcp__github__create_branch', args: { repo: 'kite-roast/web', branch: 'feat/preorder-checkout' } },
-            { name: 'plan', args: { action: 'done', step: 2, proof: 'UI & Theme helper verified warm cards & mobile grid on feat/preorder-checkout' } },
+            { name: 'mcp__linear__create_issue', args: { title: 'Roast & Desk · Storefront pre-order + Barista CRM', team: 'ROAST', priority: 2 } },
+            { name: 'edit_file', args: { path: 'src/crm-loyalty.js', old_string: 'return { stamps: guest.stamps + 1, freeDrink: false };', new_string: 'return addLoyaltyStamp(guest, { rewardAt: 6, csvExport: true });', description: 'Add 6th-coffee-free loyalty rule & CSV export' } },
+            { name: 'run_zsh', args: { command: 'npm test', description: 'Run storefront & CRM test suite' } },
+            { name: 'plan', args: { action: 'done', step: 1, proof: 'Storefront menu & pickup pre-order verified (mobile + desktop)' } },
+            { name: 'mcp__github__create_branch', args: { repo: 'roast-desk/app', branch: 'feat/site-and-crm' } },
+            { name: 'plan', args: { action: 'done', step: 2, proof: 'npm test: 24/24 CRM loyalty & CSV export tests passed on feat/site-and-crm' } },
           ],
         },
         {
           reply: [uk
-            ? 'Тести зелені (**18/18**), обидва помічники завершили. Додаю п’ятничне рев’ю релізу в **Календар**, ставлю щоденну **рутину** перевірки CI і зберігаю чек-лист запуску в **Нотатки**.'
+            ? 'Усі **24/24** тести зелені, обидва помічники відзвітували. Додаю п’ятничне демо з бариста в **Календар**, ставлю ранкову **рутину** звіту виручки й зберігаю чек-лист у **Нотатки**.'
             : ru
-              ? 'Тесты зелёные (**18/18**), оба помощника закончили. Добавляю пятничное ревью релиза в **Календарь**, ставлю ежедневную **рутину** проверки CI и сохраняю чек-лист запуска в **Заметки**.'
-              : 'All **18/18** tests pass and both helpers reported back. Adding Friday’s launch review to **Calendar**, setting a daily CI **Routine**, and saving the release checklist to **Notes**.'],
+              ? 'Все **24/24** теста зелёные, оба помощника отчитались. Добавляю пятничное демо с бариста в **Календарь**, ставлю утреннюю **рутину** сводки выручки и сохраняю чек-лист запуска в **Заметки**.'
+              : 'All **24/24** tests pass and both helpers reported back. Adding Friday’s barista launch demo to **Calendar**, setting a daily revenue **Routine**, and saving the checklist to **Notes**.'],
           calls: [
-            { name: 'calendar', args: { action: 'add', kind: 'event', title: uk ? 'Рев’ю запуску Kite Roast' : ru ? 'Ревью запуска Kite Roast' : 'Kite Roast launch review', date: fri, weekday: 'fri', time: '16:00', duration: 45, remind: 15, note: 'Verify mobile checkout & Stripe webhooks' } },
-            { name: 'routine', args: { action: 'add', text: uk ? 'Перевірити CI-збірку Kite Roast, свіжі PR і метрики чекаута' : ru ? 'Проверить CI-сборку Kite Roast, свежие PR и метрики чекаута' : 'Check Kite Roast CI status, open PRs, and checkout latency', when: { kind: 'daily', time: '09:00' } } },
-            { name: 'notepad', args: { action: 'add', text: uk ? 'Kite Roast · Чек-лист релізу\n- [x] API `/api/preorder` + 429 backoff (18/18 тестів)\n- [x] Тепла палітра меню з фото\n- [x] Задача в Linear `KITE-42` і гілка в GitHub\n- [ ] Мобільний тест чекаута у п’ятницю о 16:00' : ru ? 'Kite Roast · Чек-лист релиза\n- [x] API `/api/preorder` + 429 backoff (18/18 тестов)\n- [x] Тёплая палитра меню с фото\n- [x] Задача в Linear `KITE-42` и ветка в GitHub\n- [ ] Мобильный тест чекаута в пятницу в 16:00' : 'Kite Roast · Launch Checklist\n- [x] `/api/preorder` API + 429 backoff (18/18 tests)\n- [x] Warm menu cards matched to photo\n- [x] Linear issue `KITE-42` & GitHub branch synced\n- [ ] Mobile checkout walkthrough Friday 16:00' } },
-            { name: 'mcp__figma__sync_tokens', args: { file: 'kite-roast-ui', palette: 'warm-espresso' } },
-            { name: 'plan', args: { action: 'done', step: 3, proof: 'Linear KITE-42, GitHub branch, Figma tokens, Calendar Fri 16:00, daily 09:00 Routine & Notes saved' } },
+            { name: 'calendar', args: { action: 'add', kind: 'event', title: uk ? 'Демо сайту і CRM із бариста' : ru ? 'Демо сайта и CRM с бариста' : 'Barista demo · Site & CRM launch', date: fri, weekday: 'fri', time: '16:00', duration: 45, remind: 15, note: 'Test live QR pre-order and loyalty stamps at the counter' } },
+            { name: 'routine', args: { action: 'add', text: uk ? 'Зібрати ранкову виручку з CRM, топ напоїв і повторних гостей' : ru ? 'Собрать утреннюю сводку выручки CRM, топ напитков и повторных гостей' : 'Send morning CRM summary: revenue, top drinks & returning guests', when: { kind: 'daily', time: '09:00' } } },
+            { name: 'notepad', args: { action: 'add', text: uk ? 'Roast & Desk · Запуск сайту і CRM\n- [x] Вітрина меню + передзамовлення (Claude Sonnet 5.5)\n- [x] Міні-CRM гостей + штампи + експорт CSV (24/24 тестів)\n- [x] Linear `ROAST-14`, гілка GitHub і токени Figma\n- [ ] Тест на касі з бариста у п’ятницю о 16:00' : ru ? 'Roast & Desk · Запуск сайта и CRM\n- [x] Витрина меню + предзаказ (Claude Sonnet 5.5)\n- [x] Мини-CRM гостей + штампы + экспорт CSV (24/24 тестов)\n- [x] Linear `ROAST-14`, ветка GitHub и токены Figma\n- [ ] Прогон на кассе с бариста в пятницу в 16:00' : 'Roast & Desk · Launch Checklist\n- [x] Storefront menu + pickup pre-order (Claude Sonnet 5.5)\n- [x] Mini-CRM + 6th-free stamps + CSV export (24/24 tests)\n- [x] Linear `ROAST-14`, GitHub branch & Figma tokens synced\n- [ ] Counter walkthrough with baristas Friday 16:00' } },
+            { name: 'mcp__figma__sync_tokens', args: { file: 'roast-desk-brand', palette: 'warm-espresso' } },
+            { name: 'plan', args: { action: 'done', step: 3, proof: 'Linear ROAST-14, GitHub branch, Figma tokens, Calendar Fri 16:00, daily 09:00 Routine & Notes saved' } },
           ],
         },
         {
           before: 'notes',
           reply: uk ? [
-            '**Kite Roast** зібрано, протестовано (`18/18`) і синхронізовано через **Linear** та **GitHub MCP**.',
-            '```mermaid\nflowchart LR\n  A["Меню (Mobile)"] --> B["/api/preorder"]\n  B --> C["Backoff 429 · 3x"]\n  C --> D["Оплата + Статус"]\n  B -.-> E["Linear KITE-42 · GitHub MCP"]\n```',
-            'Ось як працює оновлений ретрай у `src/checkout.js` (клікайте кроки або Play):',
-            '```widget\n{"kind":"code","title":"src/checkout.js · 429 backoff","lang":"js","code":"async function preorder(order) {\\n  for (let n = 0; n < 3; n++) {\\n    const res = await post(\'/api/preorder\', order);\\n    if (res.status !== 429) return res.json();\\n    await sleep(250 * (2 ** n));\\n  }\\n  throw new Error(\'Rate limited\');\\n}","steps":[{"line":2,"note":"Спроба 1: відправляємо передзамовлення","vars":{"n":"0","status":"—"}},{"line":3,"note":"Пікове навантаження вранці — сервер віддав 429","vars":{"n":"0","status":"429"}},{"line":5,"note":"Експоненційна пауза 250 мс замість падіння","vars":{"n":"0","delay":"250ms"}},{"line":3,"note":"Повтор 2: чекаут успішно прийнято (200 OK)","vars":{"n":"1","status":"200 OK"}},{"line":4,"note":"Повертаємо номер замовлення на екран","vars":{"order":"#KR-204","ok":"true"}}]}\n```',
-            '```widget\n{"kind":"checklist","title":"Готовність Kite Roast","items":[{"text":"Checkout API + тест 429 (GPT-5.2)","done":true},{"text":"Тепла палітра меню (Claude Sonnet 5.5)","done":true},{"text":"Linear KITE-42 + GitHub гілка","done":true},{"text":"Рев’ю релізу · п’ятниця 16:00","done":false}]}\n```',
+            '**Roast & Desk (сайт + міні-CRM)** зібрано, протестовано (`24/24`) і синхронізовано через **Linear**, **GitHub** та **Figma MCP**.',
+            '```mermaid\nflowchart LR\n  A["Сайт · Меню"] --> B["Передзамовлення"]\n  B --> C["Міні-CRM · Гості"]\n  C --> D["6-та кава безкоштовно + CSV"]\n  C -.-> E["Linear · GitHub MCP"]\n```',
+            'Покрокова логіка бонусів у `src/crm-loyalty.js` (натисніть Play або гортайте кроки):',
+            '```widget\n{"kind":"code","title":"src/crm-loyalty.js · 6-та кава безкоштовно","lang":"js","code":"function addStamp(guest, drink) {\\n  guest.lastDrink = drink;\\n  guest.stamps += 1;\\n  if (guest.stamps < 6) return { free: false, left: 6 - guest.stamps };\\n  guest.stamps = 0;\\n  guest.freeCoffees += 1;\\n  return { free: true, note: \'Подарунковий напій готовий!\' };\\n}","steps":[{"line":2,"note":"Запам’ятовуємо улюблений напій гостя в CRM","vars":{"guest":"Аліна","drink":"Flat White"}},{"line":3,"note":"Додаємо штамп за ранкове передзамовлення","vars":{"stamps":"6","visit":"#6"}},{"line":4,"note":"Досягнуто поріг 6 штампів — спрацьовує бонус","vars":{"stamps":"6","free":"true"}},{"line":6,"note":"Обнуляємо картку й нараховуємо безкоштовну каву","vars":{"stamps":"0","freeCoffees":"1"}},{"line":7,"note":"Бариста бачить бейдж подарунка на екрані замовлення","vars":{"free":"true","csv":"synced"}}]}\n```',
+            '```widget\n{"kind":"checklist","title":"Запуск Roast & Desk","items":[{"text":"Міні-CRM + бонуси + CSV (DeepSeek Reasoner)","done":true},{"text":"Вітрина й передзамовлення (Claude Sonnet 5.5)","done":true},{"text":"Linear ROAST-14 + гілка GitHub + Figma","done":true},{"text":"Демо на касі з бариста · п’ятниця 16:00","done":false}]}\n```',
           ] : ru ? [
-            '**Kite Roast** собран, протестирован (`18/18`) и синхронизирован через **Linear** и **GitHub MCP**.',
-            '```mermaid\nflowchart LR\n  A["Меню (Mobile)"] --> B["/api/preorder"]\n  B --> C["Backoff 429 · 3x"]\n  C --> D["Оплата + Статус"]\n  B -.-> E["Linear KITE-42 · GitHub MCP"]\n```',
-            'Вот как работает добавленный ретрай в `src/checkout.js` (нажмите Play или листайте шаги):',
-            '```widget\n{"kind":"code","title":"src/checkout.js · 429 backoff","lang":"js","code":"async function preorder(order) {\\n  for (let n = 0; n < 3; n++) {\\n    const res = await post(\'/api/preorder\', order);\\n    if (res.status !== 429) return res.json();\\n    await sleep(250 * (2 ** n));\\n  }\\n  throw new Error(\'Rate limited\');\\n}","steps":[{"line":2,"note":"Попытка 1: отправляем предзаказ","vars":{"n":"0","status":"—"}},{"line":3,"note":"Утренний пик — сервер вернул 429","vars":{"n":"0","status":"429"}},{"line":5,"note":"Экспоненциальная пауза 250 мс вместо ошибки","vars":{"n":"0","delay":"250ms"}},{"line":3,"note":"Повтор 2: чекаут успешно принят (200 OK)","vars":{"n":"1","status":"200 OK"}},{"line":4,"note":"Возвращаем номер заказа на экран","vars":{"order":"#KR-204","ok":"true"}}]}\n```',
-            '```widget\n{"kind":"checklist","title":"Готовность Kite Roast","items":[{"text":"Checkout API + тест 429 (GPT-5.2)","done":true},{"text":"Тёплая палитра меню (Claude Sonnet 5.5)","done":true},{"text":"Linear KITE-42 + ветка GitHub","done":true},{"text":"Ревью релиза · пятница 16:00","done":false}]}\n```',
+            '**Roast & Desk (сайт кофейни + мини-CRM)** собран, протестирован (`24/24`) и синхронизирован через **Linear**, **GitHub** и **Figma MCP**.',
+            '```mermaid\nflowchart LR\n  A["Сайт · Меню"] --> B["Предзаказ"]\n  B --> C["Мини-CRM · Гости"]\n  C --> D["6-й кофе бесплатно + CSV"]\n  C -.-> E["Linear · GitHub MCP"]\n```',
+            'Вот как работает начисление бонусов в `src/crm-loyalty.js` (нажмите Play или листайте шаги):',
+            '```widget\n{"kind":"code","title":"src/crm-loyalty.js · 6-й кофе бесплатно","lang":"js","code":"function addStamp(guest, drink) {\\n  guest.lastDrink = drink;\\n  guest.stamps += 1;\\n  if (guest.stamps < 6) return { free: false, left: 6 - guest.stamps };\\n  guest.stamps = 0;\\n  guest.freeCoffees += 1;\\n  return { free: true, note: \'Подарочный кофе готов!\' };\\n}","steps":[{"line":2,"note":"Сохраняем любимый напиток гостя в карточку CRM","vars":{"guest":"Алина","drink":"Flat White"}},{"line":3,"note":"Начисляем штамп за утренний предзаказ","vars":{"stamps":"6","visit":"#6"}},{"line":4,"note":"Собрано 6 штампов — срабатывает награда","vars":{"stamps":"6","free":"true"}},{"line":6,"note":"Сбрасываем шкалу и начисляем бесплатный напиток","vars":{"stamps":"0","freeCoffees":"1"}},{"line":7,"note":"Бариста видит бейдж подарка на экране заказа","vars":{"free":"true","csv":"synced"}}]}\n```',
+            '```widget\n{"kind":"checklist","title":"Запуск сайта и CRM","items":[{"text":"Мини-CRM + бонусы + CSV (DeepSeek Reasoner)","done":true},{"text":"Витрина и предзаказ (Claude Sonnet 5.5)","done":true},{"text":"Linear ROAST-14 + ветка GitHub + Figma","done":true},{"text":"Демо на кассе с бариста · пятница 16:00","done":false}]}\n```',
           ] : [
-            '**Kite Roast** is built, verified (`18/18` tests), and synced through **Linear** and **GitHub MCP**.',
-            '```mermaid\nflowchart LR\n  A["Mobile Menu"] --> B["/api/preorder"]\n  B --> C["429 Backoff · 3x"]\n  C --> D["Checkout + Live Order"]\n  B -.-> E["Linear KITE-42 · GitHub MCP"]\n```',
-            'Step through the edited `src/checkout.js` retry logic live (press Play or step):',
-            '```widget\n{"kind":"code","title":"src/checkout.js · 429 backoff","lang":"js","code":"async function preorder(order) {\\n  for (let n = 0; n < 3; n++) {\\n    const res = await post(\'/api/preorder\', order);\\n    if (res.status !== 429) return res.json();\\n    await sleep(250 * (2 ** n));\\n  }\\n  throw new Error(\'Rate limited\');\\n}","steps":[{"line":2,"note":"Attempt 1: send pre-order payload","vars":{"n":"0","status":"—"}},{"line":3,"note":"Morning rush spike returns HTTP 429","vars":{"n":"0","status":"429"}},{"line":5,"note":"Wait 250ms exponential backoff instead of failing","vars":{"n":"0","delay":"250ms"}},{"line":3,"note":"Attempt 2 succeeds with 200 OK","vars":{"n":"1","status":"200 OK"}},{"line":4,"note":"Return live pickup order number to UI","vars":{"order":"#KR-204","ok":"true"}}]}\n```',
-            '```widget\n{"kind":"checklist","title":"Kite Roast Launch","items":[{"text":"Checkout API + 429 test (GPT-5.2)","done":true},{"text":"Warm menu cards (Claude Sonnet 5.5)","done":true},{"text":"Linear KITE-42 + GitHub branch","done":true},{"text":"Launch review · Friday 16:00","done":false}]}\n```',
+            '**Roast & Desk (Coffee Shop Website + Mini-CRM)** is built, verified (`24/24` tests), and synced through **Linear**, **GitHub**, and **Figma MCP**.',
+            '```mermaid\nflowchart LR\n  A["Storefront Menu"] --> B["Pre-order"]\n  B --> C["Mini-CRM · Guests"]\n  C --> D["6th Coffee Free + CSV"]\n  C -.-> E["Linear · GitHub MCP"]\n```',
+            'Step through the loyalty logic in `src/crm-loyalty.js` live (press Play or step):',
+            '```widget\n{"kind":"code","title":"src/crm-loyalty.js · 6th coffee free","lang":"js","code":"function addStamp(guest, drink) {\\n  guest.lastDrink = drink;\\n  guest.stamps += 1;\\n  if (guest.stamps < 6) return { free: false, left: 6 - guest.stamps };\\n  guest.stamps = 0;\\n  guest.freeCoffees += 1;\\n  return { free: true, note: \'Free coffee unlocked!\' };\\n}","steps":[{"line":2,"note":"Save the guest’s go-to drink in their CRM card","vars":{"guest":"Alina","drink":"Flat White"}},{"line":3,"note":"Add a loyalty stamp on morning pre-order","vars":{"stamps":"6","visit":"#6"}},{"line":4,"note":"Threshold reached — 6th coffee reward triggers","vars":{"stamps":"6","free":"true"}},{"line":6,"note":"Reset stamp card and credit 1 free drink","vars":{"stamps":"0","freeCoffees":"1"}},{"line":7,"note":"Barista sees the free-drink badge on the order ticket","vars":{"free":"true","csv":"synced"}}]}\n```',
+            '```widget\n{"kind":"checklist","title":"Roast & Desk Launch","items":[{"text":"Mini-CRM + loyalty + CSV (DeepSeek Reasoner)","done":true},{"text":"Storefront & pre-order UI (Claude Sonnet 5.5)","done":true},{"text":"Linear ROAST-14 + GitHub branch + Figma","done":true},{"text":"Barista counter walkthrough · Friday 16:00","done":false}]}\n```',
           ],
         },
       ],
@@ -2613,7 +2616,7 @@ const SHOWCASE_SCENARIO = (() => {
   };
   return {
     intro: 'showcase',
-    match: /kite\s*roast|предзаказ\w*\s+кофе|передзамовлен\w*\s+кав|coffee\s+pre-?order/i,
+    match: /roast\s*&\s*desk|сайт\s+кофейни|сайт\s+кав|мини-?crm|міні-?crm|coffee\s+shop.*crm|kite\s*roast/i,
     en: make('en'),
     ru: make('ru'),
     uk: make('uk'),
@@ -2623,132 +2626,132 @@ const SHOWCASE_SCENARIO = (() => {
 const EXTRA_SHOWCASE_SCENARIOS = [
   // Intermediate follow-up (triggers real Tab next-message recommendation!)
   {
-    match: /dark-?mode\s+contrast|контраст\s+кнопки|контраст\s+кнопки\s+замовлення/i,
+    match: /vip\s+regulars|vip-гостей|фильтр\s+постоянных|фільтр\s+постійних/i,
     en: {
-      title: 'Dark-mode contrast check',
-      thinking: 'Checking WCAG AA contrast ratio on the dark checkout CTA.',
-      reply: ['Checked: `#F5EFE6` text on `#1C1917` button gives **14.2:1 (AAA)** contrast, and hover focus ring stays crisp at **7.8:1**. Ready for launch.'],
+      title: 'VIP regulars filter',
+      thinking: 'Adding a one-click VIP regulars segment (10+ visits/month) to the CRM guest list.',
+      reply: ['Added a **VIP Regulars** tab to the CRM (`≥ 10 visits/month`), showing each guest’s usual drink, milk preference, and one-tap reorder history.'],
     },
     ru: {
-      title: 'Контраст тёмной темы',
-      thinking: 'Проверяю контрастность WCAG AA на тёмной кнопке заказа.',
-      reply: ['Проверил: текст `#F5EFE6` на кнопке `#1C1917` даёт контраст **14.2:1 (AAA)**, а фокус-контур держит **7.8:1**. Всё чётко для релиза.'],
+      title: 'Фильтр VIP-гостей в CRM',
+      thinking: 'Добавляю быстрый фильтр постоянных гостей (10+ визитов в месяц) в список CRM.',
+      reply: ['Добавил вкладку **VIP-гости** в CRM (`≥ 10 заказов/мес`): сразу видно любимый напиток, молоко, баланс штампов и повтор заказа в один клик.'],
     },
     uk: {
-      title: 'Контраст темної теми',
-      thinking: 'Перевіряю контрастність WCAG AA на темній кнопці замовлення.',
-      reply: ['Перевірив: текст `#F5EFE6` на кнопці `#1C1917` дає контраст **14.2:1 (AAA)**, а фокус-контур тримає **7.8:1**. Готово до релізу.'],
+      title: 'Фільтр VIP-гостей у CRM',
+      thinking: 'Додаю швидкий фільтр постійних гостей (10+ візитів на місяць) до списку CRM.',
+      reply: ['Додав вкладку **VIP-гості** в CRM (`≥ 10 замовлень/міс`): одразу видно улюблений напій, молоко, баланс штампів і повтор замовлення в один клік.'],
     },
   },
   // Mini Chat side question
   {
-    match: /font\s+pairing|шрифтовая\s+пара|шрифтова\s+пара/i,
+    match: /loyalty\s+stamps|бонусные\s+штампы|бонусні\s+штампи|plastic\s+cards|пластиковых\s+карт|пластикових\s+карток/i,
     en: {
-      title: 'Font pairing',
-      thinking: 'Picking a warm editorial heading paired with clean tabular UI sans.',
-      reply: ['**Fraunces** (soft optical serif for drink titles) + **Plus Jakarta Sans** (crisp tabular prices & mobile buttons). Loads under 38 KB woff2.'],
+      title: 'Cardless loyalty stamps',
+      thinking: 'Picking the lowest-friction phone + Wallet flow for a busy morning coffee queue.',
+      reply: ['Use **last 4 digits of phone** at the bar + auto-updated **Apple/Google Wallet pass** via QR receipt. Zero app downloads, takes 2 seconds per guest.'],
     },
     ru: {
-      title: 'Шрифтовая пара',
-      thinking: 'Подбираю тёплый акцентный заголовок в пару к чистому гротеску с табличными цифрами.',
-      reply: ['**Fraunces** (мягкая антиква для названий напитков) + **Plus Jakarta Sans** (чистые табличные цены и кнопки на мобильном). Вес меньше 38 КБ в woff2.'],
+      title: 'Бонусы без пластиковых карт',
+      thinking: 'Подбираю самый быстрый сценарий для утренней очереди без установки приложения.',
+      reply: ['По **последним 4 цифрам телефона** на кассе + авто-карта в **Apple / Google Wallet** по QR с чека. Без скачивания приложения — 2 секунды на гостя.'],
     },
     uk: {
-      title: 'Шрифтова пара',
-      thinking: 'Підбираю теплий акцентний заголовок у пару до чистого гротеску з табличними цифрами.',
-      reply: ['**Fraunces** (м’яка антиква для назв напоїв) + **Plus Jakarta Sans** (чіткі табличні ціни та кнопки на мобільному). Вага менше 38 КБ у woff2.'],
+      title: 'Бонуси без пластикових карток',
+      thinking: 'Підбираю найшвидший сценарій для ранкової черги без встановлення застосунку.',
+      reply: ['За **останніми 4 цифрами телефону** на касі + авто-картка в **Apple / Google Wallet** через QR із чека. Без завантаження застосунку — 2 секунди на гостя.'],
     },
   },
-  // 4-Model Chat Research: Stripe vs Paddle vs Lemon Squeezy + Fuse
+  // 4-Model Chat Research: Stripe vs Paddle vs Square POS for Coffee Shop + CRM + Fuse
   {
-    match: /stripe.*paddle|paddle.*lemon|lemon\s*squeezy|глобального\s+saas|глобального\s+saas|global\s+indie\s+saas/i,
+    match: /stripe.*paddle|paddle.*square|square\s*pos|онлайн-предзаказ|онлайн-передзамовлен|lemon\s*squeezy/i,
     en: {
-      title: 'Stripe vs Paddle vs Lemon Squeezy',
-      thinking: 'Comparing Merchant-of-Record tax handling, fees, and checkout flexibility.',
-      reply: ['**Claude Opus 5.5 — Tax & UX verdict:** Choose **Paddle** if you sell B2B globally and want zero VAT/sales-tax filings (Merchant of Record, 5% + $0.50). Choose **Stripe** if you want full checkout control, custom meters, and lowest base fees (2.9% + $0.30) — and add Stripe Tax once revenue crosses regional thresholds.'],
+      title: 'Stripe vs Paddle vs Square POS',
+      thinking: 'Comparing online pre-order checkout, counter POS hardware, and CRM sync for a coffee shop.',
+      reply: ['**Claude Opus 5.5:** For a physical coffee shop with online pre-order + CRM, **Square POS** wins on counter + web unification, while **Stripe** wins if you build a bespoke web storefront with custom loyalty.'],
       variants: {
         claude: {
-          thinking: 'Weighing tax liability vs checkout ownership.',
-          reply: ['**Best for zero tax admin:** **Paddle** (Merchant of Record — handles EU VAT, US state sales tax, and chargebacks).\n\n- **Fee:** 5% + $0.50\n- **Watch out:** stricter product approval & fewer custom checkout tweaks than Stripe.\n- **Rule of thumb:** solo founder selling worldwide → Paddle; product-led team needing deep billing customization → Stripe.'],
+          thinking: 'Comparing unified counter POS vs bespoke web checkout.',
+          reply: ['**Best all-in-one for a café — Square POS**\n\n- **Strength:** single order queue for walk-in counter + web pre-order, built-in tap-to-pay & kitchen ticket printing.\n- **Fee:** ~2.6% + $0.10 in-person, 2.9% + $0.30 online.\n- **Watch out:** CRM custom fields are narrower than a custom Stripe backend.'],
         },
         gpt: {
-          thinking: 'Comparing total take-home margin and developer velocity.',
-          reply: ['**Best developer DX & margin:** **Stripe**.\n\n- **Fee:** ~2.9% + $0.30 (+0.5% for Stripe Tax) — saves ~1.6% margin at scale.\n- **Strength:** Checkout, Customer Portal, Apple Pay, usage billing, and instant payouts.\n- **Trade-off:** you remain the merchant of record, so VAT registration becomes your job once you hit local thresholds.'],
+          thinking: 'Weighing developer control, Apple Pay speed, and custom CRM webhooks.',
+          reply: ['**Best custom web + CRM control — Stripe + Terminal**\n\n- **Strength:** 1-tap Apple Pay web pre-order, clean webhooks directly into your mini-CRM, and lowest online margin.\n- **Fee:** 2.9% + $0.30 online, 2.7% + $0.05 on Terminal.\n- **Trade-off:** ~1 extra day to wire receipt printer & bar display.'],
         },
         deepseek: {
-          thinking: 'Checking hidden edge cases: payouts, chargebacks, and Lemon Squeezy post-acquisition.',
-          reply: ['**Fastest weekend launch:** **Lemon Squeezy** (now owned by Stripe).\n\n- **Fee:** 5% + $0.50 (+1.5% international cards).\n- **Watch out:** payout delays on new accounts and slower B2B invoicing than Paddle.\n- **Bottom line:** great for digital downloads & one-off licenses; for recurring B2B SaaS, Paddle beats it on invoicing and tax compliance.'],
+          thinking: 'Checking whether Paddle fits physical food & beverage at all.',
+          reply: ['**Important catch on Paddle:**\n\n- Paddle is a **Merchant of Record for digital software/SaaS only** — it does **not** allow physical coffee or local pickup orders.\n- Use Paddle only if you later sell digital barista courses or a SaaS version of your CRM to other cafés.'],
         },
         alt: {
-          thinking: 'Mapping stage-by-stage recommendation.',
-          reply: ['**Stage-based pick (Gemini 3 Pro):**\n\n1. **$0 → $5k MRR (global solo):** Paddle or Lemon Squeezy — skip 40 tax jurisdictions.\n2. **$5k+ MRR / custom usage tiers:** Stripe + Stripe Tax — lower fees pay for an accountant.\n3. **Mobile + Web hybrid:** Stripe Checkout + RevenueCat keeps subscriptions unified.'],
+          thinking: 'Recommending the cleanest phased stack for day one vs multi-location.',
+          reply: ['**Stage pick (Gemini 3 Pro):**\n\n1. **1 café, launch this week:** Square POS + Square Online API synced to your mini-CRM.\n2. **Custom brand / multi-location chain:** Stripe Checkout + Stripe Terminal — full ownership of guest data & loyalty.'],
         },
       },
       fuse: {
-        thinking: 'Synthesizing all 4 models into one clear decision framework with visual comparison.',
+        thinking: 'Synthesizing all 4 models — including DeepSeek’s key compliance catch on Paddle — into one clear recommendation.',
         reply: [
-          '**Unified verdict across all 4 models:**\n- **Solo founder / global B2B from day one → Paddle** (5% + $0.50, Merchant of Record, handles global VAT/sales tax & B2B invoices).\n- **Fastest digital product / one-off license → Lemon Squeezy** (quickest setup, watch +1.5% intl fee).\n- **Custom usage billing / highest margin at scale → Stripe + Stripe Tax** (~3.4% all-in, unmatched API & Checkout DX).',
-          '```mermaid\nradar-beta\n  title 4-Model Billing Comparison (2026)\n  axis Margin, TaxHandsOff, DevDX, B2BInvoices, SpeedToShip\n  curve stripe["Stripe"]{95, 48, 98, 78, 84}\n  curve paddle["Paddle"]{72, 96, 80, 95, 82}\n  curve lemon["Lemon Squeezy"]{66, 92, 84, 70, 96}\n```',
+          '**Unified verdict across all 4 models:**\n- **Skip Paddle for coffee orders** — it’s strictly for digital SaaS (save it only if you productize your CRM later).\n- **Fastest launch for 1 café → Square POS** (shared counter + online queue, instant hardware, 2.6% + $0.10).\n- **Full custom storefront & CRM ownership → Stripe + Terminal** (1-tap Apple Pay, clean webhooks into your guest CRM).',
+          '```mermaid\nradar-beta\n  title Coffee Shop + CRM Payments (4 Models)\n  axis CounterPOS, CustomCRM, ApplePayUX, SpeedToShip, Margin\n  curve square["Square POS"]{96, 74, 88, 96, 84}\n  curve stripe["Stripe + Terminal"]{86, 98, 96, 80, 92}\n  curve paddle["Paddle (SaaS only)"]{15, 72, 82, 65, 70}\n```',
         ],
       },
     },
     ru: {
-      title: 'Stripe vs Paddle vs Lemon Squeezy',
-      thinking: 'Сравниваю налоги (MoR), комиссии, вывод средств и гибкость чекаута.',
-      reply: ['**Claude Opus 5.5 — налоги и UX:** Берите **Paddle**, если продаёте по всему миру и не хотите заниматься НДС/sales tax (Merchant of Record, 5% + $0.50). Берите **Stripe**, если нужен полный контроль чекаута и минимальная комиссия (2.9% + $0.30).'],
+      title: 'Stripe vs Paddle vs Square POS',
+      thinking: 'Сравниваю онлайн-предзаказ, кассу в кофейне и интеграцию с мини-CRM.',
+      reply: ['**Claude Opus 5.5:** Для живой кофейни с предзаказом и CRM лучше всего **Square POS** (единая очередь кассы и сайта) или **Stripe + Terminal**, если нужна полная кастомизация CRM.'],
       variants: {
         claude: {
-          thinking: 'Взвешиваю налоговую нагрузку против контроля над чекаутом.',
-          reply: ['**Минимум возни с налогами — Paddle** (Merchant of Record: сам закрывает НДС ЕС, налоги штатов США и чарджбэки).\n\n- **Комиссия:** 5% + $0.50\n- **Минус:** строже модерация и меньше кастомизации, чем у Stripe.\n- **Правило:** соло-основатель на весь мир → Paddle; команда со сложным биллингом → Stripe.'],
+          thinking: 'Сравниваю единую кассу против кастомного веб-чекаута.',
+          reply: ['**Лучшее решение «всё в одном» — Square POS**\n\n- **Плюсы:** единая очередь для кассы и онлайн-предзаказа, терминал и печать чеков из коробки.\n- **Комиссия:** ~2.6% + $0.10 в зале, 2.9% + $0.30 онлайн.\n- **Минус:** меньше гибкости для нестандартных полей в своей CRM.'],
         },
         gpt: {
-          thinking: 'Считаю чистую маржу и скорость интеграции.',
-          reply: ['**Лучший DX и маржа — Stripe.**\n\n- **Комиссия:** ~2.9% + $0.30 (+0.5% за Stripe Tax) — экономит ~1.6% выручки на объёме.\n- **Плюсы:** Apple Pay, Customer Portal, usage-биллинг и лучший API на рынке.\n- **Риск:** вы сами отвечаете за налоговую регистрацию при превышении порогов по странам.'],
+          thinking: 'Оцениваю скорость Apple Pay, вебхуки в CRM и контроль над витриной.',
+          reply: ['**Максимум контроля под свою CRM — Stripe + Terminal**\n\n- **Плюсы:** предзаказ в 1 тап через Apple Pay, чистые вебхуки прямо в вашу базу гостей и штампов.\n- **Комиссия:** 2.9% + $0.30 онлайн, 2.7% + $0.05 на терминале.\n- **Нюанс:** +1 день на связку с экраном бариста и принтером.'],
         },
         deepseek: {
-          thinking: 'Проверяю скрытые комиссии и статус Lemon Squeezy после покупки Stripe.',
-          reply: ['**Быстрейший старт за выходные — Lemon Squeezy** (куплен Stripe).\n\n- **Комиссия:** 5% + $0.50 (+1.5% за международные карты).\n- **Подводный камень:** задержки первых выплат и слабее B2B-инвойсы, чем у Paddle.\n- **Итог:** идеален для разовых лицензий; для подписок B2B Paddle надёжнее.'],
+          thinking: 'Проверяю ограничения Paddle для офлайн-кофеен.',
+          reply: ['**Важный подводный камень про Paddle:**\n\n- Paddle — Merchant of Record **только для цифрового софта/SaaS**, продавать физический кофе и самовывоз через него **нельзя**.\n- Он пригодится, только если потом решите продавать свою CRM другим кофейням по подписке.'],
         },
         alt: {
-          thinking: 'Раскладываю выбор по стадиям роста проекта.',
-          reply: ['**Выбор по стадии (Gemini 3 Pro):**\n\n1. **$0 → $5k MRR (глобальный запуск):** Paddle или Lemon Squeezy — не тратите время на 40 налоговых юрисдикций.\n2. **$5k+ MRR и кастомные тарифы:** Stripe + Stripe Tax — экономия на комиссии окупает бухгалтера.\n3. **Web + Mobile:** связка Stripe + RevenueCat держит подписки едиными.'],
+          thinking: 'Раскладываю выбор по масштабу кофейни.',
+          reply: ['**Выбор по стадии (Gemini 3 Pro):**\n\n1. **1 точка, запуск за неделю:** Square POS + вебхуки в вашу мини-CRM.\n2. **Свой бренд / сеть кофеен:** Stripe Checkout + Terminal — полный контроль над базой гостей и программой лояльности.'],
         },
       },
       fuse: {
-        thinking: 'Объединяю выводы всех 4 моделей без повторов и добавляю наглядный радар.',
+        thinking: 'Объединяю выводы всех 4 моделей — включая важную проверку DeepSeek про Paddle — и рисую радар.',
         reply: [
-          '**Единый вывод из 4 моделей:**\n- **Глобальный B2B / соло без налоговой головной боли → Paddle** (5% + $0.50, MoR, сильные B2B-инвойсы).\n- **Самый быстрый старт разовых лицензий → Lemon Squeezy** (учитывайте +1.5% за intl-карты).\n- **Максимальная маржа и гибкий API на масштабе → Stripe + Stripe Tax** (~3.4% итого, лучший чекаут).',
-          '```mermaid\nradar-beta\n  title Сравнение биллинга (4 модели, 2026)\n  axis Маржа, НалогиАвто, APIиDX, B2BИнвойсы, Старт\n  curve stripe["Stripe"]{95, 48, 98, 78, 84}\n  curve paddle["Paddle"]{72, 96, 80, 95, 82}\n  curve lemon["Lemon Squeezy"]{66, 92, 84, 70, 96}\n```',
+          '**Единый вывод из 4 моделей:**\n- **Paddle для кофе не подходит** — он разрешает только цифровой SaaS (пригодится, если продавать CRM другим кофейням).\n- **Быстрый запуск для 1 кофейни → Square POS** (единая очередь кассы и предзаказа, 2.6% + $0.10).\n- **Полный контроль витрины и CRM → Stripe + Terminal** (Apple Pay в 1 тап и прямые вебхуки в вашу базу гостей).',
+          '```mermaid\nradar-beta\n  title Оплата для кофейни + CRM (4 модели)\n  axis КассаPOS, СвояCRM, ApplePay, Старт, Маржа\n  curve square["Square POS"]{96, 74, 88, 96, 84}\n  curve stripe["Stripe + Terminal"]{86, 98, 96, 80, 92}\n  curve paddle["Paddle (только SaaS)"]{15, 72, 82, 65, 70}\n```',
         ],
       },
     },
     uk: {
-      title: 'Stripe vs Paddle vs Lemon Squeezy',
-      thinking: 'Порівнюю податки (MoR), комісії, виплати та гнучкість чекаута.',
-      reply: ['**Claude Opus 5.5:** Обирайте **Paddle**, якщо продаєте по всьому світу без клопоту з ПДВ (MoR, 5% + $0.50), або **Stripe**, якщо потрібен максимум контролю та нижча комісія (2.9% + $0.30).'],
+      title: 'Stripe vs Paddle vs Square POS',
+      thinking: 'Порівнюю онлайн-передзамовлення, касу в кав’ярні й інтеграцію з міні-CRM.',
+      reply: ['**Claude Opus 5.5:** Для кав’ярні з передзамовленням і CRM найкраще **Square POS** або **Stripe + Terminal** для повного контролю над CRM.'],
       variants: {
         claude: {
-          thinking: 'Зважую податкове навантаження проти контролю над чекаутом.',
-          reply: ['**Мінімум клопоту з податками — Paddle** (Merchant of Record: сам закриває ПДВ ЄС, податки США та чарджбеки).\n\n- **Комісія:** 5% + $0.50\n- **Мінус:** суворіша модерація та менше кастомізації, ніж у Stripe.'],
+          thinking: 'Порівнюю єдину касу проти кастомного чекаута.',
+          reply: ['**Найкраще «все в одному» — Square POS**\n\n- **Плюси:** єдина черга для каси й сайту, термінал і друк чеків із коробки.\n- **Комісія:** ~2.6% + $0.10 у залі, 2.9% + $0.30 онлайн.'],
         },
         gpt: {
-          thinking: 'Рахую маржу та швидкість інтеграції.',
-          reply: ['**Найкращий API та маржа — Stripe.**\n\n- **Комісія:** ~2.9% + $0.30 (+0.5% за Stripe Tax) — економить ~1.6% на обсязі.\n- **Плюси:** Apple Pay, Customer Portal, usage-білінг і топовий DX.'],
+          thinking: 'Оцінюю Apple Pay, вебхуки в CRM і контроль над вітриною.',
+          reply: ['**Максимум контролю для CRM — Stripe + Terminal**\n\n- **Плюси:** передзамовлення в 1 тап через Apple Pay і чисті вебхуки просто у вашу базу гостей.\n- **Комісія:** 2.9% + $0.30 онлайн, 2.7% + $0.05 на терміналі.'],
         },
         deepseek: {
-          thinking: 'Перевіряю приховані комісії та статус Lemon Squeezy.',
-          reply: ['**Найшвидший старт на вихідних — Lemon Squeezy** (належить Stripe).\n\n- **Комісія:** 5% + $0.50 (+1.5% за міжнародні картки).\n- **Нюанс:** слабші B2B-інвойси, ніж у Paddle; найкраще для разових ліцензій.'],
+          thinking: 'Перевіряю обмеження Paddle для фізичної кав’ярні.',
+          reply: ['**Важливий нюанс щодо Paddle:**\n\n- Paddle працює **лише для цифрового SaaS** — продавати фізичну каву через нього **не можна**.\n- Знадобиться, тільки якщо потім продаватимете свою CRM іншим кав’ярням.'],
         },
         alt: {
-          thinking: 'Розкладаю вибір за стадіями росту.',
-          reply: ['**Вибір за стадією (Gemini 3 Pro):**\n\n1. **$0 → $5k MRR:** Paddle або Lemon Squeezy — без 40 податкових юрисдикцій.\n2. **$5k+ MRR:** Stripe + Stripe Tax — нижчі комісії окупають бухгалтера.'],
+          thinking: 'Розкладаю вибір за масштабом.',
+          reply: ['**Вибір за стадією (Gemini 3 Pro):**\n\n1. **1 кав’ярня, швидкий запуск:** Square POS + синхронізація з міні-CRM.\n2. **Мережа / свій бренд:** Stripe Checkout + Terminal — повне володіння базою гостей.'],
         },
       },
       fuse: {
-        thinking: 'Зводжу висновки всіх 4 моделей у чітку рекомендацію з радаром.',
+        thinking: 'Зводжу висновки 4 моделей — включно з важливим зауваженням DeepSeek про Paddle — у радар.',
         reply: [
-          '**Єдиний висновок із 4 моделей:**\n- **Глобальний B2B без податкової рутини → Paddle** (5% + $0.50, MoR).\n- **Найшвидший старт разових ліцензій → Lemon Squeezy** (+1.5% за intl-картки).\n- **Найвища маржа й гнучкий API → Stripe + Stripe Tax** (~3.4% разом).',
-          '```mermaid\nradar-beta\n  title Порівняння білінгу (4 моделі, 2026)\n  axis Маржа, ПодаткиАвто, APIтаDX, B2BІнвойси, Старт\n  curve stripe["Stripe"]{95, 48, 98, 78, 84}\n  curve paddle["Paddle"]{72, 96, 80, 95, 82}\n  curve lemon["Lemon Squeezy"]{66, 92, 84, 70, 96}\n```',
+          '**Єдиний висновок із 4 моделей:**\n- **Paddle для кави не підходить** — лише для цифрового SaaS.\n- **Швидкий запуск для 1 кав’ярні → Square POS** (єдина черга каси й сайту).\n- **Повний контроль вітрини й CRM → Stripe + Terminal** (Apple Pay і прямі вебхуки в базу гостей).',
+          '```mermaid\nradar-beta\n  title Оплата для кав’ярні + CRM (4 моделі)\n  axis КасаPOS, СвояCRM, ApplePay, Старт, Маржа\n  curve square["Square POS"]{96, 74, 88, 96, 84}\n  curve stripe["Stripe + Terminal"]{86, 98, 96, 80, 92}\n  curve paddle["Paddle (лише SaaS)"]{15, 72, 82, 65, 70}\n```',
         ],
       },
     },

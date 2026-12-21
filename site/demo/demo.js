@@ -82,7 +82,7 @@ if (!Array.prototype.with) {
 (() => {
 'use strict';
 
-const VERSION = '8';
+const VERSION = '9';
 const LANGS = ['en', 'ru', 'uk', 'it', 'fr', 'pt', 'zh'];
 // The chat the opening intro made, so a replay or a new visit never leaves a second copy of it.
 const INTRO_KEY = 'openghost.demo.intro';
@@ -418,15 +418,15 @@ if (!store.get('openghost.model')) store.set('openghost.model', FIRST_MODEL);
       ports: async () => [],
       cancel: () => {},
       run: async (_id, name, args = {}, cwd = '/demo/chats') => {
-        await new Promise(r => setTimeout(r, 520));
-        if (name === 'edit_file') return { path: args.path || 'src/checkout.js', replaced: 1 };
+        await new Promise(r => setTimeout(r, 340));
+        if (name === 'edit_file') return { path: args.path || 'src/crm-loyalty.js', replaced: 1 };
         if (name === 'write_file') return { path: args.path || 'src/index.js', created: true, lines: 42 };
-        if (name === 'read_file') return { path: args.path || 'package.json', start: 1, end: 18, total: 18, text: '{"name":"kite-roast","scripts":{"test":"vitest run"}}' };
+        if (name === 'read_file') return { path: args.path || 'package.json', start: 1, end: 18, total: 18, text: '{"name":"roast-desk","scripts":{"test":"vitest run"}}' };
         if (name === 'run_zsh' || name === 'run_bash' || name === 'run_powershell') {
-          return { code: 0, output: '✓ tests/checkout.test.js (12 tests) 142ms\n✓ tests/menu.test.js (6 tests) 88ms\nTest Files  2 passed (2)\nTests      18 passed (18)' };
+          return { code: 0, output: '✓ tests/crm-loyalty.test.js (14 tests) 118ms\n✓ tests/storefront.test.js (10 tests) 94ms\nTest Files  2 passed (2)\nTests      24 passed (24)' };
         }
-        if (name === 'list_files') return { path: cwd, text: 'src/\n  checkout.js\n  menu.css\ntests/\n  checkout.test.js\npackage.json' };
-        if (name === 'git') return { code: 0, output: 'On branch feat/preorder-checkout\nnothing to commit, working tree clean' };
+        if (name === 'list_files') return { path: cwd, text: 'src/\n  crm-loyalty.js\n  storefront.css\ntests/\n  crm-loyalty.test.js\npackage.json' };
+        if (name === 'git') return { code: 0, output: 'On branch feat/site-and-crm\nnothing to commit, working tree clean' };
         return { ok: true };
       },
     },
@@ -436,10 +436,10 @@ if (!store.get('openghost.model')) store.set('openghost.model', FIRST_MODEL);
       cancel: () => {},
       openConfig: async () => true,
       call: async (_callId, serverId, toolName, args = {}) => {
-        await new Promise(r => setTimeout(r, 480));
-        if (toolName === 'create_issue') return { text: `Created Linear issue KITE-42: "${args.title || 'Pre-order checkout'}" (Priority: High, Sprint: Active).` };
-        if (toolName === 'create_branch') return { text: `Created branch "${args.branch || 'feat/preorder-checkout'}" in ${args.repo || 'kite-roast/web'} from main.` };
-        if (toolName === 'sync_tokens') return { text: `Synced 14 warm-espresso color & spacing tokens from Figma (${args.file || 'kite-roast-ui'}).` };
+        await new Promise(r => setTimeout(r, 320));
+        if (toolName === 'create_issue') return { text: `Created Linear issue ROAST-14: "${args.title || 'Storefront + Barista CRM'}" (Priority: High, Sprint: Active).` };
+        if (toolName === 'create_branch') return { text: `Created branch "${args.branch || 'feat/site-and-crm'}" in ${args.repo || 'roast-desk/app'} from main.` };
+        if (toolName === 'sync_tokens') return { text: `Synced 14 warm-espresso color & spacing tokens from Figma (${args.file || 'roast-desk-brand'}).` };
         return { text: `MCP ${serverId}/${toolName} completed cleanly.` };
       },
       readResource: async (_callId, _sid, uri) => ({ text: `Resource ${uri}: Sprint KITE-14 (3 issues, 2 in progress)` }),
@@ -1094,11 +1094,19 @@ function isHelperMessages(messages = [], session = '') {
 }
 
 let demoHelperDirectSent = false;
+const demoGates = { planDone: true, helperDirectDone: true };
+
+async function waitForGate(key, signal, maxMs = 20000) {
+  const deadline = performance.now() + maxMs;
+  while (performance.now() < deadline && !demoGates[key] && introController) {
+    await wait(70, signal);
+  }
+}
 
 async function streamHelper(config, { messages, signal, session, onReasoning, onContent } = {}) {
   const firstUser = messages.find(m => m?.role === 'user' && /You are a helper of the main agent/i.test(textOf(m.content)));
   const taskText = textOf(firstUser?.content);
-  const isUiHelper = /UI|палитр|палітр|menu\s+cards|карточки\s+меню|картки\s+меню/i.test(taskText);
+  const isUiHelper = /storefront|вітрин|витрин|палитр|палітр|menu/i.test(taskText);
   const directMsg = messages.some(m => m?.role === 'user' && /user wrote to you directly/i.test(textOf(m.content)));
   const lang = langOf(taskText);
   const taken = messages.filter(m => m?.role === 'assistant' && m.tool_calls?.length).length;
@@ -1107,17 +1115,17 @@ async function streamHelper(config, { messages, signal, session, onReasoning, on
   try {
     if (taken === 0) {
       const thought = isUiHelper
-        ? say(lang, 'Checking warm palette tokens and responsive menu card grid…', 'Проверяю тёплую палитру и сетку карточек меню…', 'Перевіряю теплу палітру й сітку карток меню…')
-        : say(lang, 'Scaffolding /api/preorder with exponential 429 retry backoff…', 'Собираю /api/preorder с экспоненциальным backoff при 429…', 'Збираю /api/preorder з експоненційним backoff при 429…');
+        ? say(lang, 'Styling warm storefront cards and mobile pickup drawer…', 'Собираю тёплую витрину кофейни и корзину предзаказа…', 'Збираю теплу вітрину кав’ярні й кошик передзамовлення…')
+        : say(lang, 'Building mini-CRM guest profiles and 6th-coffee-free stamps…', 'Собираю мини-CRM гостей и логику «6-й кофе бесплатно»…', 'Збираю міні-CRM гостей і логіку «6-та кава безкоштовно»…');
       for (const piece of pieces(thought, 6)) {
         partial.reasoning += piece;
         onReasoning?.(piece, partial);
-        await wait(24 * speed, signal);
+        await wait(16 * speed, signal);
       }
-      await wait(isUiHelper ? 900 : 1100, signal);
+      await wait(isUiHelper ? 600 : 750, signal);
       const call = isUiHelper
-        ? { name: 'edit_file', args: { path: 'src/menu.css', old_string: '--card-bg: #fff;', new_string: '--card-bg: #f6efe7;', description: 'Apply warm minimal palette to menu cards' } }
-        : { name: 'edit_file', args: { path: 'src/checkout.js', old_string: 'const retries = 0;', new_string: 'const retries = 3;', description: 'Enable 429 retry backoff in preorder API' } };
+        ? { name: 'edit_file', args: { path: 'src/storefront.css', old_string: '--card-bg: #fff;', new_string: '--card-bg: #f6efe7;', description: 'Apply warm minimal palette to storefront' } }
+        : { name: 'edit_file', args: { path: 'src/crm-loyalty.js', old_string: 'const rewardAt = 10;', new_string: 'const rewardAt = 6;', description: 'Configure 6th-coffee-free loyalty rule in CRM' } };
       const usage = { prompt_tokens: 1800, completion_tokens: 48, cached_tokens: 1200 };
       window.Usage?.record?.(config, usage);
       return {
@@ -1129,24 +1137,24 @@ async function streamHelper(config, { messages, signal, session, onReasoning, on
     }
     // Keep Helper #1 alive while the showcase opens HelperIsland & sends a direct message straight to it.
     if (!isUiHelper && !directMsg && introController) {
-      const waitNote = say(lang, 'Running 429 retry suite and watching for direct instructions…', 'Прогоняю тесты ретраев и слушаю прямые указания…', 'Проганяю тести ретраїв і слухаю прямі вказівки…');
+      const waitNote = say(lang, 'Verifying CRM stamp counters and listening for updates…', 'Проверяю счётчик штампов в CRM и слушаю правки…', 'Перевіряю лічильник штампів у CRM і слухаю правки…');
       for (const piece of pieces(waitNote, 5)) {
         partial.reasoning += piece;
         onReasoning?.(piece, partial);
-        await wait(20, signal);
+        await wait(18, signal);
       }
       const holdUntil = performance.now() + 18000;
       while (performance.now() < holdUntil && !demoHelperDirectSent && introController) {
-        await wait(80, signal);
+        await wait(70, signal);
       }
     } else {
-      await wait(650, signal);
+      await wait(450, signal);
     }
     const report = isUiHelper
-      ? say(lang, 'Updated `src/menu.css` with warm minimal palette (`#f6efe7` cards, `#1c1917` CTA) and verified mobile grid (0 overflow).', 'Обновил `src/menu.css` в тёплой палитре (`#f6efe7` карточки, `#1c1917` CTA) и проверил мобильную сетку (без переполнений).', 'Оновив `src/menu.css` у теплій палітрі (`#f6efe7` картки, `#1c1917` CTA) і перевірив мобільну сітку (без переповнень).')
+      ? say(lang, 'Built `src/storefront.css` with warm palette (`#f6efe7` cards, `#1c1917` CTA) and mobile pickup slot picker.', 'Сверстал `src/storefront.css` в тёплой палитре (`#f6efe7` карточки, `#1c1917` CTA) и выбор времени самовывоза.', 'Зверстав `src/storefront.css` у теплій палітрі (`#f6efe7` картки, `#1c1917` CTA) і вибір часу самовивозу.')
       : directMsg
-        ? say(lang, 'Implemented `/api/preorder` with 3× 429 backoff AND added the HTTP 429 unit test you requested — 18/18 tests passing.', 'Реализовал `/api/preorder` с 3× backoff при 429 и добавил запрошенный юнит-тест на HTTP 429 — все 18/18 тестов зелёные.', 'Реалізував `/api/preorder` із 3× backoff при 429 та додав запитаний юніт-тест на HTTP 429 — усі 18/18 тестів зелені.')
-        : say(lang, 'Implemented `/api/preorder` with 3× exponential backoff on HTTP 429 and verified 18/18 unit tests.', 'Реализовал `/api/preorder` с 3× экспоненциальным backoff при HTTP 429 и проверил 18/18 юнит-тестов.', 'Реалізував `/api/preorder` із 3× експоненційним backoff при HTTP 429 і перевірив 18/18 юніт-тестів.');
+        ? say(lang, 'Built mini-CRM guest cards, 6th-coffee-free stamps, AND added CSV export as requested — 24/24 tests passing.', 'Собрал мини-CRM с карточками гостей, штампами «6-й бесплатно» и добавил экспорт в CSV по вашему запросу — 24/24 тестов зелёные.', 'Зібрав міні-CRM із картками гостей, штампами «6-та безкоштовно» та додав експорт у CSV за вашим запитом — 24/24 тестів зелені.')
+        : say(lang, 'Built mini-CRM guest cards and 6th-coffee-free loyalty stamps — 24/24 tests passing.', 'Собрал мини-CRM с карточками гостей и бонусными штампами — 24/24 тестов зелёные.', 'Зібрав міні-CRM із картками гостей та бонусними штампами — 24/24 тестів зелені.');
     for (const piece of pieces(report, 10)) {
       partial.content += piece;
       onContent?.(piece, partial);
@@ -1172,7 +1180,7 @@ async function stream(config, { messages, signal, session, onReasoning, onConten
   const { scenario, lang } = findScenario(userText);
   const prior = lastAssistant(messages);
 
-  let chosen, calls = [], before = '';
+  let chosen, calls = [], before = '', stepIndex = -1;
   if (isFuse) {
     chosen = buildDynamicFuse(fuseRaw, lang, scenario);
   } else if (session && /:(s\d+)$/i.test(session)) {
@@ -1181,6 +1189,7 @@ async function stream(config, { messages, signal, session, onReasoning, onConten
   } else if (Array.isArray(scenario.steps)) {
     // A reply in steps: each request of the turn writes the next step and calls its tool(s), as a model would.
     const at = Math.min(stepsTaken(messages), scenario.steps.length - 1), step = scenario.steps[at];
+    stepIndex = at;
     chosen = { thinking: at ? '' : scenario.thinking, content: step.reply.join('\n\n') };
     calls = Array.isArray(step.calls) ? step.calls : (step.call ? [step.call] : []);
     before = step.before || '';
@@ -1191,25 +1200,28 @@ async function stream(config, { messages, signal, session, onReasoning, onConten
     };
   }
 
-  const speed = pace(config) * (introController ? 1.85 : 1.15);
+  const speed = pace(config) * (introController ? 1.18 : 1.0);
   const partial = { content: '', reasoning: '', toolCalls: [], finishReason: null, usage: null };
   try {
+    // Synchronize showcase stages so Plan Island, HelperIsland and Notes NEVER overlap on screen!
+    if (introController && stepIndex === 1) await waitForGate('planDone', signal, 14000);
+    if (introController && stepIndex === 2) await waitForGate('helperDirectDone', signal, 24000);
     if (before === 'notes') await peekNotes(signal);
-    await wait((360 + Math.random() * 240) * speed, signal);
+    await wait((240 + Math.random() * 160) * speed, signal);
     if (config?.effort !== 'none' && chosen.thinking) {
       for (const piece of pieces(chosen.thinking, 5)) {
         partial.reasoning += piece;
         onReasoning?.(piece, partial);
-        await wait(22 * speed, signal);
+        await wait(16 * speed, signal);
       }
-      await wait(360 * speed, signal);
+      await wait(240 * speed, signal);
     }
     let inFence = false;
-    for (const piece of pieces(chosen.content, 8)) {
+    for (const piece of pieces(chosen.content, 9)) {
       if ((piece.match(/```/g) || []).length % 2) inFence = !inFence;
       partial.content += piece;
       onContent?.(piece, partial);
-      await wait((inFence ? 10 : 20) * speed, signal);
+      await wait((inFence ? 7 : 14) * speed, signal);
     }
   } catch (error) {
     if (error?.name === 'AbortError') throw Object.assign(new DOMException('Aborted', 'AbortError'), { partial });
@@ -1293,7 +1305,7 @@ Object.defineProperty(window, 'Providers', {
         } catch { return ''; }
         const text = messages.map(m => textOf(m?.content)).join('\n');
         const lang = seedLangOf(window.I18n?.lang || activeUiLang());
-        if (/kite\s*roast|dark-?mode\s+contrast|контраст\s+кнопки/i.test(text)) {
+        if (/roast\s*&\s*desk|vip\s+regulars|vip-гостей|vip-гості|мини-?crm|міні-?crm/i.test(text)) {
           return window.DemoScenarios?.SHOWCASE_SCRIPT?.[lang]?.prediction || '';
         }
         return '';
@@ -1382,14 +1394,14 @@ async function peekNotes(signal) {
     if (!atWork()) return;
     btn.click();
     opened = true;
-    await wait(1150, signal);
+    await wait(900, signal);
     document.querySelector('.notepad .notepad-card')?.click();
-    await wait(3800, signal);
+    await wait(2800, signal);
   } finally {
     btn.classList.remove('demo-hover', 'demo-press');
     if (opened) try { notepad?.close(); } catch {}
   }
-  await wait(750, signal);
+  await wait(550, signal);
 }
 
 function scrollThreadTop() {
@@ -1422,6 +1434,9 @@ const photoBlobs = new Map();
 const INTRO_PHOTO = { url: 'demo-photos/rtx5090.jpg', name: 'geforce-rtx-5090.jpg' };
 
 function cancelIntro() {
+  demoGates.planDone = true;
+  demoGates.helperDirectDone = true;
+  demoHelperDirectSent = true;
   if (!introController) return;
   introController.abort();
   introController = null;
@@ -1632,6 +1647,8 @@ async function playIntro() {
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (!words) return;
   demoHelperDirectSent = false;
+  demoGates.planDone = false;
+  demoGates.helperDirectDone = false;
 
   try {
     // 1. Clean Ghost draft
@@ -1650,30 +1667,30 @@ async function playIntro() {
       await wait(240, signal);
     }
 
-    await wait(reduced ? 140 : 700, signal);
+    await wait(reduced ? 120 : 480, signal);
     if (!document.querySelector('.composer-input') || !document.querySelector('.composer-send')) return;
 
     // 2. Attach reference photo + add per-file note
     const chip = await attachPhoto(words.photo, signal);
     if (chip) {
-      await wait(reduced ? 120 : 1100, signal);
+      await wait(reduced ? 100 : 720, signal);
       chip.classList.add('demo-hover');
       const noteBtn = chip.querySelector('.attachment-note');
       if (noteBtn) {
-        await wait(reduced ? 80 : 700, signal);
+        await wait(reduced ? 60 : 480, signal);
         noteBtn.classList.add('demo-ring');
-        await wait(reduced ? 60 : 600, signal);
+        await wait(reduced ? 50 : 380, signal);
         noteBtn.classList.remove('demo-ring');
         noteBtn.click();
         const noteInput = await waitForEl('.note-panel .note-input', signal, 2000);
         if (noteInput) {
-          await wait(reduced ? 80 : 480, signal);
-          await typeOrSet(noteInput, words.note, 36, reduced, signal);
-          await wait(reduced ? 140 : 1200, signal);
+          await wait(reduced ? 60 : 320, signal);
+          await typeOrSet(noteInput, words.note, 24, reduced, signal);
+          await wait(reduced ? 120 : 850, signal);
           const doneBtn = document.querySelector('.note-panel .note-done');
           if (doneBtn) {
             doneBtn.classList.add('demo-press');
-            await wait(reduced ? 60 : 280, signal);
+            await wait(reduced ? 50 : 200, signal);
             doneBtn.classList.remove('demo-press');
             doneBtn.click();
           } else {
@@ -1681,7 +1698,7 @@ async function playIntro() {
           }
         }
       }
-      await wait(reduced ? 100 : 650, signal);
+      await wait(reduced ? 80 : 420, signal);
       chip.classList.remove('demo-hover');
     }
 
@@ -1689,124 +1706,126 @@ async function playIntro() {
     const input = document.querySelector('.composer-input');
     const send = document.querySelector('.composer-send');
     if (!input || !send) return;
-    await typeOrSet(input, words.draft, 36, reduced, signal);
+    await typeOrSet(input, words.draft, 22, reduced, signal);
     const go = await waitForEl('.composer-improve.is-visible .improve-go', signal, 4000);
     if (go) {
-      await wait(reduced ? 160 : 950, signal);
+      await wait(reduced ? 120 : 620, signal);
       go.classList.add('demo-ring');
-      await wait(reduced ? 80 : 650, signal);
+      await wait(reduced ? 60 : 420, signal);
       go.classList.remove('demo-ring');
       go.click();
       const pick = '.improve-menu .improve-menu-item.is-mode[data-index="1"]';
       const item = await waitForEl(pick, signal, 3000);
       if (item) {
-        await wait(reduced ? 140 : 1100, signal);
+        await wait(reduced ? 100 : 750, signal);
         item.classList.add('demo-hover');
-        await wait(reduced ? 80 : 750, signal);
+        await wait(reduced ? 60 : 520, signal);
         item.classList.remove('demo-hover');
         item.click();
         const until = performance.now() + 20000;
-        await wait(500, signal);
+        await wait(420, signal);
         while (performance.now() < until && document.querySelector('.composer-improve.is-busy, .composer-improve-overlay')) {
-          await wait(100, signal);
+          await wait(90, signal);
         }
-        await wait(reduced ? 200 : 1900, signal);
+        await wait(reduced ? 180 : 1500, signal);
       }
     }
     await pressSend(input, send, reduced, signal);
     rememberIntroChat();
 
-    // 4. Plan Island appears -> briefly open so visitors see the 3 project milestones
+    // 4. Plan Island appears -> open calmly ALONE (Step 1 waits on demoGates.planDone!) -> close cleanly
     const planCap = await waitUntil(() => {
       const el = document.querySelector('.plan-island:not([hidden]) .plan-cap');
       return el && el.offsetWidth > 0 ? el : null;
     }, signal, 25000);
     if (planCap) {
-      await wait(reduced ? 140 : 750, signal);
+      await wait(reduced ? 120 : 520, signal);
       planCap.click();
-      await wait(reduced ? 500 : 3400, signal);
+      await wait(reduced ? 450 : 2500, signal);
       try { planIsland?.close?.(); } catch {}
       document.querySelector('.plan-island .plan-head')?.click();
-      await wait(reduced ? 140 : 650, signal);
+      await wait(reduced ? 120 : 520, signal);
     }
+    demoGates.planDone = true;
 
     // 5. HelperLaunchCard appears -> open glass ModelMenu -> pick distinct model -> launch both helpers!
     const launchCard = await waitForEl('.is-helper-launch', signal, 25000);
     if (launchCard) {
-      await wait(reduced ? 200 : 1500, signal);
+      await wait(reduced ? 180 : 1250, signal);
       const modelBtns = launchCard.querySelectorAll('.routine-model');
       if (modelBtns[0]) {
         modelBtns[0].classList.add('demo-ring');
-        await wait(reduced ? 120 : 750, signal);
+        await wait(reduced ? 100 : 560, signal);
         modelBtns[0].classList.remove('demo-ring');
         modelBtns[0].click();
         const menuRow = await waitForEl('.routine-model-menu .routine-model-row[data-model="deepseek:deepseek-reasoner"], .routine-model-menu .routine-model-row[data-model="openai:gpt-5.2"]', signal, 3000);
         if (menuRow) {
-          await wait(reduced ? 180 : 1400, signal);
+          await wait(reduced ? 150 : 1200, signal);
           menuRow.classList.add('demo-hover');
-          await wait(reduced ? 120 : 850, signal);
+          await wait(reduced ? 100 : 650, signal);
           menuRow.classList.remove('demo-hover');
           menuRow.click();
         }
       }
-      await wait(reduced ? 200 : 1350, signal);
+      await wait(reduced ? 160 : 1050, signal);
       const startBtn = launchCard.querySelector('.helper-launch-start');
       if (startBtn) {
         startBtn.classList.add('demo-press');
-        await wait(reduced ? 80 : 360, signal);
+        await wait(reduced ? 60 : 260, signal);
         startBtn.classList.remove('demo-press');
         startBtn.click();
       }
     }
 
-    // 6. HelperIsland appears -> open -> expand Helper #1 -> send a DIRECT message right to the running helper!
+    // 6. HelperIsland appears -> open ALONE (Step 2 waits on demoGates.helperDirectDone!) -> expand Helper #1 -> send crisp direct note!
     const helperCap = await waitUntil(() => {
       const el = document.querySelector('.helper-island:not([hidden]) .helper-cap');
       return el && el.offsetWidth > 0 ? el : null;
     }, signal, 14000);
     if (helperCap) {
-      await wait(reduced ? 160 : 950, signal);
+      await wait(reduced ? 140 : 720, signal);
       helperCap.click();
       const firstRow = await waitForEl('.helper-island .helper-lane .helper-row', signal, 3000);
       if (firstRow) {
-        await wait(reduced ? 160 : 1100, signal);
+        await wait(reduced ? 140 : 850, signal);
         firstRow.click();
         const helperInput = await waitForEl('.helper-island .helper-lane.is-opened .helper-input', signal, 2500);
         if (helperInput && !helperInput.closest('.helper-form')?.hidden) {
+          await wait(reduced ? 100 : 480, signal);
+          await typeOrSet(helperInput, words.helperDirect, 28, reduced, signal);
           await wait(reduced ? 120 : 650, signal);
-          await typeOrSet(helperInput, words.helperDirect, 40, reduced, signal);
-          await wait(reduced ? 140 : 750, signal);
           const sendHelperBtn = helperInput.closest('.helper-form')?.querySelector('.helper-send');
           if (sendHelperBtn) sendHelperBtn.click();
           else helperInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
           demoHelperDirectSent = true;
-          await wait(reduced ? 450 : 2800, signal);
+          await wait(reduced ? 400 : 2100, signal);
         }
       }
       try { helperIsland?.close?.(); } catch {}
       document.querySelector('.helper-island .helper-head')?.click();
-      await wait(reduced ? 120 : 600, signal);
+      await wait(reduced ? 120 : 520, signal);
     }
+    demoGates.helperDirectDone = true;
 
     // 7. Wait for Ghost main turn (MCP, edit, test, Calendar, Routine, Notes peek, Plan done, Diagram + Code + Checklist) to finish
     await waitUntil(() => {
       try { return !chat.active?.turn && !chat.working; } catch { return true; }
     }, signal, 95000, 140);
-    await wait(reduced ? 500 : 4200, signal);
+    await wait(reduced ? 450 : 3200, signal);
 
     // 8. Intermediate follow-up + real composer Tab recommendation!
     const followInput = document.querySelector('.composer-input');
     const followSend = document.querySelector('.composer-send');
     if (followInput && followSend) {
-      await typeOrSet(followInput, words.followUp, 40, reduced, signal);
-      await wait(reduced ? 100 : 550, signal);
+      await typeOrSet(followInput, words.followUp, 26, reduced, signal);
+      await wait(reduced ? 80 : 420, signal);
       await pressSend(followInput, followSend, reduced, signal);
       await waitUntil(() => {
         try { return !chat.active?.turn && !chat.working; } catch { return true; }
       }, signal, 30000, 120);
       // Let the grey Tab next-message recommendation appear clearly in the composer!
       await waitForEl('.composer-field.is-predicted', signal, 4000);
-      await wait(reduced ? 600 : 4200, signal);
+      await wait(reduced ? 500 : 2900, signal);
     }
 
     // 9. Floating Mini Chat: quick side question without cluttering the main thread
@@ -1815,30 +1834,37 @@ async function playIntro() {
       const miniInput = await waitForEl('.mini .composer-input', signal, 3000);
       const miniSend = document.querySelector('.mini .composer-send');
       if (miniInput && miniSend) {
-        await wait(reduced ? 160 : 1000, signal);
-        await typeOrSet(miniInput, words.miniAsk, 40, reduced, signal);
-        await wait(reduced ? 100 : 480, signal);
+        await wait(reduced ? 140 : 720, signal);
+        await typeOrSet(miniInput, words.miniAsk, 26, reduced, signal);
+        await wait(reduced ? 80 : 380, signal);
         await pressSend(miniInput, miniSend, reduced, signal);
         await waitUntil(() => !mini?.chat?.busy, signal, 25000, 120);
-        await wait(reduced ? 500 : 3400, signal);
+        await wait(reduced ? 450 : 2500, signal);
       }
       mini?.close?.();
-      await wait(reduced ? 160 : 800, signal);
+      await wait(reduced ? 140 : 620, signal);
     }
 
     // 10. Split View: open a second project chat side-by-side when viewport fits
     if (typeof splitView !== 'undefined' && splitView?.canFit?.()) {
       splitView.open('demo-launch');
-      await wait(reduced ? 700 : 4800, signal);
+      await wait(reduced ? 600 : 3400, signal);
       splitView.close({ forget: true, animate: !reduced });
-      await wait(reduced ? 180 : 950, signal);
+      await wait(reduced ? 160 : 720, signal);
     }
 
-    // 11. Act 2 — Transition seamlessly to Chat mode: 4 models research + Fuse the best!
+    // 11. Act 2A — Transition to Chat mode: 4 models research + Fuse the best!
     await runChat4Act(signal, reduced, words);
+    await wait(reduced ? 400 : 2800, signal);
+
+    // 12. Act 2B — Stay in Chat mode: live Photo Generation (MediaBar + living dot-matrix -> hero photo)!
+    await runChatPhotoAct(signal, reduced, words);
   } catch (err) {
     if (err?.name !== 'AbortError') throw err;
   } finally {
+    demoGates.planDone = true;
+    demoGates.helperDirectDone = true;
+    demoHelperDirectSent = true;
     for (const el of document.querySelectorAll('.demo-hover, .demo-ring, .demo-press')) el.classList.remove('demo-hover', 'demo-ring', 'demo-press');
     if (introController === ctrl) introController = null;
     tell({ event: 'done' });
@@ -1846,15 +1872,15 @@ async function playIntro() {
 }
 
 async function runChat4Act(signal, reduced, words) {
-  if (switchMode('chat')) await wait(reduced ? 180 : 900, signal);
+  if (switchMode('chat')) await wait(reduced ? 160 : 700, signal);
   ensureNotes(false);
   clickRow('demo-chat-quad');
-  await wait(reduced ? 220 : 1200, signal);
+  await wait(reduced ? 200 : 950, signal);
   const input = document.querySelector('.composer-input');
   const send = document.querySelector('.composer-send');
   if (!input || !send) return;
-  await typeOrSet(input, words.chat4Ask, 36, reduced, signal);
-  await wait(reduced ? 100 : 550, signal);
+  await typeOrSet(input, words.chat4Ask, 24, reduced, signal);
+  await wait(reduced ? 90 : 420, signal);
   await pressSend(input, send, reduced, signal);
   // Wait for all 4 solid-black Liquid Glass cards to finish streaming
   const fuseBtn = await waitUntil(() => {
@@ -1863,15 +1889,50 @@ async function runChat4Act(signal, reduced, words) {
     return btn && !btn.disabled && !busy ? btn : null;
   }, signal, 55000, 140);
   if (fuseBtn) {
-    await wait(reduced ? 400 : 3600, signal);
+    await wait(reduced ? 350 : 2800, signal);
     fuseBtn.classList.add('demo-ring');
-    await wait(reduced ? 140 : 900, signal);
+    await wait(reduced ? 120 : 720, signal);
     fuseBtn.classList.remove('demo-ring');
     fuseBtn.click();
     await waitUntil(() => {
       try { return !chat.active?.turn && !chat.working; } catch { return true; }
     }, signal, 40000, 140);
   }
+}
+
+async function runChatPhotoAct(signal, reduced, words) {
+  if (switchMode('chat')) await wait(reduced ? 160 : 520, signal);
+  ensureNotes(false);
+  document.querySelector('.sidebar-new-chat')?.dispatchEvent(new CustomEvent('add', { bubbles: true, composed: true, detail: { keyboard: false } }));
+  await wait(reduced ? 140 : 420, signal);
+  const modelId = 'huggingface:black-forest-labs/FLUX.1-dev';
+  if (typeof chat !== 'undefined' && typeof settings !== 'undefined') {
+    settings.setModel(modelId);
+    if (chat.active) {
+      chat.active.slots = null;
+      chat.setModel(modelId);
+    }
+    window.mediaBar?.sync?.();
+  }
+  await wait(reduced ? 160 : 950, signal);
+  // Click 16:9 ratio chip in the live MediaBar so visitors see dynamic media controls in action!
+  const ratio16 = document.querySelector('.media-bar .media-chip[data-param="aspect"][data-value="16:9"]');
+  if (ratio16) {
+    ratio16.classList.add('demo-ring');
+    await wait(reduced ? 80 : 480, signal);
+    ratio16.classList.remove('demo-ring');
+    ratio16.click();
+    await wait(reduced ? 100 : 520, signal);
+  }
+  const input = document.querySelector('.composer-input');
+  const send = document.querySelector('.composer-send');
+  if (!input || !send) return;
+  await typeOrSet(input, words.mediaPrompt, 24, reduced, signal);
+  await wait(reduced ? 100 : 450, signal);
+  await pressSend(input, send, reduced, signal);
+  await waitUntil(() => {
+    try { return !chat.active?.turn && !chat.working; } catch { return true; }
+  }, signal, 18000, 120);
 }
 
 async function playChat4() {

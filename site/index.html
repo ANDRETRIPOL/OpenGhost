@@ -1546,6 +1546,13 @@ button.kind-pill.is-live.is-active::before { background: currentColor; }
 .prov-mark.is-deepseek { color: #547ad6; }
 .prov-mark.is-openrouter { color: #64748b; }
 [data-theme="dark"] .prov-mark.is-openrouter { color: #94a3b8; }
+.prov-mark.is-gemini { color: #4285f4; }
+.prov-mark.is-huggingface { color: #d99b00; }
+[data-theme="dark"] .prov-mark.is-huggingface { color: #ffd21e; }
+.prov-mark.is-fal { color: #7c52e8; }
+[data-theme="dark"] .prov-mark.is-fal { color: #9b72ff; }
+.prov-mark.is-suno { color: #e84b4b; }
+[data-theme="dark"] .prov-mark.is-suno { color: #ff5c5c; }
 .prov-chip small {
   font-weight: 400;
   color: var(--ink-3);
@@ -2085,11 +2092,23 @@ html.is-still .rise {
             <div class="prov-list">
               <span class="prov-chip"><span class="prov-mark is-anthropic" data-brand="anthropic" aria-hidden="true"></span>Anthropic <small>Claude</small></span>
               <span class="prov-chip"><span class="prov-mark" data-brand="openai" aria-hidden="true"></span>OpenAI <small>ChatGPT / API</small></span>
+              <span class="prov-chip"><span class="prov-mark is-gemini" data-brand="gemini" aria-hidden="true"></span>Google Gemini <small>2.5 · Imagen &amp; Veo</small></span>
               <span class="prov-chip"><span class="prov-mark is-deepseek" data-brand="deepseek" aria-hidden="true"></span>DeepSeek <small>Chat &amp; Reasoner</small></span>
               <span class="prov-chip"><span class="prov-mark is-openrouter" data-brand="openrouter" aria-hidden="true"></span>OpenRouter <small>200+ models</small></span>
+              <span class="prov-chip"><span class="prov-mark is-huggingface" data-brand="huggingface" aria-hidden="true"></span>Hugging Face <small>PRO · Router</small></span>
               <span class="prov-chip"><span class="prov-mark" data-brand="copilot" aria-hidden="true"></span>GitHub Copilot</span>
               <span class="prov-chip"><span class="prov-mark" data-brand="opencode" aria-hidden="true"></span>OpenCode <small>&amp; Go</small></span>
               <span class="prov-chip"><span class="prov-mark" data-brand="globe" aria-hidden="true"></span><span data-t="mod.custom">Custom OpenAI API</span></span>
+            </div>
+          </div>
+
+          <div>
+            <div class="prov-label" data-t="mod.media">Images, video &amp; music</div>
+            <div class="prov-list">
+              <span class="prov-chip"><span class="prov-mark is-fal" data-brand="fal" aria-hidden="true"></span>fal.ai <small>Images &amp; Video</small></span>
+              <span class="prov-chip"><span class="prov-mark" data-brand="replicate" aria-hidden="true"></span>Replicate <small>Photo · Video · Audio</small></span>
+              <span class="prov-chip"><span class="prov-mark" data-brand="elevenlabs" aria-hidden="true"></span>ElevenLabs <small>Music &amp; SFX</small></span>
+              <span class="prov-chip"><span class="prov-mark is-suno" data-brand="suno" aria-hidden="true"></span>Suno <small>Music</small></span>
             </div>
           </div>
 
@@ -2255,6 +2274,7 @@ const WORDS = {
     'mod.title': 'Cloud speed or fully offline.',
     'mod.sub': 'Connect directly to the providers you already use — no markup. OpenGhost tracks per-model context windows, caches prompts and compacts long threads automatically.',
     'mod.cloud': 'Cloud APIs & subscriptions',
+    'mod.media': 'Images, video & music',
     'mod.local': 'Local & private',
     'mod.custom': 'Custom OpenAI API',
     'dl.eyebrow': 'Free & open source',
@@ -2353,6 +2373,7 @@ const WORDS = {
     'mod.title': 'Облако или полностью офлайн.',
     'mod.sub': 'Подключайтесь напрямую к провайдерам без наценок. OpenGhost сам следит за окном контекста каждой модели, кеширует промпты и мягко сжимает длинные чаты.',
     'mod.cloud': 'Облачные API и подписки',
+    'mod.media': 'Фото, видео и музыка',
     'mod.local': 'Локально и приватно',
     'mod.custom': 'Свой OpenAI-совместимый API',
     'dl.eyebrow': 'Бесплатно и с открытым кодом',
@@ -2451,6 +2472,7 @@ const WORDS = {
     'mod.title': 'Хмара або повністю офлайн.',
     'mod.sub': 'Підключайтеся напряму до провайдерів без націнок. OpenGhost сам стежить за вікном контексту кожної моделі, кешує промпти й м’яко стискає довгі чати.',
     'mod.cloud': 'Хмарні API та підписки',
+    'mod.media': 'Фото, відео та музика',
     'mod.local': 'Локально й приватно',
     'mod.custom': 'Власний OpenAI-сумісний API',
     'dl.eyebrow': 'Безкоштовно та з відкритим кодом',
