@@ -101,6 +101,7 @@ class SplitPane {
   this.models = new ModelStage({ button: $('.composer-model'), root: clonePanel('.model-stage'), chat: this.chat, settings, input: this.input });
   this.effort = new EffortSlider({ button: $('.composer-effort'), panel: clonePanel('.effort-panel'), settings, chat: this.chat });
   this.economy = new EconomyArc({ button: $('.composer-economy'), stage: clonePanel('.economy-stage'), chat: this.chat, settings });
+  this.context = $('.composer-context');
   if (window.MultiChat?.MultiRoster) {
    this.multiRoster = new MultiChat.MultiRoster({ composer: this.composer, chat: this.chat, settings, modelStage: this.models, effortSlider: this.effort });
    this.chat.onNeedPick = () => this.multiRoster?.nudgePick();
@@ -205,7 +206,7 @@ class SplitPane {
   }
   this.field.classList.toggle('has-value', this.input.value !== '');
   this.improve?.sync();
-  this.folder.sync(); this.settings.show(chat.model); this.models?.sync(); this.economy?.sync(); this.multiRoster?.sync(); this.effort?.follow(); this.effort?.lock(chat.busy);
+  this.folder.sync(); this.settings.show(chat.model); this.models?.sync(); this.economy?.sync(); this.context?.sync(chat.contextInfo()); this.multiRoster?.sync(); this.effort?.follow(); this.effort?.lock(chat.busy);
   this.notepad?.sync(); this.routines?.sync(); this.plan.sync(); this.helpers.sync(); chat.syncAsk(); chat.syncForks();
   this.name.textContent = now?.record ? this.owner.library.titleOf(now.record) : I18n.t('chat.new');
   this.main.setAttribute('aria-label', this.name.textContent);

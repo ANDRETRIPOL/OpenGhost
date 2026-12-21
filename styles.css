@@ -24278,6 +24278,15 @@ html:not([data-theme="light"]) .tour :is([data-mark="x"], [data-mark="steam"], [
   --icon-button-radius: 50%;
 }
 
+/* The chat's context meter beside the economy button (context-ring.js): a quiet ring that warms with the fill. */
+.composer-context {
+  --icon-button-size: var(--composer-button-size);
+  --icon-button-radius: 50%;
+  --icon-rgb: var(--composer-fg-rgb);
+  --icon-hover-rgb: var(--composer-accent-rgb);
+  --context-ring-size: 18px;
+}
+
 .composer-pair > .composer-mode:hover {
   background: transparent;
 }

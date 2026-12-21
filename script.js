@@ -21,6 +21,7 @@ let folderPill = null;
 let modelStage = null;
 let effortSlider = null;
 let economyArc = null;
+let contextRing = null;
 let multiRoster = null;
 let notepad = null;
 // Routines (routines.js): the panel of the chat's own, opened from its button, and the one that sets a routine up with a
@@ -265,6 +266,8 @@ effortSlider = new EffortSlider({
 effortSlider.lock(chat.busy);
 // How far the chat saves (economy.js): the arc the button in the composer opens to.
 economyArc = new EconomyArc({ button: document.querySelector('.main .composer-economy'), stage: document.querySelector('.economy-stage'), chat, settings });
+// The chat's context meter in the composer (context-ring.js). The quick chat keeps no ring: its window never syncs one.
+if (MAIN_WINDOW) contextRing = document.querySelector('.main .composer-context');
 if (MAIN_WINDOW && window.MultiChat?.MultiRoster) {
   multiRoster = new MultiChat.MultiRoster({ composer, chat, settings, modelStage, effortSlider });
   chat.onNeedPick = () => multiRoster?.nudgePick();
@@ -525,6 +528,7 @@ function syncAll() {
   effortSlider?.follow();
   modelStage?.sync();
   economyArc?.sync();
+  contextRing?.sync(chat.contextInfo());
   multiRoster?.sync();
   effortSlider?.lock(chat.busy);
   notepad?.sync();

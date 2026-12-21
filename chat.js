@@ -1753,6 +1753,54 @@ class Chat {
   return Math.min(1, (conv.tokens || 0) / this.span(conv).room);
  }
 
+ // What the context ring in the composer reads: tokens used of the model's window, how full, which model, and whether
+ // economy or a summary is at work. A multi-model chat counts every lane and leads with the fullest. No request is made:
+ // these are the numbers the app already keeps for compaction and stats. Null when there is nothing to show.
+ contextInfo(conv = this.active) {
+  if (!conv?.record || conv.locked) return null;
+  const slots = this.slotsOf(conv);
+  if (slots.length >= 2) {
+   const lanes = slots.map(slot => {
+    const info = this.slotContextInfo(conv, slot), config = this.slotConfig(conv, slot);
+    return {
+     model: config.name || String(slot.model || config.id || '').split(':').pop(),
+     used: info.used,
+     limit: info.limit,
+     window: info.window,
+     fill: info.fill,
+     economyOn: info.economyOn,
+     compacting: info.compacting,
+    };
+   });
+   if (!conv.tokens && !conv.messages?.length && !lanes.some(lane => lane.used)) return null;
+   const top = lanes.reduce((best, lane) => lane.fill > best.fill ? lane : best, lanes[0]);
+   return {
+    used: top.used,
+    limit: top.limit,
+    window: top.window,
+    fill: top.fill,
+    model: top.model,
+    economyOn: top.economyOn,
+    compacting: lanes.some(lane => lane.compacting),
+    lanes,
+   };
+  }
+  const config = this.config(conv), plan = this.span(conv, config);
+  const used = Math.max(0, Math.round(Number(conv.tokens) || 0));
+  const capacity = Math.max(0, Math.round(Number(plan.window || this.settings.windowOf(config.id)) || 0));
+  if (!used && !conv.messages?.length) return null;
+  return {
+   used,
+   limit: plan.limit,
+   window: capacity,
+   fill: this.fill,
+   model: config.name || String(config.id || this.modelOf(conv) || '').split(':').pop(),
+   economyOn: !!plan.on,
+   compacting: !!(conv.turn?.summarizing || conv.turn?.quiet || conv.turn?.compacting),
+   lanes: [],
+  };
+ }
+
  // Compacts the chat on screen on the user's word: the same summary a full window brings, shown the same way.
  compactNow() {
   const conv = this.active;
@@ -5081,6 +5129,7 @@ class Chat {
   const held = await this.rules(conv, turn, 'PreCompact', { extra: { trigger, custom_instructions: null }, trigger });
   if (held?.block) return false;
   const keepAlso = held?.instructions || (held?.context.length ? held.context.join(' ') : '');
+  turn.summarizing = true;
   const notice = this.compactNotice(true, labels);
   if (middle) {
    // A place still kept for a message the user took back would be left above the summary's line: it is let go.
@@ -5136,11 +5185,13 @@ class Chat {
    // Never continue with another request to the same unavailable model after a failed summary. Let end() release
    // the turn, expose the provider error and roll back a failed model switch, with the original history intact.
    if (middle && error.name !== 'AbortError') this.openPart(conv, turn);
+   turn.summarizing = false;
    this.finishNotice(notice, false);
    throw error;
   }
   if (middle) this.openPart(conv, turn);
   if (!summary) {
+   turn.summarizing = false;
    this.finishNotice(notice, false);
    return false;
   }
@@ -5185,6 +5236,7 @@ class Chat {
     st.tokens = conv.tokens;
    }
   }
+  turn.summarizing = false;
   this.finishNotice(notice, true, entry.count);
   this.save(conv);
   this.rules(conv, turn, 'PostCompact', { extra: { trigger, compact_summary: summary.slice(0, 20000) }, trigger }).catch(() => {});
