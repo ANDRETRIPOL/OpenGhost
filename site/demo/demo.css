@@ -149,6 +149,52 @@ body::after {
   border-radius: 12px;
   background: rgba(var(--fg-rgb), 0.09);
 }
+.routine-model.demo-ring,
+.multi-fuse-btn.demo-ring {
+  box-shadow: 0 0 0 2px var(--composer-bg), 0 0 0 4.5px rgba(var(--composer-accent-rgb), 0.42);
+  transition: box-shadow 0.22s ease;
+}
+.routine-model-row.demo-hover {
+  background: rgba(var(--fg-rgb), 0.1);
+}
+.helper-launch-start.demo-press {
+  transform: scale(0.95);
+  transition: transform 0.14s ease;
+}
+/* Desktop Electron <webview> browser pane is desktop-only; keep its toggle tucked away in the web demo. */
+.browser-toggle {
+  display: none !important;
+}
+
+/* Keep MediaBar stacked cleanly on its own full-width row above Chat mode's grid pill composer. */
+html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking) > .media-bar {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  margin-bottom: 0;
+}
+html[data-workspace="chat"]:not(.is-quick) .composer.is-media-mode:not(.is-asking) {
+  grid-template-rows: auto auto 1fr;
+}
+html[data-workspace="chat"]:not(.is-quick) .composer.is-media-mode:not(.is-asking) > .composer-attachments {
+  grid-row: 2;
+}
+html[data-workspace="chat"]:not(.is-quick) .composer.is-media-mode:not(.is-asking) > .composer-field,
+html[data-workspace="chat"]:not(.is-quick) .composer.is-media-mode:not(.is-asking) .composer-add,
+html[data-workspace="chat"]:not(.is-quick) .composer.is-media-mode:not(.is-asking) .composer-pair,
+html[data-workspace="chat"]:not(.is-quick) .composer.is-media-mode:not(.is-asking) .composer-actions {
+  grid-row: 3;
+}
+html[data-workspace="chat"]:not(.is-quick) .composer.is-media-mode.is-chat-multiline:not(.is-asking) {
+  grid-template-rows: auto auto 1fr auto;
+}
+html[data-workspace="chat"]:not(.is-quick) .composer.is-media-mode.is-chat-multiline:not(.is-asking) > .composer-field {
+  grid-row: 3;
+}
+html[data-workspace="chat"]:not(.is-quick) .composer.is-media-mode.is-chat-multiline:not(.is-asking) .composer-add,
+html[data-workspace="chat"]:not(.is-quick) .composer.is-media-mode.is-chat-multiline:not(.is-asking) .composer-pair,
+html[data-workspace="chat"]:not(.is-quick) .composer.is-media-mode.is-chat-multiline:not(.is-asking) .composer-actions {
+  grid-row: 4;
+}
 
 /* ---- Safari / iPadOS WebKit compatibility ---- */
 

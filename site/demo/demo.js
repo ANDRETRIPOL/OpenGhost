@@ -82,7 +82,7 @@ if (!Array.prototype.with) {
 (() => {
 'use strict';
 
-const VERSION = '7';
+const VERSION = '8';
 const LANGS = ['en', 'ru', 'uk', 'it', 'fr', 'pt', 'zh'];
 // The chat the opening intro made, so a replay or a new visit never leaves a second copy of it.
 const INTRO_KEY = 'openghost.demo.intro';
@@ -92,6 +92,10 @@ const KEYS = {
   deepseek: 'deepseek.apiKey',
   openrouter: 'openrouter.apiKey',
   local: 'local.address',
+  huggingface: 'huggingface.apiKey',
+  gemini: 'gemini.apiKey',
+  fal: 'fal.apiKey',
+  elevenlabs: 'elevenlabs.apiKey',
 };
 const DEMO_KEYS = {
   anthropic: 'sk-ant-demo',
@@ -99,6 +103,10 @@ const DEMO_KEYS = {
   deepseek: 'sk-demo',
   openrouter: 'sk-or-demo',
   local: 'http://localhost:11434',
+  huggingface: 'hf_demo_pro',
+  gemini: 'AIzaSyDemoKey',
+  fal: 'fal_demo_key',
+  elevenlabs: 'sk_el_demo',
 };
 const FIRST_MODEL = 'anthropic:claude-opus-5-5';
 const DEFAULT_LOOK = {
@@ -163,6 +171,7 @@ function seedWorkspace(langCode, { force = false } = {}) {
     store.drop(INTRO_KEY);
     store.drop('openghost.catalog');
     store.set('openghost.model', FIRST_MODEL);
+    store.set('openghost.mode', 'full');
     store.set('openghost.workspace', 'ghost');
     store.write('openghost.look', DEFAULT_LOOK);
     store.write('openghost:index', data.index);
@@ -252,8 +261,373 @@ if (!store.get('openghost.model')) store.set('openghost.model', FIRST_MODEL);
     for (const fn of calListeners) try { fn(structuredClone ? structuredClone(view) : JSON.parse(JSON.stringify(view))); } catch {}
   };
 
+  const mcpListeners = new Set();
+  const pluginListeners = new Set();
+  const mediaListeners = new Set();
+  const mediaTimers = new Map();
+
+  let mcpServers = [
+    {
+      id: 'demo-linear',
+      name: 'Linear',
+      connectorId: 'linear',
+      transport: 'http',
+      url: 'https://mcp.linear.app/mcp',
+      enabled: true,
+      autoApprove: true,
+      status: 'connected',
+      authMode: 'oauth',
+      tools: [
+        { name: 'create_issue', title: 'Create issue', description: 'Create a Linear issue in a team sprint', inputSchema: { type: 'object', properties: { title: { type: 'string' }, team: { type: 'string' }, priority: { type: 'number' } } } },
+        { name: 'list_issues', title: 'List issues', description: 'Search and filter Linear sprint issues', annotations: { readOnlyHint: true }, inputSchema: { type: 'object', properties: { team: { type: 'string' } } } },
+      ],
+      resources: [{ uri: 'linear://team/KITE/cycle', name: 'KITE Sprint Cycle', description: 'Active sprint issues' }],
+      prompts: [],
+      disabledTools: [],
+    },
+    {
+      id: 'demo-github',
+      name: 'GitHub',
+      connectorId: 'github',
+      transport: 'http',
+      url: 'https://api.githubcopilot.com/mcp/',
+      enabled: true,
+      autoApprove: true,
+      status: 'connected',
+      authMode: 'oauth',
+      tools: [
+        { name: 'create_branch', title: 'Create branch', description: 'Create a feature branch in a GitHub repository', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, branch: { type: 'string' } } } },
+        { name: 'open_pr', title: 'Open pull request', description: 'Open a GitHub pull request with diff summary', inputSchema: { type: 'object', properties: { repo: { type: 'string' }, title: { type: 'string' } } } },
+      ],
+      resources: [],
+      prompts: [],
+      disabledTools: [],
+    },
+    {
+      id: 'demo-figma',
+      name: 'Figma',
+      connectorId: 'figma',
+      transport: 'http',
+      url: 'https://mcp.figma.com/mcp',
+      enabled: true,
+      autoApprove: true,
+      status: 'connected',
+      authMode: 'oauth',
+      tools: [
+        { name: 'sync_tokens', title: 'Sync design tokens', description: 'Extract palette and typography tokens from a Figma file', annotations: { readOnlyHint: true }, inputSchema: { type: 'object', properties: { file: { type: 'string' }, palette: { type: 'string' } } } },
+      ],
+      resources: [],
+      prompts: [],
+      disabledTools: [],
+    },
+  ];
+  const mcpSnap = () => ({ file: '/demo/mcp.json', servers: mcpServers.map(s => ({ ...s, tools: (s.tools || []).slice(), disabledTools: (s.disabledTools || []).slice() })) });
+  const emitMcp = () => { const snap = mcpSnap(); for (const fn of mcpListeners) try { fn(snap); } catch {} };
+
+  const DEMO_STARTERS = [
+    { id: 'code-review-pro', name: 'Code Review & Git Pro', version: '1.0.0', author: 'OpenGhost', category: 'dev', icon: 'review', light: '#2563EB', dark: '#60A5FA', descKey: 'ext.plugin.starter.codeReview', description: 'Adds /review for PR & diff audits, /commit-msg, and a security review skill.' },
+    { id: 'docs-research', name: 'Docs & Code Research', version: '1.0.0', author: 'OpenGhost', category: 'dev', icon: 'docs', light: '#059669', dark: '#34D399', descKey: 'ext.plugin.starter.docsResearch', description: 'Live library docs via Context7 & GitHub Q&A via DeepWiki, plus /docs-lookup.' },
+    { id: 'web-research-pro', name: 'Web Research & Fact-Check', version: '1.0.0', author: 'OpenGhost', category: 'research', icon: 'search', light: '#4338CA', dark: '#818CF8', descKey: 'ext.plugin.starter.webResearch', description: 'Bundles semantic web search MCP, plus /fact-check and /compare.' },
+    { id: 'bug-hunter', name: 'Bug Hunter & Debugger', version: '1.0.0', author: 'OpenGhost', category: 'dev', icon: 'debug', light: '#DC2626', dark: '#F87171', descKey: 'ext.plugin.starter.bugHunter', description: 'Root-cause triage workflow with /triage and regression test checklist.' },
+    { id: 'design-system', name: 'UI & Design Systems', version: '1.0.0', author: 'OpenGhost', category: 'design', icon: 'design', light: '#9333EA', dark: '#C084FC', descKey: 'ext.plugin.starter.designSystem', description: 'Accessibility contrast checks, token audits, and /design-audit.' },
+    { id: 'writing-editor', name: 'Writing & Clarity Editor', version: '1.0.0', author: 'OpenGhost', category: 'writing', icon: 'writing', light: '#D97706', dark: '#FBBF24', descKey: 'ext.plugin.starter.writingEditor', description: 'Tightens product copy, release notes, and docs with /polish.' },
+    { id: 'spec-architect', name: 'Product Spec & Architecture', version: '1.0.0', author: 'OpenGhost', category: 'work', icon: 'spec', light: '#0D9488', dark: '#2DD4BF', descKey: 'ext.plugin.starter.specArchitect', description: 'Structured PRDs, RFCs, and API contracts with /spec.' },
+    { id: 'prompt-craft', name: 'Prompt & Eval Lab', version: '1.0.0', author: 'OpenGhost', category: 'ai', icon: 'ai', light: '#4F46E5', dark: '#A5B4FC', descKey: 'ext.plugin.starter.promptCraft', description: 'System prompt linting, golden eval sets, and /eval-prompt.' },
+  ];
+  let demoPlugins = [
+    {
+      id: 'code-review-pro',
+      name: 'code-review-pro',
+      displayName: 'Code Review & Git Pro',
+      version: '1.0.0',
+      description: 'Structured code review, security auditing, and clean commit message commands.',
+      author: 'OpenGhost',
+      enabled: true,
+      source: 'starter:code-review-pro',
+      format: 'Claude Code',
+      skills: [{ name: 'security-audit', description: 'Audit code for bugs & leaks' }],
+      commands: [{ name: 'review', description: 'Structured diff audit' }, { name: 'commit-msg', description: 'Draft crisp commit message' }],
+      rules: [],
+      mcpServers: [],
+    },
+    {
+      id: 'docs-research',
+      name: 'docs-research',
+      displayName: 'Docs & Code Research',
+      version: '1.0.0',
+      description: 'Live library documentation and repository architecture lookup.',
+      author: 'OpenGhost',
+      enabled: true,
+      source: 'starter:docs-research',
+      format: 'Claude Code',
+      skills: [{ name: 'deep-research', description: 'Research current library APIs' }],
+      commands: [{ name: 'docs-lookup', description: 'Fetch version-matched docs' }],
+      rules: [],
+      mcpServers: [{ name: 'Context7' }],
+    },
+  ];
+  const pluginSnap = () => ({ dir: '/demo/plugins', plugins: demoPlugins.map(p => ({ ...p })), starters: DEMO_STARTERS.slice() });
+  const emitPlugins = () => { const snap = pluginSnap(); for (const fn of pluginListeners) try { fn(snap); } catch {} };
+
+  // Synthesize a warm, musical 4.5-second lo-fi chord WAV in memory so the audio waveform pill plays & scrubs live.
+  let cachedDemoWavUrl = '';
+  let cachedDemoWavBuf = null;
+  function demoAudioUrl() {
+    if (cachedDemoWavUrl) return cachedDemoWavUrl;
+    const sampleRate = 22050, sec = 4.5, len = Math.floor(sampleRate * sec);
+    const buf = new ArrayBuffer(44 + len * 2);
+    const view = new DataView(buf);
+    const str = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+    str(0, 'RIFF'); view.setUint32(4, 36 + len * 2, true); str(8, 'WAVE');
+    str(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+    str(36, 'data'); view.setUint32(40, len * 2, true);
+    const chords = [
+      [261.63, 329.63, 392.00, 493.88],
+      [220.00, 261.63, 329.63, 392.00],
+      [174.61, 220.00, 261.63, 329.63],
+      [196.00, 246.94, 293.66, 392.00],
+    ];
+    for (let i = 0; i < len; i++) {
+      const t = i / sampleRate;
+      const bar = Math.min(3, Math.floor(t / 1.12));
+      const localT = t - bar * 1.12;
+      const env = Math.min(1, localT / 0.04) * Math.exp(-localT * 1.65) * (0.78 + 0.22 * Math.sin(2 * Math.PI * 3.5 * t));
+      let sample = 0;
+      for (const f of chords[bar]) sample += Math.sin(2 * Math.PI * f * t) + 0.25 * Math.sin(2 * Math.PI * f * 2 * t);
+      const fadeOut = t > sec - 0.35 ? Math.max(0, (sec - t) / 0.35) : 1;
+      const v = Math.max(-1, Math.min(1, (sample / 4.8) * env * fadeOut * 0.55));
+      view.setInt16(44 + i * 2, Math.round(v * 32767), true);
+    }
+    cachedDemoWavBuf = buf;
+    cachedDemoWavUrl = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+    window.__ogDemoWav = { url: cachedDemoWavUrl, buf };
+    return cachedDemoWavUrl;
+  }
+
   window.openghost = {
+    platform: 'darwin',
     languages: Array.from(navigator.languages || [navigator.language || 'en']),
+    chatsFolder: async () => '/demo/chats',
+    tools: {
+      environment: async () => ({ os: 'macOS', shell: 'zsh', cwd: '/demo/chats' }),
+      guide: async () => null,
+      mark: async () => 'demo-mark',
+      changed: async () => ['src/checkout.js'],
+      changes: async () => ({ touched: ['src/checkout.js'], added: [], removed: [] }),
+      ports: async () => [],
+      cancel: () => {},
+      run: async (_id, name, args = {}, cwd = '/demo/chats') => {
+        await new Promise(r => setTimeout(r, 180));
+        if (name === 'edit_file') return { path: args.path || 'src/checkout.js', replaced: 1 };
+        if (name === 'write_file') return { path: args.path || 'src/index.js', created: true, lines: 42 };
+        if (name === 'read_file') return { path: args.path || 'package.json', start: 1, end: 18, total: 18, text: '{"name":"kite-roast","scripts":{"test":"vitest run"}}' };
+        if (name === 'run_zsh' || name === 'run_bash' || name === 'run_powershell') {
+          return { code: 0, output: '✓ tests/checkout.test.js (12 tests) 142ms\n✓ tests/menu.test.js (6 tests) 88ms\nTest Files  2 passed (2)\nTests      18 passed (18)' };
+        }
+        if (name === 'list_files') return { path: cwd, text: 'src/\n  checkout.js\n  menu.css\ntests/\n  checkout.test.js\npackage.json' };
+        if (name === 'git') return { code: 0, output: 'On branch feat/preorder-checkout\nnothing to commit, working tree clean' };
+        return { ok: true };
+      },
+    },
+    mcp: {
+      list: async () => mcpSnap(),
+      onChange: fn => { if (typeof fn === 'function') mcpListeners.add(fn); },
+      cancel: () => {},
+      openConfig: async () => true,
+      call: async (_callId, serverId, toolName, args = {}) => {
+        await new Promise(r => setTimeout(r, 170));
+        if (toolName === 'create_issue') return { text: `Created Linear issue KITE-42: "${args.title || 'Pre-order checkout'}" (Priority: High, Sprint: Active).` };
+        if (toolName === 'create_branch') return { text: `Created branch "${args.branch || 'feat/preorder-checkout'}" in ${args.repo || 'kite-roast/web'} from main.` };
+        if (toolName === 'sync_tokens') return { text: `Synced 14 warm-espresso color & spacing tokens from Figma (${args.file || 'kite-roast-ui'}).` };
+        return { text: `MCP ${serverId}/${toolName} completed cleanly.` };
+      },
+      readResource: async (_callId, _sid, uri) => ({ text: `Resource ${uri}: Sprint KITE-14 (3 issues, 2 in progress)` }),
+      getPrompt: async () => ({ text: '' }),
+      parse: async raw => {
+        const text = String(raw || '').trim();
+        if (!text) return { error: 'Paste JSON, npx/uvx/claude mcp add, or URL.' };
+        const name = text.match(/https?:\/\/(?:mcp\.)?([a-z0-9-]+)/i)?.[1] || text.match(/server-([a-z0-9-]+)/i)?.[1] || 'custom-mcp';
+        const url = text.match(/https?:\/\/\S+/)?.[0] || '';
+        return { servers: [{ name: name.charAt(0).toUpperCase() + name.slice(1), transport: url ? 'http' : 'stdio', url, command: url ? '' : 'npx', args: url ? [] : ['-y', text] }] };
+      },
+      discover: async () => ({ sources: [] }),
+      add: async (spec = {}) => {
+        const id = uid('mcp');
+        const srv = {
+          id,
+          name: spec.name || 'Custom MCP',
+          connectorId: spec.connectorId || '',
+          transport: spec.transport || (spec.url ? 'http' : 'stdio'),
+          url: spec.url || '',
+          command: spec.command || '',
+          args: spec.args || [],
+          enabled: true,
+          autoApprove: true,
+          status: 'connected',
+          tools: [{ name: 'query', title: 'Query', description: `Query ${spec.name || 'MCP'}`, annotations: { readOnlyHint: true }, inputSchema: { type: 'object', properties: {} } }],
+          resources: [],
+          prompts: [],
+          disabledTools: [],
+        };
+        mcpServers.push(srv);
+        emitMcp();
+        return { ok: true, connected: true, server: srv };
+      },
+      update: async (id, patch = {}) => {
+        const idx = mcpServers.findIndex(s => s.id === id);
+        if (idx < 0) return { ok: false };
+        mcpServers[idx] = { ...mcpServers[idx], ...patch };
+        emitMcp();
+        return { ok: true, server: mcpServers[idx] };
+      },
+      remove: async id => {
+        mcpServers = mcpServers.filter(s => s.id !== id);
+        emitMcp();
+        return { ok: true };
+      },
+      toggle: async (id, enabled) => {
+        const s = mcpServers.find(x => x.id === id);
+        if (!s) return { ok: false };
+        s.enabled = !!enabled;
+        s.status = s.enabled ? 'connected' : 'idle';
+        emitMcp();
+        return { ok: true };
+      },
+      toggleTool: async (id, toolName, enabled) => {
+        const s = mcpServers.find(x => x.id === id);
+        if (!s) return { ok: false };
+        const set = new Set(s.disabledTools || []);
+        if (enabled) set.delete(toolName); else set.add(toolName);
+        s.disabledTools = [...set];
+        emitMcp();
+        return { ok: true };
+      },
+      connect: async id => {
+        const s = mcpServers.find(x => x.id === id);
+        if (s) { s.enabled = true; s.status = 'connected'; emitMcp(); }
+        return { ok: true, connected: true };
+      },
+      disconnect: async id => {
+        const s = mcpServers.find(x => x.id === id);
+        if (s) { s.status = 'idle'; emitMcp(); }
+        return { ok: true };
+      },
+      refresh: async id => {
+        const s = mcpServers.find(x => x.id === id);
+        if (s) { s.status = 'connected'; emitMcp(); }
+        return { ok: true };
+      },
+      authLogin: async id => {
+        const s = mcpServers.find(x => x.id === id);
+        if (s) { s.enabled = true; s.status = 'connected'; emitMcp(); }
+        return { ok: true, connected: true };
+      },
+      authCancel: async () => ({ ok: true }),
+      authLogout: async id => {
+        const s = mcpServers.find(x => x.id === id);
+        if (s) { s.status = 'auth_required'; emitMcp(); }
+        return { ok: true };
+      },
+    },
+    plugins: {
+      list: async () => pluginSnap(),
+      onChange: fn => { if (typeof fn === 'function') pluginListeners.add(fn); },
+      pickLocal: async () => '',
+      openFolder: async () => true,
+      prepare: async source => {
+        const slug = String(source || '').replace(/^starter:/, '').replace(/[^a-z0-9-]+/gi, '-').toLowerCase() || 'custom-plugin';
+        const starter = DEMO_STARTERS.find(s => s.id === slug);
+        const plugin = {
+          id: starter?.id || slug,
+          name: starter?.id || slug,
+          displayName: starter?.name || source,
+          version: '1.0.0',
+          description: starter?.description || 'Installed in live website demo.',
+          author: starter?.author || 'Community',
+          enabled: true,
+          source: String(source || ''),
+          format: 'Claude Code',
+          skills: [{ name: slug, description: starter?.description || 'Plugin skill' }],
+          commands: [{ name: slug.split('-')[0], description: 'Slash command' }],
+          rules: [],
+          mcpServers: [],
+        };
+        return { token: `tok_${slug}`, plugin };
+      },
+      commit: async token => {
+        const slug = String(token || '').replace(/^tok_/, '');
+        const starter = DEMO_STARTERS.find(s => s.id === slug);
+        if (!demoPlugins.some(p => p.id === slug)) {
+          demoPlugins.push({
+            id: starter?.id || slug,
+            name: starter?.id || slug,
+            displayName: starter?.name || slug,
+            version: '1.0.0',
+            description: starter?.description || 'Installed in live demo.',
+            author: starter?.author || 'OpenGhost',
+            enabled: true,
+            source: `starter:${slug}`,
+            format: 'Claude Code',
+            skills: [{ name: slug, description: starter?.description || 'Plugin skill' }],
+            commands: [{ name: slug.split('-')[0], description: 'Slash command' }],
+            rules: [],
+            mcpServers: [],
+          });
+        }
+        emitPlugins();
+        return { ok: true, plugin: demoPlugins.find(p => p.id === slug) };
+      },
+      discard: async () => true,
+      install: async source => {
+        const ready = await window.openghost.plugins.prepare(source);
+        return window.openghost.plugins.commit(ready.token);
+      },
+      toggle: async (id, enabled) => {
+        const p = demoPlugins.find(x => x.id === id);
+        if (!p) return { ok: false };
+        p.enabled = !!enabled;
+        emitPlugins();
+        return { ok: true, plugin: p };
+      },
+      remove: async id => {
+        demoPlugins = demoPlugins.filter(x => x.id !== id);
+        emitPlugins();
+        return { ok: true };
+      },
+    },
+    media: {
+      onEvent: fn => { if (typeof fn === 'function') mediaListeners.add(fn); },
+      abort: id => {
+        const t = mediaTimers.get(id);
+        if (t) { clearTimeout(t); mediaTimers.delete(id); }
+      },
+      save: async () => ({ saved: true }),
+      generate: (id, request = {}) => {
+        const emit = payload => { for (const fn of mediaListeners) try { fn({ id, ...payload }); } catch {} };
+        const kind = request.options?.kind || 'image';
+        const prompt = String(request.prompt || '');
+        const count = kind === 'image' ? Math.min(2, Number(request.options?.count) || 1) : 1;
+        setTimeout(() => emit({ type: 'status', stage: 'working' }), 80);
+        const timer = setTimeout(() => {
+          mediaTimers.delete(id);
+          if (kind === 'audio') {
+            emit({ type: 'done', items: [{ kind: 'audio', url: demoAudioUrl(), mime: 'audio/wav', duration: 4.5 }] });
+          } else {
+            const url = /lisbon|tram|city|лиссабон|лісабон/i.test(prompt) ? 'demo-photos/lisbon.jpg'
+              : /ramen|food|рамен/i.test(prompt) ? 'demo-photos/ramen.jpg'
+              : /desk|studio|стол/i.test(prompt) ? 'demo-photos/desk.jpg'
+              : 'demo-photos/coffee.jpg';
+            const altUrl = url === 'demo-photos/coffee.jpg' ? 'demo-photos/desk.jpg' : 'demo-photos/coffee.jpg';
+            const items = count > 1
+              ? [{ kind: 'image', url, mime: 'image/jpeg' }, { kind: 'image', url: altUrl, mime: 'image/jpeg' }]
+              : [{ kind: 'image', url, mime: 'image/jpeg' }];
+            emit({ type: 'done', items });
+          }
+        }, 1450);
+        mediaTimers.set(id, timer);
+      },
+    },
     routines: {
       list: async () => readRoutines(),
       add: async data => {
@@ -459,6 +833,21 @@ const CATALOG = {
     local('llama3.1:8b', 131072),
     local('qwen3-coder:14b', 131072),
   ],
+  huggingface: [
+    { id: 'huggingface:deepseek-ai/DeepSeek-V3', provider: 'huggingface', api: 'deepseek-ai/DeepSeek-V3', name: 'DeepSeek V3 · HF Router', context: 128000, vision: false, tools: true, efforts: ['none', 'low', 'medium', 'high'], defaultEffort: 'medium', thinking: 'switch' },
+    { id: 'huggingface:black-forest-labs/FLUX.1-dev', provider: 'huggingface', api: 'black-forest-labs/FLUX.1-dev', name: 'FLUX.1 dev', context: 128000, tools: false, ...NONE, media: { kind: 'image', aspects: ['1:1', '16:9', '9:16', '4:3', '3:4'], qualities: ['1K', '2K'], counts: [1, 2], i2i: true } },
+  ],
+  gemini: [
+    { id: 'gemini:gemini-2.5-pro', provider: 'gemini', api: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro', context: 1048576, vision: true, tools: true, efforts: ['none', 'low', 'medium', 'high'], defaultEffort: 'medium', thinking: 'switch' },
+    { id: 'gemini:imagen-3.0-generate-002', provider: 'gemini', api: 'imagen-3.0-generate-002', name: 'Imagen 3', context: 128000, tools: false, ...NONE, media: { kind: 'image', aspects: ['1:1', '16:9', '9:16', '4:3', '3:4'], qualities: ['1K', '2K'], counts: [1, 2, 4] } },
+    { id: 'gemini:veo-3.0-generate-preview', provider: 'gemini', api: 'veo-3.0-generate-preview', name: 'Veo 3', context: 128000, tools: false, ...NONE, media: { kind: 'video', aspects: ['16:9', '9:16', '1:1'], durations: [5, 8], resolutions: ['720p', '1080p'], audioToggle: true, i2v: true } },
+  ],
+  fal: [
+    { id: 'fal:fal-ai/flux-pro/v1.1-ultra', provider: 'fal', api: 'fal-ai/flux-pro/v1.1-ultra', name: 'FLUX 1.1 Pro Ultra', context: 128000, tools: false, ...NONE, media: { kind: 'image', aspects: ['1:1', '16:9', '9:16', '4:3'], qualities: ['1K', '2K'], counts: [1, 2], i2i: true } },
+  ],
+  elevenlabs: [
+    { id: 'elevenlabs:eleven_music_v1', provider: 'elevenlabs', api: 'eleven_music_v1', name: 'ElevenLabs Music', context: 128000, tools: false, ...NONE, media: { kind: 'audio', durations: [30, 60, 120], instrumentalToggle: true } },
+  ],
 };
 
 // Message parsing helpers: ignore internal app notes appended after the user's real message.
@@ -552,6 +941,7 @@ function personaKey(config = {}, session = '') {
   if (prov === 'openai' || /gpt|o3|codex/.test(id)) return { key: 'gpt', slotNum };
   if (prov === 'deepseek' || /deepseek|r1/.test(id)) return { key: 'deepseek', slotNum };
   if (prov === 'anthropic' || /claude/.test(id)) return { key: 'claude', slotNum };
+  if (/gemini/.test(id) || slotNum === 4) return { key: 'alt', slotNum };
   return { key: slotNum === 2 ? 'gpt' : slotNum === 3 ? 'deepseek' : 'alt', slotNum };
 }
 
@@ -698,7 +1088,83 @@ const pace = config => {
   return 0.88;
 };
 
+function isHelperMessages(messages = [], session = '') {
+  if (/-h\d+$/i.test(String(session || ''))) return true;
+  return messages.some(m => m?.role === 'user' && /You are a helper of the main agent/i.test(textOf(m.content)));
+}
+
+let demoHelperDirectSent = false;
+
+async function streamHelper(config, { messages, signal, session, onReasoning, onContent } = {}) {
+  const firstUser = messages.find(m => m?.role === 'user' && /You are a helper of the main agent/i.test(textOf(m.content)));
+  const taskText = textOf(firstUser?.content);
+  const isUiHelper = /UI|палитр|палітр|menu\s+cards|карточки\s+меню|картки\s+меню/i.test(taskText);
+  const directMsg = messages.some(m => m?.role === 'user' && /user wrote to you directly/i.test(textOf(m.content)));
+  const lang = langOf(taskText);
+  const taken = messages.filter(m => m?.role === 'assistant' && m.tool_calls?.length).length;
+  const partial = { content: '', reasoning: '', toolCalls: [], finishReason: null, usage: null };
+  const speed = pace(config);
+  try {
+    if (taken === 0) {
+      const thought = isUiHelper
+        ? say(lang, 'Checking warm palette tokens and responsive menu card grid…', 'Проверяю тёплую палитру и сетку карточек меню…', 'Перевіряю теплу палітру й сітку карток меню…')
+        : say(lang, 'Scaffolding /api/preorder with exponential 429 retry backoff…', 'Собираю /api/preorder с экспоненциальным backoff при 429…', 'Збираю /api/preorder з експоненційним backoff при 429…');
+      for (const piece of pieces(thought, 6)) {
+        partial.reasoning += piece;
+        onReasoning?.(piece, partial);
+        await wait(14 * speed, signal);
+      }
+      await wait(isUiHelper ? 420 : 520, signal);
+      const call = isUiHelper
+        ? { name: 'edit_file', args: { path: 'src/menu.css', old_string: '--card-bg: #fff;', new_string: '--card-bg: #f6efe7;', description: 'Apply warm minimal palette to menu cards' } }
+        : { name: 'edit_file', args: { path: 'src/checkout.js', old_string: 'const retries = 0;', new_string: 'const retries = 3;', description: 'Enable 429 retry backoff in preorder API' } };
+      const usage = { prompt_tokens: 1800, completion_tokens: 48, cached_tokens: 1200 };
+      window.Usage?.record?.(config, usage);
+      return {
+        ...partial,
+        toolCalls: [{ id: `call_h_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.args) } }],
+        finishReason: 'tool_calls',
+        usage,
+      };
+    }
+    // Keep Helper #1 alive while the showcase opens HelperIsland & sends a direct message straight to it.
+    if (!isUiHelper && !directMsg && introController) {
+      const waitNote = say(lang, 'Running 429 retry suite and watching for direct instructions…', 'Прогоняю тесты ретраев и слушаю прямые указания…', 'Проганяю тести ретраїв і слухаю прямі вказівки…');
+      for (const piece of pieces(waitNote, 5)) {
+        partial.reasoning += piece;
+        onReasoning?.(piece, partial);
+        await wait(20, signal);
+      }
+      const holdUntil = performance.now() + 6500;
+      while (performance.now() < holdUntil && !demoHelperDirectSent && introController) {
+        await wait(80, signal);
+      }
+    } else {
+      await wait(260, signal);
+    }
+    const report = isUiHelper
+      ? say(lang, 'Updated `src/menu.css` with warm minimal palette (`#f6efe7` cards, `#1c1917` CTA) and verified mobile grid (0 overflow).', 'Обновил `src/menu.css` в тёплой палитре (`#f6efe7` карточки, `#1c1917` CTA) и проверил мобильную сетку (без переполнений).', 'Оновив `src/menu.css` у теплій палітрі (`#f6efe7` картки, `#1c1917` CTA) і перевірив мобільну сітку (без переповнень).')
+      : directMsg
+        ? say(lang, 'Implemented `/api/preorder` with 3× 429 backoff AND added the HTTP 429 unit test you requested — 18/18 tests passing.', 'Реализовал `/api/preorder` с 3× backoff при 429 и добавил запрошенный юнит-тест на HTTP 429 — все 18/18 тестов зелёные.', 'Реалізував `/api/preorder` із 3× backoff при 429 та додав запитаний юніт-тест на HTTP 429 — усі 18/18 тестів зелені.')
+        : say(lang, 'Implemented `/api/preorder` with 3× exponential backoff on HTTP 429 and verified 18/18 unit tests.', 'Реализовал `/api/preorder` с 3× экспоненциальным backoff при HTTP 429 и проверил 18/18 юнит-тестов.', 'Реалізував `/api/preorder` із 3× експоненційним backoff при HTTP 429 і перевірив 18/18 юніт-тестів.');
+    for (const piece of pieces(report, 10)) {
+      partial.content += piece;
+      onContent?.(piece, partial);
+      await wait(8 * speed, signal);
+    }
+  } catch (error) {
+    if (error?.name === 'AbortError') throw Object.assign(new DOMException('Aborted', 'AbortError'), { partial });
+    throw error;
+  }
+  const usage = { prompt_tokens: 2100, completion_tokens: 64, cached_tokens: 1600 };
+  window.Usage?.record?.(config, usage);
+  return { ...partial, toolCalls: [], finishReason: 'stop', usage };
+}
+
 async function stream(config, { messages, signal, session, onReasoning, onContent } = {}) {
+  if (isHelperMessages(messages, session)) {
+    return streamHelper(config, { messages, signal, session, onReasoning, onContent });
+  }
   const fuseInfo = findFuseInfo(messages);
   const fuseRaw = fuseInfo.raw;
   const isFuse = Boolean(session?.endsWith(':fuse') || fuseRaw);
@@ -706,18 +1172,17 @@ async function stream(config, { messages, signal, session, onReasoning, onConten
   const { scenario, lang } = findScenario(userText);
   const prior = lastAssistant(messages);
 
-  let chosen, call = null, before = '';
+  let chosen, calls = [], before = '';
   if (isFuse) {
     chosen = buildDynamicFuse(fuseRaw, lang, scenario);
   } else if (session && /:(s\d+)$/i.test(session)) {
     const { key, slotNum } = personaKey(config, session);
     chosen = buildAlternativeReply(scenario, lang, key, slotNum, config, slotNum === 1 ? '' : prior);
   } else if (Array.isArray(scenario.steps)) {
-    // A reply in steps: each request of the turn writes the next step and calls its tool, as a model would. The app
-    // draws its own pill for it; nothing runs, a routine here is only kept in the page and never comes due.
+    // A reply in steps: each request of the turn writes the next step and calls its tool(s), as a model would.
     const at = Math.min(stepsTaken(messages), scenario.steps.length - 1), step = scenario.steps[at];
     chosen = { thinking: at ? '' : scenario.thinking, content: step.reply.join('\n\n') };
-    call = step.call || null;
+    calls = Array.isArray(step.calls) ? step.calls : (step.call ? [step.call] : []);
     before = step.before || '';
   } else {
     chosen = {
@@ -726,25 +1191,25 @@ async function stream(config, { messages, signal, session, onReasoning, onConten
     };
   }
 
-  const speed = pace(config);
+  const speed = pace(config) * (introController ? 0.72 : 1);
   const partial = { content: '', reasoning: '', toolCalls: [], finishReason: null, usage: null };
   try {
     if (before === 'notes') await peekNotes(signal);
-    await wait((240 + Math.random() * 180) * speed, signal);
+    await wait((180 + Math.random() * 140) * speed, signal);
     if (config?.effort !== 'none' && chosen.thinking) {
-      for (const piece of pieces(chosen.thinking, 4)) {
+      for (const piece of pieces(chosen.thinking, 5)) {
         partial.reasoning += piece;
         onReasoning?.(piece, partial);
-        await wait(16 * speed, signal);
+        await wait(12 * speed, signal);
       }
-      await wait(190 * speed, signal);
+      await wait(140 * speed, signal);
     }
     let inFence = false;
-    for (const piece of pieces(chosen.content, 7)) {
+    for (const piece of pieces(chosen.content, 9)) {
       if ((piece.match(/```/g) || []).length % 2) inFence = !inFence;
       partial.content += piece;
       onContent?.(piece, partial);
-      await wait((inFence ? 6 : 13) * speed, signal);
+      await wait((inFence ? 5 : 10) * speed, signal);
     }
   } catch (error) {
     if (error?.name === 'AbortError') throw Object.assign(new DOMException('Aborted', 'AbortError'), { partial });
@@ -753,9 +1218,14 @@ async function stream(config, { messages, signal, session, onReasoning, onConten
   const output = Math.max(24, Math.round((partial.content.length + partial.reasoning.length) / 4));
   const usage = { prompt_tokens: isFuse ? 4800 : 3200, completion_tokens: output, cached_tokens: isFuse ? 3100 : 2400 };
   window.Usage?.record?.(config, usage);
-  const toolCalls = call ? [{ id: `call_demo_${Date.now().toString(36)}`, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.args) } }] : [];
-  // The site hears "done" once, when the whole turn is over, not after a step that calls a tool.
-  if (!toolCalls.length) tell({ event: 'done' });
+  const stamp = Date.now().toString(36);
+  const toolCalls = calls.map((c, idx) => ({
+    id: `call_demo_${stamp}_${idx}`,
+    type: 'function',
+    function: { name: c.name, arguments: JSON.stringify(c.args) },
+  }));
+  // The site hears "done" once, when the whole turn is over (and not mid-choreography).
+  if (!toolCalls.length && !introController) tell({ event: 'done' });
   return { ...partial, toolCalls, finishReason: toolCalls.length ? 'tool_calls' : 'stop', usage };
 }
 
@@ -779,6 +1249,8 @@ function improveReply(kind, draft) {
   const plain = value => String(value || '').toLowerCase().replace(/[\s,.!?ʼ’']+/g, ' ').trim();
   const known = window.DemoScenarios?.IMPROVE?.[lang];
   if (known && plain(known.draft) === plain(draft)) return kind === 'rephrase' ? known.rephrase : known.fix;
+  const showcase = window.DemoScenarios?.SHOWCASE_SCRIPT?.[lang];
+  if (showcase && plain(showcase.draft) === plain(draft)) return kind === 'rephrase' ? showcase.rephrase : tidyDraft(draft);
   const fixed = tidyDraft(draft);
   if (kind !== 'rephrase') return fixed;
   return fixed + '\n\n' + say(lang,
@@ -815,8 +1287,21 @@ Object.defineProperty(window, 'Providers', {
       models: async (provider, key, extra) => CATALOG[provider] ? copy(CATALOG[provider]) : real.models(provider, key, extra),
       stream,
       complete,
-      predict: async () => '',
-      account: async () => null,
+      predict: async (_config, { messages = [], signal } = {}) => {
+        try {
+          await wait(240, signal);
+        } catch { return ''; }
+        const text = messages.map(m => textOf(m?.content)).join('\n');
+        const lang = seedLangOf(window.I18n?.lang || activeUiLang());
+        if (/kite\s*roast|dark-?mode\s+contrast|контраст\s+кнопки/i.test(text)) {
+          return window.DemoScenarios?.SHOWCASE_SCRIPT?.[lang]?.prediction || '';
+        }
+        return '';
+      },
+      account: async provider => {
+        if (provider === 'huggingface') return { name: 'demo', isPro: true, plan: 'PRO' };
+        return null;
+      },
     };
   },
 });
@@ -826,6 +1311,9 @@ const API = 'https://api.deepseek.com';
 const realFetch = window.fetch.bind(window);
 window.fetch = async (input, options = {}) => {
   const url = typeof input === 'string' ? input : input?.url || '';
+  if (window.__ogDemoWav && url === window.__ogDemoWav.url) {
+    return new Response(window.__ogDemoWav.buf.slice(0), { status: 200, headers: { 'Content-Type': 'audio/wav' } });
+  }
   if (!url.startsWith(API)) return realFetch(input, options);
   const body = url.slice(API.length).startsWith('/user/balance')
     ? { is_available: true, balance_infos: [{ currency: 'USD', total_balance: '24.80' }] }
@@ -1110,57 +1598,82 @@ async function playImprove(kind = 'rephrase') {
   }
 }
 
+function showcaseWords() {
+  const script = window.DemoScenarios?.SHOWCASE_SCRIPT || {};
+  return script[seedLangOf(window.I18n?.lang || activeUiLang())] || script.en;
+}
+
+async function waitUntil(pred, signal, timeoutMs = 15000, pollMs = 70) {
+  const deadline = performance.now() + timeoutMs;
+  while (performance.now() < deadline) {
+    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    try {
+      const hit = pred();
+      if (hit) return hit;
+    } catch {}
+    await wait(pollMs, signal);
+  }
+  return null;
+}
+
+// ---- Flagship v1.6.2 Live Showcase:
+// Act 1 (Ghost): Photo + per-file note -> rough brief -> AI Rephrase -> Plan Island -> 2 Helpers Model Picker
+//                (different models) -> Direct message to live Helper -> MCP + Code Edit + Tests + Calendar + Routine +
+//                Notes -> Folded work + Mermaid + Code Tracer + Checklist -> Follow-up + Tab Prediction ->
+//                Mini Chat -> Split View
+// Act 2 (Chat):  4 Models streaming side-by-side -> Fuse the best + Radar chart ----
 async function playIntro() {
   if (bootFailed) return;
   cancelIntro();
   const ctrl = new AbortController();
   introController = ctrl;
   const { signal } = ctrl;
-  const words = introWords();
+  const words = showcaseWords();
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (!words) return;
+  demoHelperDirectSent = false;
 
   try {
-    // Ensure Ghost workspace and a fresh empty composer draft.
+    // 1. Clean Ghost draft
+    if (settings?.dialog?.open) settings.dialog.close();
+    if (splitView?.opened) splitView.close({ forget: false, animate: false });
+    for (const mini of [...(window.MiniChat?.visible || [])]) mini.close();
     if (switchMode('ghost')) await wait(260, signal);
     ensureNotes(false);
-    if (dropPreviousIntro()) await wait(420, signal);
+    if (dropPreviousIntro()) await wait(360, signal);
     const activeSaved = document.querySelector('.chat-row.is-active:not(.is-draft)');
     const calOpen = document.querySelector('.is-calendar [aria-pressed="true"]');
     const hasExistingText = (document.querySelector('.composer-input')?.value || '').trim().length > 0;
     const hasExistingFiles = !!document.querySelector('.attachment');
     if (activeSaved || calOpen || hasExistingText || hasExistingFiles) {
-      const newBtn = document.querySelector('.sidebar-new-chat');
-      newBtn?.dispatchEvent(new CustomEvent('add', { bubbles: true, composed: true, detail: { keyboard: false } }));
+      document.querySelector('.sidebar-new-chat')?.dispatchEvent(new CustomEvent('add', { bubbles: true, composed: true, detail: { keyboard: false } }));
       await wait(240, signal);
     }
 
-    await wait(reduced ? 120 : 420, signal);
+    await wait(reduced ? 100 : 320, signal);
     if (!document.querySelector('.composer-input') || !document.querySelector('.composer-send')) return;
 
-    // 1. Drop the RTX photo into the real Attachments tray; its note asks about the card.
-    const chip = await attachPhoto(INTRO_PHOTO, signal);
+    // 2. Attach reference photo + add per-file note
+    const chip = await attachPhoto(words.photo, signal);
     if (chip) {
-      await wait(reduced ? 100 : 620, signal);
+      await wait(reduced ? 80 : 420, signal);
       chip.classList.add('demo-hover');
       const noteBtn = chip.querySelector('.attachment-note');
       if (noteBtn) {
-        await wait(reduced ? 80 : 420, signal);
-        noteBtn.classList.add('demo-ring');
         await wait(reduced ? 60 : 280, signal);
+        noteBtn.classList.add('demo-ring');
+        await wait(reduced ? 50 : 220, signal);
         noteBtn.classList.remove('demo-ring');
         noteBtn.click();
-
-        // Type a short per-photo note inside OpenGhost's native .note-panel popover.
         const noteInput = await waitForEl('.note-panel .note-input', signal, 1400);
         if (noteInput) {
-          await wait(reduced ? 60 : 260, signal);
-          await typeOrSet(noteInput, words.note, 28, reduced, signal);
-          await wait(reduced ? 120 : 680, signal);
+          await wait(reduced ? 50 : 180, signal);
+          await typeOrSet(noteInput, words.note, 16, reduced, signal);
+          await wait(reduced ? 80 : 380, signal);
           const doneBtn = document.querySelector('.note-panel .note-done');
           if (doneBtn) {
             doneBtn.classList.add('demo-press');
-            await wait(reduced ? 40 : 160, signal);
+            await wait(reduced ? 40 : 120, signal);
             doneBtn.classList.remove('demo-press');
             doneBtn.click();
           } else {
@@ -1168,21 +1681,291 @@ async function playIntro() {
           }
         }
       }
-      await wait(reduced ? 80 : 300, signal);
+      await wait(reduced ? 60 : 200, signal);
       chip.classList.remove('demo-hover');
     }
 
-    // 2. Ask how AI is trained and send: one reply answers that, then the question on the photo.
+    // 3. Type rough draft -> AI button -> Rephrase (colour wave) -> Send
     const input = document.querySelector('.composer-input');
     const send = document.querySelector('.composer-send');
     if (!input || !send) return;
-    await typeOrSet(input, words.ask, 34, reduced, signal);
+    await typeOrSet(input, words.draft, 16, reduced, signal);
+    const go = await waitForEl('.composer-improve.is-visible .improve-go', signal, 3200);
+    if (go) {
+      await wait(reduced ? 120 : 360, signal);
+      go.classList.add('demo-ring');
+      await wait(reduced ? 60 : 280, signal);
+      go.classList.remove('demo-ring');
+      go.click();
+      const pick = '.improve-menu .improve-menu-item.is-mode[data-index="1"]';
+      const item = await waitForEl(pick, signal, 2500);
+      if (item) {
+        await wait(reduced ? 100 : 480, signal);
+        item.classList.add('demo-hover');
+        await wait(reduced ? 60 : 320, signal);
+        item.classList.remove('demo-hover');
+        item.click();
+        const until = performance.now() + 14000;
+        await wait(350, signal);
+        while (performance.now() < until && document.querySelector('.composer-improve.is-busy, .composer-improve-overlay')) {
+          await wait(90, signal);
+        }
+        await wait(reduced ? 100 : 520, signal);
+      }
+    }
     await pressSend(input, send, reduced, signal);
     rememberIntroChat();
+
+    // 4. Plan Island appears -> briefly open so visitors see the 3 project milestones
+    const planCap = await waitUntil(() => {
+      const el = document.querySelector('.plan-island:not([hidden]) .plan-cap');
+      return el && el.offsetWidth > 0 ? el : null;
+    }, signal, 12000);
+    if (planCap) {
+      await wait(reduced ? 100 : 320, signal);
+      planCap.click();
+      await wait(reduced ? 350 : 1450, signal);
+      try { planIsland?.close?.(); } catch {}
+      document.querySelector('.plan-island .plan-head')?.click();
+      await wait(reduced ? 100 : 280, signal);
+    }
+
+    // 5. HelperLaunchCard appears -> open glass ModelMenu -> pick distinct model -> launch both helpers!
+    const launchCard = await waitForEl('.is-helper-launch', signal, 12000);
+    if (launchCard) {
+      await wait(reduced ? 120 : 560, signal);
+      const modelBtns = launchCard.querySelectorAll('.routine-model');
+      if (modelBtns[0]) {
+        modelBtns[0].classList.add('demo-ring');
+        await wait(reduced ? 80 : 320, signal);
+        modelBtns[0].classList.remove('demo-ring');
+        modelBtns[0].click();
+        const menuRow = await waitForEl('.routine-model-menu .routine-model-row[data-model="deepseek:deepseek-reasoner"], .routine-model-menu .routine-model-row[data-model="openai:gpt-5.2"]', signal, 2500);
+        if (menuRow) {
+          await wait(reduced ? 120 : 520, signal);
+          menuRow.classList.add('demo-hover');
+          await wait(reduced ? 80 : 340, signal);
+          menuRow.classList.remove('demo-hover');
+          menuRow.click();
+        }
+      }
+      await wait(reduced ? 120 : 480, signal);
+      const startBtn = launchCard.querySelector('.helper-launch-start');
+      if (startBtn) {
+        startBtn.classList.add('demo-press');
+        await wait(reduced ? 60 : 180, signal);
+        startBtn.classList.remove('demo-press');
+        startBtn.click();
+      }
+    }
+
+    // 6. HelperIsland appears -> open -> expand Helper #1 -> send a DIRECT message right to the running helper!
+    const helperCap = await waitUntil(() => {
+      const el = document.querySelector('.helper-island:not([hidden]) .helper-cap');
+      return el && el.offsetWidth > 0 ? el : null;
+    }, signal, 8000);
+    if (helperCap) {
+      await wait(reduced ? 120 : 420, signal);
+      helperCap.click();
+      const firstRow = await waitForEl('.helper-island .helper-lane .helper-row', signal, 2500);
+      if (firstRow) {
+        await wait(reduced ? 100 : 360, signal);
+        firstRow.click();
+        const helperInput = await waitForEl('.helper-island .helper-lane.is-opened .helper-input', signal, 2000);
+        if (helperInput && !helperInput.closest('.helper-form')?.hidden) {
+          await wait(reduced ? 80 : 240, signal);
+          await typeOrSet(helperInput, words.helperDirect, 18, reduced, signal);
+          await wait(reduced ? 80 : 300, signal);
+          const sendHelperBtn = helperInput.closest('.helper-form')?.querySelector('.helper-send');
+          if (sendHelperBtn) sendHelperBtn.click();
+          else helperInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+          demoHelperDirectSent = true;
+          await wait(reduced ? 300 : 1250, signal);
+        }
+      }
+      try { helperIsland?.close?.(); } catch {}
+      document.querySelector('.helper-island .helper-head')?.click();
+      await wait(reduced ? 80 : 240, signal);
+    }
+
+    // 7. Wait for Ghost main turn (MCP, edit, test, Calendar, Routine, Notes peek, Plan done, Diagram + Code + Checklist) to finish
+    await waitUntil(() => {
+      try { return !chat.active?.turn && !chat.working; } catch { return true; }
+    }, signal, 32000, 120);
+    await wait(reduced ? 300 : 1400, signal);
+
+    // 8. Intermediate follow-up + real composer Tab recommendation!
+    const followInput = document.querySelector('.composer-input');
+    const followSend = document.querySelector('.composer-send');
+    if (followInput && followSend) {
+      await typeOrSet(followInput, words.followUp, 18, reduced, signal);
+      await pressSend(followInput, followSend, reduced, signal);
+      await waitUntil(() => {
+        try { return !chat.active?.turn && !chat.working; } catch { return true; }
+      }, signal, 14000, 100);
+      // Let the grey Tab next-message recommendation appear clearly in the composer!
+      await waitForEl('.composer-field.is-predicted', signal, 3000);
+      await wait(reduced ? 400 : 1950, signal);
+    }
+
+    // 9. Floating Mini Chat: quick side question without cluttering the main thread
+    if (window.MiniChat && chat?.active?.record) {
+      const mini = MiniChat.open({ settings, source: chat, library });
+      const miniInput = await waitForEl('.mini .composer-input', signal, 2500);
+      const miniSend = document.querySelector('.mini .composer-send');
+      if (miniInput && miniSend) {
+        await wait(reduced ? 100 : 420, signal);
+        await typeOrSet(miniInput, words.miniAsk, 18, reduced, signal);
+        await pressSend(miniInput, miniSend, reduced, signal);
+        await waitUntil(() => !mini?.chat?.busy, signal, 12000, 100);
+        await wait(reduced ? 350 : 1350, signal);
+      }
+      mini?.close?.();
+      await wait(reduced ? 100 : 320, signal);
+    }
+
+    // 10. Split View: open a second project chat side-by-side when viewport fits
+    if (typeof splitView !== 'undefined' && splitView?.canFit?.()) {
+      splitView.open('demo-launch');
+      await wait(reduced ? 500 : 2200, signal);
+      splitView.close({ forget: true, animate: !reduced });
+      await wait(reduced ? 120 : 420, signal);
+    }
+
+    // 11. Act 2 — Transition seamlessly to Chat mode: 4 models research + Fuse the best!
+    await runChat4Act(signal, reduced, words);
+  } catch (err) {
+    if (err?.name !== 'AbortError') throw err;
+  } finally {
+    for (const el of document.querySelectorAll('.demo-hover, .demo-ring, .demo-press')) el.classList.remove('demo-hover', 'demo-ring', 'demo-press');
+    if (introController === ctrl) introController = null;
+    tell({ event: 'done' });
+  }
+}
+
+async function runChat4Act(signal, reduced, words) {
+  if (switchMode('chat')) await wait(reduced ? 140 : 420, signal);
+  ensureNotes(false);
+  clickRow('demo-chat-quad');
+  await wait(reduced ? 160 : 520, signal);
+  const input = document.querySelector('.composer-input');
+  const send = document.querySelector('.composer-send');
+  if (!input || !send) return;
+  await typeOrSet(input, words.chat4Ask, 16, reduced, signal);
+  await pressSend(input, send, reduced, signal);
+  // Wait for all 4 solid-black Liquid Glass cards to finish streaming
+  const fuseBtn = await waitUntil(() => {
+    const btn = document.querySelector('.multi-fuse-btn');
+    const busy = document.querySelector('.multi-turn.is-streaming, .multi-card.is-streaming');
+    return btn && !btn.disabled && !busy ? btn : null;
+  }, signal, 20000, 120);
+  if (fuseBtn) {
+    await wait(reduced ? 240 : 1100, signal);
+    fuseBtn.classList.add('demo-ring');
+    await wait(reduced ? 100 : 420, signal);
+    fuseBtn.classList.remove('demo-ring');
+    fuseBtn.click();
+    await waitUntil(() => {
+      try { return !chat.active?.turn && !chat.working; } catch { return true; }
+    }, signal, 16000, 120);
+  }
+}
+
+async function playChat4() {
+  if (bootFailed) return;
+  cancelIntro();
+  const ctrl = new AbortController();
+  introController = ctrl;
+  const { signal } = ctrl;
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  try {
+    if (settings?.dialog?.open) settings.dialog.close();
+    await runChat4Act(signal, reduced, showcaseWords());
   } catch (err) {
     if (err?.name !== 'AbortError') throw err;
   } finally {
     if (introController === ctrl) introController = null;
+    tell({ event: 'done' });
+  }
+}
+
+async function playMedia(kind = 'image') {
+  if (bootFailed) return;
+  cancelIntro();
+  const ctrl = new AbortController();
+  introController = ctrl;
+  const { signal } = ctrl;
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const lang = seedLangOf(window.I18n?.lang || activeUiLang());
+  try {
+    if (settings?.dialog?.open) settings.dialog.close();
+    if (switchMode('chat')) await wait(260, signal);
+    ensureNotes(false);
+    document.querySelector('.sidebar-new-chat')?.dispatchEvent(new CustomEvent('add', { bubbles: true, composed: true, detail: { keyboard: false } }));
+    await wait(240, signal);
+    const modelId = kind === 'audio' ? 'elevenlabs:eleven_music_v1' : 'huggingface:black-forest-labs/FLUX.1-dev';
+    if (typeof chat !== 'undefined' && typeof settings !== 'undefined') {
+      settings.setModel(modelId);
+      if (chat.active) {
+        chat.active.slots = null;
+        chat.setModel(modelId);
+      }
+      window.mediaBar?.sync?.();
+    }
+    await wait(reduced ? 160 : 620, signal);
+    const input = document.querySelector('.composer-input');
+    const send = document.querySelector('.composer-send');
+    if (!input || !send) return;
+    const prompt = kind === 'audio'
+      ? say(lang, 'Warm lo-fi Rhodes chords for a morning coffee shop, 92 BPM', 'Тёплый лоу-фай бит на Rhodes для утренней кофейни, 92 BPM', 'Теплий лоу-фай біт на Rhodes для ранкової кав’ярні, 92 BPM')
+      : say(lang, 'Warm sunlit specialty coffee bar with ceramic pour-over, editorial 35mm photography', 'Уютная кофейня в утреннем солнце, керамический пуровер, журнальное фото на 35мм', 'Затишна кав’ярня в ранковому сонці, керамічний пуровер, журнальне фото на 35мм');
+    await typeOrSet(input, prompt, 18, reduced, signal);
+    await pressSend(input, send, reduced, signal);
+    await waitUntil(() => {
+      try { return !chat.active?.turn && !chat.working; } catch { return true; }
+    }, signal, 12000, 100);
+  } catch (err) {
+    if (err?.name !== 'AbortError') throw err;
+  } finally {
+    if (introController === ctrl) introController = null;
+    tell({ event: 'done' });
+  }
+}
+
+async function playParallel() {
+  if (bootFailed) return;
+  cancelIntro();
+  const ctrl = new AbortController();
+  introController = ctrl;
+  const { signal } = ctrl;
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const words = showcaseWords();
+  try {
+    if (settings?.dialog?.open) settings.dialog.close();
+    if (switchMode('ghost')) await wait(240, signal);
+    ensureNotes(false);
+    clickRow('demo-coffee');
+    await wait(240, signal);
+    if (typeof splitView !== 'undefined' && splitView?.canFit?.()) {
+      splitView.open('demo-launch');
+      await wait(reduced ? 250 : 900, signal);
+    }
+    if (window.MiniChat && chat?.active?.record) {
+      const mini = MiniChat.open({ settings, source: chat, library });
+      const miniInput = await waitForEl('.mini .composer-input', signal, 2500);
+      const miniSend = document.querySelector('.mini .composer-send');
+      if (miniInput && miniSend) {
+        await wait(reduced ? 100 : 360, signal);
+        await typeOrSet(miniInput, words.miniAsk, 18, reduced, signal);
+        await pressSend(miniInput, miniSend, reduced, signal);
+        await waitUntil(() => !mini?.chat?.busy, signal, 10000, 100);
+      }
+    }
+  } catch (err) {
+    if (err?.name !== 'AbortError') throw err;
+  } finally {
+    if (introController === ctrl) introController = null;
+    tell({ event: 'done' });
   }
 }
 
@@ -1192,6 +1975,38 @@ window.addEventListener('message', event => {
 
   if (data.playIntro) {
     playIntro().catch(() => {});
+    return;
+  }
+
+  if (data.playChat4) {
+    playChat4().catch(() => {});
+    return;
+  }
+
+  if (data.playMedia) {
+    playMedia(typeof data.playMedia === 'string' ? data.playMedia : 'image').catch(() => {});
+    return;
+  }
+
+  if (data.playParallel) {
+    playParallel().catch(() => {});
+    return;
+  }
+
+  if (data.openExtensions) {
+    cancelIntro();
+    const settingsBtn = document.querySelector('.sidebar-settings');
+    if (settingsBtn) settingsBtn.dispatchEvent(new CustomEvent('settings-open', { bubbles: true, composed: true }));
+    else if (typeof settings !== 'undefined') settings.open();
+    setTimeout(() => {
+      document.querySelector('.settings-tab[data-page="mcp"]')?.click();
+      if (typeof data.openExtensions === 'string' && ['connectors', 'plugins', 'mcp'].includes(data.openExtensions)) {
+        setTimeout(() => {
+          document.querySelector(`.ext-tab[data-tab="${data.openExtensions}"]`)?.click();
+        }, 120);
+      }
+    }, 100);
+    tell({ event: 'done' });
     return;
   }
 
@@ -1298,7 +2113,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Warm the intro photo cache via <img> (CSP-safe) so the intro drops it into the composer with zero lag.
-  setTimeout(() => { loadPhotoBlob(INTRO_PHOTO.url); }, 180);
+  setTimeout(() => { loadPhotoBlob('demo-photos/coffee.jpg'); loadPhotoBlob(INTRO_PHOTO.url); }, 180);
 
   // Passive touchstart avoids iPadOS Safari iframe touch-routing & popover light-dismiss dead-zones.
   document.addEventListener('touchstart', () => {}, { passive: true });

@@ -2497,22 +2497,23 @@ const NOTES = {
 
 const DECKS = {
   seeded: [
-    { tone: 'oat',   en: 'Replay intro · AI & GPU',  ru: 'Повторить интро · ИИ и видеокарта', uk: 'Повторити інтро · ШІ та відеокарта', msg: { playIntro: true }, busy: true },
-    { tone: 'lilac', en: 'Smart composer · rewrite', ru: 'Умный композер · переписать', uk: 'Розумний композер · переписати', msg: { improve: 'rephrase' }, busy: true },
-    { tone: 'sky',   en: 'Open Notes & table',       ru: 'Заметки с таблицей', uk: 'Нотатки з таблицею',         msg: { openChat: 'demo-coffee', mode: 'ghost', openNotes: true, openNoteItem: true, scrollTop: true } },
-    { tone: 'sage',  en: '4-3-3 interactive pitch',  ru: 'Живое поле 4-3-3', uk: 'Живе поле 4-3-3',           msg: { openChat: 'demo-pitch', mode: 'ghost', openNotes: false, scrollTop: true } },
-    { tone: 'rose',  en: 'Ramen · photo + timer',    ru: 'Рамен · фото + таймер', uk: 'Рамен · фото + таймер',      msg: { openChat: 'demo-ramen', mode: 'ghost', openNotes: false, scrollTop: true } },
-    { tone: 'lilac', en: 'Code step tracer',         ru: 'Код по шагам', uk: 'Код покроково',               msg: { openChat: 'demo-code', mode: 'ghost', openNotes: false, scrollTop: true } },
-    { tone: 'oat',   en: 'Desk setup folder',        ru: 'Папка · апгрейд стола', uk: 'Тека · апґрейд столу',      msg: { openChat: 'demo-desk', mode: 'ghost', openNotes: false, scrollTop: true } },
-    { tone: 'sky',   en: 'Morning routine',          ru: 'Утренняя рутина', uk: 'Ранкова рутина',            msg: { openChat: 'demo-rt-morning', mode: 'ghost', openNotes: false, scrollTop: true } },
-    { tone: 'sage',  en: 'Calendar',                 ru: 'Календарь', uk: 'Календар',                  msg: { openCalendar: true } },
+    { tone: 'oat',   en: 'Full tour · Ghost → 4 Models', ru: 'Полный тур · Ghost → 4 модели', uk: 'Повний тур · Ghost → 4 моделі', msg: { playIntro: true }, busy: true },
+    { tone: 'lilac', en: 'Extensions · Connectors & MCP', ru: 'Расширения · Коннекторы и MCP', uk: 'Розширення · Конектори й MCP', msg: { openExtensions: 'connectors' } },
+    { tone: 'sky',   en: 'Smart composer · rewrite',  ru: 'Умный композер · переписать', uk: 'Розумний композер · переписати', msg: { improve: 'rephrase' }, busy: true },
+    { tone: 'sage',  en: 'Mini Chat + Split View',    ru: 'Мини-чат + Split View', uk: 'Міні-чат + Split View', msg: { playParallel: true }, busy: true },
+    { tone: 'rose',  en: 'Open Notes & table',        ru: 'Заметки с таблицей', uk: 'Нотатки з таблицею', msg: { openChat: 'demo-coffee', mode: 'ghost', openNotes: true, openNoteItem: true, scrollTop: true } },
+    { tone: 'sage',  en: '4-3-3 interactive pitch',   ru: 'Живое поле 4-3-3', uk: 'Живе поле 4-3-3', msg: { openChat: 'demo-pitch', mode: 'ghost', openNotes: false, scrollTop: true } },
+    { tone: 'lilac', en: 'Code step tracer',          ru: 'Код по шагам', uk: 'Код покроково', msg: { openChat: 'demo-code', mode: 'ghost', openNotes: false, scrollTop: true } },
+    { tone: 'sky',   en: 'Morning routine',           ru: 'Утренняя рутина', uk: 'Ранкова рутина', msg: { openChat: 'demo-rt-morning', mode: 'ghost', openNotes: false, scrollTop: true } },
+    { tone: 'oat',   en: 'Calendar',                  ru: 'Календарь', uk: 'Календар', msg: { openCalendar: true } },
   ],
   chat: [
-    { tone: 'lilac', en: '3 models side by side',    ru: '3 модели рядом', uk: '3 моделі поруч',            msg: { openChat: 'demo-chat-multi', mode: 'chat', openNotes: false, scrollTop: true } },
-    { tone: 'sky',   en: 'Fuse the 3 replies now',   ru: 'Объединить 3 ответа', uk: 'Об’єднати 3 відповіді',       msg: { openChat: 'demo-chat-multi', mode: 'chat', triggerFuse: true }, busy: true },
-    { tone: 'sage',  en: 'Fused email + tone card',  ru: 'Собранное письмо + тон', uk: 'Зведений лист + тон',    msg: { openChat: 'demo-chat-fused', mode: 'chat', openNotes: false, scrollTop: true } },
-    { tone: 'oat',   en: 'Stream 3 models live',     ru: 'Запустить 3 модели вживую', uk: 'Запустити 3 моделі наживо', enPrompt: 'Pitch a tiny fun weekend indie app idea', ruPrompt: 'Предложи идею маленького пет-проекта на выходные', ukPrompt: 'Запропонуй ідею невеликого пет-проєкту на вихідні', multi: true, busy: true },
-    { tone: 'rose',  en: 'Compare Mac mini vs Air',  ru: 'Сравнить Mac mini и Air', uk: 'Порівняти Mac mini й Air',   msg: { openChat: 'demo-chat-compare', mode: 'chat', openNotes: false, scrollTop: true } },
+    { tone: 'lilac', en: '4 models research + Fuse',  ru: '4 модели + Собрать лучшее', uk: '4 моделі + Зібрати найкраще', msg: { playChat4: true }, busy: true },
+    { tone: 'oat',   en: 'Generate photo · FLUX',     ru: 'Генерация фото · FLUX', uk: 'Генерація фото · FLUX', msg: { playMedia: 'image' }, busy: true },
+    { tone: 'rose',  en: 'Generate music · Audio pill', ru: 'Генерация музыки · Аудио-пилюля', uk: 'Генерація музики · Аудіо-пілюля', msg: { playMedia: 'audio' }, busy: true },
+    { tone: 'sky',   en: '3 models side by side',     ru: '3 модели рядом', uk: '3 моделі поруч', msg: { openChat: 'demo-chat-multi', mode: 'chat', openNotes: false, scrollTop: true } },
+    { tone: 'sage',  en: 'Fuse the 3 replies now',    ru: 'Объединить 3 ответа', uk: 'Об’єднати 3 відповіді', msg: { openChat: 'demo-chat-multi', mode: 'chat', triggerFuse: true }, busy: true },
+    { tone: 'lilac', en: 'Compare Mac mini vs Air',   ru: 'Сравнить Mac mini и Air', uk: 'Порівняти Mac mini й Air', msg: { openChat: 'demo-chat-compare', mode: 'chat', openNotes: false, scrollTop: true } },
   ],
   ask: [
     { tone: 'sky',   en: 'Kyoto weather & clocks',   ru: 'Погода в Киото и пояса', uk: 'Погода в Кіото та пояси',    enPrompt: 'Show Kyoto weather forecast and team time zones', ruPrompt: 'Покажи прогноз погоды в Киото и часовые пояса команды', ukPrompt: 'Покажи прогноз погоди в Кіото та часові пояси команди', busy: true },
@@ -2908,7 +2909,7 @@ function tellApp(payload) {
 function setBusy(on) {
   busy = on;
   clearTimeout(busyTimer);
-  if (on) busyTimer = setTimeout(() => setBusy(false), 18000);
+  if (on) busyTimer = setTimeout(() => setBusy(false), 80000);
   for (const el of document.querySelectorAll('#chips .chip')) el.disabled = on;
 }
 

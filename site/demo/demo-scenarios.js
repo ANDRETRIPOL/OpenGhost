@@ -64,6 +64,13 @@ const SLOTS_TRIO = [
   { id: 's3', model: 'deepseek:deepseek-reasoner', effort: 'high', speed: 'standard' },
 ];
 
+const SLOTS_QUAD = [
+  { id: 's1', model: 'anthropic:claude-opus-5-5', effort: 'high', speed: 'standard' },
+  { id: 's2', model: 'openai:gpt-5.2', effort: 'medium', speed: 'standard' },
+  { id: 's3', model: 'deepseek:deepseek-reasoner', effort: 'high', speed: 'standard' },
+  { id: 's4', model: 'openrouter:google/gemini-3-pro-preview', effort: 'medium', speed: 'standard' },
+];
+
 function slotResp({ slot, model, name, effort, content, at, dur, out }) {
   return {
     slot,
@@ -301,7 +308,27 @@ function seed(lang = 'en', now = Date.now()) {
         },
       },
 
-      // ---- Chat mode: 3 rich showcase chats ----
+      // ---- Chat mode: 4 rich showcase chats ----
+      {
+        id: 'demo-chat-quad',
+        title: uk ? '4 моделі: дослідження платежів' : ru ? '4 модели: исследование платежей' : '4 models: payments research',
+        folder: '',
+        space: uk ? '4 моделі: дослідження платежів' : ru ? '4 модели: исследование платежей' : '4 models: payments research',
+        kind: 'chat',
+        created: now - 12 * HOUR,
+        updated: now - 4 * MIN,
+        pinned: true,
+        named: true,
+        model: 'anthropic:claude-opus-5-5',
+        effort: 'high',
+        speed: 'standard',
+        mode: 'ask',
+        models: SLOTS_QUAD,
+        preview: {
+          text: uk ? 'Claude, GPT, DeepSeek і Gemini поруч — порівняння й об’єднання' : ru ? 'Claude, GPT, DeepSeek и Gemini рядом — сравнение и объединение' : 'Claude, GPT, DeepSeek & Gemini side by side — compare & fuse',
+          mine: false,
+        },
+      },
       {
         id: 'demo-chat-multi',
         title: uk ? '3 моделі: пет-проєкт' : ru ? '3 модели: пет-проект' : '3 models: weekend app',
@@ -725,6 +752,13 @@ function seed(lang = 'en', now = Date.now()) {
           ],
         },
       ],
+    },
+
+    // ---- Chat Mode: Ready-to-stream 4-model research thread ----
+    'demo-chat-quad': {
+      version: 1,
+      tokens: 640,
+      messages: [],
     },
 
     // ---- Chat Mode: Completed Fused reply (also armed with 3 slots for instant live multi-model prompts!) ----
@@ -2408,5 +2442,321 @@ const IMPROVE = {
   },
 };
 
-window.DemoScenarios = { seed, SCENARIOS, FALLBACK, INTRO_SCRIPT, IMPROVE };
+// ---- Flagship v1.6.2 Showcase Scenario (Ghost full build -> Mini Chat -> Split View -> 4-Model Chat + Fuse) ----
+const SHOWCASE_SCRIPT = {
+  en: {
+    photo: { url: 'demo-photos/coffee.jpg', name: 'kite-roast-mood.jpg' },
+    note: 'Use this warm minimal palette and card layout for the coffee pre-order app.',
+    draft: 'build kite roast coffee preorder web app with live menu api tests linear tasks and launch schedule',
+    rephrase: [
+      'Build the **Kite Roast** coffee pre-order web app (warm minimal palette matching the attached photo):',
+      '- scaffold the checkout pre-order API with retry backoff and run automated tests;',
+      '- build the responsive menu UI with live order tracking;',
+      '- sync the release tasks to Linear & GitHub via MCP, add a launch review to Calendar, set a daily CI routine, and write a release checklist in Notes.',
+    ].join('\n'),
+    helperDirect: 'Also add a unit test for HTTP 429 retry backoff.',
+    followUp: 'Also verify dark-mode contrast on the checkout button.',
+    prediction: 'Run a mobile checkout walkthrough before Friday launch',
+    miniAsk: 'Which font pairing fits a warm minimal coffee shop best?',
+    chat4Ask: 'Stripe vs Paddle vs Lemon Squeezy for a global indie SaaS in 2026 — concise trade-offs?',
+  },
+  ru: {
+    photo: { url: 'demo-photos/coffee.jpg', name: 'kite-roast-mood.jpg' },
+    note: 'Возьми эту тёплую минималистичную палитру и ритм карточек для приложения предзаказа кофе.',
+    draft: 'сделай веб приложение предзаказа кофе kite roast с апи тестами задачами в linear и графиком запуска',
+    rephrase: [
+      'Собери веб-приложение предзаказа кофе **Kite Roast** (тёплая минималистичная палитра как на прикреплённом фото):',
+      '- сделай checkout API предзаказа с ретраями и прогони автотесты;',
+      '- собери адаптивное меню с живым статусом заказа;',
+      '- засинхронизируй задачи в Linear и GitHub через MCP, добавь ревью релиза в Календарь, поставь ежедневную рутину проверки CI и запиши чек-лист в Заметки.',
+    ].join('\n'),
+    helperDirect: 'Добавь ещё юнит-тест на повтор запроса при HTTP 429.',
+    followUp: 'Проверь ещё контраст кнопки заказа в тёмной теме.',
+    prediction: 'Прогнать мобильный чекаут перед пятничным запуском',
+    miniAsk: 'Какая шрифтовая пара лучше подойдёт для тёплой кофейни?',
+    chat4Ask: 'Stripe, Paddle или Lemon Squeezy для глобального SaaS в 2026 — коротко по плюсам и рискам?',
+  },
+  uk: {
+    photo: { url: 'demo-photos/coffee.jpg', name: 'kite-roast-mood.jpg' },
+    note: 'Візьми цю теплу мінімалістичну палітру й ритм карток для застосунку передзамовлення кави.',
+    draft: 'зроби веб застосунок передзамовлення кави kite roast з апі тестами задачами в linear та графіком запуску',
+    rephrase: [
+      'Збери веб-застосунок передзамовлення кави **Kite Roast** (тепла мінімалістична палітра як на прикріпленому фото):',
+      '- зроби checkout API передзамовлення з ретраями й прожени автотести;',
+      '- збери адаптивне меню з живим статусом замовлення;',
+      '- синхронізуй задачі в Linear і GitHub через MCP, додай рев’ю релізу в Календар, постав щоденну рутину перевірки CI й запиши чек-лист у Нотатки.',
+    ].join('\n'),
+    helperDirect: 'Додай ще юніт-тест на повтор запиту при HTTP 429.',
+    followUp: 'Перевір ще контраст кнопки замовлення в темній темі.',
+    prediction: 'Прогнати мобільний чекаут перед п’ятничним запуском',
+    miniAsk: 'Яка шрифтова пара найкраще пасує до теплої кав’ярні?',
+    chat4Ask: 'Stripe, Paddle чи Lemon Squeezy для глобального SaaS у 2026 — коротко про плюси й ризики?',
+  },
+};
+
+function nextFridayDate() {
+  const d = new Date();
+  const diff = (5 - d.getDay() + 7) % 7 || 7;
+  d.setDate(d.getDate() + diff);
+  return isoDate(d.getTime());
+}
+
+const SHOWCASE_SCENARIO = (() => {
+  const fri = nextFridayDate();
+  const make = (lang) => {
+    const ru = lang === 'ru', uk = lang === 'uk';
+    const stepsPlan = uk
+      ? ['Checkout API, ретраї та тести', 'Адаптивний UI меню та палітра', 'MCP-синхронізація, Календар і Нотатки']
+      : ru
+        ? ['Checkout API, ретраи и тесты', 'Адаптивный UI меню и палитра', 'MCP-синхронизация, Календарь и Заметки']
+        : ['Checkout API, retries & tests', 'Responsive menu UI & palette', 'MCP sync, Calendar & Notes'];
+    const h1 = uk ? 'API та тести' : ru ? 'API и тесты' : 'API & Tests';
+    const h2 = uk ? 'UI та палітра' : ru ? 'UI и палитра' : 'UI & Theme';
+    return {
+      title: uk ? 'Kite Roast · веб-застосунок' : ru ? 'Kite Roast · веб-приложение' : 'Kite Roast · web app',
+      thinking: uk
+        ? 'Велике завдання: створю план, запущу 2 паралельних помічників на різних моделях, підключу Linear і GitHub MCP, внесу правки в код, прожену тести, додам подію в Календар, рутину й нотатку.'
+        : ru
+          ? 'Комплексный проект: составлю план, запущу 2 параллельных помощников на разных моделях, подключу Linear и GitHub MCP, отредактирую код, прогоню тесты, добавлю встречу в Календарь, рутину и заметку.'
+          : 'Full project build: create a plan, launch 2 parallel helpers on distinct models, sync Linear & GitHub via MCP, edit & test checkout code, add a Calendar launch review, set a CI Routine, and save Notes.',
+      steps: [
+        {
+          reply: [uk
+            ? 'Беру **Kite Roast** у роботу. Спочатку зафіксую план із 3 етапів, щоб прогрес був перед очима.'
+            : ru
+              ? 'Беру **Kite Roast** в работу. Сначала зафиксирую план из 3 этапов, чтобы прогресс был перед глазами.'
+              : 'Starting **Kite Roast**. First I’ll lay out a 3-step plan so you can track every milestone at the top.'],
+          call: { name: 'plan', args: { action: 'start', steps: stepsPlan } },
+          after: 'peekPlan',
+        },
+        {
+          reply: [uk
+            ? 'Розділю розробку на двох паралельних помічників — можна обрати кожному свою модель перед запуском:'
+            : ru
+              ? 'Разделю работу на двух параллельных помощников — можно выбрать каждому свою модель перед запуском:'
+              : 'Splitting the build across two parallel helpers — pick a model & effort for each before launch:'],
+          calls: [
+            {
+              name: 'spawn_agent',
+              args: {
+                task_name: h1,
+                message: uk ? 'Реалізувати /api/preorder із backoff при 429 та написати юніт-тести.' : ru ? 'Реализовать /api/preorder с backoff при 429 и написать юнит-тесты.' : 'Implement /api/preorder with 429 retry backoff and write unit tests.',
+                model: 'openai:gpt-5.2',
+                effort: 'medium',
+              },
+            },
+            {
+              name: 'spawn_agent',
+              args: {
+                task_name: h2,
+                message: uk ? 'Зібрати картки меню в теплій палітрі фото й перевірити мобільний екран.' : ru ? 'Собрать карточки меню в тёплой палитре фото и проверить мобильный экран.' : 'Build warm minimal menu cards matching the photo palette and verify mobile layout.',
+                model: 'anthropic:claude-sonnet-5-5',
+                effort: 'medium',
+              },
+            },
+          ],
+          after: 'peekHelpers',
+        },
+        {
+          reply: [uk
+            ? 'Помічники в роботі — синхронізую спринт через **Linear MCP** і **GitHub MCP**, вношу правку ретраїв у `src/checkout.js` і запускаю тести.'
+            : ru
+              ? 'Помощники в работе — синхронизирую спринт через **Linear MCP** и **GitHub MCP**, правлю ретраи в `src/checkout.js` и прогоняю тесты.'
+              : 'Helpers are running — syncing the sprint through **Linear MCP** & **GitHub MCP**, patching `src/checkout.js`, and running the test suite.'],
+          calls: [
+            { name: 'mcp__linear__create_issue', args: { title: 'Kite Roast · Pre-order checkout & 429 retry backoff', team: 'KITE', priority: 2 } },
+            { name: 'edit_file', args: { path: 'src/checkout.js', old_string: 'return fetch(url, opts);', new_string: 'return fetchWithBackoff(url, opts, { retries: 3, on429: true });', description: 'Add 429 exponential backoff to checkout' } },
+            { name: 'run_zsh', args: { command: 'npm test', description: 'Run checkout & UI test suite' } },
+            { name: 'plan', args: { action: 'done', step: 1, proof: 'npm test: 18/18 checkout & 429 retry tests passed' } },
+            { name: 'mcp__github__create_branch', args: { repo: 'kite-roast/web', branch: 'feat/preorder-checkout' } },
+            { name: 'plan', args: { action: 'done', step: 2, proof: 'UI & Theme helper verified warm cards & mobile grid on feat/preorder-checkout' } },
+          ],
+        },
+        {
+          reply: [uk
+            ? 'Тести зелені (**18/18**), обидва помічники завершили. Додаю п’ятничне рев’ю релізу в **Календар**, ставлю щоденну **рутину** перевірки CI і зберігаю чек-лист запуску в **Нотатки**.'
+            : ru
+              ? 'Тесты зелёные (**18/18**), оба помощника закончили. Добавляю пятничное ревью релиза в **Календарь**, ставлю ежедневную **рутину** проверки CI и сохраняю чек-лист запуска в **Заметки**.'
+              : 'All **18/18** tests pass and both helpers reported back. Adding Friday’s launch review to **Calendar**, setting a daily CI **Routine**, and saving the release checklist to **Notes**.'],
+          calls: [
+            { name: 'calendar', args: { action: 'add', kind: 'event', title: uk ? 'Рев’ю запуску Kite Roast' : ru ? 'Ревью запуска Kite Roast' : 'Kite Roast launch review', date: fri, weekday: 'fri', time: '16:00', duration: 45, remind: 15, note: 'Verify mobile checkout & Stripe webhooks' } },
+            { name: 'routine', args: { action: 'add', text: uk ? 'Перевірити CI-збірку Kite Roast, свіжі PR і метрики чекаута' : ru ? 'Проверить CI-сборку Kite Roast, свежие PR и метрики чекаута' : 'Check Kite Roast CI status, open PRs, and checkout latency', when: { kind: 'daily', time: '09:00' } } },
+            { name: 'notepad', args: { action: 'add', text: uk ? 'Kite Roast · Чек-лист релізу\n- [x] API `/api/preorder` + 429 backoff (18/18 тестів)\n- [x] Тепла палітра меню з фото\n- [x] Задача в Linear `KITE-42` і гілка в GitHub\n- [ ] Мобільний тест чекаута у п’ятницю о 16:00' : ru ? 'Kite Roast · Чек-лист релиза\n- [x] API `/api/preorder` + 429 backoff (18/18 тестов)\n- [x] Тёплая палитра меню с фото\n- [x] Задача в Linear `KITE-42` и ветка в GitHub\n- [ ] Мобильный тест чекаута в пятницу в 16:00' : 'Kite Roast · Launch Checklist\n- [x] `/api/preorder` API + 429 backoff (18/18 tests)\n- [x] Warm menu cards matched to photo\n- [x] Linear issue `KITE-42` & GitHub branch synced\n- [ ] Mobile checkout walkthrough Friday 16:00' } },
+            { name: 'mcp__figma__sync_tokens', args: { file: 'kite-roast-ui', palette: 'warm-espresso' } },
+            { name: 'plan', args: { action: 'done', step: 3, proof: 'Linear KITE-42, GitHub branch, Figma tokens, Calendar Fri 16:00, daily 09:00 Routine & Notes saved' } },
+          ],
+        },
+        {
+          before: 'notes',
+          reply: uk ? [
+            '**Kite Roast** зібрано, протестовано (`18/18`) і синхронізовано через **Linear** та **GitHub MCP**.',
+            '```mermaid\nflowchart LR\n  A["Меню (Mobile)"] --> B["/api/preorder"]\n  B --> C["Backoff 429 · 3x"]\n  C --> D["Оплата + Статус"]\n  B -.-> E["Linear KITE-42 · GitHub MCP"]\n```',
+            'Ось як працює оновлений ретрай у `src/checkout.js` (клікайте кроки або Play):',
+            '```widget\n{"kind":"code","title":"src/checkout.js · 429 backoff","lang":"js","code":"async function preorder(order) {\\n  for (let n = 0; n < 3; n++) {\\n    const res = await post(\'/api/preorder\', order);\\n    if (res.status !== 429) return res.json();\\n    await sleep(250 * (2 ** n));\\n  }\\n  throw new Error(\'Rate limited\');\\n}","steps":[{"line":2,"note":"Спроба 1: відправляємо передзамовлення","vars":{"n":"0","status":"—"}},{"line":3,"note":"Пікове навантаження вранці — сервер віддав 429","vars":{"n":"0","status":"429"}},{"line":5,"note":"Експоненційна пауза 250 мс замість падіння","vars":{"n":"0","delay":"250ms"}},{"line":3,"note":"Повтор 2: чекаут успішно прийнято (200 OK)","vars":{"n":"1","status":"200 OK"}},{"line":4,"note":"Повертаємо номер замовлення на екран","vars":{"order":"#KR-204","ok":"true"}}]}\n```',
+            '```widget\n{"kind":"checklist","title":"Готовність Kite Roast","items":[{"text":"Checkout API + тест 429 (GPT-5.2)","done":true},{"text":"Тепла палітра меню (Claude Sonnet 5.5)","done":true},{"text":"Linear KITE-42 + GitHub гілка","done":true},{"text":"Рев’ю релізу · п’ятниця 16:00","done":false}]}\n```',
+          ] : ru ? [
+            '**Kite Roast** собран, протестирован (`18/18`) и синхронизирован через **Linear** и **GitHub MCP**.',
+            '```mermaid\nflowchart LR\n  A["Меню (Mobile)"] --> B["/api/preorder"]\n  B --> C["Backoff 429 · 3x"]\n  C --> D["Оплата + Статус"]\n  B -.-> E["Linear KITE-42 · GitHub MCP"]\n```',
+            'Вот как работает добавленный ретрай в `src/checkout.js` (нажмите Play или листайте шаги):',
+            '```widget\n{"kind":"code","title":"src/checkout.js · 429 backoff","lang":"js","code":"async function preorder(order) {\\n  for (let n = 0; n < 3; n++) {\\n    const res = await post(\'/api/preorder\', order);\\n    if (res.status !== 429) return res.json();\\n    await sleep(250 * (2 ** n));\\n  }\\n  throw new Error(\'Rate limited\');\\n}","steps":[{"line":2,"note":"Попытка 1: отправляем предзаказ","vars":{"n":"0","status":"—"}},{"line":3,"note":"Утренний пик — сервер вернул 429","vars":{"n":"0","status":"429"}},{"line":5,"note":"Экспоненциальная пауза 250 мс вместо ошибки","vars":{"n":"0","delay":"250ms"}},{"line":3,"note":"Повтор 2: чекаут успешно принят (200 OK)","vars":{"n":"1","status":"200 OK"}},{"line":4,"note":"Возвращаем номер заказа на экран","vars":{"order":"#KR-204","ok":"true"}}]}\n```',
+            '```widget\n{"kind":"checklist","title":"Готовность Kite Roast","items":[{"text":"Checkout API + тест 429 (GPT-5.2)","done":true},{"text":"Тёплая палитра меню (Claude Sonnet 5.5)","done":true},{"text":"Linear KITE-42 + ветка GitHub","done":true},{"text":"Ревью релиза · пятница 16:00","done":false}]}\n```',
+          ] : [
+            '**Kite Roast** is built, verified (`18/18` tests), and synced through **Linear** and **GitHub MCP**.',
+            '```mermaid\nflowchart LR\n  A["Mobile Menu"] --> B["/api/preorder"]\n  B --> C["429 Backoff · 3x"]\n  C --> D["Checkout + Live Order"]\n  B -.-> E["Linear KITE-42 · GitHub MCP"]\n```',
+            'Step through the edited `src/checkout.js` retry logic live (press Play or step):',
+            '```widget\n{"kind":"code","title":"src/checkout.js · 429 backoff","lang":"js","code":"async function preorder(order) {\\n  for (let n = 0; n < 3; n++) {\\n    const res = await post(\'/api/preorder\', order);\\n    if (res.status !== 429) return res.json();\\n    await sleep(250 * (2 ** n));\\n  }\\n  throw new Error(\'Rate limited\');\\n}","steps":[{"line":2,"note":"Attempt 1: send pre-order payload","vars":{"n":"0","status":"—"}},{"line":3,"note":"Morning rush spike returns HTTP 429","vars":{"n":"0","status":"429"}},{"line":5,"note":"Wait 250ms exponential backoff instead of failing","vars":{"n":"0","delay":"250ms"}},{"line":3,"note":"Attempt 2 succeeds with 200 OK","vars":{"n":"1","status":"200 OK"}},{"line":4,"note":"Return live pickup order number to UI","vars":{"order":"#KR-204","ok":"true"}}]}\n```',
+            '```widget\n{"kind":"checklist","title":"Kite Roast Launch","items":[{"text":"Checkout API + 429 test (GPT-5.2)","done":true},{"text":"Warm menu cards (Claude Sonnet 5.5)","done":true},{"text":"Linear KITE-42 + GitHub branch","done":true},{"text":"Launch review · Friday 16:00","done":false}]}\n```',
+          ],
+        },
+      ],
+    };
+  };
+  return {
+    intro: 'showcase',
+    match: /kite\s*roast|предзаказ\w*\s+кофе|передзамовлен\w*\s+кав|coffee\s+pre-?order/i,
+    en: make('en'),
+    ru: make('ru'),
+    uk: make('uk'),
+  };
+})();
+
+const EXTRA_SHOWCASE_SCENARIOS = [
+  // Intermediate follow-up (triggers real Tab next-message recommendation!)
+  {
+    match: /dark-?mode\s+contrast|контраст\s+кнопки|контраст\s+кнопки\s+замовлення/i,
+    en: {
+      title: 'Dark-mode contrast check',
+      thinking: 'Checking WCAG AA contrast ratio on the dark checkout CTA.',
+      reply: ['Checked: `#F5EFE6` text on `#1C1917` button gives **14.2:1 (AAA)** contrast, and hover focus ring stays crisp at **7.8:1**. Ready for launch.'],
+    },
+    ru: {
+      title: 'Контраст тёмной темы',
+      thinking: 'Проверяю контрастность WCAG AA на тёмной кнопке заказа.',
+      reply: ['Проверил: текст `#F5EFE6` на кнопке `#1C1917` даёт контраст **14.2:1 (AAA)**, а фокус-контур держит **7.8:1**. Всё чётко для релиза.'],
+    },
+    uk: {
+      title: 'Контраст темної теми',
+      thinking: 'Перевіряю контрастність WCAG AA на темній кнопці замовлення.',
+      reply: ['Перевірив: текст `#F5EFE6` на кнопці `#1C1917` дає контраст **14.2:1 (AAA)**, а фокус-контур тримає **7.8:1**. Готово до релізу.'],
+    },
+  },
+  // Mini Chat side question
+  {
+    match: /font\s+pairing|шрифтовая\s+пара|шрифтова\s+пара/i,
+    en: {
+      title: 'Font pairing',
+      thinking: 'Picking a warm editorial heading paired with clean tabular UI sans.',
+      reply: ['**Fraunces** (soft optical serif for drink titles) + **Plus Jakarta Sans** (crisp tabular prices & mobile buttons). Loads under 38 KB woff2.'],
+    },
+    ru: {
+      title: 'Шрифтовая пара',
+      thinking: 'Подбираю тёплый акцентный заголовок в пару к чистому гротеску с табличными цифрами.',
+      reply: ['**Fraunces** (мягкая антиква для названий напитков) + **Plus Jakarta Sans** (чистые табличные цены и кнопки на мобильном). Вес меньше 38 КБ в woff2.'],
+    },
+    uk: {
+      title: 'Шрифтова пара',
+      thinking: 'Підбираю теплий акцентний заголовок у пару до чистого гротеску з табличними цифрами.',
+      reply: ['**Fraunces** (м’яка антиква для назв напоїв) + **Plus Jakarta Sans** (чіткі табличні ціни та кнопки на мобільному). Вага менше 38 КБ у woff2.'],
+    },
+  },
+  // 4-Model Chat Research: Stripe vs Paddle vs Lemon Squeezy + Fuse
+  {
+    match: /stripe.*paddle|paddle.*lemon|lemon\s*squeezy|глобального\s+saas|глобального\s+saas|global\s+indie\s+saas/i,
+    en: {
+      title: 'Stripe vs Paddle vs Lemon Squeezy',
+      thinking: 'Comparing Merchant-of-Record tax handling, fees, and checkout flexibility.',
+      reply: ['**Claude Opus 5.5 — Tax & UX verdict:** Choose **Paddle** if you sell B2B globally and want zero VAT/sales-tax filings (Merchant of Record, 5% + $0.50). Choose **Stripe** if you want full checkout control, custom meters, and lowest base fees (2.9% + $0.30) — and add Stripe Tax once revenue crosses regional thresholds.'],
+      variants: {
+        claude: {
+          thinking: 'Weighing tax liability vs checkout ownership.',
+          reply: ['**Best for zero tax admin:** **Paddle** (Merchant of Record — handles EU VAT, US state sales tax, and chargebacks).\n\n- **Fee:** 5% + $0.50\n- **Watch out:** stricter product approval & fewer custom checkout tweaks than Stripe.\n- **Rule of thumb:** solo founder selling worldwide → Paddle; product-led team needing deep billing customization → Stripe.'],
+        },
+        gpt: {
+          thinking: 'Comparing total take-home margin and developer velocity.',
+          reply: ['**Best developer DX & margin:** **Stripe**.\n\n- **Fee:** ~2.9% + $0.30 (+0.5% for Stripe Tax) — saves ~1.6% margin at scale.\n- **Strength:** Checkout, Customer Portal, Apple Pay, usage billing, and instant payouts.\n- **Trade-off:** you remain the merchant of record, so VAT registration becomes your job once you hit local thresholds.'],
+        },
+        deepseek: {
+          thinking: 'Checking hidden edge cases: payouts, chargebacks, and Lemon Squeezy post-acquisition.',
+          reply: ['**Fastest weekend launch:** **Lemon Squeezy** (now owned by Stripe).\n\n- **Fee:** 5% + $0.50 (+1.5% international cards).\n- **Watch out:** payout delays on new accounts and slower B2B invoicing than Paddle.\n- **Bottom line:** great for digital downloads & one-off licenses; for recurring B2B SaaS, Paddle beats it on invoicing and tax compliance.'],
+        },
+        alt: {
+          thinking: 'Mapping stage-by-stage recommendation.',
+          reply: ['**Stage-based pick (Gemini 3 Pro):**\n\n1. **$0 → $5k MRR (global solo):** Paddle or Lemon Squeezy — skip 40 tax jurisdictions.\n2. **$5k+ MRR / custom usage tiers:** Stripe + Stripe Tax — lower fees pay for an accountant.\n3. **Mobile + Web hybrid:** Stripe Checkout + RevenueCat keeps subscriptions unified.'],
+        },
+      },
+      fuse: {
+        thinking: 'Synthesizing all 4 models into one clear decision framework with visual comparison.',
+        reply: [
+          '**Unified verdict across all 4 models:**\n- **Solo founder / global B2B from day one → Paddle** (5% + $0.50, Merchant of Record, handles global VAT/sales tax & B2B invoices).\n- **Fastest digital product / one-off license → Lemon Squeezy** (quickest setup, watch +1.5% intl fee).\n- **Custom usage billing / highest margin at scale → Stripe + Stripe Tax** (~3.4% all-in, unmatched API & Checkout DX).',
+          '```mermaid\nradar-beta\n  title 4-Model Billing Comparison (2026)\n  axis Margin, TaxHandsOff, DevDX, B2BInvoices, SpeedToShip\n  curve stripe["Stripe"]{95, 48, 98, 78, 84}\n  curve paddle["Paddle"]{72, 96, 80, 95, 82}\n  curve lemon["Lemon Squeezy"]{66, 92, 84, 70, 96}\n```',
+        ],
+      },
+    },
+    ru: {
+      title: 'Stripe vs Paddle vs Lemon Squeezy',
+      thinking: 'Сравниваю налоги (MoR), комиссии, вывод средств и гибкость чекаута.',
+      reply: ['**Claude Opus 5.5 — налоги и UX:** Берите **Paddle**, если продаёте по всему миру и не хотите заниматься НДС/sales tax (Merchant of Record, 5% + $0.50). Берите **Stripe**, если нужен полный контроль чекаута и минимальная комиссия (2.9% + $0.30).'],
+      variants: {
+        claude: {
+          thinking: 'Взвешиваю налоговую нагрузку против контроля над чекаутом.',
+          reply: ['**Минимум возни с налогами — Paddle** (Merchant of Record: сам закрывает НДС ЕС, налоги штатов США и чарджбэки).\n\n- **Комиссия:** 5% + $0.50\n- **Минус:** строже модерация и меньше кастомизации, чем у Stripe.\n- **Правило:** соло-основатель на весь мир → Paddle; команда со сложным биллингом → Stripe.'],
+        },
+        gpt: {
+          thinking: 'Считаю чистую маржу и скорость интеграции.',
+          reply: ['**Лучший DX и маржа — Stripe.**\n\n- **Комиссия:** ~2.9% + $0.30 (+0.5% за Stripe Tax) — экономит ~1.6% выручки на объёме.\n- **Плюсы:** Apple Pay, Customer Portal, usage-биллинг и лучший API на рынке.\n- **Риск:** вы сами отвечаете за налоговую регистрацию при превышении порогов по странам.'],
+        },
+        deepseek: {
+          thinking: 'Проверяю скрытые комиссии и статус Lemon Squeezy после покупки Stripe.',
+          reply: ['**Быстрейший старт за выходные — Lemon Squeezy** (куплен Stripe).\n\n- **Комиссия:** 5% + $0.50 (+1.5% за международные карты).\n- **Подводный камень:** задержки первых выплат и слабее B2B-инвойсы, чем у Paddle.\n- **Итог:** идеален для разовых лицензий; для подписок B2B Paddle надёжнее.'],
+        },
+        alt: {
+          thinking: 'Раскладываю выбор по стадиям роста проекта.',
+          reply: ['**Выбор по стадии (Gemini 3 Pro):**\n\n1. **$0 → $5k MRR (глобальный запуск):** Paddle или Lemon Squeezy — не тратите время на 40 налоговых юрисдикций.\n2. **$5k+ MRR и кастомные тарифы:** Stripe + Stripe Tax — экономия на комиссии окупает бухгалтера.\n3. **Web + Mobile:** связка Stripe + RevenueCat держит подписки едиными.'],
+        },
+      },
+      fuse: {
+        thinking: 'Объединяю выводы всех 4 моделей без повторов и добавляю наглядный радар.',
+        reply: [
+          '**Единый вывод из 4 моделей:**\n- **Глобальный B2B / соло без налоговой головной боли → Paddle** (5% + $0.50, MoR, сильные B2B-инвойсы).\n- **Самый быстрый старт разовых лицензий → Lemon Squeezy** (учитывайте +1.5% за intl-карты).\n- **Максимальная маржа и гибкий API на масштабе → Stripe + Stripe Tax** (~3.4% итого, лучший чекаут).',
+          '```mermaid\nradar-beta\n  title Сравнение биллинга (4 модели, 2026)\n  axis Маржа, НалогиАвто, APIиDX, B2BИнвойсы, Старт\n  curve stripe["Stripe"]{95, 48, 98, 78, 84}\n  curve paddle["Paddle"]{72, 96, 80, 95, 82}\n  curve lemon["Lemon Squeezy"]{66, 92, 84, 70, 96}\n```',
+        ],
+      },
+    },
+    uk: {
+      title: 'Stripe vs Paddle vs Lemon Squeezy',
+      thinking: 'Порівнюю податки (MoR), комісії, виплати та гнучкість чекаута.',
+      reply: ['**Claude Opus 5.5:** Обирайте **Paddle**, якщо продаєте по всьому світу без клопоту з ПДВ (MoR, 5% + $0.50), або **Stripe**, якщо потрібен максимум контролю та нижча комісія (2.9% + $0.30).'],
+      variants: {
+        claude: {
+          thinking: 'Зважую податкове навантаження проти контролю над чекаутом.',
+          reply: ['**Мінімум клопоту з податками — Paddle** (Merchant of Record: сам закриває ПДВ ЄС, податки США та чарджбеки).\n\n- **Комісія:** 5% + $0.50\n- **Мінус:** суворіша модерація та менше кастомізації, ніж у Stripe.'],
+        },
+        gpt: {
+          thinking: 'Рахую маржу та швидкість інтеграції.',
+          reply: ['**Найкращий API та маржа — Stripe.**\n\n- **Комісія:** ~2.9% + $0.30 (+0.5% за Stripe Tax) — економить ~1.6% на обсязі.\n- **Плюси:** Apple Pay, Customer Portal, usage-білінг і топовий DX.'],
+        },
+        deepseek: {
+          thinking: 'Перевіряю приховані комісії та статус Lemon Squeezy.',
+          reply: ['**Найшвидший старт на вихідних — Lemon Squeezy** (належить Stripe).\n\n- **Комісія:** 5% + $0.50 (+1.5% за міжнародні картки).\n- **Нюанс:** слабші B2B-інвойси, ніж у Paddle; найкраще для разових ліцензій.'],
+        },
+        alt: {
+          thinking: 'Розкладаю вибір за стадіями росту.',
+          reply: ['**Вибір за стадією (Gemini 3 Pro):**\n\n1. **$0 → $5k MRR:** Paddle або Lemon Squeezy — без 40 податкових юрисдикцій.\n2. **$5k+ MRR:** Stripe + Stripe Tax — нижчі комісії окупають бухгалтера.'],
+        },
+      },
+      fuse: {
+        thinking: 'Зводжу висновки всіх 4 моделей у чітку рекомендацію з радаром.',
+        reply: [
+          '**Єдиний висновок із 4 моделей:**\n- **Глобальний B2B без податкової рутини → Paddle** (5% + $0.50, MoR).\n- **Найшвидший старт разових ліцензій → Lemon Squeezy** (+1.5% за intl-картки).\n- **Найвища маржа й гнучкий API → Stripe + Stripe Tax** (~3.4% разом).',
+          '```mermaid\nradar-beta\n  title Порівняння білінгу (4 моделі, 2026)\n  axis Маржа, ПодаткиАвто, APIтаDX, B2BІнвойси, Старт\n  curve stripe["Stripe"]{95, 48, 98, 78, 84}\n  curve paddle["Paddle"]{72, 96, 80, 95, 82}\n  curve lemon["Lemon Squeezy"]{66, 92, 84, 70, 96}\n```',
+        ],
+      },
+    },
+  },
+];
+
+// Put the new flagship showcase + supporting scenarios first so they match immediately.
+SCENARIOS.unshift(SHOWCASE_SCENARIO, ...EXTRA_SHOWCASE_SCENARIOS);
+
+window.DemoScenarios = { seed, SCENARIOS, FALLBACK, INTRO_SCRIPT, IMPROVE, SHOWCASE_SCRIPT };
 })();
