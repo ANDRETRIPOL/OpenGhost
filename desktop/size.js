@@ -17,15 +17,97 @@ const SIZES = [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 // the window minimum doubles to 1000pt so the sidebar steps out first and both chat panes keep their full minimum width.
 const SMALLEST = { width: 500, height: 540 };
 const TITLE_BAR = 36;
+const SAVE_DELAY = 250;
+const MIN_VISIBLE = 60;
 
 const file = () => path.join(app.getPath('userData'), 'size.json');
 let choice = 'auto';
+let savedBounds = null;
+let saveTimer = 0;
+
+function normalizeBounds(raw) {
+ if (!raw || typeof raw !== 'object') return null;
+ const x = Math.round(Number(raw.x)), y = Math.round(Number(raw.y));
+ const width = Math.round(Number(raw.width)), height = Math.round(Number(raw.height));
+ if (![x, y, width, height].every(Number.isFinite) || width < 200 || height < 200) return null;
+ return { x, y, width, height, maximized: !!raw.maximized };
+}
+
+function payload() {
+ return savedBounds ? { choice, bounds: savedBounds } : { choice };
+}
+
+function writeState(sync = false) {
+ clearTimeout(saveTimer);
+ saveTimer = 0;
+ const text = JSON.stringify(payload());
+ if (sync) {
+  try { fs.writeFileSync(file(), text); } catch {}
+ } else {
+  fs.promises.writeFile(file(), text).catch(() => {});
+ }
+}
 
 function read() {
  try {
-  const saved = JSON.parse(fs.readFileSync(file(), 'utf8')).choice;
-  if (saved === 'auto' || SIZES.includes(saved)) choice = saved;
+  const data = JSON.parse(fs.readFileSync(file(), 'utf8'));
+  if (data?.choice === 'auto' || SIZES.includes(data?.choice)) choice = data.choice;
+  savedBounds = normalizeBounds(data?.bounds);
  } catch {}
+}
+
+function overlapArea(a, b) {
+ const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+ const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+ return w >= MIN_VISIBLE && h >= MIN_VISIBLE ? w * h : 0;
+}
+
+function fitBounds(bounds, displays, primary) {
+ const norm = normalizeBounds(bounds);
+ if (!norm) return null;
+ const list = Array.isArray(displays) && displays.length ? displays : (primary ? [primary] : []);
+ if (!list.length) return null;
+ let target = null, best = 0;
+ for (const d of list) {
+  if (!d?.workArea) continue;
+  const area = overlapArea(norm, d.workArea);
+  if (area > best) { best = area; target = d; }
+ }
+ const matched = !!target;
+ const display = target || primary || list[0];
+ const area = display.workArea;
+ const zoom = choice === 'auto' ? fit(display) : choice;
+ const min = minimum(zoom, display.workAreaSize || { width: area.width, height: area.height }, false);
+ const width = Math.min(area.width, Math.max(norm.width, min.width));
+ const height = Math.min(area.height, Math.max(norm.height, min.height));
+ const x = matched
+  ? Math.max(area.x, Math.min(norm.x, area.x + area.width - width))
+  : Math.round(area.x + (area.width - width) / 2);
+ const y = matched
+  ? Math.max(area.y, Math.min(norm.y, area.y + area.height - height))
+  : Math.round(area.y + (area.height - height) / 2);
+ return { zoom, x, y, width, height, maximized: norm.maximized };
+}
+
+function remember(win, immediate = false) {
+ if (!win || win.isDestroyed?.()) return false;
+ if (typeof win.isVisible === 'function' && !win.isVisible()) return false;
+ if (typeof win.isMinimized === 'function' && win.isMinimized()) return false;
+ if (typeof win.isFullScreen === 'function' && win.isFullScreen()) return false;
+ const maximized = typeof win.isMaximized === 'function' && win.isMaximized();
+ const raw = maximized && typeof win.getNormalBounds === 'function' ? win.getNormalBounds() : win.getBounds();
+ const rect = normalizeBounds({ ...raw, maximized });
+ if (!rect) return false;
+ const unchanged = savedBounds && savedBounds.x === rect.x && savedBounds.y === rect.y && savedBounds.width === rect.width && savedBounds.height === rect.height && savedBounds.maximized === rect.maximized;
+ savedBounds = rect;
+ if (immediate) {
+  writeState(true);
+  return true;
+ }
+ if (unchanged) return false;
+ clearTimeout(saveTimer);
+ saveTimer = setTimeout(() => writeState(false), SAVE_DELAY);
+ return true;
 }
 
 function fit(display) {
@@ -81,7 +163,7 @@ function setSplit(win, split) {
 function pick(win, next) {
  if (next !== 'auto' && !SIZES.includes(next)) return;
  choice = next;
- fs.promises.writeFile(file(), JSON.stringify({ choice })).catch(() => {});
+ writeState(false);
  for (const each of BrowserWindow.getAllWindows()) if (each.__sized) apply(each);
  return win ? state(win) : null;
 }
@@ -119,11 +201,14 @@ function watch() {
  screen.on('display-removed', refit);
 }
 
-// The size the window opens with, so its first frame is drawn at it, and the window's own size grown in proportion
-// (but never past the screen); both are checked again once the page is in.
+// The size (and saved position) the window opens with, so its first frame is drawn at it, and the window's own size
+// grown in proportion (but never past the screen); both are checked again once the page is in.
 function initial(width, height) {
- const display = screen.getPrimaryDisplay(), zoom = choice === 'auto' ? fit(display) : choice, room = display.workAreaSize;
- return { zoom, width: Math.min(Math.round(width * zoom), Math.round(room.width * 0.92)), height: Math.min(Math.round(height * zoom), Math.round(room.height * 0.92)) };
+ const primary = screen.getPrimaryDisplay();
+ const restored = fitBounds(savedBounds, screen.getAllDisplays?.(), primary);
+ if (restored) return restored;
+ const zoom = choice === 'auto' ? fit(primary) : choice, room = primary.workAreaSize;
+ return { zoom, width: Math.min(Math.round(width * zoom), Math.round(room.width * 0.92)), height: Math.min(Math.round(height * zoom), Math.round(room.height * 0.92)), maximized: false };
 }
 
 function attach(win) {
@@ -140,15 +225,21 @@ function attach(win) {
  });
  // A window taken to another screen fits that one.
  win.on('moved', () => {
+  remember(win);
   const now = displayOf(win).id;
   if (now === display) return;
   display = now;
   apply(win);
  });
+ win.on('move', () => remember(win));
+ win.on('resize', () => remember(win));
+ win.on('maximize', () => remember(win));
+ win.on('unmaximize', () => remember(win));
+ win.on('close', () => remember(win, true));
 }
 
 // How large the app is drawn on a screen: fitted to it, or the size picked by hand. A window that is not the app's main
 // one (the quick chat's) draws itself at the same size.
 const zoom = display => choice === 'auto' ? fit(display) : choice;
 
-module.exports = { SMALLEST, minimum, setSplit, setup, initial, attach, step, pick, titleBar, fit, zoom };
+module.exports = { SMALLEST, minimum, setSplit, setup, initial, attach, step, pick, titleBar, fit, zoom, normalizeBounds, fitBounds, remember, read };

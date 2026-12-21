@@ -153,6 +153,7 @@ function external(url) {
 function createWindow(unseen = false) {
  const size = Size.initial(1280, 840);
  const win = new BrowserWindow({
+  ...(Number.isFinite(size.x) && Number.isFinite(size.y) ? { x: size.x, y: size.y } : {}),
   width: size.width,
   height: size.height,
   minWidth: 500,
@@ -181,9 +182,13 @@ function createWindow(unseen = false) {
   },
  });
  win.unseen = unseen;
+ win.__restoreMaximized = !!size.maximized;
  win.once('ready-to-show', () => {
   win.drawn = true;
-  if (!win.unseen) win.show();
+  if (!win.unseen) {
+   if (win.__restoreMaximized) { win.__restoreMaximized = false; win.maximize(); }
+   win.show();
+  }
  });
  Size.attach(win);
  win.webContents.on('will-attach-webview', (event, prefs, params) => {
@@ -466,6 +471,7 @@ if (process.argv.includes('--create-shortcut')) {
      app.dock?.show?.();
      app.focus({ steal: true });
     }
+    if (win.__restoreMaximized) { win.__restoreMaximized = false; win.maximize(); }
     win.show();
     win.focus();
    }
