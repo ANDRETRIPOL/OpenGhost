@@ -56,6 +56,7 @@ check('a lane without fill is counted from used/window', split.lanes[1].fill ===
 
 const summary = R.summary({ used: 116000, window: 873000, fill: 116000 / 873000, model: 'GPT-6' }, I18n.t);
 check('summary reads Context · used of window · percent full', summary.headline === 'Context · 116K of 873K · 13% full', summary.headline);
+check('summary splits label, amount and fill for the card layout', summary.label === 'Context' && summary.usedText === '116K' && summary.ofText === 'of 873K' && summary.fillText === '13% full', JSON.stringify([summary.label, summary.usedText, summary.ofText, summary.fillText]));
 check('summary keeps exact numbers for title and aria', summary.tooltip === '116,000 of 873,000 tokens' && summary.aria === 'Context 13% full: 116,000 of 873,000 tokens, GPT-6', summary.aria);
 check('summary at 13% has neutral tone and no state lines', summary.tone === 'neutral' && summary.percent === 13 && summary.states.length === 0 && summary.lanes.length === 0);
 const warn = R.summary({ used: 75, window: 100, model: 'M' }, I18n.t);
@@ -133,6 +134,8 @@ check('split panes sync their own ring', /this\.context\?\.sync\(chat\.contextIn
 check('styles.css sets the ring size quietly', /\.composer-context\s*\{/.test(stylesSrc) && /--context-ring-size:\s*18px/.test(stylesSrc));
 check('quick and mini chats do not mount the ring', !read('quick-chat.js').includes('context-ring') && !read('mini-chat.js').includes('context-ring'));
 check('ring markup is a tooltip linked by aria-describedby with ring progress', ringSrc.includes("setAttribute('role', 'tooltip')") && ringSrc.includes('aria-describedby') && ringSrc.includes('stroke-dashoffset') && ringSrc.includes("setProperty('--p'"));
+check('ring has no native title tooltip', !ringSrc.includes("setAttribute('title'") && ringSrc.includes("removeAttribute('title')"));
+check('ring unfolds like the app menus with a spring and staggered lines', ringSrc.includes('function spring(') && ringSrc.includes('.animate(') && ringSrc.includes('tip-line') && ringSrc.includes('transformOrigin'));
 check('ring opens on hover, focus and click and respects reduced motion', ringSrc.includes("addEventListener('pointerenter'") && ringSrc.includes("addEventListener('focus'") && ringSrc.includes('activate()') && ringSrc.includes('prefers-reduced-motion'));
 
 console.log(`\n${count} checks passed`);

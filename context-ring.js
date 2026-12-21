@@ -75,7 +75,8 @@ function summary(info, t, lang = 'en') {
  if (!data) return null;
  t = typeof t === 'function' ? t : key => key;
  const n = percent(data.fill), used = compact(data.used), total = compact(data.window);
- const headline = `${t('stats.context')} · ${used} ${t('stats.of', { n: total })} · ${t('stats.fill', { n })}`;
+ const label = t('stats.context'), ofText = t('stats.of', { n: total }), fillText = t('stats.fill', { n });
+ const headline = `${label} · ${used} ${ofText} · ${fillText}`;
  const exactUsed = exact(data.used, lang), exactWindow = exact(data.window, lang);
  const tooltip = t('context.ring.tooltip', { used: exactUsed, window: exactWindow });
  const aria = data.model
@@ -97,6 +98,10 @@ function summary(info, t, lang = 'en') {
   compacting: data.compacting,
   percent: n,
   tone: tone(data.fill),
+  label,
+  usedText: used,
+  ofText,
+  fillText,
   headline,
   tooltip,
   aria,
@@ -108,6 +113,18 @@ function summary(info, t, lang = 'en') {
 window.ContextRing = { clamp, percent, tone, compact, exact, normalize, summary, thresholds: { warn: WARN, critical: CRITICAL } };
 
 if (typeof HTMLElement !== 'function' || typeof customElements === 'undefined' || typeof IconButton !== 'function') return;
+
+// A real spring sampled into a linear() easing, as the dock uses: how long one swing takes and how much it bounces.
+function spring(response, bounce = 0) {
+ const zeta = 1 - bounce, w = 2 * Math.PI / response, d = w * Math.sqrt(Math.max(0, 1 - zeta * zeta));
+ const at = t => d ? 1 - Math.exp(-zeta * w * t) * (Math.cos(d * t) + zeta * w / d * Math.sin(d * t)) : 1 - Math.exp(-w * t) * (1 + w * t);
+ const envelope = t => d ? Math.exp(-zeta * w * t) * Math.hypot(1, zeta * w / d) : Math.exp(-w * t) * (1 + w * t);
+ let settle = 0.05;
+ while (envelope(settle) > 0.002) settle += 0.01;
+ const steps = 64;
+ const points = Array.from({ length: steps + 1 }, (_, i) => i === steps ? 1 : +at(settle * i / steps).toFixed(4));
+ return { easing: `linear(${points.join(', ')})`, duration: Math.round(settle * 1000) };
+}
 
 const RING = `
  <svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -131,16 +148,27 @@ const CSS = `
  :host([data-tone="critical"]) .icon{color:rgb(var(--danger-rgb,255,115,105))}
  :host(:is([data-tone="warn"],[data-tone="critical"])) button:hover .icon,
  :host(:is([data-tone="warn"],[data-tone="critical"])) button:focus-visible .icon{filter:brightness(1.15)}
- .tip{position:absolute;left:-4px;bottom:calc(100% + 8px);z-index:30;display:flex;flex-direction:column;gap:3px;width:max-content;max-width:min(280px,calc(100vw - 28px));padding:9px 11px;border-radius:11px;background:var(--tip-bg,rgba(36,36,38,.82));box-shadow:inset 0 0 0 1px rgba(var(--fg-rgb,255,255,255),.08),0 14px 34px rgba(0,0,0,calc(0.45 * var(--shadow,1)));-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);color:var(--fg-primary,rgba(255,255,255,.85));font-size:12px;line-height:1.45;text-align:left;white-space:normal;opacity:0;transform:translateY(3px);pointer-events:none;transition:opacity .14s ease,transform .14s ease}
- .tip.is-open{opacity:1;transform:none;pointer-events:auto}
+ .tip{position:absolute;left:-4px;bottom:calc(100% + 8px);z-index:30;display:flex;flex-direction:column;width:max-content;min-width:216px;max-width:min(288px,calc(100vw - 28px));padding:11px 13px 10px;border-radius:14px;background:var(--tip-bg,rgba(36,36,38,.82));box-shadow:inset 0 0 0 1px rgba(var(--fg-rgb,255,255,255),.09),inset 0 1px 0 rgba(255,255,255,.07),0 18px 40px rgba(0,0,0,calc(0.42 * var(--shadow,1)));-webkit-backdrop-filter:blur(24px) saturate(1.7);backdrop-filter:blur(24px) saturate(1.7);color:var(--fg-primary,rgba(255,255,255,.85));font-size:12px;line-height:1.45;text-align:left;white-space:normal;opacity:0;pointer-events:none;--tip-tone:var(--composer-accent-rgb,250,250,250)}
+ .tip.is-open{opacity:1;pointer-events:auto}
  .tip::after{content:"";position:absolute;left:0;right:0;top:100%;height:10px}
- .tip-headline{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
- .tip-model{color:var(--fg-secondary,rgba(255,255,255,.55));font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ :host([data-tone="warn"]) .tip{--tip-tone:var(--warn-rgb,255,180,96)}
+ :host([data-tone="critical"]) .tip{--tip-tone:var(--danger-rgb,255,115,105)}
+ .tip-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+ .tip-label{flex:none;color:var(--fg-secondary,rgba(255,255,255,.55));font-size:11.5px;font-weight:600;letter-spacing:.01em}
+ .tip-model{min-width:0;max-width:168px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg-secondary,rgba(255,255,255,.55));font-size:11.5px;text-align:right}
+ .tip-amount{display:flex;align-items:baseline;gap:5px;margin-top:1px;font-variant-numeric:tabular-nums}
+ .tip-used{color:var(--fg-primary,rgba(255,255,255,.85));font-size:20px;font-weight:650;letter-spacing:-.02em;line-height:1.25}
+ .tip-of{color:var(--fg-secondary,rgba(255,255,255,.55));font-size:12.5px}
+ .tip-meter{position:relative;height:4px;margin-top:7px;overflow:hidden;border-radius:2px;background:rgba(var(--fg-rgb,255,255,255),.1)}
+ .tip-meter i{display:block;height:100%;border-radius:inherit;background:rgb(var(--tip-tone));transform-origin:left center;transform:scaleX(var(--p,0))}
+ .tip-fill{margin-top:5px;color:var(--fg-secondary,rgba(255,255,255,.55));font-size:11px;font-variant-numeric:tabular-nums}
+ :host([data-tone="warn"]) .tip-fill{color:rgb(var(--warn-rgb,255,180,96))}
+ :host([data-tone="critical"]) .tip-fill{color:rgb(var(--danger-rgb,255,115,105))}
  .tip-model[hidden],.tip-states[hidden],.tip-lanes[hidden]{display:none}
- .tip-states,.tip-lanes{display:flex;flex-direction:column;gap:2px;margin-top:3px;padding-top:5px;border-top:1px solid rgba(var(--fg-rgb,255,255,255),.1);color:var(--fg-secondary,rgba(255,255,255,.55));font-size:11.5px}
+ .tip-states,.tip-lanes{display:flex;flex-direction:column;gap:2px;margin-top:7px;padding-top:7px;border-top:1px solid rgba(var(--fg-rgb,255,255,255),.09);color:var(--fg-secondary,rgba(255,255,255,.55));font-size:11.5px}
  .tip-state,.tip-lane{font-variant-numeric:tabular-nums}
  .tip-state.is-compacting{color:rgb(var(--warn-rgb,255,180,96))}
- @media(prefers-reduced-motion:reduce){.icon,.arc,.tip{transition:none}}`;
+ @media(prefers-reduced-motion:reduce){.icon,.arc{transition:none}}`;
 
 class ContextRingElement extends IconButton {
  constructor() {
@@ -150,13 +178,18 @@ class ContextRingElement extends IconButton {
   this.tip.className = 'tip';
   this.tip.id = 'context-ring-tip';
   this.tip.setAttribute('role', 'tooltip');
-  this.tipEls = {};
-  for (const [cls, key] of [['tip-headline', 'headline'], ['tip-model', 'model'], ['tip-states', 'states'], ['tip-lanes', 'lanes']]) {
-   const el = document.createElement('div');
-   el.className = cls;
-   this.tip.append(el);
-   this.tipEls[key] = el;
-  }
+  this.tip.innerHTML = `
+   <div class="tip-head tip-line"><span class="tip-label"></span><span class="tip-model"></span></div>
+   <div class="tip-amount tip-line"><b class="tip-used"></b><span class="tip-of"></span></div>
+   <div class="tip-meter" aria-hidden="true"><i></i></div>
+   <div class="tip-fill tip-line"></div>
+   <div class="tip-states tip-line"></div>
+   <div class="tip-lanes tip-line"></div>`;
+  const find = selector => this.tip.querySelector(selector);
+  this.tipEls = {
+   label: find('.tip-label'), model: find('.tip-model'), used: find('.tip-used'), of: find('.tip-of'),
+   fill: find('.tip-fill'), meterFill: find('.tip-meter i'), states: find('.tip-states'), lanes: find('.tip-lanes'),
+  };
   this.shadowRoot.append(this.tip);
   this.open = false;
   this.pinned = false;
@@ -215,10 +248,48 @@ class ContextRingElement extends IconButton {
   this.pinned = !this.pinned;
   this.show(this.pinned);
  }
+ // The readout unfolds out of the ring the way the app's docks grow from their button: the card springs up from the
+ // ring's middle, then its lines rise out of blur one after another and the meter fills. Closing is a quick settle back.
  show(open) {
   if (this.open === open) return;
   this.open = open;
-  this.tip.classList.toggle('is-open', open);
+  const tip = this.tip, reduced = !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  tip.getAnimations?.({ subtree: true }).forEach(animation => animation.cancel());
+  if (open) {
+   tip.classList.add('is-open');
+   if (reduced) return;
+   const box = tip.getBoundingClientRect(), button = this.button.getBoundingClientRect();
+   if (!box.width || !box.height) return;
+   const grow = spring(0.56, 0.1);
+   tip.style.transformOrigin = `${(button.left + button.width / 2 - box.left).toFixed(1)}px ${(button.top + button.height / 2 - box.top).toFixed(1)}px`;
+   tip.animate([
+    { opacity: 0, transform: 'translateY(8px) scale(0.72)', filter: 'blur(6px)' },
+    { opacity: 1, transform: 'none', filter: 'blur(0px)' },
+   ], { duration: grow.duration, easing: grow.easing, fill: 'backwards' });
+   [...tip.querySelectorAll('.tip-line')].filter(el => !el.hidden).forEach((el, k) => el.animate([
+    { opacity: 0, transform: 'translateY(6px)', filter: 'blur(4px)' },
+    { opacity: 1, transform: 'none', filter: 'blur(0px)' },
+   ], { duration: 360, delay: 90 + k * 45, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }));
+   const p = Math.min(1, Math.max(0, Number(this.style.getPropertyValue('--p')) || 0));
+   this.tipEls.meterFill.animate([{ transform: 'scaleX(0)' }, { transform: `scaleX(${p})` }],
+    { duration: 540, delay: 110, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+   return;
+  }
+  if (reduced) {
+   tip.classList.remove('is-open');
+   tip.style.transformOrigin = '';
+   return;
+  }
+  const leave = tip.animate([
+   { opacity: 1, transform: 'none', filter: 'blur(0px)' },
+   { opacity: 0, transform: 'translateY(5px) scale(0.96)', filter: 'blur(3px)' },
+  ], { duration: 150, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' });
+  tip.classList.remove('is-open');
+  leave.finished.then(() => {
+   if (this.open) return;
+   leave.cancel();
+   tip.style.transformOrigin = '';
+  }, () => {});
  }
  setInfo(info) {
   const I = window.I18n || {};
@@ -239,10 +310,13 @@ class ContextRingElement extends IconButton {
   this.arc.style.strokeDashoffset = String(100 - view.fill * 100);
   this.arc.style.opacity = view.fill > 0 ? '' : '0';
   this.button.setAttribute('aria-label', view.aria);
-  this.button.setAttribute('title', view.tooltip);
-  this.tipEls.headline.textContent = view.headline;
+  this.button.removeAttribute('title');
+  this.tipEls.label.textContent = view.label;
   this.tipEls.model.textContent = view.model;
   this.tipEls.model.hidden = !view.model;
+  this.tipEls.used.textContent = view.usedText;
+  this.tipEls.of.textContent = view.ofText;
+  this.tipEls.fill.textContent = view.fillText;
   this.tipEls.states.replaceChildren(...view.states.map((text, k) => {
    const el = document.createElement('div');
    el.className = 'tip-state' + (view.compacting && k === 0 ? ' is-compacting' : '');
