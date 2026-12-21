@@ -2644,12 +2644,12 @@ class Chat {
  // The skills the user picked with /name go to the model at the head of their message, with their instructions; one
  // already in the conversation is only named again.
  async withSkills(conv, content, text) {
-  const folder = this.cwd(conv), names = Skills.mentions(text, folder);
+  const folder = this.cwd(conv), cfg = conv.turn?.config || this.config(conv), names = Skills.mentions(text, folder, cfg);
   if (!names.length) return content;
   const had = Skills.loaded(this.history(conv)), fresh = [], again = [];
   for (const name of names) {
    if (had.has(name)) { again.push(name); continue; }
-   const block = await Skills.content(name, folder).catch(() => null);
+   const block = await Skills.content(name, folder, cfg).catch(() => null);
    if (block) fresh.push(block);
   }
   const head = [...(fresh.length ? [TOOL_NOTES.picked, ...fresh] : []), ...(again.length ? [`${TOOL_NOTES.pickedAgain} ${again.join(', ')}.`] : [])].join('\n\n');
@@ -3136,6 +3136,7 @@ class Chat {
    return out;
   }
   if (!this.agent(conv)) return [];
+  const cfg = conv?.turn?.config || this.config(conv);
   const told = head => messages.findLast(message => message.role === 'user' && typeof message.content === 'string' && message.content.startsWith(head))?.content || '';
   const out = [], state = `${TOOL_NOTES.state}\n${AgentPrompt.state({ mode: this.modeOf(conv) })}`;
   if (state !== told(TOOL_NOTES.state)) out.push({ role: 'user', content: state });
@@ -3164,17 +3165,17 @@ class Chat {
   const memory = kept || known ? `${TOOL_NOTES.memory}\n${kept || (Memory.on ? TOOL_NOTES.memoryEmpty : TOOL_NOTES.memoryOff)}` : '';
   if (memory && memory !== known) out.push({ role: 'user', content: memory });
   // The skills the agent can use, the same way: none gets no note, unless an earlier note named some.
-  const skills = Skills.lines(this.cwd(conv)), listed = told(TOOL_NOTES.skills), shelf = skills || listed ? `${TOOL_NOTES.skills}\n${skills || TOOL_NOTES.skillsNone}` : '';
+  const skills = Skills.lines(this.cwd(conv), cfg), listed = told(TOOL_NOTES.skills), shelf = skills || listed ? `${TOOL_NOTES.skills}\n${skills || TOOL_NOTES.skillsNone}` : '';
   if (shelf && shelf !== listed) out.push({ role: 'user', content: shelf });
   // Connected/configured MCP extensions, the same way.
   if (window.MCP?.available) {
-   const mcp = MCP.lines(), knownMcp = told(TOOL_NOTES.mcp);
+   const mcp = MCP.lines(cfg), knownMcp = told(TOOL_NOTES.mcp);
    const mcpNote = mcp || knownMcp ? `${TOOL_NOTES.mcp}\n${mcp || TOOL_NOTES.mcpNone}` : '';
    if (mcpNote && mcpNote !== knownMcp) out.push({ role: 'user', content: mcpNote });
   }
   // Enabled plugins (and any plugin rule guidelines), the same way.
   if (window.Plugins?.available) {
-   const plg = Plugins.lines(), knownPlg = told(TOOL_NOTES.plugins);
+   const plg = Plugins.lines(cfg), knownPlg = told(TOOL_NOTES.plugins);
    const plgNote = plg || knownPlg ? `${TOOL_NOTES.plugins}\n${plg || TOOL_NOTES.pluginsNone}` : '';
    if (plgNote && plgNote !== knownPlg) out.push({ role: 'user', content: plgNote });
   }
@@ -4550,6 +4551,9 @@ class Chat {
    catch (error) { return `Error: ${error.message}`; }
    finally { turn.tool = ''; turn.toolName = ''; }
   }
+  if (window.MCP?.isTool?.(name) && window.MCP.toolAllowed && !window.MCP.toolAllowed(name, turn.config || this.config(conv))) {
+   return 'Error: that tool is not available for the selected model.';
+  }
   // The notepad is the app's own: nothing on the computer changes, so it never waits for approval. Nor do routines:
   // what a routine does when it runs asks for approval then, step by step, as any task does.
   if (name === 'notepad') return this.useNotepad(conv, turn, args);
@@ -5546,12 +5550,13 @@ class Chat {
   }
   if (action !== 'use') return SKILL.action;
   await Skills.refresh(folder).catch(() => {});
-  const all = Skills.lines(folder) || TOOL_NOTES.skillsNone;
-  if (!Skills.find(name, folder)) return `${SKILL.none(name)}\n${all}`;
+  const cfg = turn.config || this.config(conv);
+  const all = Skills.lines(folder, cfg) || TOOL_NOTES.skillsNone;
+  if (!Skills.find(name, folder, cfg)) return `${SKILL.none(name)}\n${all}`;
   if (Skills.loaded(this.history(conv)).has(name)) return SKILL.already(name);
-  const block = await Skills.content(name, folder).catch(() => null);
+  const block = await Skills.content(name, folder, cfg).catch(() => null);
   if (!block) return `${SKILL.none(name)}\n${all}`;
-  turn.pills.push({ role: 'skill', kind: 'used', name, text: Skills.find(name, folder)?.description || '' });
+  turn.pills.push({ role: 'skill', kind: 'used', name, text: Skills.find(name, folder, cfg)?.description || '' });
   return block;
  }
 
@@ -5734,7 +5739,7 @@ class Chat {
     if (p.skills?.length) parts.push(`${p.skills.length} skills`);
     if (p.commands?.length) parts.push(`commands: ${p.commands.map(c => `/${c.name}`).join(', ')}`);
     if (p.mcpServers?.length) parts.push(`MCP: ${p.mcpServers.map(m => m.name).join(', ')}`);
-    return `- ${p.displayName || p.name} (id: ${p.id}, ${p.enabled ? 'enabled' : 'disabled'}${p.version ? `, v${p.version}` : ''})${parts.length ? ` — ${parts.join('; ')}` : ''}`;
+    return `- ${p.displayName || p.name} (id: ${p.id}, ${p.enabled ? 'enabled' : 'disabled'}${p.models ? `, models: ${p.models}` : ''}${p.version ? `, v${p.version}` : ''})${parts.length ? ` — ${parts.join('; ')}` : ''}`;
    }).join('\n');
   }
   if (action === 'install') {
@@ -5916,7 +5921,8 @@ class Chat {
   const base = most === RECORD.chars
    ? AgentTools.schemas
    : AgentTools.schemas.map(tool => tool.function.name !== 'record' ? tool : { ...tool, function: { ...tool.function, description: tool.function.description.replace(RECORD.most(RECORD.chars), RECORD.most(most)) } });
-  const mcp = AgentTools.mcpSchemas?.() || [];
+  const cfg = conv ? (conv.turn?.config || this.config(conv)) : this.config(this.active);
+  const mcp = AgentTools.mcpSchemas?.(cfg) || [];
   return mcp.length ? [...base, ...mcp] : base;
  }
 
@@ -6897,7 +6903,7 @@ class Chat {
  }
 
  // Turns /skill tokens in rendered user Markdown into inline skill chips without touching code blocks or links.
- hydrateSkills(root, folder = Skills.folder) {
+ hydrateSkills(root, folder = Skills.folder, config = Skills.config) {
   if (!window.Skills?.spans) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const nodes = [];
@@ -6907,7 +6913,7 @@ class Chat {
    nodes.push(node);
   }
   for (const node of nodes) {
-   const spans = Skills.spans(node.data, folder);
+   const spans = Skills.spans(node.data, folder, config);
    if (!spans.length) continue;
    const frag = document.createDocumentFragment();
    let last = 0;
@@ -6917,7 +6923,7 @@ class Chat {
     chip.className = 'link-chip skill-chip-inline';
     chip.innerHTML = `<span class="skill-chip-icon" aria-hidden="true">${Glyphs.skill}</span>`;
     chip.append(span.name);
-    chip.title = Skills.find(span.name, folder)?.description || '';
+    chip.title = Skills.find(span.name, folder, config)?.description || '';
     frag.append(chip);
     last = span.index + span.length;
    }

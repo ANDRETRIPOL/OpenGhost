@@ -1296,7 +1296,7 @@ window.AgentTools = {
   .filter(tool => (tool.function.name !== 'calendar' || !!window.openghost?.calendar)
   && (tool.function.name !== 'mcp_manage' || !!window.openghost?.mcp)
   && (tool.function.name !== 'plugin_manage' || !!window.openghost?.plugins)),
- mcpSchemas: () => window.MCP?.available ? window.MCP.schemas() : [],
+ mcpSchemas: config => window.MCP?.available ? window.MCP.schemas(config) : [],
  modes: MODES,
  needsApproval,
  approvalRule,

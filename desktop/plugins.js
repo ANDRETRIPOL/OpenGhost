@@ -17,7 +17,7 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const MCP = require('./mcp');
 
-const LIMIT = { files: 500, bytes: 45 * 1024 * 1024, file: 12 * 1024 * 1024, ruleChars: 4000, totalRulesChars: 12000, wait: 30000 };
+const LIMIT = { files: 500, bytes: 45 * 1024 * 1024, file: 12 * 1024 * 1024, ruleChars: 4000, totalRulesChars: 12000, wait: 30000, models: 120 };
 const SKIP = new Set(['.git', 'node_modules', '__pycache__', '.venv', '.DS_Store', '__MACOSX']);
 const RUNS = /\.(py|sh|bash|zsh|js|mjs|cjs|ts|ps1|psm1|bat|cmd|exe|rb|pl|php|jar)$/i;
 const PAGE_TEXT = /\.(md|markdown|mdc|txt|json|ya?ml|py|js|mjs|cjs|ts|sh|ps1)$/i;
@@ -25,6 +25,7 @@ const STAGED_FOR = 30 * 60 * 1000;
 
 const defaultPluginsDir = () => path.join(os.homedir(), 'OpenGhost', 'plugins');
 const defaultRegistryFile = () => path.join(os.homedir(), 'OpenGhost', 'plugins.json');
+const normalizeModels = value => String(value || '').trim().slice(0, LIMIT.models);
 
 const safeSlug = name => String(name || '')
  .toLowerCase()
@@ -1032,6 +1033,7 @@ class PluginManager {
      from: String(p.from || ''),
      starterId: String(p.starterId || ''),
      enabled: p.enabled !== false,
+     models: normalizeModels(p.models),
      installedAt: Number(p.installedAt) || Date.now(),
      updatedAt: Number(p.updatedAt) || Date.now(),
     }));
@@ -1064,6 +1066,7 @@ class PluginManager {
     id: entry.id,
     displayName: entry.displayName || info.displayName,
     enabled: entry.enabled,
+    models: normalizeModels(entry.models),
     installedAt: entry.installedAt,
     updatedAt: entry.updatedAt,
     dir,
@@ -1334,6 +1337,7 @@ class PluginManager {
     from: preview.from,
     starterId: preview.starterId || '',
     enabled: true,
+    models: prev?.models || '',
     installedAt: prev?.installedAt || now,
     updatedAt: now,
    };
@@ -1407,6 +1411,20 @@ class PluginManager {
   return { ok: true, plugin: this.inspectInstalled(entry) };
  }
 
+ setModels(id, models) {
+  this.ensureLoaded();
+  const entry = this.entries.find(e => e.id === id);
+  if (!entry) return { ok: false, error: 'Plugin not found' };
+  const next = normalizeModels(models);
+  if (next !== entry.models) {
+   entry.models = next;
+   entry.updatedAt = Date.now();
+   this.saveToDisk();
+   this.emitChange();
+  }
+  return { ok: true, plugin: this.inspectInstalled(entry) };
+ }
+
  remove(id) {
   this.ensureLoaded();
   const entry = this.entries.find(e => e.id === id);
@@ -1449,6 +1467,7 @@ function setup({ fromApp, getMcpManager, changed, skillsChanged } = {}) {
  ipcMain.handle('plugins:discard', (event, token) => fromApp(event) ? manager.discard(token) : false);
  ipcMain.handle('plugins:install', (event, source, opts) => fromApp(event) ? manager.installDirect(source, opts || {}) : { error: 'Not allowed' });
  ipcMain.handle('plugins:toggle', (event, id, enabled) => fromApp(event) ? manager.toggle(id, enabled) : { ok: false, error: 'Not allowed' });
+ ipcMain.handle('plugins:set-models', (event, id, models) => fromApp(event) ? manager.setModels(id, models) : { ok: false, error: 'Not allowed' });
  ipcMain.handle('plugins:remove', (event, id) => fromApp(event) ? manager.remove(id) : { ok: false, error: 'Not allowed' });
  ipcMain.handle('plugins:pick-local', async (event, kind = 'folder') => {
   if (!fromApp(event)) return '';

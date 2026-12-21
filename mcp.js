@@ -175,6 +175,38 @@ function watch(fn) {
  return () => listeners.delete(fn);
 }
 
+function serverAllowed(server, config) {
+ if (!config || !server?.pluginId) return true;
+ return window.Plugins?.allows ? window.Plugins.allows(server.pluginId, config) : true;
+}
+
+function schemas(config = null) {
+ if (!config) return cachedSchemas;
+ const servers = snapshot.servers || [];
+ const allowed = new Set(servers.filter(s => serverAllowed(s, config)).map(s => s.id));
+ return cachedSchemas.filter(schema => {
+  const name = schema.function?.name;
+  if (name === 'mcp_resource' || name === 'mcp_prompt') {
+   const field = name === 'mcp_resource' ? 'resources' : 'prompts';
+   return servers.some(s => allowed.has(s.id) && s.enabled && s.status === 'connected' && (s[field] || []).length);
+  }
+  const info = toolMap.get(name);
+  return !info || allowed.has(info.serverId);
+ });
+}
+
+function toolAllowed(name, config = null) {
+ if (!config) return true;
+ if (name === 'mcp_resource' || name === 'mcp_prompt') {
+  const field = name === 'mcp_resource' ? 'resources' : 'prompts';
+  return (snapshot.servers || []).some(s => s.enabled && s.status === 'connected' && serverAllowed(s, config) && (s[field] || []).length);
+ }
+ const info = toolMap.get(name);
+ if (!info) return true;
+ const server = (snapshot.servers || []).find(s => s.id === info.serverId);
+ return !server || serverAllowed(server, config);
+}
+
 function isTool(name) {
  return name === 'mcp_resource' || name === 'mcp_prompt' || toolMap.has(name);
 }
@@ -190,8 +222,8 @@ function findServer(query) {
 }
 
 // Concise status summary for the model's diffed app note (never includes secret values!)
-function lines() {
- const servers = snapshot.servers || [];
+function lines(config = null) {
+ const servers = (snapshot.servers || []).filter(s => serverAllowed(s, config));
  if (!servers.length) return '';
  return servers.map(s => {
   const disabled = new Set(s.disabledTools || []);
@@ -577,7 +609,8 @@ window.MCP = {
  watch,
  snapshot: () => snapshot,
  servers: () => snapshot.servers || [],
- schemas: () => cachedSchemas,
+ schemas,
+ toolAllowed,
  isTool,
  resolve,
  findServer,

@@ -99,7 +99,7 @@ if (MAIN_WINDOW) planIsland = new PlanIsland({ main, chat });
 // Settings → Rules (settings-rules.js): words become rules with the chat's model; trying one reads the chats.
 new RulesSettings({ root: document.querySelector('#settings-rules'), chat: () => chat, settings });
 // Settings → Extensions (settings-mcp.js): Connectors, Plugins & MCP servers in one unified hub.
-const extensionsSettings = window.McpSettings ? new McpSettings({ root: document.querySelector('#settings-mcp') }) : null;
+const extensionsSettings = window.McpSettings ? new McpSettings({ root: document.querySelector('#settings-mcp'), settings }) : null;
 if (window.McpPill) McpPill.onOpen = () => { settings.open(); settings.page('mcp'); extensionsSettings?.setTab?.('mcp'); };
 if (window.PluginPill) PluginPill.onOpen = () => { settings.open(); settings.page('mcp'); extensionsSettings?.setTab?.('plugins'); };
 // The agent's helpers, beside the plan (helper-island.js). The quick chat's window has none.
@@ -512,6 +512,7 @@ function syncAll() {
   // The skills of the chat on screen: its project may have skills of its own.
   const focused = splitView?.currentChat || chat;
   const folder = !focused.isPlainChat?.() && focused.active?.record ? focused.cwd(focused.active) : '';
+  Skills.config = !focused.isPlainChat?.() && focused.active && focused.config ? focused.config(focused.active) : null;
   if (folder !== Skills.folder) { Skills.folder = folder; if (folder) Skills.refresh(folder); }
   folderPill.sync();
   splitView?.remember();

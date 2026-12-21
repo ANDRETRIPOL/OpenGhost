@@ -354,7 +354,7 @@ proto.runHelper = async function (parent, helper, config) {
  this.keepHelpers(parent);
  this.onChange?.();
  const room = this.settings.windowOf(config.id) || 128000;
- const tools = this.agent(conv) ? [...AgentTools.schemas, ...(AgentTools.mcpSchemas?.() || [])].filter(tool => !KEPT.has(tool.function.name)) : null;
+ const tools = this.agent(conv) ? [...AgentTools.schemas, ...(AgentTools.mcpSchemas?.(config) || [])].filter(tool => !KEPT.has(tool.function.name)) : null;
  try {
   // The user's rules see a helper start (SubagentStart): what they say goes to it with its task.
   if (!helper.ruled) {

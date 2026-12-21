@@ -11,6 +11,7 @@ const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 // A skill named in a message: /name standing on its own, at the start or after a space or a new line.
 const MENTION = /(^|[\s(])\/([a-z0-9][a-z0-9-]{0,63})(?=$|[\s.,;:!?)])/g;
 const BLOCK = /<skill_content name="([^"]+)">[\s\S]*?<\/skill_content>/g;
+const pluginAllowed = (item, config) => !item?.pluginId || !config || (window.Plugins?.allows ? window.Plugins.allows(item.pluginId, config) : true);
 
 const Skills = {
  // The user's own skills, for the search and the field; and those of each project folder asked for since.
@@ -19,6 +20,7 @@ const Skills = {
  available: !!bridge,
  // The folder of the chat on screen: the field and the sent messages know its own skills too.
  folder: '',
+ config: null,
  ready: Promise.resolve(),
 
  load() {
@@ -46,26 +48,27 @@ const Skills = {
  },
 
  // Those a chat working in `folder` can use, as last read: a project's own ones with the user's.
- of(folder) {
-  return (folder && this.folders.get(folder)) || this.items;
+ of(folder, config = this.config) {
+  const items = (folder && this.folders.get(folder)) || this.items;
+  return config ? items.filter(item => pluginAllowed(item, config)) : items;
  },
 
- find(name, folder) {
-  return this.of(folder).find(item => item.name === name) || this.items.find(item => item.name === name) || null;
+ find(name, folder, config = this.config) {
+  return this.of(folder, config).find(item => item.name === name) || this.of(null, config).find(item => item.name === name) || null;
  },
 
  // The skills a message picks, in order, each once: /name of a skill there is.
- mentions(text, folder) {
+ mentions(text, folder, config = this.config) {
   const out = [];
-  for (const m of String(text || '').matchAll(MENTION)) if (this.find(m[2], folder) && !out.includes(m[2])) out.push(m[2]);
+  for (const m of String(text || '').matchAll(MENTION)) if (this.find(m[2], folder, config) && !out.includes(m[2])) out.push(m[2]);
   return out;
  },
 
  // Where /name stands in a text, for the field and the sent message to show it as a chip.
- spans(text, folder) {
+ spans(text, folder, config = this.config) {
   const out = [];
   for (const m of String(text || '').matchAll(MENTION)) {
-   if (!this.find(m[2], folder)) continue;
+   if (!this.find(m[2], folder, config)) continue;
    const index = m.index + m[1].length;
    out.push({ index, length: m[2].length + 1, name: m[2] });
   }
@@ -73,12 +76,13 @@ const Skills = {
  },
 
  // What the agent is told of the skills it can use, a line each.
- lines(folder) {
-  return this.of(folder).map(item => `- ${item.name}: ${item.description}${item.from === 'project' ? ' (this project\'s own)' : ''}`).join('\n');
+ lines(folder, config = this.config) {
+  return this.of(folder, config).map(item => `- ${item.name}: ${item.description}${item.from === 'project' ? ' (this project\'s own)' : ''}`).join('\n');
  },
 
  // A skill's instructions as the model gets them, with where its files are.
- async content(name, folder) {
+ async content(name, folder, config = this.config) {
+  if (!this.find(name, folder, config)) return null;
   const skill = await bridge?.read(name, folder);
   if (!skill) return null;
   const files = skill.files.length ? ['<skill_resources>', ...skill.files.map(file => `  <file>${file}</file>`), '</skill_resources>'] : [];

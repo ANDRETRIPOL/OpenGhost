@@ -12,6 +12,13 @@ const BACK_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" str
 const SEARCH_SVG = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="m13.5 13.5 3.2 3.2"/></svg>';
 const FOLDER_SVG = '<svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4.2l1.8 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-10Z"/></svg>';
 const PLUS_MINI_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg>';
+const ARROWS_SVG = '<svg class="lang-arrows" viewBox="0 0 10 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 5.2L5 2.4l2.8 2.8M2.2 8.8L5 11.6l2.8-2.8"/></svg>';
+const CHECK_SVG = '<svg class="lang-check" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 6.3l2.3 2.3 4.6-4.9"/></svg>';
+const PROVIDER_TITLES = {
+ deepseek: 'DeepSeek', openai: 'OpenAI', chatgpt: 'ChatGPT', anthropic: 'Anthropic', openrouter: 'OpenRouter',
+ 'opencode-go': 'OpenCode Go', opencode: 'OpenCode', copilot: 'GitHub Copilot', local: 'Local', custom: 'Custom API',
+ gemini: 'Google Gemini',
+};
 
 const GLIDE = { duration: 540, step: 24, maxDelay: 210, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
 const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
@@ -79,8 +86,9 @@ function splitArgs(line) {
 }
 
 class McpSettings {
- constructor({ root }) {
+ constructor({ root, settings = null }) {
   this.root = root;
+  this.settings = settings;
   if (!root) return;
 
   // Unified hub state
@@ -111,6 +119,15 @@ class McpSettings {
   this.pluginConfirmRemove = new Map();
   this.busyPlugin = new Set();
   this.pluginTimer = 0;
+  this.pluginScopeState = null;
+  this.pluginScopeShut = 0;
+  this.pluginScopeMenu = document.createElement('div');
+  this.pluginScopeMenu.className = 'lang-menu ext-plugin-scope-menu';
+  this.pluginScopeMenu.setAttribute('popover', '');
+  this.pluginScopeMenu.setAttribute('role', 'dialog');
+  this.pluginScopeMenu.setAttribute('aria-label', t('ext.plugin.scope'));
+  (settings?.dialog || root).append(this.pluginScopeMenu);
+  this.bindPluginScopeMenu();
 
   // MCP state
   this.expanded = new Set();
@@ -1459,6 +1476,181 @@ class McpSettings {
   }
  }
 
+ bindPluginScopeMenu() {
+  const menu = this.pluginScopeMenu;
+  menu.addEventListener('toggle', event => {
+   if (event.newState === 'closed') {
+    this.pluginScopeState?.button?.classList.remove('is-open');
+    this.pluginScopeState?.button?.setAttribute('aria-expanded', 'false');
+    this.pluginScopeState = null;
+    this.pluginScopeShut = performance.now();
+   }
+  });
+  if (this.settings?.dialog) {
+   this.settings.dialog.addEventListener('cancel', event => {
+    if (menu.matches(':popover-open') || performance.now() - this.pluginScopeShut < 200) event.preventDefault();
+   });
+  }
+  menu.addEventListener('click', async event => {
+   const opt = event.target.closest('.lang-option');
+   if (!opt || !this.pluginScopeState) return;
+   const { id } = this.pluginScopeState;
+   const value = opt.dataset.value ?? '';
+   menu.hidePopover();
+   const res = await Plugins.setModels(id, value);
+   if (!res?.ok) { this.setPluginStatus(res?.error || 'Error', 'error'); return; }
+   await Plugins.refresh();
+   this.renderPlugins();
+   this.pluginInstalledWrap?.querySelector(`[data-plugin-id="${CSS?.escape ? CSS.escape(id) : id}"] .ext-plugin-scope-btn`)?.focus({ preventScroll: true });
+  });
+  menu.addEventListener('input', event => {
+   if (!event.target.matches('.ext-plugin-scope-search') || !this.pluginScopeState) return;
+   this.paintPluginScopeMenu(this.pluginScopeState.id, event.target.value);
+  });
+  menu.addEventListener('keydown', event => {
+   if (!this.pluginScopeState) return;
+   const opts = [...menu.querySelectorAll('.lang-option')];
+   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (!opts.length) return;
+    event.preventDefault();
+    const cur = opts.indexOf(document.activeElement);
+    const next = cur < 0 ? (event.key === 'ArrowDown' ? 0 : opts.length - 1) : (cur + (event.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length;
+    opts[next].focus({ preventScroll: true });
+   } else if ((event.key === 'Home' || event.key === 'End') && !event.target.matches('.ext-plugin-scope-search')) {
+    if (!opts.length) return;
+    event.preventDefault();
+    opts[event.key === 'Home' ? 0 : opts.length - 1].focus({ preventScroll: true });
+   } else if (event.key === 'Enter' && event.target.matches('.ext-plugin-scope-search') && opts.length) {
+    event.preventDefault();
+    opts[0].click();
+   } else if (event.key === 'Escape') {
+    const btn = this.pluginScopeState.button;
+    event.preventDefault();
+    menu.hidePopover();
+    btn?.focus({ preventScroll: true });
+   }
+  });
+ }
+
+ providerTitle(provider) {
+  return this.settings?.providerName?.(provider) || PROVIDER_TITLES[provider] || provider;
+ }
+
+ connectedModels() {
+  return (this.settings?.models || []).filter(m => m && !m.media);
+ }
+
+ pluginScopeLabel(pattern) {
+  const raw = String(pattern || '').trim();
+  if (!raw) return t('ext.plugin.scope.all');
+  const models = this.connectedModels();
+  const exact = models.find(m => String(m.id || '').toLowerCase() === raw.toLowerCase());
+  if (exact) return exact.name || exact.id;
+  const provMatch = raw.match(/^([a-z0-9_-]+)(?::\*)?$/i);
+  if (provMatch) {
+   const p = provMatch[1].toLowerCase();
+   if (PROVIDER_TITLES[p] || models.some(m => m.provider === p)) {
+    return t('ext.plugin.scope.allOf', { provider: this.providerTitle(p) });
+   }
+  }
+  return raw;
+ }
+
+ placePluginScopeMenu(button) {
+  const menu = this.pluginScopeMenu;
+  const host = (this.settings?.scroller || this.root.closest?.('.settings-page') || this.root).getBoundingClientRect();
+  const edge = (this.settings?.dialog || this.root).getBoundingClientRect();
+  const at = button.getBoundingClientRect();
+  menu.style.maxWidth = `${Math.min(310, Math.floor(host.width - 16))}px`;
+  menu.showPopover();
+  const w = menu.offsetWidth, h = menu.offsetHeight;
+  const left = Math.max(host.left + 8, Math.min(at.left, host.right - 8 - w));
+  const below = at.bottom + 6;
+  const top = below + h <= edge.bottom - 8 ? below : Math.max(edge.top + 8, at.top - 6 - h);
+  menu.style.left = `${Math.round(left)}px`;
+  menu.style.top = `${Math.round(top)}px`;
+ }
+
+ openPluginScopeMenu(id, button) {
+  const menu = this.pluginScopeMenu;
+  if (menu.matches?.(':popover-open') && this.pluginScopeState?.id === id) {
+   menu.hidePopover();
+   return;
+  }
+  if (menu.matches?.(':popover-open')) menu.hidePopover();
+  this.pluginScopeState = { id, button };
+  menu.innerHTML = `
+   <div class="ext-plugin-scope-top"><input type="text" class="ext-plugin-scope-search" spellcheck="false" autocomplete="off" placeholder="${esc(t('ext.plugin.scope.search'))}" aria-label="${esc(t('ext.plugin.scope.search'))}"></div>
+   <div class="ext-plugin-scope-list" role="listbox" aria-label="${esc(t('ext.plugin.scope'))}"></div>`;
+  this.paintPluginScopeMenu(id, '');
+  button.classList.add('is-open');
+  button.setAttribute('aria-expanded', 'true');
+  this.placePluginScopeMenu(button);
+  menu.querySelector('.ext-plugin-scope-search')?.focus({ preventScroll: true });
+ }
+
+ paintPluginScopeMenu(id, query) {
+  const list = this.pluginScopeMenu.querySelector('.ext-plugin-scope-list');
+  if (!list) return;
+  const plugin = Plugins.find(id);
+  const currentRaw = String(plugin?.models || '').trim();
+  const current = currentRaw.toLowerCase();
+  const rawQuery = String(query || '').trim();
+  const q = rawQuery.toLowerCase();
+  const models = this.connectedModels();
+  const groups = new Map();
+  for (const model of models) {
+   const provider = model.provider || 'other';
+   if (!groups.has(provider)) groups.set(provider, []);
+   groups.get(provider).push(model);
+  }
+  const html = [];
+  const seen = new Set();
+  let exactMatch = false;
+  const allLabel = t('ext.plugin.scope.all');
+  if (!q || allLabel.toLowerCase().includes(q) || 'all'.includes(q)) {
+   seen.add('');
+   html.push(`<button type="button" class="lang-option" role="option" data-value="" aria-selected="${!current}"><span class="lang-name">${esc(allLabel)}</span>${CHECK_SVG}</button>`);
+  }
+  for (const [provider, items] of groups) {
+   const title = this.providerTitle(provider);
+   const allVal = `${provider}:*`;
+   const allValLow = allVal.toLowerCase();
+   const allProvLabel = t('ext.plugin.scope.allOf', { provider: title });
+   const rows = [];
+   if (!seen.has(allValLow) && (!q || allProvLabel.toLowerCase().includes(q) || allValLow.includes(q) || title.toLowerCase().includes(q))) {
+    seen.add(allValLow);
+    if (q === allValLow) exactMatch = true;
+    rows.push(`<button type="button" class="lang-option" role="option" data-value="${esc(allVal)}" aria-selected="${current === allValLow}"><span class="lang-name">${esc(allProvLabel)}</span>${CHECK_SVG}</button>`);
+   }
+   for (const model of items) {
+    const mid = String(model.id || '');
+    const low = mid.toLowerCase();
+    if (!low || seen.has(low)) continue;
+    const label = model.name || mid;
+    if (q && !label.toLowerCase().includes(q) && !low.includes(q) && !title.toLowerCase().includes(q)) continue;
+    seen.add(low);
+    if (q === low) exactMatch = true;
+    rows.push(`<button type="button" class="lang-option" role="option" data-value="${esc(mid)}" aria-selected="${current === low}"><span class="lang-name">${esc(label)}</span>${CHECK_SVG}</button>`);
+   }
+   if (rows.length) {
+    html.push(`<div class="ext-plugin-scope-head">${esc(title)}</div>`, ...rows);
+   }
+  }
+  if (currentRaw && !seen.has(current) && (!q || current.includes(q))) {
+   seen.add(current);
+   if (q === current) exactMatch = true;
+   html.push(`<button type="button" class="lang-option is-custom" role="option" data-value="${esc(currentRaw)}" aria-selected="true"><span class="lang-name">${esc(currentRaw)}</span>${CHECK_SVG}</button>`);
+  }
+  if (rawQuery && !exactMatch && !seen.has(q)) {
+   html.push(`<button type="button" class="lang-option is-custom" role="option" data-value="${esc(rawQuery)}" aria-selected="${current === q}"><span class="lang-name">${esc(t('ext.plugin.scope.usePattern', { pattern: rawQuery }))}</span>${CHECK_SVG}</button>`);
+  }
+  if (!html.length) {
+   html.push(`<p class="ext-plugin-scope-empty">${esc(t('ext.plugin.scope.noModels'))}</p>`);
+  }
+  list.innerHTML = html.join('');
+ }
+
  pluginCardHtml(p, starterMeta = null) {
   const expanded = this.pluginExpanded.has(p.id);
   const confirmDel = this.pluginConfirmRemove.has(p.id);
@@ -1492,6 +1684,10 @@ class McpSettings {
        ${metaLine ? `<span class="ext-v1-inline-meta">${esc(metaLine)}</span>` : ''}
       </div>
       ${p.description ? `<p class="ext-v1-row-desc">${esc(p.description)}</p>` : ''}
+      <div class="ext-plugin-scope-row">
+       <span class="ext-plugin-scope-label" id="ext-plugin-scope-label-${esc(p.id)}">${esc(t('ext.plugin.scope'))}</span>
+       <button type="button" class="lang-button ext-plugin-scope-btn" data-pact="scope" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="ext-plugin-scope-label-${esc(p.id)} ext-plugin-scope-now-${esc(p.id)}" title="${esc(p.models || t('ext.plugin.scope.hint'))}"><span class="ext-plugin-scope-text" id="ext-plugin-scope-now-${esc(p.id)}">${esc(this.pluginScopeLabel(p.models))}</span>${ARROWS_SVG}</button>
+      </div>
       <button type="button" class="mcp-expand-btn ext-v1-expand${expanded ? ' is-open' : ''}" data-pact="expand">
        <span>${esc(parts.join(' · ') || t('mcp.card.show'))}</span>
        ${CHEVRON_SVG}
@@ -1514,7 +1710,9 @@ class McpSettings {
     const btn = e.target.closest('[data-pact]');
     if (!btn) return;
     const act = btn.dataset.pact;
-    if (act === 'toggle') {
+    if (act === 'scope') {
+     this.openPluginScopeMenu(id, btn);
+    } else if (act === 'toggle') {
      const p = Plugins.find(id);
      if (!p) return;
      await Plugins.toggle(id, !p.enabled);

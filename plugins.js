@@ -12,6 +12,29 @@ let subscribed = false;
 const escapeHtml = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches || false;
 
+const globToRegExp = token => {
+ const escaped = token.replace(/\*+/g, '*').replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+ return new RegExp(`^${escaped}$`, 'i');
+};
+function matchModel(pattern, config) {
+ if (!pattern || !config || typeof config !== 'object') return false;
+ const id = String(config.id || '').trim().toLowerCase();
+ const provider = String(config.provider || '').trim().toLowerCase();
+ const api = String(config.api || config.model || '').trim().toLowerCase();
+ if (!id && !provider && !api) return false;
+ for (const part of String(pattern).split(',')) {
+  const p = part.trim().toLowerCase();
+  if (!p) continue;
+  if (!p.includes('*') && !p.includes(':')) {
+   if ((provider && provider === p) || (id && id === p) || (api && api === p)) return true;
+   continue;
+  }
+  const re = globToRegExp(p);
+  if ((id && re.test(id)) || (!p.includes(':') && api && re.test(api))) return true;
+ }
+ return false;
+}
+
 const CARD_ANIM = {
  reveal: { duration: 420, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' },
  open: { duration: 133, easing: 'cubic-bezier(0.37, 0, 0.63, 1)' },
@@ -86,13 +109,23 @@ const Plugins = {
  discard: token => bridge ? bridge.discard(token) : Promise.resolve(false),
  install: (source, opts) => bridge ? bridge.install(source, opts) : Promise.resolve({ error: 'Plugins are only available in the desktop app.' }),
  toggle: (id, enabled) => bridge ? bridge.toggle(id, enabled) : Promise.resolve({ ok: false }),
+ setModels: (id, models) => bridge ? bridge.setModels(id, models) : Promise.resolve({ ok: false }),
  remove: id => bridge ? bridge.remove(id) : Promise.resolve({ ok: false }),
  pickLocal: kind => bridge ? bridge.pickLocal(kind) : Promise.resolve(''),
  openFolder: id => bridge ? bridge.openFolder(id) : Promise.resolve(false),
 
+ // Whether a plugin is active for the model config given: enabled and either global or matching its model pattern.
+ allows(id, config = null) {
+  if (!id) return true;
+  const p = (snapshot.plugins || []).find(item => item.id === id);
+  if (!p) return true;
+  if (p.enabled === false) return false;
+  return !p.models || !config || matchModel(p.models, config);
+ },
+
  // Concise note for Ghost describing enabled plugins and any active plugin rules (never overriding permissions).
- lines() {
-  const active = (snapshot.plugins || []).filter(p => p.enabled);
+ lines(config = null) {
+  const active = (snapshot.plugins || []).filter(p => p.enabled && (!config || !p.models || matchModel(p.models, config)));
   if (!active.length) return '';
   const rows = [];
   const rulesBlocks = [];
@@ -117,6 +150,7 @@ const Plugins = {
  },
 
  _applySnapshot: applySnapshot,
+ matchModel,
  glyph: PLUGIN_GLYPH,
 };
 
