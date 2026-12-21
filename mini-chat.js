@@ -167,6 +167,11 @@ class MiniChat {
    // Files dropped on the mini chat are its own; dropped anywhere else they go to the chat behind it.
    isActive: event => this.open && (!event || dialog.contains(event.target)),
   });
+  this.chat.annotate = () => ({
+   names: () => this.attachments.items.map(item => item.name),
+   after: () => this.chat.sentNotesNumberMax(),
+   add: result => this.open && this.attachments.addAnnotated(result),
+  });
   // The mini chat's plus and mode have their own menus, inside it.
   this.addMenu = new AddMenu({ button: $('.composer-add'), host: dialog, attachments: this.attachments, input: this.input, anchor: `--mini-add-${origin.id}` });
   if (AgentTools.available && !this.chat.isPlainChat()) {

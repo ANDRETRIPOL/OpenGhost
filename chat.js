@@ -1014,6 +1014,8 @@ class Chat {
   this.onLeave = onLeave;
   // Told when a chat's prediction of the next message has come or gone; a chat with nobody to tell asks for none.
   this.onPredict = onPredict;
+  // How notes on a photo of this chat reach the composer of the chat on screen (set by the window that owns it).
+  this.annotate = null;
   this.conversations = new Map();
   this.scrollMemory = new Map();
   this.nodes = new WeakMap();
@@ -6926,13 +6928,26 @@ class Chat {
   }
  }
 
+ // The highest note number already sent in this chat, so new notes on a photo number on after them.
+ sentNotesNumberMax() {
+  const conv = this.active, parse = window.MediaNotes?.sentNotesNumberMax;
+  if (!conv || typeof parse !== 'function') return 0;
+  let max = 0;
+  for (const entry of conv.messages || []) {
+   if (entry?.role !== 'user' || typeof entry.text !== 'string' || !entry.text) continue;
+   max = Math.max(max, parse(entry.text));
+  }
+  return max;
+ }
+
  // Photos and videos with a frame go into the stack of pictures; everything else is a file's card.
  attachmentViews(attachments) {
   const views = [], media = attachments.filter(item => (item.image || item.video) && item.url), files = attachments.filter(item => !item.image && !media.includes(item));
   if (media.length) {
    const slider = new MediaSlider(media.map(({ url, width, height, name, note, video, duration }) => ({ url, width, height, name, note, video: !!video, duration })));
-   const items = media.map(({ url, width, height, name }) => ({ url, width, height, name }));
-   slider.openable(k => window.PhotoViewer?.open({ items, index: k, slider }));
+   const items = media.map(({ url, width, height, name, video }) => ({ url, width, height, name, video: !!video }));
+   const annotate = typeof this.annotate === 'function' ? this.annotate() : null;
+   slider.openable(k => window.PhotoViewer?.open({ items, index: k, slider, ...(annotate ? { annotate } : {}) }));
    views.push(slider.el);
   }
   if (files.length) {

@@ -79,6 +79,11 @@ class SplitPane {
    zone: $('.drop-zone'), input: this.input, onChange: () => this.sync(), onText: (text, undo) => this.text.place(text, undo),
    isActive: event => owner.opened && !this.chat.active?.locked && !base.dialog.open && !!event && main.contains(event.target),
   });
+  this.chat.annotate = () => ({
+   names: () => this.attachments.items.map(item => item.name),
+   after: () => this.chat.sentNotesNumberMax(),
+   add: result => owner.opened && this.chat.active && !this.chat.active.locked ? this.attachments.addAnnotated(result) : false,
+  });
   this.improve = window.ComposerImprove ? new ComposerImprove({
    main, composer: this.composer, field: this.field, input: this.input, text: this.text, mirror: $('.composer-mirror'),
    chat: this.chat, settings, attachments: this.attachments, scrollbar: this.inputBar,

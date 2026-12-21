@@ -19129,6 +19129,417 @@ html:not([data-theme="light"]) .viewer-frame .viewer-close:hover {
   border-top: 0;
 }
 
+/* Notes on a photo (photo-viewer.js): Annotate stands beside Close, the marks lie over the photo, and the notes panel
+   stands beside it (under it in a narrow window). The marks are blue pins and boxes with white-ringed numbers, the same
+   colour the marked copy is drawn in. */
+.viewer-frame .viewer-annotate {
+  flex: none;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  outline: none;
+  background: rgba(var(--fg-rgb), 0.06);
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.16);
+  color: rgba(var(--fg-rgb), 0.85);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.viewer-frame .viewer-annotate:hover {
+  background: rgba(var(--fg-rgb), 0.11);
+}
+
+.viewer-frame .viewer-annotate:active {
+  transform: scale(0.96);
+}
+
+.viewer-frame .viewer-annotate:focus-visible {
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.16), 0 0 0 2px var(--focus-ring);
+}
+
+.viewer-frame .viewer-annotate[hidden] {
+  display: none;
+}
+
+.viewer.is-annotating .viewer-leaf,
+.viewer.is-annotating .viewer-source {
+  visibility: hidden;
+}
+
+.viewer-marks {
+  position: fixed;
+  z-index: 3;
+  border-radius: 8px;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.viewer-mark {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #fff;
+  cursor: grab;
+  touch-action: none;
+}
+
+.viewer-mark:active {
+  cursor: grabbing;
+}
+
+.viewer-mark.is-pin {
+  display: grid;
+  place-items: center;
+  width: var(--mark, 24px);
+  height: var(--mark, 24px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #2f5bd3;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.95), 0 3px 8px rgba(0, 0, 0, 0.3);
+}
+
+.viewer-mark.is-box {
+  border: 2px solid #2f5bd3;
+  border-radius: 4px;
+  background: rgba(47, 91, 211, 0.14);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+
+.viewer-mark.is-draft {
+  pointer-events: none;
+}
+
+.viewer-mark.is-draft.is-pin {
+  opacity: 0.72;
+}
+
+.viewer-mark.is-selected {
+  z-index: 2;
+}
+
+.viewer-mark.is-pin.is-selected {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(47, 91, 211, 0.45), 0 3px 8px rgba(0, 0, 0, 0.3);
+}
+
+.viewer-mark.is-box.is-selected {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8), 0 0 0 4px rgba(47, 91, 211, 0.28);
+}
+
+.viewer-mark:focus-visible {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--focus-ring);
+}
+
+.viewer-mark-badge {
+  display: grid;
+  place-items: center;
+  width: var(--mark, 24px);
+  height: var(--mark, 24px);
+  border-radius: 50%;
+  background: #2f5bd3;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.95), 0 2px 6px rgba(0, 0, 0, 0.25);
+  color: #fff;
+  font: 700 calc(var(--mark, 24px) * 0.52) / 1 system-ui, sans-serif;
+  pointer-events: none;
+}
+
+.viewer-mark.is-pin .viewer-mark-badge {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  box-shadow: none;
+}
+
+.viewer-mark.is-box .viewer-mark-badge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-42%, -42%);
+}
+
+.viewer-notes {
+  position: fixed;
+  z-index: 4;
+  top: calc(var(--titlebar-height, 0px) + 14px);
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 292px;
+  box-sizing: border-box;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--chat-bg);
+  box-shadow: var(--contour), 0 18px 50px rgba(0, 0, 0, calc(0.4 * var(--shadow)));
+  color: rgba(var(--fg-rgb), 0.85);
+  font-size: 13.5px;
+  user-select: none;
+  animation: viewer-notes-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme="light"] .viewer-notes {
+  box-shadow: 0 0 0 1px rgba(30, 48, 88, 0.1), 0 18px 50px rgba(0, 0, 0, calc(0.4 * var(--shadow)));
+}
+
+@keyframes viewer-notes-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+.viewer-notes-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 650;
+}
+
+.viewer-notes-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viewer-notes-close,
+.viewer-note-remove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  outline: none;
+  background: transparent;
+  color: rgba(var(--fg-rgb), 0.6);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.viewer-notes-close:hover,
+.viewer-note-remove:hover {
+  background: rgba(var(--fg-rgb), 0.08);
+  color: rgba(var(--fg-rgb), 0.9);
+}
+
+.viewer-notes-close:focus-visible,
+.viewer-note-remove:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.viewer-note-remove svg {
+  width: 11px;
+  height: 11px;
+}
+
+.viewer-notes-hint {
+  flex: none;
+  color: rgba(var(--fg-rgb), 0.55);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.viewer-notes-hint[hidden] {
+  display: none;
+}
+
+.viewer-notes-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.viewer-notes-list:empty {
+  display: none;
+}
+
+.viewer-note {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 8px;
+}
+
+.viewer-note-badge {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: #2f5bd3;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.viewer-note-text {
+  width: 100%;
+  min-height: 44px;
+  max-height: 120px;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  outline: none;
+  background: rgba(var(--fg-rgb), 0.055);
+  color: var(--fg-primary);
+  font: inherit;
+  line-height: 1.45;
+  user-select: text;
+}
+
+.viewer-note-text::placeholder {
+  color: rgba(var(--fg-rgb), 0.4);
+}
+
+.viewer-note-text:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.viewer-notes-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(var(--fg-rgb), 0.09);
+}
+
+.viewer-notes-status {
+  flex: 1;
+  min-width: 0;
+  color: rgba(var(--fg-rgb), 0.6);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.viewer-notes-status:empty {
+  display: none;
+}
+
+.viewer-notes-undo,
+.viewer-notes-copy,
+.viewer-notes-done {
+  flex: none;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  outline: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
+}
+
+.viewer-notes-undo,
+.viewer-notes-copy {
+  background: rgba(var(--fg-rgb), 0.06);
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.14);
+  color: rgba(var(--fg-rgb), 0.85);
+}
+
+.viewer-notes-undo:hover,
+.viewer-notes-copy:hover {
+  background: rgba(var(--fg-rgb), 0.11);
+}
+
+.viewer-notes-done {
+  background: linear-gradient(rgba(40, 130, 255, 0.3), rgba(20, 110, 245, 0.24)), rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(30, 110, 235, 0.3);
+  color: rgb(14, 78, 190);
+}
+
+.viewer-notes-done:hover {
+  background: linear-gradient(rgba(40, 130, 255, 0.4), rgba(20, 110, 245, 0.34)), rgba(255, 255, 255, 0.2);
+}
+
+html:not([data-theme="light"]) .viewer-notes-done {
+  background: linear-gradient(rgba(60, 142, 255, 0.94), rgba(28, 112, 240, 0.9));
+  box-shadow: inset 0 0 0 1px rgba(170, 205, 255, 0.5);
+  color: #fff;
+}
+
+html:not([data-theme="light"]) .viewer-notes-done:hover {
+  background: linear-gradient(rgba(84, 158, 255, 0.96), rgba(44, 126, 246, 0.92));
+}
+
+.viewer-notes-undo:active,
+.viewer-notes-copy:active,
+.viewer-notes-done:active {
+  transform: scale(0.96);
+}
+
+.viewer-notes-undo:focus-visible,
+.viewer-notes-copy:focus-visible,
+.viewer-notes-done:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.viewer-notes-undo:disabled,
+.viewer-notes-done:disabled {
+  opacity: 0.42;
+  cursor: default;
+  transform: none;
+}
+
+.viewer-notes-copy[hidden] {
+  display: none;
+}
+
+@media (max-width: 759px) {
+  .viewer-notes {
+    top: auto;
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+    width: auto;
+    height: 186px;
+    max-height: calc(100vh - 120px);
+    animation-name: viewer-notes-up;
+  }
+
+  @keyframes viewer-notes-up {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viewer-notes {
+    animation: none;
+  }
+}
+
 /* The fields of the local models' section hold plain words, not keys: nothing to hide, so no eye and no room for one. */
 .settings-field {
   padding-right: 16px;

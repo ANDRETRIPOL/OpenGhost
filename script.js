@@ -211,6 +211,13 @@ const attachments = new Attachments({
   // And files dropped on the open mini chat are the mini chat's.
   isActive: event => (!event || main.contains(event.target)) && !event?.target?.closest?.('.mini') && !chat.active?.locked && !settings.dialog.open,
 });
+// Notes on a photo opened from a sent message join the message field of this chat: the marked copy in the tray, the
+// notes in the words at the caret. A locked chat or one left behind takes none, and the viewer offers them to copy.
+chat.annotate = () => ({
+  names: () => attachments.items.map(item => item.name),
+  after: () => chat.sentNotesNumberMax(),
+  add: result => chat.active && !chat.active.locked ? attachments.addAnnotated(result) : false,
+});
 // A fork made from a message of the user's has that message waiting in its field: its words come with the fork's
 // draft (chat.js), and its pictures, kept in the message, are put back here.
 chat.onForked = (made, prompt) => {
