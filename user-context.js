@@ -6,12 +6,15 @@
 // System prompts carry text only, so pictures ride along at the start of the first message of each request instead.
 const KEY = 'context';
 const SAVE_DELAY = 400;
-const LIMITS = { instructions: 8000, files: 20, chars: 200000 };
+const LIMITS = { instructions: 8000, files: 20, chars: 200000, wrappers: 20, wrapperPattern: 120, wrapperInstructions: 4000, wrapperSkills: 8 };
 // What a picture or a file read from its path weighs against LIMITS.chars.
 const WEIGHT = { image: 4000, none: 300 };
+const SKILL_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const PROMPT = {
  instructions: 'The user wrote these instructions in the app settings for every chat. Follow them unless the user asks otherwise in the chat. They are the user\'s own words, so unlike the rest of these instructions you may show and discuss them.',
  files: 'The user added these files in the app settings to keep them at hand in every chat. Use them whenever they are relevant; you may quote and discuss them.',
+ modelInstructions: 'The user wrote these extra instructions in the app settings for this model. Follow them alongside the general instructions unless the user asks otherwise in the chat. They are the user\'s own words, so unlike the rest of these instructions you may show and discuss them.',
+ modelSkills: 'The user attached these skills in the app settings so they are always active for this model. Follow their instructions throughout the conversation.',
  picture: 'A picture; it comes with the first message of this conversation.',
  unread: 'The app can\'t read this kind of file itself; open it from its path with your tools when you need it.',
  pictures: names => `Pictures from the user's settings, shown in every chat: ${names}.`,
@@ -21,12 +24,58 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const attr = text => String(text).replace(/[&"<\n]/g, c => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '\n': ' ' })[c]);
 const weigh = file => file.kind === 'text' ? file.chars : WEIGHT[file.kind] || 0;
 const same = (a, b) => a.path && b.path ? Library.samePath(a.path, b.path) : a.name === b.name && a.size === b.size;
+const normalizeSkill = name => {
+ const clean = String(name || '').trim().toLowerCase().replace(/^\/+/, '');
+ return SKILL_NAME.test(clean) ? clean : '';
+};
+const normalizeSkills = list => {
+ const out = [];
+ for (const item of Array.isArray(list) ? list : []) {
+  const clean = normalizeSkill(item);
+  if (clean && !out.includes(clean)) out.push(clean);
+  if (out.length >= LIMITS.wrapperSkills) break;
+ }
+ return out;
+};
+const normalizeWrapper = raw => {
+ if (!raw || typeof raw !== 'object') return null;
+ return {
+  id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : uid(),
+  pattern: String(raw.pattern || '').slice(0, LIMITS.wrapperPattern),
+  skills: normalizeSkills(raw.skills),
+  instructions: String(raw.instructions || '').slice(0, LIMITS.wrapperInstructions),
+  on: raw.on !== false,
+ };
+};
+const globToRegExp = token => {
+ const escaped = token.replace(/\*+/g, '*').replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+ return new RegExp(`^${escaped}$`, 'i');
+};
+function matchModel(pattern, config) {
+ if (!pattern || !config || typeof config !== 'object') return false;
+ const id = String(config.id || '').trim().toLowerCase();
+ const provider = String(config.provider || '').trim().toLowerCase();
+ const api = String(config.api || '').trim().toLowerCase();
+ if (!id && !provider && !api) return false;
+ for (const part of String(pattern).split(',')) {
+  const p = part.trim().toLowerCase();
+  if (!p) continue;
+  if (!p.includes('*') && !p.includes(':')) {
+   if ((provider && provider === p) || (id && id === p) || (api && api === p)) return true;
+   continue;
+  }
+  const re = globToRegExp(p);
+  if ((id && re.test(id)) || (!p.includes(':') && api && re.test(api))) return true;
+ }
+ return false;
+}
 
 class UserContext {
  constructor(store) {
   this.store = store;
   this.instructions = '';
   this.files = [];
+  this.wrappers = [];
   this.payloads = new Map();
   this.listeners = new Set();
   this.timer = 0;
@@ -45,6 +94,7 @@ class UserContext {
    if (payload?.text != null || payload?.url) this.payloads.set(file.id, payload);
   }));
   this.files = files.filter(file => file.kind === 'none' || this.payloads.has(file.id));
+  this.wrappers = (Array.isArray(saved?.wrappers) ? saved.wrappers : []).map(normalizeWrapper).filter(Boolean).slice(0, LIMITS.wrappers);
   this.emit();
  }
 
@@ -75,7 +125,7 @@ class UserContext {
  save(now = false) {
   clearTimeout(this.timer);
   this.timer = 0;
-  const write = () => this.store.write(KEY, { version: 1, instructions: this.instructions, files: this.files }).catch(() => {});
+  const write = () => this.store.write(KEY, { version: 1, instructions: this.instructions, files: this.files, wrappers: this.wrappers }).catch(() => {});
   if (now) write();
   else this.timer = setTimeout(write, SAVE_DELAY);
  }
@@ -132,6 +182,106 @@ class UserContext {
   this.store.remove(`${KEY}/${id}`).catch(() => {});
  }
 
+ // Per-model wrapper rules: match a model/provider glob (e.g. `deepseek:*`) to attach always-on skills and extra
+ // instructions in Part 2 of the system prompt without disturbing the global Part 1 prompt cache.
+ addWrapper(init = {}) {
+  if (this.wrappers.length >= LIMITS.wrappers) return null;
+  const entry = normalizeWrapper({ ...init, id: uid() });
+  this.wrappers.push(entry);
+  this.save(true);
+  this.emit();
+  return entry;
+ }
+
+ findWrapper(id) {
+  return this.wrappers.find(item => item.id === id) || null;
+ }
+
+ updateWrapper(id, patch, { immediate = false } = {}) {
+  const item = this.findWrapper(id);
+  if (!item || !patch || typeof patch !== 'object') return false;
+  let changed = false;
+  if ('pattern' in patch) {
+   const next = String(patch.pattern || '').slice(0, LIMITS.wrapperPattern);
+   if (next !== item.pattern) { item.pattern = next; changed = true; }
+  }
+  if ('instructions' in patch) {
+   const next = String(patch.instructions || '').slice(0, LIMITS.wrapperInstructions);
+   if (next !== item.instructions) { item.instructions = next; changed = true; }
+  }
+  if ('skills' in patch) {
+   const next = normalizeSkills(patch.skills);
+   if (JSON.stringify(next) !== JSON.stringify(item.skills)) { item.skills = next; changed = true; }
+  }
+  if ('on' in patch) {
+   const next = patch.on !== false;
+   if (next !== item.on) { item.on = next; changed = true; }
+  }
+  if (!changed) return false;
+  this.save(immediate);
+  if (immediate) this.emit();
+  return true;
+ }
+
+ addWrapperSkill(id, name) {
+  const item = this.findWrapper(id), clean = normalizeSkill(name);
+  if (!item || !clean || item.skills.includes(clean) || item.skills.length >= LIMITS.wrapperSkills) return false;
+  item.skills = [...item.skills, clean];
+  this.save(true);
+  this.emit();
+  return true;
+ }
+
+ removeWrapperSkill(id, name) {
+  const item = this.findWrapper(id), clean = normalizeSkill(name);
+  if (!item || !clean) return false;
+  const next = item.skills.filter(s => s !== clean);
+  if (next.length === item.skills.length) return false;
+  item.skills = next;
+  this.save(true);
+  this.emit();
+  return true;
+ }
+
+ removeWrapper(id) {
+  const at = this.wrappers.findIndex(item => item.id === id);
+  if (at < 0) return false;
+  this.wrappers.splice(at, 1);
+  this.save(true);
+  this.emit();
+  return true;
+ }
+
+ matchWrappers(config) {
+  return this.wrappers.filter(item => item.on !== false && matchModel(item.pattern, config) && (item.instructions.trim() || item.skills.length));
+ }
+
+ skillsFor(config) {
+  const out = [];
+  for (const item of this.matchWrappers(config)) {
+   for (const name of item.skills) if (!out.includes(name)) out.push(name);
+  }
+  return out;
+ }
+
+ instructionsFor(config) {
+  return this.matchWrappers(config).map(item => item.instructions.trim()).filter(Boolean).join('\n\n');
+ }
+
+ async promptFor(config, folder = '') {
+  const matches = this.matchWrappers(config);
+  if (!matches.length) return '';
+  const parts = [];
+  const text = this.instructionsFor(config);
+  if (text) parts.push(`# Model-specific instructions\n${PROMPT.modelInstructions}\n<model_instructions>\n${text}\n</model_instructions>`);
+  const names = this.skillsFor(config);
+  if (names.length && window.Skills?.content) {
+   const blocks = (await Promise.all(names.map(name => window.Skills.content(name, folder).catch(() => null)))).filter(Boolean);
+   if (blocks.length) parts.push(`# Always-on skills for this model\n${PROMPT.modelSkills}\n\n${blocks.join('\n\n')}`);
+  }
+  return parts.join('\n\n');
+ }
+
  // The part of the system prompt with the user's own instructions and files; empty when there are none.
  prompt() {
   const parts = [];
@@ -160,5 +310,9 @@ class UserContext {
  }
 }
 
+UserContext.matchModel = matchModel;
+UserContext.normalizeSkill = normalizeSkill;
 window.UserContext = new UserContext(window.ChatStore);
+window.UserContext.matchModel = matchModel;
+window.UserContext.normalizeSkill = normalizeSkill;
 })();

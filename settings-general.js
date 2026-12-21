@@ -130,10 +130,12 @@ class AwakeSettings {
 }
 
 class GeneralSettings {
- constructor({ root, context }) {
+ constructor({ root, context, settings = null }) {
   this.root = root;
   this.context = context;
+  this.settings = settings;
   this.rows = new Map();
+  this.wrapperRows = new Map();
   this.depth = 0;
   this.statusTimer = 0;
   const t = key => escapeHtml(I18n.t(key));
@@ -147,6 +149,16 @@ class GeneralSettings {
     </div>
     <p class="settings-hint">${t('settings.instructions.hint')}</p>
     <div class="general-field"><textarea id="settings-instructions" class="general-input" rows="4" maxlength="${context.limits.instructions}" spellcheck="true" placeholder="${t('settings.instructions.placeholder')}"></textarea></div>
+   </section>
+   <section class="general-block general-wrappers">
+    <div class="general-head">
+     <span class="settings-label" id="settings-wrappers-label">${t('settings.wrappers')}</span>
+    </div>
+    <p class="settings-hint">${t('settings.wrappers.hint')}</p>
+    <datalist id="settings-wrapper-models"></datalist>
+    <datalist id="settings-wrapper-skills"></datalist>
+    <ul class="wrapper-list" aria-labelledby="settings-wrappers-label"></ul>
+    <button type="button" class="general-drop wrapper-add">${PLUS}<span>${t('settings.wrappers.add')}</span></button>
    </section>
    <section class="general-block general-files-block">
     <div class="general-head"><span class="settings-label" id="settings-files-label">${t('settings.files')}</span></div>
@@ -202,6 +214,10 @@ class GeneralSettings {
   this.block = root.querySelector('.general-files-block');
   this.status = root.querySelector('.general-status');
   this.picker = root.querySelector('.general-picker');
+  this.wrapperList = root.querySelector('.wrapper-list');
+  this.wrapperAdd = root.querySelector('.wrapper-add');
+  this.wrapperModels = root.querySelector('#settings-wrapper-models');
+  this.wrapperSkills = root.querySelector('#settings-wrapper-skills');
   // The field grows with the text and the box around it follows on a spring, like the composer.
   new SmoothHeight(root.querySelector('.general-field'), this.input);
   this.input.addEventListener('input', () => {
@@ -231,11 +247,65 @@ class GeneralSettings {
    this.block.classList.remove('is-dropping');
    this.add(event.dataTransfer.files);
   });
-  context.onChange(() => this.render());
+  this.wrapperAdd.addEventListener('click', () => {
+   const added = context.addWrapper();
+   if (!added) return;
+   this.refreshWrapperLists();
+   const card = this.wrapperRows.get(added.id);
+   card?.querySelector('.wrapper-pattern')?.focus();
+  });
+  this.wrapperList.addEventListener('click', event => {
+   const card = event.target.closest('.wrapper-card');
+   if (!card) return;
+   const id = card.dataset.id;
+   if (event.target.closest('.wrapper-remove')) { context.removeWrapper(id); return; }
+   if (event.target.closest('.wrapper-switch')) {
+    const item = context.findWrapper(id);
+    if (item) context.updateWrapper(id, { on: item.on === false }, { immediate: true });
+    return;
+   }
+   const chipRemove = event.target.closest('.wrapper-skill-remove');
+   if (chipRemove) context.removeWrapperSkill(id, chipRemove.dataset.skill);
+  });
+  this.wrapperList.addEventListener('input', event => {
+   const card = event.target.closest('.wrapper-card');
+   if (!card) return;
+   const id = card.dataset.id;
+   if (event.target.matches('.wrapper-pattern')) {
+    context.updateWrapper(id, { pattern: event.target.value });
+   } else if (event.target.matches('.wrapper-instructions')) {
+    context.updateWrapper(id, { instructions: event.target.value });
+   } else if (event.target.matches('.wrapper-skill-input')) {
+    const val = event.target.value.trim();
+    if ((!event.inputType || event.inputType === 'insertReplacementText') && window.Skills?.items?.some(s => s.name === val)) {
+     if (context.addWrapperSkill(id, val)) event.target.value = '';
+    }
+   }
+  });
+  this.wrapperList.addEventListener('change', event => {
+   const card = event.target.closest('.wrapper-card');
+   if (!card || !event.target.matches('.wrapper-skill-input')) return;
+   const val = event.target.value.trim();
+   if (val && context.addWrapperSkill(card.dataset.id, val)) event.target.value = '';
+  });
+  this.wrapperList.addEventListener('keydown', event => {
+   if (!event.target.matches('.wrapper-skill-input') || event.isComposing) return;
+   if (event.key !== 'Enter' && event.key !== ',') return;
+   event.preventDefault();
+   const card = event.target.closest('.wrapper-card'), val = event.target.value.trim();
+   if (card && val && context.addWrapperSkill(card.dataset.id, val)) event.target.value = '';
+  });
+  window.Skills?.watch?.(() => { this.refreshWrapperLists(); this.renderWrappers(false); });
+  if (settings?.dialog) {
+   settings.dialog.addEventListener('focusin', () => { if (!root.hidden) this.refreshWrapperLists(); });
+  }
+  context.onChange(() => { this.render(); this.renderWrappers(); });
   context.ready.then(() => {
    this.input.value = context.instructions;
    this.paintCount();
+   this.refreshWrapperLists();
    this.render(false);
+   this.renderWrappers(false);
   });
  }
 
@@ -338,6 +408,93 @@ class GeneralSettings {
    } else if (el.nextElementSibling !== before) {
     this.list.insertBefore(el, before);
    }
+   before = el;
+  }
+ }
+
+ refreshWrapperLists() {
+  if (this.wrapperModels) {
+   const seen = new Set(), opts = [];
+   const addOpt = value => { if (!value || seen.has(value)) return; seen.add(value); opts.push(`<option value="${escapeHtml(value)}"></option>`); };
+   const models = this.settings?.collect?.() || [];
+   for (const m of models) if (m?.provider) addOpt(`${m.provider}:*`);
+   for (const m of models) if (m?.id) addOpt(m.id);
+   this.wrapperModels.innerHTML = opts.join('');
+  }
+  if (this.wrapperSkills) {
+   const skills = window.Skills?.items || [];
+   this.wrapperSkills.innerHTML = skills.map(s => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.description || '')}</option>`).join('');
+  }
+ }
+
+ wrapperRow(item) {
+  const el = document.createElement('li');
+  el.className = 'wrapper-card';
+  el.dataset.id = item.id;
+  const t = key => escapeHtml(I18n.t(key));
+  el.innerHTML = `
+   <div class="wrapper-head">
+    <input type="text" class="wrapper-pattern" list="settings-wrapper-models" maxlength="${this.context.limits.wrapperPattern}" spellcheck="false" autocomplete="off" placeholder="${t('settings.wrappers.pattern.placeholder')}" aria-label="${t('settings.wrappers.pattern')}">
+    <button type="button" class="memory-switch wrapper-switch" role="switch" aria-label="${t('settings.wrappers.toggle')}"><span class="memory-switch-knob"></span></button>
+    <button type="button" class="general-file-remove wrapper-remove" aria-label="${t('settings.wrappers.remove')}">${CROSS}</button>
+   </div>
+   <div class="wrapper-skills-row">
+    <div class="wrapper-skills"></div>
+    <input type="text" class="wrapper-skill-input" list="settings-wrapper-skills" maxlength="64" spellcheck="false" autocomplete="off" placeholder="${t('settings.wrappers.skill.placeholder')}" aria-label="${t('settings.wrappers.skill')}">
+   </div>
+   <div class="general-field wrapper-field"><textarea class="general-input wrapper-instructions" rows="2" maxlength="${this.context.limits.wrapperInstructions}" spellcheck="true" placeholder="${t('settings.wrappers.instructions.placeholder')}" aria-label="${t('settings.wrappers.instructions')}"></textarea></div>`;
+  return el;
+ }
+
+ paintWrapper(el, item) {
+  const off = item.on === false;
+  el.classList.toggle('is-off', off);
+  const sw = el.querySelector('.wrapper-switch');
+  if (sw) sw.setAttribute('aria-checked', String(!off));
+  const pat = el.querySelector('.wrapper-pattern');
+  if (pat && pat !== document.activeElement && pat.value !== item.pattern) pat.value = item.pattern;
+  const inst = el.querySelector('.wrapper-instructions');
+  if (inst && inst !== document.activeElement && inst.value !== item.instructions) inst.value = item.instructions;
+  const skillsBox = el.querySelector('.wrapper-skills');
+  const known = new Set((window.Skills?.items || []).map(s => s.name));
+  const hasCatalog = known.size > 0;
+  if (skillsBox) {
+   skillsBox.innerHTML = (item.skills || []).map(name => {
+    const missing = hasCatalog && !known.has(name);
+    const title = missing ? escapeHtml(I18n.t('settings.wrappers.skill.missing')) : '';
+    return `<span class="wrapper-skill-chip${missing ? ' is-missing' : ''}"${title ? ` title="${title}"` : ''}><span>${escapeHtml(name)}</span><button type="button" class="wrapper-skill-remove" data-skill="${escapeHtml(name)}" aria-label="${escapeHtml(I18n.t('settings.wrappers.skill.remove', { name }))}">${CROSS}</button></span>`;
+   }).join('');
+  }
+  const skillInput = el.querySelector('.wrapper-skill-input');
+  if (skillInput) skillInput.hidden = (item.skills || []).length >= this.context.limits.wrapperSkills;
+ }
+
+ renderWrappers(animate = true) {
+  if (!this.wrapperList) return;
+  const items = this.context.wrappers || [], keep = new Set(items.map(item => item.id));
+  const motion = animate && !reducedMotion();
+  this.wrapperAdd.disabled = items.length >= this.context.limits.wrappers;
+  for (const [id, el] of this.wrapperRows) {
+   if (keep.has(id)) continue;
+   this.wrapperRows.delete(id);
+   if (!motion) { el.remove(); continue; }
+   el.style.pointerEvents = 'none';
+   el.animate([{ height: `${el.offsetHeight}px`, opacity: 1, filter: 'blur(0)' }, { ...FOLDED, opacity: 0, filter: 'blur(4px)', marginTop: '-8px' }], { ...ROW, duration: 320, fill: 'forwards' })
+    .finished.then(() => el.remove(), () => el.remove());
+  }
+  let before = null;
+  for (const item of [...items].reverse()) {
+   let el = this.wrapperRows.get(item.id);
+   const fresh = !el;
+   if (fresh) {
+    el = this.wrapperRow(item);
+    this.wrapperRows.set(item.id, el);
+    this.wrapperList.insertBefore(el, before);
+   } else if (el.nextElementSibling !== before) {
+    this.wrapperList.insertBefore(el, before);
+   }
+   this.paintWrapper(el, item);
+   if (fresh && motion) el.animate([{ ...FOLDED, opacity: 0, transform: 'translateY(-6px)', filter: 'blur(4px)' }, { height: `${el.offsetHeight}px`, opacity: 1, transform: 'none', filter: 'blur(0)' }], ROW);
    before = el;
   }
  }

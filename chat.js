@@ -2647,8 +2647,9 @@ class Chat {
   const folder = this.cwd(conv), names = Skills.mentions(text, folder);
   if (!names.length) return content;
   const had = Skills.loaded(this.history(conv)), fresh = [], again = [];
+  const wrapped = new Set(UserContext.skillsFor?.(conv.turn?.config || this.config(conv)) || []);
   for (const name of names) {
-   if (had.has(name)) { again.push(name); continue; }
+   if (had.has(name) || wrapped.has(name)) { again.push(name); continue; }
    const block = await Skills.content(name, folder).catch(() => null);
    if (block) fresh.push(block);
   }
@@ -3089,24 +3090,27 @@ class Chat {
  // there, whatever compaction did to the history. Neither holds anything that changes as a chat goes on: that comes in
  // notes, see `notes`. (AGENTS.md is read anew every time and seldom changes; when it does, the agent has it at once.)
  async systemFor(conv, config, options) {
-  await Promise.all([UserContext.ready, Memory.ready]);
-  const own = UserContext.prompt(), check = VISUAL_CHECK;
+  await Promise.all([UserContext.ready, Memory.ready, Skills?.ready]);
+  const own = UserContext.prompt(), modelOwn = await UserContext.promptFor?.(config, this.cwd?.(conv) || '') || '', check = VISUAL_CHECK;
   const names = new Set(this.chatToolsFor(conv, config, options).map(tool => tool.function.name));
   const prompt = `${AgentPrompt.chat({ search: names.has('web_search'), ask: names.has('ask_user'), notepad: names.has('notepad'), routines: names.has('routine'), calendar: names.has('calendar'), memory: names.has('memory') })}\n\n# Formatting\n${FORMAT_GUIDE}`;
-  return [prompt, [own, check].filter(Boolean).join('\n\n')].filter(Boolean);
+  return [prompt, [own, modelOwn, check].filter(Boolean).join('\n\n')].filter(Boolean);
  }
 
  async system(conv) {
-  await Promise.all([UserContext.ready, Memory.ready]);
+  await Promise.all([UserContext.ready, Memory.ready, Skills?.ready]);
+  const cfg = conv?.turn?.config || this.config(conv);
+  const folder = this.cwd?.(conv) || '';
   const own = UserContext.prompt(), check = VISUAL_CHECK;
-  if (this.isPlainChat(conv)) return this.systemFor(conv, this.config(conv));
-  if (!this.agent(conv)) return [FORMAT_GUIDE, [own, check].filter(Boolean).join('\n\n')].filter(Boolean);
+  if (this.isPlainChat(conv)) return this.systemFor(conv, cfg);
+  const modelOwn = await UserContext.promptFor?.(cfg, folder) || '';
+  if (!this.agent(conv)) return [FORMAT_GUIDE, [own, modelOwn, check].filter(Boolean).join('\n\n')].filter(Boolean);
   const env = await AgentTools.environment();
-  const home = this.library.isHome(conv.record), place = AgentPrompt.environment({ folder: this.cwd(conv), own: home, env });
+  const home = this.library.isHome(conv.record), place = AgentPrompt.environment({ folder, own: home, env });
   // A chat's own folder is no project: nobody keeps instructions there.
-  const guide = home ? null : await AgentTools.guide(this.cwd(conv));
+  const guide = home ? null : await AgentTools.guide(folder);
   const prompt = `${AgentPrompt.build({ env })}\n\n# Formatting\n${FORMAT_GUIDE}`, most = this.recordLimit(this instanceof SideChat ? this.origin : conv);
-  return [most === RECORD.chars ? prompt : prompt.replace(RECORD.rule(RECORD.chars), RECORD.rule(most)), [place, guide?.text && AgentPrompt.guide(guide), own, check].filter(Boolean).join('\n\n')];
+  return [most === RECORD.chars ? prompt : prompt.replace(RECORD.rule(RECORD.chars), RECORD.rule(most)), [place, guide?.text && AgentPrompt.guide(guide), own, modelOwn, check].filter(Boolean).join('\n\n')];
  }
 
  // What the model has to be told before this request: the notes whose latest word in the chat no longer holds. A note goes
@@ -5548,7 +5552,7 @@ class Chat {
   await Skills.refresh(folder).catch(() => {});
   const all = Skills.lines(folder) || TOOL_NOTES.skillsNone;
   if (!Skills.find(name, folder)) return `${SKILL.none(name)}\n${all}`;
-  if (Skills.loaded(this.history(conv)).has(name)) return SKILL.already(name);
+  if (Skills.loaded(this.history(conv)).has(name) || (UserContext.skillsFor?.(turn.config) || []).includes(name)) return SKILL.already(name);
   const block = await Skills.content(name, folder).catch(() => null);
   if (!block) return `${SKILL.none(name)}\n${all}`;
   turn.pills.push({ role: 'skill', kind: 'used', name, text: Skills.find(name, folder)?.description || '' });

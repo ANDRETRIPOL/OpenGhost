@@ -13855,6 +13855,152 @@ h6.md-h {
   display: none;
 }
 
+/* Per-model instructions & always-on skills (Settings → General). */
+.wrapper-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wrapper-list:empty {
+  display: none;
+}
+
+.wrapper-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  background: var(--composer-bg);
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1px var(--composer-border);
+  transition: opacity 0.2s ease, box-shadow 0.2s ease;
+}
+
+.wrapper-card:focus-within {
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.2);
+}
+
+.wrapper-card.is-off {
+  opacity: 0.56;
+}
+
+.wrapper-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wrapper-pattern {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 0;
+  outline: none;
+  border-radius: 10px;
+  background: rgba(var(--fg-rgb), 0.045);
+  color: var(--fg-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.wrapper-pattern::placeholder {
+  color: rgb(var(--composer-fg-rgb));
+}
+
+.wrapper-skills-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.wrapper-skills {
+  display: contents;
+}
+
+.wrapper-skill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px 3px 9px;
+  border-radius: 999px;
+  background: rgba(var(--fg-rgb), 0.075);
+  color: var(--fg-primary);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.wrapper-skill-chip.is-missing {
+  opacity: 0.65;
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.14);
+}
+
+.wrapper-skill-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg-secondary);
+  cursor: pointer;
+}
+
+.wrapper-skill-remove:hover {
+  background: rgba(var(--fg-rgb), 0.1);
+  color: var(--fg-primary);
+}
+
+.wrapper-skill-remove svg {
+  width: 10px;
+  height: 10px;
+}
+
+.wrapper-skill-input {
+  flex: 1 1 120px;
+  min-width: 100px;
+  padding: 4px 8px;
+  border: 0;
+  outline: none;
+  border-radius: 999px;
+  background: rgba(var(--fg-rgb), 0.04);
+  color: var(--fg-primary);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.wrapper-skill-input::placeholder {
+  color: rgb(var(--composer-fg-rgb));
+}
+
+.wrapper-field {
+  margin-top: 0;
+  border-radius: 12px;
+  background: rgba(var(--fg-rgb), 0.03);
+}
+
+.wrapper-instructions {
+  min-height: 54px;
+  max-height: 200px;
+  padding: 9px 12px;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.wrapper-add:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
 .general-file {
   display: flex;
   align-items: center;
