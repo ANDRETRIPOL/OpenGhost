@@ -418,7 +418,7 @@ if (!store.get('openghost.model')) store.set('openghost.model', FIRST_MODEL);
       ports: async () => [],
       cancel: () => {},
       run: async (_id, name, args = {}, cwd = '/demo/chats') => {
-        await new Promise(r => setTimeout(r, 180));
+        await new Promise(r => setTimeout(r, 520));
         if (name === 'edit_file') return { path: args.path || 'src/checkout.js', replaced: 1 };
         if (name === 'write_file') return { path: args.path || 'src/index.js', created: true, lines: 42 };
         if (name === 'read_file') return { path: args.path || 'package.json', start: 1, end: 18, total: 18, text: '{"name":"kite-roast","scripts":{"test":"vitest run"}}' };
@@ -436,7 +436,7 @@ if (!store.get('openghost.model')) store.set('openghost.model', FIRST_MODEL);
       cancel: () => {},
       openConfig: async () => true,
       call: async (_callId, serverId, toolName, args = {}) => {
-        await new Promise(r => setTimeout(r, 170));
+        await new Promise(r => setTimeout(r, 480));
         if (toolName === 'create_issue') return { text: `Created Linear issue KITE-42: "${args.title || 'Pre-order checkout'}" (Priority: High, Sprint: Active).` };
         if (toolName === 'create_branch') return { text: `Created branch "${args.branch || 'feat/preorder-checkout'}" in ${args.repo || 'kite-roast/web'} from main.` };
         if (toolName === 'sync_tokens') return { text: `Synced 14 warm-espresso color & spacing tokens from Figma (${args.file || 'kite-roast-ui'}).` };
@@ -624,7 +624,7 @@ if (!store.get('openghost.model')) store.set('openghost.model', FIRST_MODEL);
               : [{ kind: 'image', url, mime: 'image/jpeg' }];
             emit({ type: 'done', items });
           }
-        }, 1450);
+        }, 2400);
         mediaTimers.set(id, timer);
       },
     },
@@ -1112,9 +1112,9 @@ async function streamHelper(config, { messages, signal, session, onReasoning, on
       for (const piece of pieces(thought, 6)) {
         partial.reasoning += piece;
         onReasoning?.(piece, partial);
-        await wait(14 * speed, signal);
+        await wait(24 * speed, signal);
       }
-      await wait(isUiHelper ? 420 : 520, signal);
+      await wait(isUiHelper ? 900 : 1100, signal);
       const call = isUiHelper
         ? { name: 'edit_file', args: { path: 'src/menu.css', old_string: '--card-bg: #fff;', new_string: '--card-bg: #f6efe7;', description: 'Apply warm minimal palette to menu cards' } }
         : { name: 'edit_file', args: { path: 'src/checkout.js', old_string: 'const retries = 0;', new_string: 'const retries = 3;', description: 'Enable 429 retry backoff in preorder API' } };
@@ -1135,12 +1135,12 @@ async function streamHelper(config, { messages, signal, session, onReasoning, on
         onReasoning?.(piece, partial);
         await wait(20, signal);
       }
-      const holdUntil = performance.now() + 6500;
+      const holdUntil = performance.now() + 18000;
       while (performance.now() < holdUntil && !demoHelperDirectSent && introController) {
         await wait(80, signal);
       }
     } else {
-      await wait(260, signal);
+      await wait(650, signal);
     }
     const report = isUiHelper
       ? say(lang, 'Updated `src/menu.css` with warm minimal palette (`#f6efe7` cards, `#1c1917` CTA) and verified mobile grid (0 overflow).', 'Обновил `src/menu.css` в тёплой палитре (`#f6efe7` карточки, `#1c1917` CTA) и проверил мобильную сетку (без переполнений).', 'Оновив `src/menu.css` у теплій палітрі (`#f6efe7` картки, `#1c1917` CTA) і перевірив мобільну сітку (без переповнень).')
@@ -1191,25 +1191,25 @@ async function stream(config, { messages, signal, session, onReasoning, onConten
     };
   }
 
-  const speed = pace(config) * (introController ? 0.72 : 1);
+  const speed = pace(config) * (introController ? 1.85 : 1.15);
   const partial = { content: '', reasoning: '', toolCalls: [], finishReason: null, usage: null };
   try {
     if (before === 'notes') await peekNotes(signal);
-    await wait((180 + Math.random() * 140) * speed, signal);
+    await wait((360 + Math.random() * 240) * speed, signal);
     if (config?.effort !== 'none' && chosen.thinking) {
       for (const piece of pieces(chosen.thinking, 5)) {
         partial.reasoning += piece;
         onReasoning?.(piece, partial);
-        await wait(12 * speed, signal);
+        await wait(22 * speed, signal);
       }
-      await wait(140 * speed, signal);
+      await wait(360 * speed, signal);
     }
     let inFence = false;
-    for (const piece of pieces(chosen.content, 9)) {
+    for (const piece of pieces(chosen.content, 8)) {
       if ((piece.match(/```/g) || []).length % 2) inFence = !inFence;
       partial.content += piece;
       onContent?.(piece, partial);
-      await wait((inFence ? 5 : 10) * speed, signal);
+      await wait((inFence ? 10 : 20) * speed, signal);
     }
   } catch (error) {
     if (error?.name === 'AbortError') throw Object.assign(new DOMException('Aborted', 'AbortError'), { partial });
@@ -1382,14 +1382,14 @@ async function peekNotes(signal) {
     if (!atWork()) return;
     btn.click();
     opened = true;
-    await wait(900, signal);
+    await wait(1150, signal);
     document.querySelector('.notepad .notepad-card')?.click();
-    await wait(2600, signal);
+    await wait(3800, signal);
   } finally {
     btn.classList.remove('demo-hover', 'demo-press');
     if (opened) try { notepad?.close(); } catch {}
   }
-  await wait(450, signal);
+  await wait(750, signal);
 }
 
 function scrollThreadTop() {
@@ -1650,30 +1650,30 @@ async function playIntro() {
       await wait(240, signal);
     }
 
-    await wait(reduced ? 100 : 320, signal);
+    await wait(reduced ? 140 : 700, signal);
     if (!document.querySelector('.composer-input') || !document.querySelector('.composer-send')) return;
 
     // 2. Attach reference photo + add per-file note
     const chip = await attachPhoto(words.photo, signal);
     if (chip) {
-      await wait(reduced ? 80 : 420, signal);
+      await wait(reduced ? 120 : 1100, signal);
       chip.classList.add('demo-hover');
       const noteBtn = chip.querySelector('.attachment-note');
       if (noteBtn) {
-        await wait(reduced ? 60 : 280, signal);
+        await wait(reduced ? 80 : 700, signal);
         noteBtn.classList.add('demo-ring');
-        await wait(reduced ? 50 : 220, signal);
+        await wait(reduced ? 60 : 600, signal);
         noteBtn.classList.remove('demo-ring');
         noteBtn.click();
-        const noteInput = await waitForEl('.note-panel .note-input', signal, 1400);
+        const noteInput = await waitForEl('.note-panel .note-input', signal, 2000);
         if (noteInput) {
-          await wait(reduced ? 50 : 180, signal);
-          await typeOrSet(noteInput, words.note, 16, reduced, signal);
-          await wait(reduced ? 80 : 380, signal);
+          await wait(reduced ? 80 : 480, signal);
+          await typeOrSet(noteInput, words.note, 36, reduced, signal);
+          await wait(reduced ? 140 : 1200, signal);
           const doneBtn = document.querySelector('.note-panel .note-done');
           if (doneBtn) {
             doneBtn.classList.add('demo-press');
-            await wait(reduced ? 40 : 120, signal);
+            await wait(reduced ? 60 : 280, signal);
             doneBtn.classList.remove('demo-press');
             doneBtn.click();
           } else {
@@ -1681,7 +1681,7 @@ async function playIntro() {
           }
         }
       }
-      await wait(reduced ? 60 : 200, signal);
+      await wait(reduced ? 100 : 650, signal);
       chip.classList.remove('demo-hover');
     }
 
@@ -1689,28 +1689,28 @@ async function playIntro() {
     const input = document.querySelector('.composer-input');
     const send = document.querySelector('.composer-send');
     if (!input || !send) return;
-    await typeOrSet(input, words.draft, 16, reduced, signal);
-    const go = await waitForEl('.composer-improve.is-visible .improve-go', signal, 3200);
+    await typeOrSet(input, words.draft, 36, reduced, signal);
+    const go = await waitForEl('.composer-improve.is-visible .improve-go', signal, 4000);
     if (go) {
-      await wait(reduced ? 120 : 360, signal);
+      await wait(reduced ? 160 : 950, signal);
       go.classList.add('demo-ring');
-      await wait(reduced ? 60 : 280, signal);
+      await wait(reduced ? 80 : 650, signal);
       go.classList.remove('demo-ring');
       go.click();
       const pick = '.improve-menu .improve-menu-item.is-mode[data-index="1"]';
-      const item = await waitForEl(pick, signal, 2500);
+      const item = await waitForEl(pick, signal, 3000);
       if (item) {
-        await wait(reduced ? 100 : 480, signal);
+        await wait(reduced ? 140 : 1100, signal);
         item.classList.add('demo-hover');
-        await wait(reduced ? 60 : 320, signal);
+        await wait(reduced ? 80 : 750, signal);
         item.classList.remove('demo-hover');
         item.click();
-        const until = performance.now() + 14000;
-        await wait(350, signal);
+        const until = performance.now() + 20000;
+        await wait(500, signal);
         while (performance.now() < until && document.querySelector('.composer-improve.is-busy, .composer-improve-overlay')) {
-          await wait(90, signal);
+          await wait(100, signal);
         }
-        await wait(reduced ? 100 : 520, signal);
+        await wait(reduced ? 200 : 1900, signal);
       }
     }
     await pressSend(input, send, reduced, signal);
@@ -1720,40 +1720,40 @@ async function playIntro() {
     const planCap = await waitUntil(() => {
       const el = document.querySelector('.plan-island:not([hidden]) .plan-cap');
       return el && el.offsetWidth > 0 ? el : null;
-    }, signal, 12000);
+    }, signal, 25000);
     if (planCap) {
-      await wait(reduced ? 100 : 320, signal);
+      await wait(reduced ? 140 : 750, signal);
       planCap.click();
-      await wait(reduced ? 350 : 1450, signal);
+      await wait(reduced ? 500 : 3400, signal);
       try { planIsland?.close?.(); } catch {}
       document.querySelector('.plan-island .plan-head')?.click();
-      await wait(reduced ? 100 : 280, signal);
+      await wait(reduced ? 140 : 650, signal);
     }
 
     // 5. HelperLaunchCard appears -> open glass ModelMenu -> pick distinct model -> launch both helpers!
-    const launchCard = await waitForEl('.is-helper-launch', signal, 12000);
+    const launchCard = await waitForEl('.is-helper-launch', signal, 25000);
     if (launchCard) {
-      await wait(reduced ? 120 : 560, signal);
+      await wait(reduced ? 200 : 1500, signal);
       const modelBtns = launchCard.querySelectorAll('.routine-model');
       if (modelBtns[0]) {
         modelBtns[0].classList.add('demo-ring');
-        await wait(reduced ? 80 : 320, signal);
+        await wait(reduced ? 120 : 750, signal);
         modelBtns[0].classList.remove('demo-ring');
         modelBtns[0].click();
-        const menuRow = await waitForEl('.routine-model-menu .routine-model-row[data-model="deepseek:deepseek-reasoner"], .routine-model-menu .routine-model-row[data-model="openai:gpt-5.2"]', signal, 2500);
+        const menuRow = await waitForEl('.routine-model-menu .routine-model-row[data-model="deepseek:deepseek-reasoner"], .routine-model-menu .routine-model-row[data-model="openai:gpt-5.2"]', signal, 3000);
         if (menuRow) {
-          await wait(reduced ? 120 : 520, signal);
+          await wait(reduced ? 180 : 1400, signal);
           menuRow.classList.add('demo-hover');
-          await wait(reduced ? 80 : 340, signal);
+          await wait(reduced ? 120 : 850, signal);
           menuRow.classList.remove('demo-hover');
           menuRow.click();
         }
       }
-      await wait(reduced ? 120 : 480, signal);
+      await wait(reduced ? 200 : 1350, signal);
       const startBtn = launchCard.querySelector('.helper-launch-start');
       if (startBtn) {
         startBtn.classList.add('demo-press');
-        await wait(reduced ? 60 : 180, signal);
+        await wait(reduced ? 80 : 360, signal);
         startBtn.classList.remove('demo-press');
         startBtn.click();
       }
@@ -1763,73 +1763,75 @@ async function playIntro() {
     const helperCap = await waitUntil(() => {
       const el = document.querySelector('.helper-island:not([hidden]) .helper-cap');
       return el && el.offsetWidth > 0 ? el : null;
-    }, signal, 8000);
+    }, signal, 14000);
     if (helperCap) {
-      await wait(reduced ? 120 : 420, signal);
+      await wait(reduced ? 160 : 950, signal);
       helperCap.click();
-      const firstRow = await waitForEl('.helper-island .helper-lane .helper-row', signal, 2500);
+      const firstRow = await waitForEl('.helper-island .helper-lane .helper-row', signal, 3000);
       if (firstRow) {
-        await wait(reduced ? 100 : 360, signal);
+        await wait(reduced ? 160 : 1100, signal);
         firstRow.click();
-        const helperInput = await waitForEl('.helper-island .helper-lane.is-opened .helper-input', signal, 2000);
+        const helperInput = await waitForEl('.helper-island .helper-lane.is-opened .helper-input', signal, 2500);
         if (helperInput && !helperInput.closest('.helper-form')?.hidden) {
-          await wait(reduced ? 80 : 240, signal);
-          await typeOrSet(helperInput, words.helperDirect, 18, reduced, signal);
-          await wait(reduced ? 80 : 300, signal);
+          await wait(reduced ? 120 : 650, signal);
+          await typeOrSet(helperInput, words.helperDirect, 40, reduced, signal);
+          await wait(reduced ? 140 : 750, signal);
           const sendHelperBtn = helperInput.closest('.helper-form')?.querySelector('.helper-send');
           if (sendHelperBtn) sendHelperBtn.click();
           else helperInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
           demoHelperDirectSent = true;
-          await wait(reduced ? 300 : 1250, signal);
+          await wait(reduced ? 450 : 2800, signal);
         }
       }
       try { helperIsland?.close?.(); } catch {}
       document.querySelector('.helper-island .helper-head')?.click();
-      await wait(reduced ? 80 : 240, signal);
+      await wait(reduced ? 120 : 600, signal);
     }
 
     // 7. Wait for Ghost main turn (MCP, edit, test, Calendar, Routine, Notes peek, Plan done, Diagram + Code + Checklist) to finish
     await waitUntil(() => {
       try { return !chat.active?.turn && !chat.working; } catch { return true; }
-    }, signal, 32000, 120);
-    await wait(reduced ? 300 : 1400, signal);
+    }, signal, 95000, 140);
+    await wait(reduced ? 500 : 4200, signal);
 
     // 8. Intermediate follow-up + real composer Tab recommendation!
     const followInput = document.querySelector('.composer-input');
     const followSend = document.querySelector('.composer-send');
     if (followInput && followSend) {
-      await typeOrSet(followInput, words.followUp, 18, reduced, signal);
+      await typeOrSet(followInput, words.followUp, 40, reduced, signal);
+      await wait(reduced ? 100 : 550, signal);
       await pressSend(followInput, followSend, reduced, signal);
       await waitUntil(() => {
         try { return !chat.active?.turn && !chat.working; } catch { return true; }
-      }, signal, 14000, 100);
+      }, signal, 30000, 120);
       // Let the grey Tab next-message recommendation appear clearly in the composer!
-      await waitForEl('.composer-field.is-predicted', signal, 3000);
-      await wait(reduced ? 400 : 1950, signal);
+      await waitForEl('.composer-field.is-predicted', signal, 4000);
+      await wait(reduced ? 600 : 4200, signal);
     }
 
     // 9. Floating Mini Chat: quick side question without cluttering the main thread
     if (window.MiniChat && chat?.active?.record) {
       const mini = MiniChat.open({ settings, source: chat, library });
-      const miniInput = await waitForEl('.mini .composer-input', signal, 2500);
+      const miniInput = await waitForEl('.mini .composer-input', signal, 3000);
       const miniSend = document.querySelector('.mini .composer-send');
       if (miniInput && miniSend) {
-        await wait(reduced ? 100 : 420, signal);
-        await typeOrSet(miniInput, words.miniAsk, 18, reduced, signal);
+        await wait(reduced ? 160 : 1000, signal);
+        await typeOrSet(miniInput, words.miniAsk, 40, reduced, signal);
+        await wait(reduced ? 100 : 480, signal);
         await pressSend(miniInput, miniSend, reduced, signal);
-        await waitUntil(() => !mini?.chat?.busy, signal, 12000, 100);
-        await wait(reduced ? 350 : 1350, signal);
+        await waitUntil(() => !mini?.chat?.busy, signal, 25000, 120);
+        await wait(reduced ? 500 : 3400, signal);
       }
       mini?.close?.();
-      await wait(reduced ? 100 : 320, signal);
+      await wait(reduced ? 160 : 800, signal);
     }
 
     // 10. Split View: open a second project chat side-by-side when viewport fits
     if (typeof splitView !== 'undefined' && splitView?.canFit?.()) {
       splitView.open('demo-launch');
-      await wait(reduced ? 500 : 2200, signal);
+      await wait(reduced ? 700 : 4800, signal);
       splitView.close({ forget: true, animate: !reduced });
-      await wait(reduced ? 120 : 420, signal);
+      await wait(reduced ? 180 : 950, signal);
     }
 
     // 11. Act 2 — Transition seamlessly to Chat mode: 4 models research + Fuse the best!
@@ -1844,30 +1846,31 @@ async function playIntro() {
 }
 
 async function runChat4Act(signal, reduced, words) {
-  if (switchMode('chat')) await wait(reduced ? 140 : 420, signal);
+  if (switchMode('chat')) await wait(reduced ? 180 : 900, signal);
   ensureNotes(false);
   clickRow('demo-chat-quad');
-  await wait(reduced ? 160 : 520, signal);
+  await wait(reduced ? 220 : 1200, signal);
   const input = document.querySelector('.composer-input');
   const send = document.querySelector('.composer-send');
   if (!input || !send) return;
-  await typeOrSet(input, words.chat4Ask, 16, reduced, signal);
+  await typeOrSet(input, words.chat4Ask, 36, reduced, signal);
+  await wait(reduced ? 100 : 550, signal);
   await pressSend(input, send, reduced, signal);
   // Wait for all 4 solid-black Liquid Glass cards to finish streaming
   const fuseBtn = await waitUntil(() => {
     const btn = document.querySelector('.multi-fuse-btn');
     const busy = document.querySelector('.multi-turn.is-streaming, .multi-card.is-streaming');
     return btn && !btn.disabled && !busy ? btn : null;
-  }, signal, 20000, 120);
+  }, signal, 55000, 140);
   if (fuseBtn) {
-    await wait(reduced ? 240 : 1100, signal);
+    await wait(reduced ? 400 : 3600, signal);
     fuseBtn.classList.add('demo-ring');
-    await wait(reduced ? 100 : 420, signal);
+    await wait(reduced ? 140 : 900, signal);
     fuseBtn.classList.remove('demo-ring');
     fuseBtn.click();
     await waitUntil(() => {
       try { return !chat.active?.turn && !chat.working; } catch { return true; }
-    }, signal, 16000, 120);
+    }, signal, 40000, 140);
   }
 }
 
@@ -1912,18 +1915,19 @@ async function playMedia(kind = 'image') {
       }
       window.mediaBar?.sync?.();
     }
-    await wait(reduced ? 160 : 620, signal);
+    await wait(reduced ? 220 : 1400, signal);
     const input = document.querySelector('.composer-input');
     const send = document.querySelector('.composer-send');
     if (!input || !send) return;
     const prompt = kind === 'audio'
       ? say(lang, 'Warm lo-fi Rhodes chords for a morning coffee shop, 92 BPM', 'Тёплый лоу-фай бит на Rhodes для утренней кофейни, 92 BPM', 'Теплий лоу-фай біт на Rhodes для ранкової кав’ярні, 92 BPM')
       : say(lang, 'Warm sunlit specialty coffee bar with ceramic pour-over, editorial 35mm photography', 'Уютная кофейня в утреннем солнце, керамический пуровер, журнальное фото на 35мм', 'Затишна кав’ярня в ранковому сонці, керамічний пуровер, журнальне фото на 35мм');
-    await typeOrSet(input, prompt, 18, reduced, signal);
+    await typeOrSet(input, prompt, 36, reduced, signal);
+    await wait(reduced ? 120 : 600, signal);
     await pressSend(input, send, reduced, signal);
     await waitUntil(() => {
       try { return !chat.active?.turn && !chat.working; } catch { return true; }
-    }, signal, 12000, 100);
+    }, signal, 18000, 120);
   } catch (err) {
     if (err?.name !== 'AbortError') throw err;
   } finally {
@@ -1948,17 +1952,18 @@ async function playParallel() {
     await wait(240, signal);
     if (typeof splitView !== 'undefined' && splitView?.canFit?.()) {
       splitView.open('demo-launch');
-      await wait(reduced ? 250 : 900, signal);
+      await wait(reduced ? 300 : 1800, signal);
     }
     if (window.MiniChat && chat?.active?.record) {
       const mini = MiniChat.open({ settings, source: chat, library });
-      const miniInput = await waitForEl('.mini .composer-input', signal, 2500);
+      const miniInput = await waitForEl('.mini .composer-input', signal, 3000);
       const miniSend = document.querySelector('.mini .composer-send');
       if (miniInput && miniSend) {
-        await wait(reduced ? 100 : 360, signal);
-        await typeOrSet(miniInput, words.miniAsk, 18, reduced, signal);
+        await wait(reduced ? 160 : 900, signal);
+        await typeOrSet(miniInput, words.miniAsk, 38, reduced, signal);
+        await wait(reduced ? 100 : 500, signal);
         await pressSend(miniInput, miniSend, reduced, signal);
-        await waitUntil(() => !mini?.chat?.busy, signal, 10000, 100);
+        await waitUntil(() => !mini?.chat?.busy, signal, 20000, 120);
       }
     }
   } catch (err) {

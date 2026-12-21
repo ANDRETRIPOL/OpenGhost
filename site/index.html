@@ -2909,7 +2909,7 @@ function tellApp(payload) {
 function setBusy(on) {
   busy = on;
   clearTimeout(busyTimer);
-  if (on) busyTimer = setTimeout(() => setBusy(false), 80000);
+  if (on) busyTimer = setTimeout(() => setBusy(false), 260000);
   for (const el of document.querySelectorAll('#chips .chip')) el.disabled = on;
 }
 
