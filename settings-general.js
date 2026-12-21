@@ -10,6 +10,13 @@ const STATUS_TIME = 6000;
 const CHARS_PER_TOKEN = 3.2;
 const PLUS = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>';
 const CROSS = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg>';
+const ARROWS = '<svg class="lang-arrows" viewBox="0 0 10 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 5.2L5 2.4l2.8 2.8M2.2 8.8L5 11.6l2.8-2.8"/></svg>';
+const CHECK = '<svg class="lang-check" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 6.3l2.3 2.3 4.6-4.9"/></svg>';
+const PROVIDER_TITLES = {
+ deepseek: 'DeepSeek', openai: 'OpenAI', chatgpt: 'ChatGPT', anthropic: 'Anthropic', openrouter: 'OpenRouter',
+ 'opencode-go': 'OpenCode Go', opencode: 'OpenCode', copilot: 'GitHub Copilot', local: 'Local', custom: 'Custom API',
+ gemini: 'Google Gemini',
+};
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const escapeHtml = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -155,8 +162,6 @@ class GeneralSettings {
      <span class="settings-label" id="settings-wrappers-label">${t('settings.wrappers')}</span>
     </div>
     <p class="settings-hint">${t('settings.wrappers.hint')}</p>
-    <datalist id="settings-wrapper-models"></datalist>
-    <datalist id="settings-wrapper-skills"></datalist>
     <ul class="wrapper-list" aria-labelledby="settings-wrappers-label"></ul>
     <button type="button" class="general-drop wrapper-add">${PLUS}<span>${t('settings.wrappers.add')}</span></button>
    </section>
@@ -216,8 +221,63 @@ class GeneralSettings {
   this.picker = root.querySelector('.general-picker');
   this.wrapperList = root.querySelector('.wrapper-list');
   this.wrapperAdd = root.querySelector('.wrapper-add');
-  this.wrapperModels = root.querySelector('#settings-wrapper-models');
-  this.wrapperSkills = root.querySelector('#settings-wrapper-skills');
+  this.wrapperMenu = document.createElement('div');
+  this.wrapperMenu.className = 'lang-menu wrapper-menu';
+  this.wrapperMenu.setAttribute('popover', '');
+  this.wrapperMenu.setAttribute('role', 'dialog');
+  (settings?.dialog || root).append(this.wrapperMenu);
+  this.wrapperMenuState = null;
+  this.wrapperMenuShut = 0;
+  this.wrapperMenu.addEventListener('toggle', event => {
+   if (event.newState === 'closed') {
+    this.wrapperMenuState?.button?.classList.remove('is-open');
+    this.wrapperMenuState?.button?.setAttribute('aria-expanded', 'false');
+    this.wrapperMenuState = null;
+    this.wrapperMenuShut = performance.now();
+   }
+  });
+  if (settings?.dialog) {
+   settings.dialog.addEventListener('cancel', event => {
+    if (this.wrapperMenu.matches(':popover-open') || performance.now() - this.wrapperMenuShut < 200) event.preventDefault();
+   });
+  }
+  this.wrapperMenu.addEventListener('click', event => {
+   const opt = event.target.closest('.lang-option');
+   if (!opt || !this.wrapperMenuState) return;
+   const { kind, id } = this.wrapperMenuState;
+   if (kind === 'model') {
+    context.updateWrapper(id, { pattern: opt.dataset.value }, { immediate: true });
+    this.wrapperMenu.hidePopover();
+    this.wrapperRows.get(id)?.querySelector('.wrapper-model-btn')?.focus({ preventScroll: true });
+   } else if (kind === 'skill') {
+    const skill = opt.dataset.skill;
+    const item = context.findWrapper(id);
+    if (!item || !skill) return;
+    if (item.skills.includes(skill)) context.removeWrapperSkill(id, skill);
+    else context.addWrapperSkill(id, skill);
+    this.paintSkillMenu(id, this.wrapperMenu.querySelector('.wrapper-menu-search')?.value || '');
+   }
+  });
+  this.wrapperMenu.addEventListener('input', event => {
+   if (!event.target.matches('.wrapper-menu-search') || !this.wrapperMenuState) return;
+   const { kind, id } = this.wrapperMenuState;
+   if (kind === 'model') this.paintModelMenu(id, event.target.value);
+   else if (kind === 'skill') this.paintSkillMenu(id, event.target.value);
+  });
+  this.wrapperMenu.addEventListener('keydown', event => {
+   if (!this.wrapperMenuState) return;
+   const opts = [...this.wrapperMenu.querySelectorAll('.lang-option')];
+   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (!opts.length) return;
+    event.preventDefault();
+    const cur = opts.indexOf(document.activeElement);
+    const next = cur < 0 ? (event.key === 'ArrowDown' ? 0 : opts.length - 1) : (cur + (event.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length;
+    opts[next].focus({ preventScroll: true });
+   } else if (event.key === 'Enter' && event.target.matches('.wrapper-menu-search') && opts.length) {
+    event.preventDefault();
+    opts[0].click();
+   }
+  });
   // The field grows with the text and the box around it follows on a spring, like the composer.
   new SmoothHeight(root.querySelector('.general-field'), this.input);
   this.input.addEventListener('input', () => {
@@ -250,9 +310,8 @@ class GeneralSettings {
   this.wrapperAdd.addEventListener('click', () => {
    const added = context.addWrapper();
    if (!added) return;
-   this.refreshWrapperLists();
-   const card = this.wrapperRows.get(added.id);
-   card?.querySelector('.wrapper-pattern')?.focus();
+   const btn = this.wrapperRows.get(added.id)?.querySelector('.wrapper-model-btn');
+   if (btn) this.openModelMenu(added.id, btn);
   });
   this.wrapperList.addEventListener('click', event => {
    const card = event.target.closest('.wrapper-card');
@@ -264,46 +323,28 @@ class GeneralSettings {
     if (item) context.updateWrapper(id, { on: item.on === false }, { immediate: true });
     return;
    }
+   const modelBtn = event.target.closest('.wrapper-model-btn');
+   if (modelBtn) { this.openModelMenu(id, modelBtn); return; }
+   const skillAdd = event.target.closest('.wrapper-skill-add');
+   if (skillAdd) { this.openSkillMenu(id, skillAdd); return; }
    const chipRemove = event.target.closest('.wrapper-skill-remove');
    if (chipRemove) context.removeWrapperSkill(id, chipRemove.dataset.skill);
   });
   this.wrapperList.addEventListener('input', event => {
    const card = event.target.closest('.wrapper-card');
    if (!card) return;
-   const id = card.dataset.id;
-   if (event.target.matches('.wrapper-pattern')) {
-    context.updateWrapper(id, { pattern: event.target.value });
-   } else if (event.target.matches('.wrapper-instructions')) {
-    context.updateWrapper(id, { instructions: event.target.value });
-   } else if (event.target.matches('.wrapper-skill-input')) {
-    const val = event.target.value.trim();
-    if ((!event.inputType || event.inputType === 'insertReplacementText') && window.Skills?.items?.some(s => s.name === val)) {
-     if (context.addWrapperSkill(id, val)) event.target.value = '';
-    }
+   if (event.target.matches('.wrapper-instructions')) {
+    context.updateWrapper(card.dataset.id, { instructions: event.target.value });
    }
   });
-  this.wrapperList.addEventListener('change', event => {
-   const card = event.target.closest('.wrapper-card');
-   if (!card || !event.target.matches('.wrapper-skill-input')) return;
-   const val = event.target.value.trim();
-   if (val && context.addWrapperSkill(card.dataset.id, val)) event.target.value = '';
-  });
-  this.wrapperList.addEventListener('keydown', event => {
-   if (!event.target.matches('.wrapper-skill-input') || event.isComposing) return;
-   if (event.key !== 'Enter' && event.key !== ',') return;
-   event.preventDefault();
-   const card = event.target.closest('.wrapper-card'), val = event.target.value.trim();
-   if (card && val && context.addWrapperSkill(card.dataset.id, val)) event.target.value = '';
-  });
-  window.Skills?.watch?.(() => { this.refreshWrapperLists(); this.renderWrappers(false); });
+  window.Skills?.watch?.(() => this.renderWrappers(false));
   if (settings?.dialog) {
-   settings.dialog.addEventListener('focusin', () => { if (!root.hidden) this.refreshWrapperLists(); });
+   settings.dialog.addEventListener('focusin', () => { if (!root.hidden) this.renderWrappers(false); });
   }
   context.onChange(() => { this.render(); this.renderWrappers(); });
   context.ready.then(() => {
    this.input.value = context.instructions;
    this.paintCount();
-   this.refreshWrapperLists();
    this.render(false);
    this.renderWrappers(false);
   });
@@ -412,19 +453,133 @@ class GeneralSettings {
   }
  }
 
- refreshWrapperLists() {
-  if (this.wrapperModels) {
-   const seen = new Set(), opts = [];
-   const addOpt = value => { if (!value || seen.has(value)) return; seen.add(value); opts.push(`<option value="${escapeHtml(value)}"></option>`); };
-   const models = this.settings?.collect?.() || [];
-   for (const m of models) if (m?.provider) addOpt(`${m.provider}:*`);
-   for (const m of models) if (m?.id) addOpt(m.id);
-   this.wrapperModels.innerHTML = opts.join('');
+ providerTitle(provider) {
+  return this.settings?.providerName?.(provider) || PROVIDER_TITLES[provider] || provider;
+ }
+
+ connectedModels() {
+  return (this.settings?.models || []).filter(model => model && !model.media);
+ }
+
+ wrapperLabel(pattern) {
+  const raw = String(pattern || '').trim();
+  if (!raw) return { text: I18n.t('settings.wrappers.choose'), empty: true };
+  const models = this.connectedModels();
+  const exact = models.find(m => m.id.toLowerCase() === raw.toLowerCase());
+  if (exact) return { text: exact.name || exact.id, empty: false };
+  const provMatch = raw.match(/^([a-z0-9_-]+)(?::\*)?$/i);
+  if (provMatch) {
+   const p = provMatch[1].toLowerCase();
+   if (PROVIDER_TITLES[p] || models.some(m => m.provider === p)) {
+    return { text: I18n.t('settings.wrappers.allOf', { provider: this.providerTitle(p) }), empty: false };
+   }
   }
-  if (this.wrapperSkills) {
-   const skills = window.Skills?.items || [];
-   this.wrapperSkills.innerHTML = skills.map(s => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.description || '')}</option>`).join('');
+  return { text: raw, empty: false };
+ }
+
+ placeWrapperMenu(button) {
+  const menu = this.wrapperMenu;
+  const host = (this.settings?.scroller || this.root.closest('.settings-page') || this.root).getBoundingClientRect();
+  const edge = (this.settings?.dialog || this.root).getBoundingClientRect();
+  const at = button.getBoundingClientRect();
+  menu.style.maxWidth = `${Math.min(340, Math.floor(host.width - 16))}px`;
+  menu.showPopover();
+  const w = menu.offsetWidth, h = menu.offsetHeight;
+  const left = Math.max(host.left + 8, Math.min(at.left, host.right - 8 - w));
+  const below = at.bottom + 6;
+  const top = below + h <= edge.bottom - 8 ? below : Math.max(edge.top + 8, at.top - 6 - h);
+  menu.style.left = `${Math.round(left)}px`;
+  menu.style.top = `${Math.round(top)}px`;
+ }
+
+ openModelMenu(id, button) {
+  this.wrapperMenuState = { kind: 'model', id, button };
+  this.wrapperMenu.innerHTML = `
+   <div class="wrapper-menu-top"><input type="text" class="wrapper-menu-search" spellcheck="false" autocomplete="off" placeholder="${escapeHtml(I18n.t('settings.wrappers.searchModel'))}" aria-label="${escapeHtml(I18n.t('settings.wrappers.searchModel'))}"></div>
+   <div class="wrapper-menu-list" role="listbox"></div>`;
+  this.paintModelMenu(id, '');
+  button.classList.add('is-open');
+  button.setAttribute('aria-expanded', 'true');
+  this.placeWrapperMenu(button);
+  this.wrapperMenu.querySelector('.wrapper-menu-search')?.focus({ preventScroll: true });
+ }
+
+ paintModelMenu(id, query) {
+  const list = this.wrapperMenu.querySelector('.wrapper-menu-list');
+  if (!list) return;
+  const current = (this.context.findWrapper(id)?.pattern || '').trim().toLowerCase();
+  const q = String(query || '').trim().toLowerCase();
+  const models = this.connectedModels();
+  const groups = new Map();
+  for (const model of models) {
+   const p = model.provider || 'other';
+   if (!groups.has(p)) groups.set(p, []);
+   groups.get(p).push(model);
   }
+  const html = [];
+  let exactMatch = false;
+  for (const [provider, items] of groups) {
+   const title = this.providerTitle(provider);
+   const allVal = `${provider}:*`;
+   const allLabel = I18n.t('settings.wrappers.allOf', { provider: title });
+   const rows = [];
+   if (!q || allLabel.toLowerCase().includes(q) || allVal.includes(q) || title.toLowerCase().includes(q)) {
+    if (q === allVal) exactMatch = true;
+    rows.push(`<button type="button" class="lang-option" role="option" data-value="${escapeHtml(allVal)}" aria-selected="${current === allVal}"><span class="lang-name">${escapeHtml(allLabel)}</span>${CHECK}</button>`);
+   }
+   for (const model of items) {
+    const label = model.name || model.id;
+    if (q && !label.toLowerCase().includes(q) && !model.id.toLowerCase().includes(q) && !title.toLowerCase().includes(q)) continue;
+    if (q === model.id.toLowerCase()) exactMatch = true;
+    rows.push(`<button type="button" class="lang-option" role="option" data-value="${escapeHtml(model.id)}" aria-selected="${current === model.id.toLowerCase()}"><span class="lang-name">${escapeHtml(label)}</span>${CHECK}</button>`);
+   }
+   if (rows.length) {
+    html.push(`<div class="wrapper-menu-head">${escapeHtml(title)}</div>`, ...rows);
+   }
+  }
+  const rawQuery = String(query || '').trim();
+  if (rawQuery && !exactMatch) {
+   html.push(`<button type="button" class="lang-option is-custom" role="option" data-value="${escapeHtml(rawQuery)}" aria-selected="${current === q}"><span class="lang-name">${escapeHtml(I18n.t('settings.wrappers.usePattern', { pattern: rawQuery }))}</span>${CHECK}</button>`);
+  }
+  if (!html.length) {
+   html.push(`<p class="wrapper-menu-empty">${escapeHtml(I18n.t('settings.wrappers.noModels'))}</p>`);
+  }
+  list.innerHTML = html.join('');
+ }
+
+ openSkillMenu(id, button) {
+  this.wrapperMenuState = { kind: 'skill', id, button };
+  this.wrapperMenu.innerHTML = `
+   <div class="wrapper-menu-top"><input type="text" class="wrapper-menu-search" spellcheck="false" autocomplete="off" placeholder="${escapeHtml(I18n.t('settings.wrappers.skill.search'))}" aria-label="${escapeHtml(I18n.t('settings.wrappers.skill.search'))}"></div>
+   <div class="wrapper-menu-list" role="listbox" aria-multiselectable="true"></div>`;
+  this.paintSkillMenu(id, '');
+  button.classList.add('is-open');
+  button.setAttribute('aria-expanded', 'true');
+  this.placeWrapperMenu(button);
+  this.wrapperMenu.querySelector('.wrapper-menu-search')?.focus({ preventScroll: true });
+ }
+
+ paintSkillMenu(id, query) {
+  const list = this.wrapperMenu.querySelector('.wrapper-menu-list');
+  if (!list) return;
+  const attached = new Set(this.context.findWrapper(id)?.skills || []);
+  const q = String(query || '').trim().toLowerCase();
+  const skills = [...(window.Skills?.items || [])].sort((a, b) => a.name.localeCompare(b.name));
+  const html = [];
+  let exactMatch = false;
+  for (const s of skills) {
+   if (q && !s.name.toLowerCase().includes(q) && !String(s.description || '').toLowerCase().includes(q)) continue;
+   if (q === s.name.toLowerCase()) exactMatch = true;
+   html.push(`<button type="button" class="lang-option wrapper-skill-opt" role="option" data-skill="${escapeHtml(s.name)}" aria-selected="${attached.has(s.name)}"><span class="wrapper-skill-opt-text"><span class="lang-name">${escapeHtml(s.name)}</span>${s.description ? `<span class="wrapper-skill-desc">${escapeHtml(s.description)}</span>` : ''}</span>${CHECK}</button>`);
+  }
+  const cleanSlug = this.context.normalizeSkill?.(query) || '';
+  if (cleanSlug && !exactMatch) {
+   html.push(`<button type="button" class="lang-option is-custom" role="option" data-skill="${escapeHtml(cleanSlug)}" aria-selected="${attached.has(cleanSlug)}"><span class="lang-name">${escapeHtml(I18n.t('settings.wrappers.skill.use', { name: cleanSlug }))}</span>${CHECK}</button>`);
+  }
+  if (!html.length) {
+   html.push(`<p class="wrapper-menu-empty">${escapeHtml(I18n.t('settings.wrappers.skill.empty'))}</p>`);
+  }
+  list.innerHTML = html.join('');
  }
 
  wrapperRow(item) {
@@ -434,13 +589,15 @@ class GeneralSettings {
   const t = key => escapeHtml(I18n.t(key));
   el.innerHTML = `
    <div class="wrapper-head">
-    <input type="text" class="wrapper-pattern" list="settings-wrapper-models" maxlength="${this.context.limits.wrapperPattern}" spellcheck="false" autocomplete="off" placeholder="${t('settings.wrappers.pattern.placeholder')}" aria-label="${t('settings.wrappers.pattern')}">
-    <button type="button" class="memory-switch wrapper-switch" role="switch" aria-label="${t('settings.wrappers.toggle')}"><span class="memory-switch-knob"></span></button>
-    <button type="button" class="general-file-remove wrapper-remove" aria-label="${t('settings.wrappers.remove')}">${CROSS}</button>
+    <button type="button" class="lang-button wrapper-model-btn" aria-haspopup="listbox" aria-expanded="false"><span class="wrapper-model-label"></span>${ARROWS}</button>
+    <div class="wrapper-head-actions">
+     <button type="button" class="memory-switch wrapper-switch" role="switch" aria-label="${t('settings.wrappers.toggle')}"><span class="memory-switch-knob"></span></button>
+     <button type="button" class="wrapper-remove" aria-label="${t('settings.wrappers.remove')}">${CROSS}</button>
+    </div>
    </div>
    <div class="wrapper-skills-row">
     <div class="wrapper-skills"></div>
-    <input type="text" class="wrapper-skill-input" list="settings-wrapper-skills" maxlength="64" spellcheck="false" autocomplete="off" placeholder="${t('settings.wrappers.skill.placeholder')}" aria-label="${t('settings.wrappers.skill')}">
+    <button type="button" class="wrapper-skill-add" aria-haspopup="listbox" aria-expanded="false">${PLUS}<span>${t('settings.wrappers.skill.add')}</span></button>
    </div>
    <div class="general-field wrapper-field"><textarea class="general-input wrapper-instructions" rows="2" maxlength="${this.context.limits.wrapperInstructions}" spellcheck="true" placeholder="${t('settings.wrappers.instructions.placeholder')}" aria-label="${t('settings.wrappers.instructions')}"></textarea></div>`;
   return el;
@@ -451,22 +608,29 @@ class GeneralSettings {
   el.classList.toggle('is-off', off);
   const sw = el.querySelector('.wrapper-switch');
   if (sw) sw.setAttribute('aria-checked', String(!off));
-  const pat = el.querySelector('.wrapper-pattern');
-  if (pat && pat !== document.activeElement && pat.value !== item.pattern) pat.value = item.pattern;
+  const modelBtn = el.querySelector('.wrapper-model-btn');
+  const modelLabel = el.querySelector('.wrapper-model-label');
+  if (modelBtn && modelLabel) {
+   const info = this.wrapperLabel(item.pattern);
+   modelLabel.textContent = info.text;
+   modelBtn.classList.toggle('is-empty', info.empty);
+   modelBtn.title = item.pattern || '';
+  }
   const inst = el.querySelector('.wrapper-instructions');
   if (inst && inst !== document.activeElement && inst.value !== item.instructions) inst.value = item.instructions;
   const skillsBox = el.querySelector('.wrapper-skills');
   const known = new Set((window.Skills?.items || []).map(s => s.name));
   const hasCatalog = known.size > 0;
+  const icon = window.Glyphs?.skill ? `<span class="wrapper-skill-icon" aria-hidden="true">${window.Glyphs.skill}</span>` : '';
   if (skillsBox) {
    skillsBox.innerHTML = (item.skills || []).map(name => {
     const missing = hasCatalog && !known.has(name);
     const title = missing ? escapeHtml(I18n.t('settings.wrappers.skill.missing')) : '';
-    return `<span class="wrapper-skill-chip${missing ? ' is-missing' : ''}"${title ? ` title="${title}"` : ''}><span>${escapeHtml(name)}</span><button type="button" class="wrapper-skill-remove" data-skill="${escapeHtml(name)}" aria-label="${escapeHtml(I18n.t('settings.wrappers.skill.remove', { name }))}">${CROSS}</button></span>`;
+    return `<span class="wrapper-skill-chip${missing ? ' is-missing' : ''}"${title ? ` title="${title}"` : ''}>${icon}<span>${escapeHtml(name)}</span><button type="button" class="wrapper-skill-remove" data-skill="${escapeHtml(name)}" aria-label="${escapeHtml(I18n.t('settings.wrappers.skill.remove', { name }))}">${CROSS}</button></span>`;
    }).join('');
   }
-  const skillInput = el.querySelector('.wrapper-skill-input');
-  if (skillInput) skillInput.hidden = (item.skills || []).length >= this.context.limits.wrapperSkills;
+  const skillAdd = el.querySelector('.wrapper-skill-add');
+  if (skillAdd) skillAdd.hidden = (item.skills || []).length >= this.context.limits.wrapperSkills;
  }
 
  renderWrappers(animate = true) {
