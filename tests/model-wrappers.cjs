@@ -206,6 +206,62 @@ const check = (name, ok, detail = '') => {
  UC.removeWrapper(w2.id);
  check('removeWrapper deletes all rules', UC.wrappers.length === 0 && (await UC.promptFor(ds, '/repo')) === '');
 
+ // --- 5b. Wrapper name & source metadata (from) survive UI edits and reload ------------------------------------------
+ const wMeta = UC.addWrapper({
+  pattern: 'chatgpt:*, openai:*',
+  name: 'Concise GPT',
+  from: { kind: 'stack', label: 'stack', file: 'openghost-wrappers.toml' },
+  instructions: 'Be brief.',
+ });
+ check('normalizeWrapper keeps optional name and from metadata',
+  wMeta.name === 'Concise GPT' && wMeta.from?.kind === 'stack' && wMeta.from?.file === 'openghost-wrappers.toml');
+ UC.updateWrapper(wMeta.id, { on: false, name: 'Concise GPT v2' }, { immediate: true });
+ await UC.load();
+ const reloaded = UC.findWrapper(wMeta.id);
+ check('updateWrapper and reload preserve from metadata and updated name',
+  reloaded?.name === 'Concise GPT v2' && reloaded?.on === false && reloaded?.from?.kind === 'stack' && reloaded?.from?.label === 'stack');
+ UC.updateWrapper(wMeta.id, { name: '' }, { immediate: true });
+ check('clearing name omits empty name field while keeping from', !('name' in UC.findWrapper(wMeta.id)) && UC.findWrapper(wMeta.id).from?.kind === 'stack');
+ UC.removeWrapper(wMeta.id);
+
+ // --- 5c. Compound pattern formatting & multi-select model picker ---------------------------------------------------
+ const uiSandbox = {
+  console,
+  I18n: {
+   t: (key, params = {}) => ({
+    'settings.wrappers.choose': 'Choose model',
+    'settings.wrappers.allOf': `All ${params.provider || ''} models`,
+    'settings.wrappers.searchModel': 'Search models or type a pattern…',
+    'settings.wrappers.usePattern': `Use pattern “${params.pattern || ''}”`,
+    'settings.wrappers.noModels': 'No connected models yet',
+   }[key] || key),
+  },
+ };
+ uiSandbox.window = uiSandbox;
+ vm.runInNewContext(read('settings-general.js'), uiSandbox, { filename: 'settings-general.js' });
+ const fakeGen = Object.create(uiSandbox.GeneralSettings.prototype);
+ fakeGen.settings = {
+  models: [
+   { id: 'chatgpt:gpt-6.3-astra', provider: 'chatgpt', name: 'GPT-6.3 Astra' },
+   { id: 'openai:gpt-5.6-luna', provider: 'openai', name: 'GPT-5.6 Luna' },
+  ],
+  providerName: p => ({ chatgpt: 'ChatGPT', openai: 'OpenAI' }[p] || p),
+ };
+ check('wrapperLabel formats single provider, compound providers, and mixed model+provider lists',
+  fakeGen.wrapperLabel('chatgpt:*').text === 'All ChatGPT models' &&
+  fakeGen.wrapperLabel('chatgpt:*, openai:*').text === 'ChatGPT, OpenAI' &&
+  fakeGen.wrapperLabel('chatgpt:gpt-6.3-astra, openai:*').text === 'GPT-6.3 Astra, OpenAI');
+ const menuList = { innerHTML: '' };
+ const wMulti = UC.addWrapper({ pattern: 'chatgpt:*, openai:*', instructions: 'Hi' });
+ fakeGen.context = UC;
+ fakeGen.wrapperMenu = { querySelector: sel => sel === '.wrapper-menu-list' ? menuList : null };
+ fakeGen.paintModelMenu(wMulti.id, '');
+ check('paintModelMenu marks multiple selected providers aria-selected="true"',
+  menuList.innerHTML.includes('data-value="chatgpt:*" aria-selected="true"') &&
+  menuList.innerHTML.includes('data-value="openai:*" aria-selected="true"') &&
+  menuList.innerHTML.includes('data-value="chatgpt:gpt-6.3-astra" aria-selected="false"'));
+ UC.removeWrapper(wMulti.id);
+
  // --- 6. All 7 locales have every settings.wrappers* key ------------------------------------------------------------
  const keys = [
   'settings.wrappers',
@@ -216,6 +272,8 @@ const check = (name, ok, detail = '') => {
   'settings.wrappers.searchModel',
   'settings.wrappers.usePattern',
   'settings.wrappers.noModels',
+  'settings.wrappers.name',
+  'settings.wrappers.name.placeholder',
   'settings.wrappers.toggle',
   'settings.wrappers.remove',
   'settings.wrappers.skill.add',

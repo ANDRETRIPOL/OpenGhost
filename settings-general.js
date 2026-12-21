@@ -20,6 +20,16 @@ const PROVIDER_TITLES = {
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const escapeHtml = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const splitPattern = pattern => String(pattern || '').split(',').map(part => part.trim()).filter(Boolean);
+const sourceBadge = from => {
+ if (typeof from === 'string') return { text: from.trim(), title: from.trim() };
+ if (from && typeof from === 'object') {
+  const text = String(from.label || from.kind || '').trim();
+  const title = String(from.file || text).trim();
+  return { text, title };
+ }
+ return { text: '', title: '' };
+};
 const hasFiles = event => [...(event.dataTransfer?.types || [])].includes('Files');
 const tokens = chars => {
  const count = Math.max(1, Math.round(chars / CHARS_PER_TOKEN));
@@ -246,9 +256,18 @@ class GeneralSettings {
    if (!opt || !this.wrapperMenuState) return;
    const { kind, id } = this.wrapperMenuState;
    if (kind === 'model') {
-    context.updateWrapper(id, { pattern: opt.dataset.value }, { immediate: true });
-    this.wrapperMenu.hidePopover();
-    this.wrapperRows.get(id)?.querySelector('.wrapper-model-btn')?.focus({ preventScroll: true });
+    const item = context.findWrapper(id);
+    const val = String(opt.dataset.value || '').trim();
+    if (!item || !val) return;
+    const parts = splitPattern(item.pattern);
+    const low = val.toLowerCase();
+    const at = parts.findIndex(part => part.toLowerCase() === low);
+    if (at >= 0) parts.splice(at, 1);
+    else parts.push(val);
+    context.updateWrapper(id, { pattern: parts.join(', ') }, { immediate: true });
+    const search = this.wrapperMenu.querySelector('.wrapper-menu-search');
+    if (opt.classList.contains('is-custom') && search) search.value = '';
+    this.paintModelMenu(id, search?.value || '');
    } else if (kind === 'skill') {
     const skill = opt.dataset.skill;
     const item = context.findWrapper(id);
@@ -276,6 +295,11 @@ class GeneralSettings {
    } else if (event.key === 'Enter' && event.target.matches('.wrapper-menu-search') && opts.length) {
     event.preventDefault();
     opts[0].click();
+   } else if (event.key === 'Escape') {
+    const btn = this.wrapperMenuState.button;
+    event.preventDefault();
+    this.wrapperMenu.hidePopover();
+    btn?.focus({ preventScroll: true });
    }
   });
   // The field grows with the text and the box around it follows on a spring, like the composer.
@@ -335,6 +359,8 @@ class GeneralSettings {
    if (!card) return;
    if (event.target.matches('.wrapper-instructions')) {
     context.updateWrapper(card.dataset.id, { instructions: event.target.value });
+   } else if (event.target.matches('.wrapper-name')) {
+    context.updateWrapper(card.dataset.id, { name: event.target.value });
    }
   });
   window.Skills?.watch?.(() => this.renderWrappers(false));
@@ -462,19 +488,29 @@ class GeneralSettings {
  }
 
  wrapperLabel(pattern) {
-  const raw = String(pattern || '').trim();
-  if (!raw) return { text: I18n.t('settings.wrappers.choose'), empty: true };
+  const parts = splitPattern(pattern);
+  if (!parts.length) return { text: I18n.t('settings.wrappers.choose'), empty: true };
   const models = this.connectedModels();
-  const exact = models.find(m => m.id.toLowerCase() === raw.toLowerCase());
-  if (exact) return { text: exact.name || exact.id, empty: false };
-  const provMatch = raw.match(/^([a-z0-9_-]+)(?::\*)?$/i);
-  if (provMatch) {
-   const p = provMatch[1].toLowerCase();
-   if (PROVIDER_TITLES[p] || models.some(m => m.provider === p)) {
-    return { text: I18n.t('settings.wrappers.allOf', { provider: this.providerTitle(p) }), empty: false };
+  const labels = [];
+  for (const part of parts) {
+   const low = part.toLowerCase();
+   const exact = models.find(m => m.id.toLowerCase() === low);
+   let text = part;
+   if (exact) {
+    text = exact.name || exact.id;
+   } else {
+    const provMatch = part.match(/^([a-z0-9_-]+)(?::\*)?$/i);
+    if (provMatch) {
+     const p = provMatch[1].toLowerCase();
+     if (PROVIDER_TITLES[p] || models.some(m => m.provider === p)) {
+      const title = this.providerTitle(p);
+      text = parts.length === 1 ? I18n.t('settings.wrappers.allOf', { provider: title }) : title;
+     }
+    }
    }
+   if (!labels.includes(text)) labels.push(text);
   }
-  return { text: raw, empty: false };
+  return { text: labels.join(', '), empty: false };
  }
 
  placeWrapperMenu(button) {
@@ -493,10 +529,15 @@ class GeneralSettings {
  }
 
  openModelMenu(id, button) {
+  if (this.wrapperMenu.matches?.(':popover-open') && this.wrapperMenuState?.kind === 'model' && this.wrapperMenuState?.id === id) {
+   this.wrapperMenu.hidePopover();
+   return;
+  }
+  if (this.wrapperMenu.matches?.(':popover-open')) this.wrapperMenu.hidePopover();
   this.wrapperMenuState = { kind: 'model', id, button };
   this.wrapperMenu.innerHTML = `
    <div class="wrapper-menu-top"><input type="text" class="wrapper-menu-search" spellcheck="false" autocomplete="off" placeholder="${escapeHtml(I18n.t('settings.wrappers.searchModel'))}" aria-label="${escapeHtml(I18n.t('settings.wrappers.searchModel'))}"></div>
-   <div class="wrapper-menu-list" role="listbox"></div>`;
+   <div class="wrapper-menu-list" role="listbox" aria-multiselectable="true"></div>`;
   this.paintModelMenu(id, '');
   button.classList.add('is-open');
   button.setAttribute('aria-expanded', 'true');
@@ -507,7 +548,8 @@ class GeneralSettings {
  paintModelMenu(id, query) {
   const list = this.wrapperMenu.querySelector('.wrapper-menu-list');
   if (!list) return;
-  const current = (this.context.findWrapper(id)?.pattern || '').trim().toLowerCase();
+  const selected = splitPattern(this.context.findWrapper(id)?.pattern || '');
+  const selectedSet = new Set(selected.map(part => part.toLowerCase()));
   const q = String(query || '').trim().toLowerCase();
   const models = this.connectedModels();
   const groups = new Map();
@@ -517,29 +559,41 @@ class GeneralSettings {
    groups.get(p).push(model);
   }
   const html = [];
+  const seen = new Set();
   let exactMatch = false;
   for (const [provider, items] of groups) {
    const title = this.providerTitle(provider);
    const allVal = `${provider}:*`;
+   const allValLow = allVal.toLowerCase();
    const allLabel = I18n.t('settings.wrappers.allOf', { provider: title });
    const rows = [];
-   if (!q || allLabel.toLowerCase().includes(q) || allVal.includes(q) || title.toLowerCase().includes(q)) {
-    if (q === allVal) exactMatch = true;
-    rows.push(`<button type="button" class="lang-option" role="option" data-value="${escapeHtml(allVal)}" aria-selected="${current === allVal}"><span class="lang-name">${escapeHtml(allLabel)}</span>${CHECK}</button>`);
+   if (!q || allLabel.toLowerCase().includes(q) || allValLow.includes(q) || title.toLowerCase().includes(q)) {
+    seen.add(allValLow);
+    if (q === allValLow) exactMatch = true;
+    rows.push(`<button type="button" class="lang-option" role="option" data-value="${escapeHtml(allVal)}" aria-selected="${selectedSet.has(allValLow)}"><span class="lang-name">${escapeHtml(allLabel)}</span>${CHECK}</button>`);
    }
    for (const model of items) {
+    const low = model.id.toLowerCase();
     const label = model.name || model.id;
-    if (q && !label.toLowerCase().includes(q) && !model.id.toLowerCase().includes(q) && !title.toLowerCase().includes(q)) continue;
-    if (q === model.id.toLowerCase()) exactMatch = true;
-    rows.push(`<button type="button" class="lang-option" role="option" data-value="${escapeHtml(model.id)}" aria-selected="${current === model.id.toLowerCase()}"><span class="lang-name">${escapeHtml(label)}</span>${CHECK}</button>`);
+    if (q && !label.toLowerCase().includes(q) && !low.includes(q) && !title.toLowerCase().includes(q)) continue;
+    seen.add(low);
+    if (q === low) exactMatch = true;
+    rows.push(`<button type="button" class="lang-option" role="option" data-value="${escapeHtml(model.id)}" aria-selected="${selectedSet.has(low)}"><span class="lang-name">${escapeHtml(label)}</span>${CHECK}</button>`);
    }
    if (rows.length) {
     html.push(`<div class="wrapper-menu-head">${escapeHtml(title)}</div>`, ...rows);
    }
   }
+  for (const part of selected) {
+   const low = part.toLowerCase();
+   if (seen.has(low) || (q && !low.includes(q))) continue;
+   seen.add(low);
+   if (q === low) exactMatch = true;
+   html.push(`<button type="button" class="lang-option is-custom" role="option" data-value="${escapeHtml(part)}" aria-selected="true"><span class="lang-name">${escapeHtml(part)}</span>${CHECK}</button>`);
+  }
   const rawQuery = String(query || '').trim();
-  if (rawQuery && !exactMatch) {
-   html.push(`<button type="button" class="lang-option is-custom" role="option" data-value="${escapeHtml(rawQuery)}" aria-selected="${current === q}"><span class="lang-name">${escapeHtml(I18n.t('settings.wrappers.usePattern', { pattern: rawQuery }))}</span>${CHECK}</button>`);
+  if (rawQuery && !exactMatch && !seen.has(q)) {
+   html.push(`<button type="button" class="lang-option is-custom" role="option" data-value="${escapeHtml(rawQuery)}" aria-selected="${selectedSet.has(q)}"><span class="lang-name">${escapeHtml(I18n.t('settings.wrappers.usePattern', { pattern: rawQuery }))}</span>${CHECK}</button>`);
   }
   if (!html.length) {
    html.push(`<p class="wrapper-menu-empty">${escapeHtml(I18n.t('settings.wrappers.noModels'))}</p>`);
@@ -591,10 +645,12 @@ class GeneralSettings {
    <div class="wrapper-head">
     <button type="button" class="lang-button wrapper-model-btn" aria-haspopup="listbox" aria-expanded="false"><span class="wrapper-model-label"></span>${ARROWS}</button>
     <div class="wrapper-head-actions">
+     <span class="wrapper-source" hidden></span>
      <button type="button" class="memory-switch wrapper-switch" role="switch" aria-label="${t('settings.wrappers.toggle')}"><span class="memory-switch-knob"></span></button>
      <button type="button" class="wrapper-remove" aria-label="${t('settings.wrappers.remove')}">${CROSS}</button>
     </div>
    </div>
+   <input type="text" class="wrapper-name" maxlength="${this.context.limits.wrapperName}" spellcheck="false" placeholder="${t('settings.wrappers.name.placeholder')}" aria-label="${t('settings.wrappers.name')}">
    <div class="wrapper-skills-row">
     <div class="wrapper-skills"></div>
     <button type="button" class="wrapper-skill-add" aria-haspopup="listbox" aria-expanded="false">${PLUS}<span>${t('settings.wrappers.skill.add')}</span></button>
@@ -614,7 +670,18 @@ class GeneralSettings {
    const info = this.wrapperLabel(item.pattern);
    modelLabel.textContent = info.text;
    modelBtn.classList.toggle('is-empty', info.empty);
-   modelBtn.title = item.pattern || '';
+   modelBtn.title = String(item.pattern || '').trim();
+  }
+  const source = el.querySelector('.wrapper-source');
+  if (source) {
+   const badge = sourceBadge(item.from);
+   source.hidden = !badge.text;
+   source.textContent = badge.text;
+   source.title = badge.title;
+  }
+  const nameInput = el.querySelector('.wrapper-name');
+  if (nameInput && nameInput !== document.activeElement && nameInput.value !== (item.name || '')) {
+   nameInput.value = item.name || '';
   }
   const inst = el.querySelector('.wrapper-instructions');
   if (inst && inst !== document.activeElement && inst.value !== item.instructions) inst.value = item.instructions;

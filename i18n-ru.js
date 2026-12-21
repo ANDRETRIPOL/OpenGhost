@@ -582,6 +582,8 @@
  'settings.wrappers.searchModel': 'Найти модель или ввести шаблон…',
  'settings.wrappers.usePattern': 'Использовать шаблон «{pattern}»',
  'settings.wrappers.noModels': 'Подключённых моделей пока нет',
+ 'settings.wrappers.name': 'Название правила',
+ 'settings.wrappers.name.placeholder': 'Название (необязательно)',
  'settings.wrappers.toggle': 'Включить правило',
  'settings.wrappers.remove': 'Удалить правило',
  'settings.wrappers.skill.add': 'Добавить навык',

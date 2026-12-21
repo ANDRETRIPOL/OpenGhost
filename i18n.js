@@ -582,6 +582,8 @@ const STRINGS = {
   'settings.wrappers.searchModel': 'Search models or type a pattern…',
   'settings.wrappers.usePattern': 'Use pattern “{pattern}”',
   'settings.wrappers.noModels': 'No connected models yet',
+  'settings.wrappers.name': 'Rule name',
+  'settings.wrappers.name.placeholder': 'Name (optional)',
   'settings.wrappers.toggle': 'Enable rule',
   'settings.wrappers.remove': 'Remove rule',
   'settings.wrappers.skill.add': 'Add skill',

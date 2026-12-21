@@ -579,6 +579,8 @@
  'settings.wrappers.searchModel': 'Cerca modelli o scrivi un pattern…',
  'settings.wrappers.usePattern': 'Usa pattern “{pattern}”',
  'settings.wrappers.noModels': 'Nessun modello connesso',
+ 'settings.wrappers.name': 'Nome regola',
+ 'settings.wrappers.name.placeholder': 'Nome (facoltativo)',
  'settings.wrappers.toggle': 'Attiva regola',
  'settings.wrappers.remove': 'Rimuovi regola',
  'settings.wrappers.skill.add': 'Aggiungi skill',

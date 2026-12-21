@@ -6,7 +6,7 @@
 // System prompts carry text only, so pictures ride along at the start of the first message of each request instead.
 const KEY = 'context';
 const SAVE_DELAY = 400;
-const LIMITS = { instructions: 8000, files: 20, chars: 200000, wrappers: 20, wrapperPattern: 120, wrapperInstructions: 4000, wrapperSkills: 8 };
+const LIMITS = { instructions: 8000, files: 20, chars: 200000, wrappers: 20, wrapperPattern: 120, wrapperName: 60, wrapperInstructions: 4000, wrapperSkills: 8 };
 // What a picture or a file read from its path weighs against LIMITS.chars.
 const WEIGHT = { image: 4000, none: 300 };
 const SKILL_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -37,15 +37,35 @@ const normalizeSkills = list => {
  }
  return out;
 };
+const normalizeFrom = raw => {
+ if (typeof raw === 'string') {
+  const clean = raw.trim().slice(0, 80);
+  return clean || undefined;
+ }
+ if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+  const out = {};
+  for (const [key, value] of Object.entries(raw)) {
+   if (typeof value === 'string') out[key] = value.slice(0, 200);
+   else if (typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))) out[key] = value;
+  }
+  return Object.keys(out).length ? out : undefined;
+ }
+ return undefined;
+};
 const normalizeWrapper = raw => {
  if (!raw || typeof raw !== 'object') return null;
- return {
+ const entry = {
   id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : uid(),
   pattern: String(raw.pattern || '').slice(0, LIMITS.wrapperPattern),
   skills: normalizeSkills(raw.skills),
   instructions: String(raw.instructions || '').slice(0, LIMITS.wrapperInstructions),
   on: raw.on !== false,
  };
+ const name = String(raw.name || '').trim().slice(0, LIMITS.wrapperName);
+ if (name) entry.name = name;
+ const from = normalizeFrom(raw.from);
+ if (from !== undefined) entry.from = from;
+ return entry;
 };
 const globToRegExp = token => {
  const escaped = token.replace(/\*+/g, '*').replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
@@ -55,7 +75,7 @@ function matchModel(pattern, config) {
  if (!pattern || !config || typeof config !== 'object') return false;
  const id = String(config.id || '').trim().toLowerCase();
  const provider = String(config.provider || '').trim().toLowerCase();
- const api = String(config.api || '').trim().toLowerCase();
+ const api = String(config.api || config.model || '').trim().toLowerCase();
  if (!id && !provider && !api) return false;
  for (const part of String(pattern).split(',')) {
   const p = part.trim().toLowerCase();
@@ -204,6 +224,22 @@ class UserContext {
   if ('pattern' in patch) {
    const next = String(patch.pattern || '').slice(0, LIMITS.wrapperPattern);
    if (next !== item.pattern) { item.pattern = next; changed = true; }
+  }
+  if ('name' in patch) {
+   const next = String(patch.name || '').trim().slice(0, LIMITS.wrapperName);
+   if (next !== (item.name || '')) {
+    if (next) item.name = next;
+    else delete item.name;
+    changed = true;
+   }
+  }
+  if ('from' in patch) {
+   const next = normalizeFrom(patch.from);
+   if (JSON.stringify(next ?? null) !== JSON.stringify(item.from ?? null)) {
+    if (next !== undefined) item.from = next;
+    else delete item.from;
+    changed = true;
+   }
   }
   if ('instructions' in patch) {
    const next = String(patch.instructions || '').slice(0, LIMITS.wrapperInstructions);

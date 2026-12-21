@@ -583,6 +583,8 @@ window.I18nMore.pt = {
  'settings.wrappers.searchModel': 'Buscar modelos ou digitar um padrão…',
  'settings.wrappers.usePattern': 'Usar padrão “{pattern}”',
  'settings.wrappers.noModels': 'Nenhum modelo conectado',
+ 'settings.wrappers.name': 'Nome da regra',
+ 'settings.wrappers.name.placeholder': 'Nome (opcional)',
  'settings.wrappers.toggle': 'Ativar regra',
  'settings.wrappers.remove': 'Remover regra',
  'settings.wrappers.skill.add': 'Adicionar habilidade',

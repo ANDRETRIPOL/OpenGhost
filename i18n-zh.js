@@ -582,6 +582,8 @@
  'settings.wrappers.searchModel': '搜索模型或输入匹配规则…',
  'settings.wrappers.usePattern': '使用规则“{pattern}”',
  'settings.wrappers.noModels': '暂无已连接的模型',
+ 'settings.wrappers.name': '规则名称',
+ 'settings.wrappers.name.placeholder': '名称（可选）',
  'settings.wrappers.toggle': '启用规则',
  'settings.wrappers.remove': '删除规则',
  'settings.wrappers.skill.add': '添加技能',

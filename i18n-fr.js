@@ -579,6 +579,8 @@
  'settings.wrappers.searchModel': 'Rechercher un modèle ou saisir un motif…',
  'settings.wrappers.usePattern': 'Utiliser le motif « {pattern} »',
  'settings.wrappers.noModels': 'Aucun modèle connecté',
+ 'settings.wrappers.name': 'Nom de la règle',
+ 'settings.wrappers.name.placeholder': 'Nom (facultatif)',
  'settings.wrappers.toggle': 'Activer la règle',
  'settings.wrappers.remove': 'Supprimer la règle',
  'settings.wrappers.skill.add': 'Ajouter une compétence',
