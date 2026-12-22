@@ -1,0 +1,12 @@
+// The website at openghost.tech:  node site/build.cjs && npx wrangler deploy -c site/wrangler.jsonc
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "openghost-site",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-22",
+  "assets": {
+    "directory": "../_site",
+    "binding": "ASSETS",
+    "run_worker_first": ["/release.json"]
+  }
+}
