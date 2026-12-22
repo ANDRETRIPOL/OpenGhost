@@ -46,6 +46,24 @@ async function open(target, shell, platform = process.platform, known = {}) {
  return 'shown';
 }
 
+// A file or a list of them shown in the file manager: one is selected in its folder; several open the folder that
+// holds them (`base`) once. 'shown', 'opened' or 'missing'.
+async function reveal(targets, shell, platform = process.platform, known = {}, base = '') {
+ const list = (Array.isArray(targets) ? targets : [targets]).filter(target => typeof target === 'string');
+ const found = [];
+ for (const target of list) {
+  const where = await locate(target, known);
+  if (where && !found.some(item => item.full === where.full)) found.push(where);
+ }
+ if (!found.length) return 'missing';
+ if (found.length === 1) { shell.showItemInFolder(found[0].full); return 'shown'; }
+ const root = base ? await locate(base, known) : null;
+ const folder = root?.stat.isDirectory() ? root.full : path.dirname(found[0].full);
+ const stat = await fs.promises.stat(folder).catch(() => null);
+ if (!stat?.isDirectory()) return 'missing';
+ return await shell.openPath(folder) ? 'missing' : 'opened';
+}
+
 // A terminal opened in a folder of such a list, or for a file of it in the file's folder with the file already written
 // on its line, ready to run with Enter or to be put after a program (python, node...). Nothing is run: the user presses
 // Enter. On Windows it is PowerShell (in Windows Terminal when there is one); on macOS Terminal, where zsh, the shell
@@ -109,4 +127,4 @@ function onPath(name) {
  });
 }
 
-module.exports = { open, terminal, locate };
+module.exports = { open, reveal, terminal, locate };

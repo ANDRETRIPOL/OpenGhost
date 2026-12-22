@@ -256,6 +256,7 @@ const fromApp = event => event.sender.getType() === 'window' && event.senderFram
 // The user's own folders where the system really keeps them, for paths the agent wrote by their usual names.
 const knownFolders = () => Object.fromEntries([['Desktop', 'desktop'], ['Documents', 'documents'], ['Downloads', 'downloads'], ['Pictures', 'pictures'], ['Music', 'music'], ['Videos', 'videos']].map(([name, key]) => { try { return [name, app.getPath(key)]; } catch { return [name, '']; } }));
 ipcMain.handle('path:open', (event, target) => fromApp(event) ? Reveal.open(target, shell, process.platform, knownFolders()) : 'missing');
+ipcMain.handle('path:reveal', (event, target, base) => fromApp(event) ? Reveal.reveal(target, shell, process.platform, knownFolders(), typeof base === 'string' ? base : '') : 'missing');
 // A file the user sent in a chat, read again for the file viewer (file-viewer.js) once its chat was opened anew: its
 // bytes, or what keeps them from coming ('missing' when it is no longer there, 'big' past what the viewer holds).
 const VIEWED = 200 * 1024 * 1024;
@@ -284,8 +285,10 @@ ipcMain.handle('image:save', async (event, name, bytes) => {
 });
 ipcMain.handle('path:terminal', (event, target) => fromApp(event) ? Reveal.terminal(target, process.platform, knownFolders()) : 'missing');
 ipcMain.handle('path:copy', async (event, target) => {
- if (!fromApp(event) || typeof target !== 'string') return false;
- clipboard.writeText((await Reveal.locate(target, knownFolders()))?.full || target);
+ if (!fromApp(event) || !(typeof target === 'string' || (Array.isArray(target) && target.length && target.every(item => typeof item === 'string')))) return false;
+ const list = (Array.isArray(target) ? target : [target]);
+ const paths = await Promise.all(list.map(async item => (await Reveal.locate(item, knownFolders()))?.full || item));
+ clipboard.writeText(paths.join('\n'));
  return true;
 });
 // macOS asks the user before an app first opens Desktop, Documents, Downloads or another disk, whatever the agent's own

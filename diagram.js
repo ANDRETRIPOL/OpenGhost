@@ -56,7 +56,9 @@ const GIT = { max: 720, row: 28, lane: 18 };
 const CELLS = { max: 720, min: 34, wide: 120, height: 32, gap: 3 };
 const BRACKET = { card: 50, gap: 14, min: 124, max: 200 };
 const DAY = 86400000;
-const TOOLS = { width: 100, height: 36, gap: 10, reach: 24 };
+const TOOLS = { height: 36, gap: 10, reach: 24, button: 30, space: 2, pad: 3 };
+const toolsWidth = count => count ? count * TOOLS.button + (count - 1) * TOOLS.space + TOOLS.pad * 2 : 0;
+const toolActions = result => result.kind === 'files' ? (result.places?.items ? ['reveal', 'copy'] : []) : ['edit', 'save', 'copy'];
 const COPIED_TIME = 1600;
 // A drawing saved as a picture: the margin round it, how many pixels it has per pixel of the chat at least, and what of
 // each part's look is carried over from the page.
@@ -137,6 +139,7 @@ const ICONS = {
   + '<svg class="dg-icon is-saved" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>',
  copy: '<svg class="dg-icon is-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><rect x="5.25" y="5.25" width="8.5" height="8.5" rx="2.25"/><path d="M10.75 3.25a2 2 0 0 0-2-2h-4.5a3 3 0 0 0-3 3v4.5a2 2 0 0 0 2 2"/></svg>'
   + '<svg class="dg-icon is-copied" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>',
+ reveal: '<svg class="dg-icon is-reveal" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.25 4.25A1.5 1.5 0 0 1 3.75 2.75h2.6l1.4 1.85h4.5a1.5 1.5 0 0 1 1.5 1.5v6.15a1.5 1.5 0 0 1-1.5 1.5h-8.5a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M5.75 8.25h4.5M8.5 6.5l1.75 1.75L8.5 10"/></svg>',
 };
 
 let uid = 0;
@@ -3506,14 +3509,19 @@ function fvPlaces(page, rows) {
  const places = new Map(), base = page.path.trim();
  if (!FV_WHOLE.test(base) || !window.openghost?.openPath) return places;
  const sep = base.includes('\\') ? '\\' : '/', root = base.length > 1 ? base.replace(/[\\/]+$/, '') : '', trail = [];
- // Which of them are folders: the menu of a row says what it opens.
+ // Which of them are folders: the menu of a row says what it opens. The entries also keep what a row needs to be
+ // shown in the file viewer and reached from the block's own tools.
  places.folders = new Set(['fv:head']);
  places.set('fv:head', base);
+ places.base = base;
+ places.items = [];
  rows.forEach(({ entry, depth }, i) => {
   trail.length = depth;
   trail.push(entry.name);
-  places.set(`fv:row:${i}:${entry.name}`, [root, ...trail].join(sep));
-  if (entry.folder) places.folders.add(`fv:row:${i}:${entry.name}`);
+  const key = `fv:row:${i}:${entry.name}`, where = [root, ...trail].join(sep);
+  places.set(key, where);
+  places.items.push({ key, path: where, name: entry.name, size: entry.size, folder: entry.folder });
+  if (entry.folder) places.folders.add(key);
  });
  return places;
 }
@@ -7368,24 +7376,41 @@ class DiagramView {
   this.observer.observe(this.stage);
   this.stage.addEventListener('dblclick', event => this.rename(event));
   this.stage.addEventListener('click', event => this.openPlace(event));
+  this.stage.addEventListener('contextmenu', event => this.openPlace(event));
   this.stage.addEventListener('pointerover', event => this.focusPie(event));
   this.stage.addEventListener('pointerleave', () => this.focusPie(null));
   this.frame.addEventListener('pointermove', event => this.pointer(event));
   this.frame.addEventListener('pointerleave', () => this.pointer(null));
  }
 
- // A press on a file or a folder of a list calls a small menu by the pointer (place-menu.js): open it, copy its path,
- // open a terminal there. One that is no longer there shakes its head.
+ // A left press opens a file in the viewer and a folder in the file manager; a right press calls the row's menu
+ // (place-menu.js): open it, reveal it in the file manager, copy its path, open a terminal there. One that is no
+ // longer there shakes its head.
  openPlace(event) {
-  const el = event.target.closest?.('[data-key]'), place = el && this.result?.places?.get(el.dataset.key);
-  if (!place || String(getSelection()) || el.classList.contains('is-gone')) return;
-  const gone = done => {
+  const el = event.target.closest?.('[data-key]'), key = el?.dataset.key, result = this.result;
+  if (!el || !result?.places?.has(key) || String(getSelection()) || el.classList.contains('is-gone')) return;
+  const place = result.places.get(key), gone = done => {
    if (done !== 'missing' || !el.isConnected) return;
    el.classList.add('is-gone');
    setTimeout(() => el.classList.remove('is-gone'), 450);
   };
-  if (!window.PlaceMenu) { window.openghost.openPath(place).then(gone).catch(() => {}); return; }
-  PlaceMenu.show({ place, row: el, x: event.clientX, y: event.clientY, folder: !!this.result.places.folders?.has(el.dataset.key), gone });
+  if (event.type === 'contextmenu') {
+   event.preventDefault();
+   if (!window.PlaceMenu) { Promise.resolve(window.openghost?.openPath?.(place)).then(gone).catch(() => {}); return; }
+   PlaceMenu.show({ place, row: el, x: event.clientX, y: event.clientY, folder: !!result.places.folders?.has(key), gone });
+   return;
+  }
+  const entry = result.places.items?.find(item => item.key === key);
+  if (entry && !entry.folder && window.FileViewer) {
+   const files = result.places.items.filter(item => !item.folder);
+   window.FileViewer.open({
+    items: files.map(item => ({ name: item.name, path: item.path, size: item.size || undefined })),
+    index: files.indexOf(entry),
+    opener: el,
+   });
+   return;
+  }
+  Promise.resolve(window.openghost?.openPath?.(place)).then(gone).catch(() => {});
  }
 
  // A stage that is not on the page yet has no width to tell: it is asked again until it has one.
@@ -7457,16 +7482,17 @@ class DiagramView {
   const s = Math.max(MIN_SCALE, Math.min(1, (room - padX * 2) / (result.width * zoom))) * zoom;
   const cw = result.width * s, ch = result.height * s, column = this.column();
   const w = Math.max(room, cw + padX * 2), ox = flush && cw <= column.width + 1 ? column.left : Math.max(padX, (w - cw) / 2);
+  const toolW = toolsWidth(toolActions(result).length);
   let band = 0, tx = ox + cw + TOOLS.gap, ty = padY - 3;
-  if (tx + TOOLS.width > room) {
+  if (toolW && tx + toolW > room) {
    // A drawing too wide for its stage even at its smallest is scrolled sideways: the tools keep to the corner
    // that stays in view instead of leaving with the far edge of the drawing.
    const corner = result.corner, edge = Math.min(ox + cw, room);
-   tx = edge - TOOLS.width - (corner?.inset || 0) * s;
-   if (corner && edge - ox - TOOLS.width >= corner.x * s && corner.h * s + padY >= TOOLS.height + 2) ty = Math.max(2, padY + (corner.h * s - TOOLS.height) / 2);
+   tx = edge - toolW - (corner?.inset || 0) * s;
+   if (corner && edge - ox - toolW >= corner.x * s && corner.h * s + padY >= TOOLS.height + 2) ty = Math.max(2, padY + (corner.h * s - TOOLS.height) / 2);
    else { band = TOOLS.height + 12 - padY; ty = 4; }
   }
-  const props = { ox, s, cw, top: padY + band, h: ch + padY * 2 + band, w, tx, ty };
+  const props = { ox, s, cw, top: padY + band, h: ch + padY * 2 + band, w, tx, ty, tw: toolW };
   return { key: '__view', type: 'view', props, initial: this.view ? null : { ...props, h: STATUS_HEIGHT }, fixed: {} };
  }
 
@@ -7492,7 +7518,7 @@ class DiagramView {
   let inside = false, cx = null, cy = null;
   if (event && v && this.result && !this.live) {
    const box = this.stage.getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top;
-   const left = Math.min(v.ox, v.tx) - TOOLS.reach, right = Math.max(v.ox + v.cw, v.tx + TOOLS.width) + TOOLS.reach;
+   const left = Math.min(v.ox, v.tx) - TOOLS.reach, right = Math.max(v.ox + v.cw, v.tw ? v.tx + v.tw : 0) + TOOLS.reach;
    inside = x >= left && x <= right && y >= 0 && y <= v.h + 4;
    if (inside) { cx = (x - v.ox) / v.s; cy = (y - v.top) / v.s; }
   }
@@ -7627,25 +7653,49 @@ class DiagramView {
 
  ensureTools() {
   if (this.tools || !this.result || this.bare) return;
+  const actions = toolActions(this.result);
+  if (!actions.length) return;
+  const files = this.result.kind === 'files', entries = this.result.places?.items || [];
   const tools = this.tools = div('dg-tools glass-lens', this.frame);
-  tools.innerHTML = `<button type="button" class="dg-tool" data-action="edit" aria-label="${I18n.t('diagram.edit')}">${ICONS.edit}</button>`
-   + `<button type="button" class="dg-tool" data-action="save" aria-label="${I18n.t('diagram.save')}">${ICONS.save}</button>`
-   + `<button type="button" class="dg-tool" data-action="copy" aria-label="${I18n.t(this.result.tsv ? 'diagram.copyTable' : 'diagram.copy')}">${ICONS.copy}</button>`;
+  tools.style.width = `${toolsWidth(actions.length)}px`;
+  tools.innerHTML = actions.map(action => {
+   if (action === 'edit') return `<button type="button" class="dg-tool" data-action="edit" aria-label="${I18n.t('diagram.edit')}">${ICONS.edit}</button>`;
+   if (action === 'save') return `<button type="button" class="dg-tool" data-action="save" aria-label="${I18n.t('diagram.save')}">${ICONS.save}</button>`;
+   if (action === 'reveal') return `<button type="button" class="dg-tool" data-action="reveal" aria-label="${I18n.t('place.reveal')}">${ICONS.reveal}</button>`;
+   const label = files ? I18n.t(entries.length > 1 ? 'diagram.copyPaths' : 'place.copy') : I18n.t(this.result.tsv ? 'diagram.copyTable' : 'diagram.copy');
+   return `<button type="button" class="dg-tool" data-action="copy" aria-label="${label}">${ICONS.copy}</button>`;
+  }).join('');
   if (window.LiquidGlass) new LiquidGlass(tools, TOOLS);
   tools.addEventListener('click', event => {
    const button = event.target.closest('.dg-tool');
    if (!button) return;
    if (button.dataset.action === 'edit') this.openEditor();
    else if (button.dataset.action === 'save') this.save(button);
+   else if (button.dataset.action === 'reveal') this.revealFiles();
    else this.copy(button);
   });
   if (this.view) this.applyView(this.view);
  }
 
+ // The files block shows its files in the file manager, or the block's folder when it holds several.
+ async revealFiles() {
+  const api = window.openghost, places = this.result?.kind === 'files' ? this.result.places : null;
+  if (!places?.base || !api?.revealPath) return;
+  const entries = places.items || [], targets = entries.length ? entries.map(entry => entry.path) : [places.base];
+  try { await api.revealPath(targets, places.base); } catch {}
+ }
+
  // A drawing of money copies as a table, its cells parted by tabs, to paste into a spreadsheet or an accounting program;
- // any other drawing copies its code.
+ // a files block copies the paths it lists, one on a line; any other drawing copies its code.
  async copy(button) {
-  try { await navigator.clipboard.writeText(this.result?.tsv || this.good || this.source); } catch { return; }
+  const files = this.result?.kind === 'files' ? this.result.places : null;
+  const paths = files?.items?.length ? files.items.map(entry => entry.path) : files?.base ? [files.base] : null;
+  try {
+   if (paths) {
+    if (window.openghost?.copyPath) { if (!await window.openghost.copyPath(paths.length === 1 ? paths[0] : paths)) return; }
+    else await navigator.clipboard.writeText(paths.join('\n'));
+   } else await navigator.clipboard.writeText(this.result?.tsv || this.good || this.source);
+  } catch { return; }
   button.classList.add('is-done');
   clearTimeout(button.doneTimer);
   button.doneTimer = setTimeout(() => button.classList.remove('is-done'), COPIED_TIME);

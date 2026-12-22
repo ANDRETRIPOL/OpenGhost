@@ -53,6 +53,8 @@ contextBridge.exposeInMainWorld('openghost', {
  revealFolder: folder => ipcRenderer.invoke('folder:reveal', folder),
  // A file or a folder of a list drawn in the chat, opened by a press on it: 'opened', 'shown' in its folder, or 'missing'.
  openPath: target => ipcRenderer.invoke('path:open', target),
+ // A file or a list of them shown in the file manager, selecting one or opening their shared folder.
+ revealPath: (target, base) => ipcRenderer.invoke('path:reveal', target, base),
  // A sent file's bytes by its place on the disk, for the file viewer: { bytes, size } or { error: 'missing' | 'big' }.
  fileBytes: target => ipcRenderer.invoke('file:bytes', target),
  // A drawing of the chat saved as a picture where the user says: true once it is written.
@@ -170,7 +172,7 @@ contextBridge.exposeInMainWorld('openghost', {
   file: () => ipcRenderer.invoke('rules:file'),
   onChange: callback => ipcRenderer.on('rules:changed', () => callback()),
  },
- // The same place's path into the clipboard, and a terminal opened there ('opened' or 'missing').
+ // The same place's path (or several, one on a line) into the clipboard, and a terminal opened there ('opened' or 'missing').
  copyPath: target => ipcRenderer.invoke('path:copy', target),
  terminalAt: target => ipcRenderer.invoke('path:terminal', target),
  // Where chats started without a project folder keep their own folders, and letting go of one that stayed empty.
