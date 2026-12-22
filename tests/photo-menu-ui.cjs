@@ -23,16 +23,16 @@ process.stdout?.on('error', () => {});
 process.stderr?.on('error', () => {});
 
 // In-memory clipboard: keeps the real handlers and nativeImage work, leaves the user's clipboard untouched.
-const memoryClipboard = { image: nativeImage.createEmpty(), text: '' };
+const memoryClipboard = { image: nativeImage.createEmpty(), text: '', rich: '' };
 clipboard.readImage = () => memoryClipboard.image;
 clipboard.writeImage = image => { memoryClipboard.image = image; memoryClipboard.text = ''; };
 clipboard.readText = () => memoryClipboard.text;
 clipboard.writeText = text => { memoryClipboard.text = String(text); memoryClipboard.image = nativeImage.createEmpty(); };
-clipboard.clear = () => { memoryClipboard.image = nativeImage.createEmpty(); memoryClipboard.text = ''; };
+clipboard.clear = () => { memoryClipboard.image = nativeImage.createEmpty(); memoryClipboard.text = ''; memoryClipboard.rich = ''; };
 let saveReply = { canceled: true, filePath: '' }, lastSaveOptions = null, dialogCalls = 0;
 dialog.showSaveDialog = async (_window, options) => { dialogCalls++; lastSaveOptions = options; return saveReply; };
 
-const report = { output, checks: [], errors: [], warnings: [], screenshots: [], copyAt: [], saves: [] };
+const report = { output, checks: [], errors: [], warnings: [], screenshots: [], saves: [] };
 let ended = false;
 function finish(error) {
  if (ended) return;
@@ -128,7 +128,10 @@ app.whenReady().then(async () => {
  win.webContents.debugger.attach('1.3');
  await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
  await js(`window.__menuAnimations = []; window.__copiedText = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async text => { window.__copiedText = String(text); } } }); (() => { const real = Element.prototype.animate; Element.prototype.animate = function (keyframes, options) { if (this.classList?.contains('edit-menu')) window.__menuAnimations.push({ keyframes: JSON.parse(JSON.stringify(keyframes)), options: { ...options, easing: options?.easing } }); return real.call(this, keyframes, options); }; })();`);
- check('Real desktop main.js and index.html loaded with the photo menu included', await js(`!!window.openghost?.copyImage && !!window.openghost?.copyImageAt && !!window.openghost?.savePhoto && typeof PhotoMenu === 'object' && typeof EditMenu === 'function'`));
+ check('Real desktop main.js and index.html loaded with the photo menu included', await js(`!!window.openghost?.copyImage && !!window.openghost?.copyPhoto && !!window.openghost?.savePhoto && typeof PhotoMenu === 'object' && typeof EditMenu === 'function'`));
+ memoryClipboard.rich = 'rich-html-and-files-list';
+ const refusedCopy = await js(`window.openghost.copyImage(new Uint8Array([1, 2, 3]))`);
+ check('A refused photo copy leaves a rich clipboard untouched', refusedCopy === false && memoryClipboard.rich === 'rich-html-and-files-list' && memoryClipboard.text === '');
 
  // Synthetic asymmetric PNG (transparent bottom-right corner) and JPEG.
  const images = await js(`(async () => {
@@ -148,12 +151,6 @@ app.whenReady().then(async () => {
  const pngPath = path.join(output, 'shot.png'), jpgPath = path.join(output, 'shot.jpg');
  fs.writeFileSync(pngPath, pngBytes); fs.writeFileSync(jpgPath, jpgBytes);
  const remoteNative = nativeImage.createFromBuffer(pngBytes);
- let copyAtMode = 'ok', copyAtCalls = 0;
- win.webContents.copyImageAt = (x, y) => {
-  copyAtCalls++;
-  report.copyAt.push({ x, y });
-  if (copyAtMode === 'ok') { memoryClipboard.image = remoteNative; memoryClipboard.text = ''; }
- };
  const clipboardPixels = () => {
   const image = memoryClipboard.image, size = image.getSize();
   if (image.isEmpty() || !size.width) return null;
@@ -518,33 +515,18 @@ app.whenReady().then(async () => {
  const requestsBefore = requests;
  await rightClick(`document.querySelector('.md-gallery .media-card:not([inert]) .media-img')`);
  await menuOpen();
- state = await readLines(['copyImage', 'copyAddress']);
- check('Markdown stack remote slide shows Copy image and Copy image address, no Save or Annotate', state.photo && state.labels[1] === 'Копировать адрес изображения', JSON.stringify(state));
+// Markdown stack: remote image offers Copy image address only; no network on open or address copy.
+ state = await readLines(['copyAddress']);
+ check('Markdown stack remote slide shows only Copy image address, no unsafe pixel copy', state.photo && state.labels[0] === 'Копировать адрес изображения', JSON.stringify(state));
  check('Opening the remote photo menu makes no network request', requests === requestsBefore, `${requestsBefore} -> ${requests}`);
  await clickLine('copyAddress');
  await menuClosed();
  const copiedAddress = await js(`window.__copiedText`);
  check('Copy image address copies the image URL itself, not a wrapper link', copiedAddress === remoteUrl, copiedAddress);
- // Remote Copy image uses copyImageAt with an integer point, confirms through clipboard, and returns.
- const callsBefore = copyAtCalls;
- await rightClick(`document.querySelector('.md-gallery .media-card:not([inert]) .media-img')`);
- await menuOpen();
- await clickLine('copyImage');
- await menuClosed();
- check('Remote Copy image calls image:copyAt with integer coordinates from the visible photo', copyAtCalls === callsBefore + 1 && Number.isInteger(report.copyAt.at(-1).x) && Number.isInteger(report.copyAt.at(-1).y) && !memoryClipboard.image.isEmpty(), JSON.stringify(report.copyAt.at(-1)));
- // Failure keeps the chat open and reopens the same menu with a worded status line; Escape closes it.
- copyAtMode = 'fail'; memoryClipboard.text = 'before';
- await rightClick(`document.querySelector('.md-gallery .media-card:not([inert]) .media-img')`);
- await menuOpen();
- await clickLine('copyImage');
- await wait(`!!document.querySelector('.edit-menu .row-menu-status')`, 4000);
- state = await menuState();
- check('Failed remote copy does not close the chat; the menu returns with a readable error', state.open && state.names.join(',') === 'copyImage,copyAddress' && state.status === 'Не удалось скопировать изображение' && await js(`!!document.querySelector('.md-gallery') && !document.querySelector('dialog.viewer')`), JSON.stringify(state));
- check('Failed copy keeps the menu to one highlight and one instance', state.glides === 1 && (await js(`document.querySelectorAll('.edit-menu').length === 1`)));
- copyAtMode = 'ok';
+ check('Copy image address leaves existing rich clipboard formats alone', memoryClipboard.rich === 'rich-html-and-files-list');
  await key('Escape');
  await menuClosed();
- check('Escape after a failed action returns focus to the stack', await js(`document.activeElement === document.querySelector('.md-gallery .media')`));
+ check('Escape after an action returns focus to the stack', await js(`document.activeElement === document.querySelector('.md-gallery .media')`));
 
  // Stack slide change closes the menu; ogpic slide has Save image as (app-kept bytes) and no address.
  await js(`document.querySelector('.md-gallery .media-arrow.is-prev')?.click(); void 0`);
@@ -555,7 +537,7 @@ app.whenReady().then(async () => {
  await key('F10', 8, 'F10');
  await menuOpen();
  state = await menuState();
- check('Shift+F10 on the focused stack opens the current slide’s remote menu', state.open && state.names.join(',') === 'copyImage,copyAddress' && state.focused === 'copyImage', JSON.stringify(state));
+ check('Shift+F10 on the focused stack opens the current slide’s remote menu', state.open && state.names.join(',') === 'copyAddress' && state.focused === 'copyAddress', JSON.stringify(state));
  // Arrows inside the menu do not leaf the stack behind it.
  await key('ArrowRight');
  await settle();
@@ -575,6 +557,13 @@ app.whenReady().then(async () => {
  await waitFile(savedOgpic);
  report.saves.push({ name: 'ogpic-jpeg', options: lastSaveOptions });
  check('Save image as on an ogpic photo writes the app-kept JPEG bytes with a .jpg name', fs.readFileSync(savedOgpic).subarray(0, 2).equals(Buffer.from([0xff, 0xd8])) && /Сохранившееся\.jpg$/.test(lastSaveOptions.defaultPath) && lastSaveOptions.filters[0].extensions.join() === 'jpg', JSON.stringify(lastSaveOptions));
+ memoryClipboard.image = nativeImage.createEmpty();
+ await rightClick(`document.querySelector('.md-gallery .media-card:not([inert]) .media-img')`);
+ await menuOpen();
+ await clickLine('copyImage');
+ await menuClosed();
+ const ogpicCopied = clipboardPixels();
+ check('ogpic Copy image copies the app-kept JPEG bytes through the validated main path', !!ogpicCopied && ogpicCopied.size.width === 48 && ogpicCopied.size.height === 36, JSON.stringify(ogpicCopied));
  // Keyboard on the ogpic stack slide; programmatic slide change closes the open menu.
  await js(`document.querySelector('.md-gallery .media').focus(); void 0`);
  await key('F10', 8, 'F10');

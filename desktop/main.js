@@ -303,48 +303,27 @@ ipcMain.handle('photo:save', async (event, request) => {
  });
 });
 // Electron 44 replaced clipboard.readImage/writeImage with the async clipboard.read/write and ClipboardItem API;
-// older runtimes keep the calls they have. Everything that touches a photo's clipboard pixels goes through here.
+// older runtimes keep the calls they have. A validated photo is written in one action and never clears the clipboard
+// first, so a refused or failed copy leaves rich clipboard formats untouched.
 const legacyClipboard = () => typeof clipboard.writeImage === 'function' && typeof clipboard.readImage === 'function';
-async function clipboardImage() {
- if (legacyClipboard()) {
-  const image = clipboard.readImage();
-  return image.isEmpty() ? null : { type: 'image/png', bytes: image.toPNG() };
- }
- let items = [];
- try { items = await clipboard.read(); } catch { return null; }
- for (const type of ['image/png', 'image/jpeg']) {
-  const item = items.find(entry => entry.types?.includes(type));
-  if (!item) continue;
-  try {
-   const blob = await item.getType(type);
-   const bytes = new Uint8Array(await blob.arrayBuffer());
-   if (bytes.length) return { type, bytes };
-  } catch {}
- }
- return null;
-}
-async function clipboardWritePhoto(bytes, type = 'image/png') {
- if (legacyClipboard()) {
-  const image = nativeImage.createFromBuffer(Buffer.from(bytes));
-  if (!image.isEmpty()) clipboard.writeImage(image);
-  return;
- }
- await clipboard.write([new ClipboardItem({ [type]: new Blob([bytes], { type }) })]);
-}
-ipcMain.handle('image:copy', async (event, bytes) => {
- if (!fromApp(event)) return false;
- const data = asBytes(bytes);
- if (!data) return false;
+async function writePhotoClipboard(data) {
  const info = PhotoBytes.inspect(data);
  if (info.error) return false;
- let image = null;
- try { image = nativeImage.createFromBuffer(data); } catch { image = null; }
- if (!image || image.isEmpty()) return false;
  try {
-  if (legacyClipboard()) clipboard.writeImage(image);
-  else await clipboard.write([new ClipboardItem({ [info.mime]: new Blob([data], { type: info.mime }) })]);
+  if (legacyClipboard()) {
+   const image = nativeImage.createFromBuffer(data);
+   if (!image || image.isEmpty()) return false;
+   clipboard.writeImage(image);
+  } else {
+   await clipboard.write([new ClipboardItem({ [info.mime]: new Blob([data], { type: info.mime }) })]);
+  }
+  return true;
  } catch { return false; }
- return true;
+}
+ipcMain.handle('image:copy', async (event, bytes) => fromApp(event) ? writePhotoClipboard(asBytes(bytes)) : false);
+ipcMain.handle('photo:copy', async (event, request) => {
+ if (!fromApp(event) || !request || typeof request !== 'object' || typeof request.ogpic !== 'string' || !request.ogpic) return false;
+ return writePhotoClipboard(await Pictures.read(request.ogpic));
 });
 ipcMain.handle('path:terminal', (event, target) => fromApp(event) ? Reveal.terminal(target, process.platform, knownFolders()) : 'missing');
 ipcMain.handle('path:copy', async (event, target) => {
@@ -543,34 +522,6 @@ if (process.argv.includes('--create-shortcut')) {
  // The button on the page shown after a sign-in in the browser (chatgpt.js).
  app.on('openghost:show', () => showMain());
  app.whenReady().then(() => {
-  // Copy the visible pixels at a point of the main window's own page (a remote photo, or ogpic kept by the app): only
-  // two whole CSS pixels cross the bridge, never a path or URL. The window must be the main one and visible; success
-  // is confirmed by reading the clipboard, and a failure puts the previous text or image back.
-  ipcMain.handle('image:copyAt', async (event, x, y) => {
-   if (!fromApp(event) || !win || event.sender !== win.webContents || win.isDestroyed() || !win.isVisible() || win.isMinimized()) return false;
-   const px = Number(x), py = Number(y);
-   if (!Number.isInteger(px) || !Number.isInteger(py)) return false;
-   const [width, height] = win.getContentSize();
-   if (px < 0 || py < 0 || px >= width || py >= height) return false;
-   const previous = { image: await clipboardImage(), text: '' };
-   if (!previous.image) {
-    try { previous.text = String(await clipboard.readText() || ''); } catch {}
-   }
-   try { await clipboard.clear(); } catch {}
-   win.webContents.copyImageAt(px, py);
-   let copied = false;
-   for (let attempt = 0; attempt < 20; attempt++) {
-    await new Promise(resolve => setTimeout(resolve, 8));
-    if (await clipboardImage()) { copied = true; break; }
-   }
-   if (!copied) {
-    try {
-     if (previous.image) await clipboardWritePhoto(previous.image.bytes, previous.image.type);
-     else if (previous.text) await clipboard.writeText(previous.text);
-    } catch {}
-   }
-   return copied;
-  });
   if (SOURCE) {
    shell.writeShortcutLink(path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${SOURCE.name}.lnk`), 'create', {
     target: process.execPath, cwd: path.dirname(process.execPath), args: `"${ROOT}"`, icon: ICON, iconIndex: 0,

@@ -46,16 +46,17 @@ check('A blob with no original bytes is honestly Save PNG', names(Photo.lines({ 
 check('A data GIF without original bytes is honestly Save PNG', names(Photo.lines({ kind: 'stack', url: 'data:image/gif;base64,AAAA', name: 'x.gif' })) + '' === 'copyImage,savePng');
 check('A known unsupported original format is honestly Save PNG', names(Photo.lines({ ...draft, file: { size: 10 }, originalFormat: 'image/gif' })) + '' === 'copyImage,savePng');
 const remote = { kind: 'markdown', url: 'https://cdn.example/pic.png?x=1', name: 'Picture', href: 'https://site.example/page' };
-check('Remote photo: Copy image and Copy image address, no Save', names(Photo.lines(remote, { copyAt: true })) + '' === 'copyImage,copyAddress', JSON.stringify(names(Photo.lines(remote, { copyAt: true }))));
-check('Remote Copy image is disabled with a worded reason when copy-at is unavailable', (() => { const line = Photo.lines(remote, { copyAt: false })[0]; return line.name === 'copyImage' && line.disabled === true && line.reasonKey === 'photo.copyUnavailable'; })());
+check('Remote photo without bytes leaves Copy image address only', names(Photo.lines(remote, { copy: true })) + '' === 'copyAddress', JSON.stringify(names(Photo.lines(remote, { copy: true }))));
+check('Remote photo with local bytes can copy and save the validated bytes', names(Photo.lines({ ...remote, bytes: new Uint8Array(4) }, { copy: true })) + '' === 'copyImage,saveImage,copyAddress');
+check('Remote Copy image is disabled with a worded reason when the bytes copy bridge is unavailable', (() => { const line = Photo.lines({ ...remote, bytes: new Uint8Array(4) }, { copy: false })[0]; return line.name === 'copyImage' && line.disabled === true && line.reasonKey === 'photo.copyUnavailable'; })());
 check('Remote Copy image address copies the image URL, never the wrapper link', Photo.publicAddress(remote) === remote.url);
 const local = { kind: 'markdown', url: 'ogpic://chat/abc/0123456789abcdef0123.jpg', name: 'Kept picture' };
-check('App-kept ogpic photo: Copy image and Save image as, no public address', names(Photo.lines(local, { copyAt: true })) + '' === 'copyImage,saveImage' && Photo.publicAddress(local) === '');
-check('ogpic Copy image is disabled with a reason without copy-at', (() => { const line = Photo.lines(local, { copyAt: false })[0]; return line.name === 'copyImage' && line.disabled && line.reasonKey === 'photo.copyUnavailable'; })());
+check('App-kept ogpic photo: Copy image and Save image as, no public address', names(Photo.lines(local, { copyPhoto: true })) + '' === 'copyImage,saveImage' && Photo.publicAddress(local) === '');
+check('ogpic Copy image is disabled with a reason without the saved-photo copy bridge', (() => { const line = Photo.lines(local, { copyPhoto: false })[0]; return line.name === 'copyImage' && line.disabled && line.reasonKey === 'photo.copyUnavailable'; })());
 check('Local copy is disabled with a reason without the image copy bridge', (() => { const line = Photo.lines(draft, { copy: false })[0]; return line.name === 'copyImage' && line.disabled && line.reasonKey === 'photo.copyUnavailable'; })());
 // Hover pill: same available actions, diagram tool order (annotate, save, copy address, copy image), disabled omitted
 check('Hover tools use diagram order and drop Annotate when no callback exists', names(Photo.toolLines(draft, { copy: true, save: true })) + '' === 'saveImage,copyImage' && names(Photo.toolLines({ ...draft, annotate }, { copy: true, save: true })) + '' === 'annotate,saveImage,copyImage', JSON.stringify([names(Photo.toolLines(draft, { copy: true, save: true })), names(Photo.toolLines({ ...draft, annotate }, { copy: true, save: true }))]));
-check('Hover tools keep Save PNG for an unsupported original and remote copy address before copy image', names(Photo.toolLines({ ...draft, file: { size: 10 }, originalFormat: 'image/gif' }, { copy: true, save: true })) + '' === 'savePng,copyImage' && names(Photo.toolLines(remote, { copyAt: true })) + '' === 'copyAddress,copyImage' && names(Photo.toolLines(remote, { copy: false, copyAt: false, save: false })) + '' === 'copyAddress' && Photo.toolLines(draft, { copy: false, copyAt: false, save: false }).length === 0 && Photo.toolLines({ ...draft, video: true }, { copy: true, save: true }).length === 0);
+check('Hover tools keep Save PNG for an unsupported original and remote offers Copy image address only', names(Photo.toolLines({ ...draft, file: { size: 10 }, originalFormat: 'image/gif' }, { copy: true, save: true })) + '' === 'savePng,copyImage' && names(Photo.toolLines(remote, { copy: true })) + '' === 'copyAddress' && names(Photo.toolLines(remote, { copy: false, copyPhoto: false, save: false })) + '' === 'copyAddress' && Photo.toolLines(draft, { copy: false, copyPhoto: false, save: false }).length === 0 && Photo.toolLines({ ...draft, video: true }, { copy: true, save: true }).length === 0);
 check('A video or unknown source has no hover pill', Photo.lines({ ...draft, video: true }).length === 0 && Photo.lines({ url: 'javascript:alert(1)' }).length === 0 && Photo.lines({ url: '' }).length === 0 && Photo.lines(null).length === 0);
 check('Other sources never gain a remote address', ['data:image/png;base64,AAAA', 'blob:abc', 'ogpic://chat/a/b.jpg', 'file:///C:/x.png', 'javascript:alert(1)'].every(url => !Photo.publicAddress({ url })));
 check('Remote URL allowlist accepts only http and https', Photo.isRemoteUrl('http://x/y.png') && Photo.isRemoteUrl('https://x/y.png') && !Photo.isRemoteUrl('HTTP://') === false && !Photo.isRemoteUrl('ftp://x/y.png') && !Photo.isRemoteUrl('file:///C:/x.png') && !Photo.isRemoteUrl('data:image/png;base64,AA'));
@@ -85,31 +86,16 @@ check('A selection under the right-click target wins', Photo.selectionRelevant(s
 check('An old selection in another message does not block a photo', Photo.selectionRelevant(selection(other), child) === false);
 check('Collapsed or blank selections do not win', Photo.selectionRelevant({ rangeCount: 1, isCollapsed: true, toString: () => 'x', getRangeAt: () => ({ intersectsNode: () => true }) }, child) === false && Photo.selectionRelevant({ rangeCount: 1, isCollapsed: false, toString: () => '   ', getRangeAt: () => ({ intersectsNode: () => true }) }, child) === false);
 
-// Safe names: no paths, service characters, reserved Windows names, or overlong stems
-check('A Windows path keeps only its file stem', Photo.safeStem('C:\\Users\\me\\Screen.png') === 'Screen');
-check('A URL keeps its decoded last segment stem', Photo.safeStem('https://cdn.example/a/my%20pic.png?size=2') === 'my pic');
-check('Service characters become single spaces', Photo.safeStem('a<b>c:d*e?f"g|h') === 'a b c d e f g h');
-check('Windows reserved stems are avoided', ['CON', 'prn', 'Aux', 'NUL', 'COM1', 'lpt9'].every(name => Photo.safeStem(`${name}.png`).toLowerCase() !== name.toLowerCase()));
-check('Only dots or spaces falls back', Photo.safeStem('   ...   ') === 'image' && Photo.safeStem('', 'photo') === 'photo');
-check('Stems cap at 80 characters', Photo.safeStem('x'.repeat(200)).length === 80);
-check('safeImageName keeps one known extension and fileName uses verified format', Photo.safeImageName('Screen.png') === 'Screen.png' && Photo.fileName('Screen.png', 'jpeg') === 'Screen.jpg' && Photo.fileName('my.photo', 'webp') === 'my.photo.webp');
-check('fileName never keeps a reserved Windows name', !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])\./i.test(Photo.fileName('C:\\tmp\\CON.png', 'png')));
+// Main is the single header parser and name generator: the renderer keeps no duplicate copy.
+check('Renderer no longer duplicates image header parsing or filename generation',
+ ['inspectBytes', 'safeStem', 'safeImageName', 'fileName', 'LIMITS'].every(key => !(key in Photo)) &&
+ !read('photo-menu.js').includes('IHDR') && !read('photo-menu.js').includes('RIFF') && !read('photo-menu.js').includes('WEBP') &&
+ !read('photo-menu.js').includes('25 * 1024'));
 
-// Bytes are read as PNG/JPEG/WebP by signature and dimensions, not by name
-const png = Photo.inspectBytes(pngHeader(12, 10));
-check('PNG bytes are recognised with their real size', png.format === 'png' && png.ext === 'png' && png.width === 12 && png.height === 10, JSON.stringify(png));
-const jpeg = Photo.inspectBytes(jpegHeader(320, 200));
-check('JPEG bytes are recognised with their real size', jpeg.format === 'jpeg' && jpeg.ext === 'jpg' && jpeg.width === 320 && jpeg.height === 200, JSON.stringify(jpeg));
-const webp = Photo.inspectBytes(webpVp8x(300, 200));
-check('WebP bytes are recognised with their real size', webp.format === 'webp' && webp.ext === 'webp' && webp.width === 300 && webp.height === 200, JSON.stringify(webp));
-check('GIF and unknown bytes are rejected, not labelled PNG', Photo.inspectBytes(Buffer.from('GIF89a00000000')).error === 'unsupported' && Photo.inspectBytes(new Uint8Array(4)).error === 'unsupported');
-check('Truncated headers are rejected', Photo.inspectBytes(pngHeader(10, 10).subarray(0, 20)).error === 'unsupported');
-check('Oversized buffers are rejected before decoding', Photo.inspectBytes({ length: Photo.LIMITS.bytes + 1 }).error === 'tooBig');
-check('Over 32 megapixels is rejected before decoding', Photo.inspectBytes(pngHeader(10000, 4000)).error === 'tooBig' && Photo.inspectBytes(pngHeader(8000, 4000)).width === 8000);
-check('A file name extension does not decide the format', Photo.fileName('photo.jpg', Photo.inspectBytes(pngHeader(1, 1)).format) === 'photo.png');
-
-// Main-process byte helper agrees with the renderer on formats, names and limits
-check('Desktop helper reads the same formats and limits', Bytes.LIMITS.bytes === Photo.LIMITS.bytes && Bytes.LIMITS.pixels === Photo.LIMITS.pixels && Bytes.inspect(pngHeader(12, 10)).format === 'png' && Bytes.inspect(jpegHeader(320, 200)).format === 'jpeg' && Bytes.inspect(webpVp8x(300, 200)).format === 'webp');
+// Main-process byte helper validates PNG/JPEG/WebP and builds sanitized names
+check('Desktop helper reads the supported formats and limits',
+ Bytes.LIMITS.bytes === 25 * 1024 * 1024 && Bytes.LIMITS.pixels === 32 * 1000 * 1000 &&
+ Bytes.inspect(pngHeader(12, 10)).format === 'png' && Bytes.inspect(jpegHeader(320, 200)).format === 'jpeg' && Bytes.inspect(webpVp8x(300, 200)).format === 'webp');
 check('Desktop helper rejects GIF and oversized pixels', Bytes.inspect(Buffer.from('GIF89a00000000')).error === 'unsupported' && Bytes.inspect(pngHeader(10000, 4000)).error === 'tooBig');
 check('Desktop helper builds a sanitized name with the verified extension', Bytes.fileName('C:\\temp\\Screen.png', 'jpeg') === 'Screen.jpg' && Bytes.fileName('CON', 'png').toLowerCase() !== 'con.png' && Bytes.fileName('', 'webp', 'image') === 'image.webp');
 
@@ -118,15 +104,18 @@ const html = read('index.html'), edit = read('edit-menu.js'), main = read('deskt
 const pictures = read('desktop/pictures.js'), css = read('styles.css'), pkg = JSON.parse(read('package.json'));
 check('index.html loads photo-menu.js before edit-menu.js', html.indexOf('photo-menu.js') > 0 && html.indexOf('photo-menu.js') < html.indexOf('edit-menu.js'));
 check('EditMenu remains the only contextmenu owner and uses PhotoMenu', (edit.match(/addEventListener\('contextmenu'/g) || []).length === 1 && edit.includes('PhotoMenu') && html.split('edit-menu.js').length === 2);
-check('Preload exposes image copy and photo save while keeping saveImage', ['saveImage:', 'savePhoto:', 'copyImage:', 'copyImageAt:'].every(key => preload.includes(key)));
-check('Main process has the narrow image IPC handlers', ['image:copy', 'image:copyAt', 'photo:save', "image:save"].every(key => main.includes(`'${key}'`)) && main.includes("require('electron')") && main.includes('nativeImage'));
+check('Preload exposes verified photo copy and save while keeping saveImage', ['saveImage:', 'savePhoto:', 'copyImage:', 'copyPhoto:'].every(key => preload.includes(key)) && !preload.includes('copyImageAt'));
+check('Main process has the narrow image IPC handlers', ['image:copy', 'photo:copy', 'photo:save', "image:save"].every(key => main.includes(`'${key}'`)) && main.includes("require('electron')") && main.includes('nativeImage') && !main.includes('image:copyAt'));
 check('App picture store can read its own kept bytes without the browser session', pictures.includes('async function read(') && /module\.exports\s*=\s*\{[^}]*\bread\b/.test(pictures));
 const slider = read('media-slider.js');
 check('Photo menu styles extend the existing row menu, not a new palette', css.includes('.edit-menu.is-photo') && css.includes('.row-menu-status') && css.includes('.viewer-img:focus-visible'));
 check('Chat photo stacks attach the hover pill beside the photo menu owner', slider.includes('PhotoMenu?.attachTools?.(this.el') && slider.includes('refreshTools') && slider.includes('PhotoMenu?.attach(img'));
 check('Hover pill shares the original diagram CSS and lens, without another set of transition timings', read('photo-menu.js').includes("'dg-tools photo-tools glass-lens'") && read('photo-menu.js').includes('toolbarGlass(tools, available.length)') && read('diagram.js').includes('toolbarGlass(tools)') && /prefers-reduced-motion[^@]*--dg-tools-enter: none/.test(css) && !/\.photo-tools \{[^}]*transition/.test(css));
 check('Photo toolbar and image share an unbroken pointer target in the reserved band', slider.includes("'media-tools-band'") && css.includes('.media:has(> .photo-tools) > .media-tools-band') && css.includes('.media:not(.is-dragging):hover > .photo-tools'));
-check('Photo clipboard works on Electron 44 ClipboardItem and legacy runtimes', main.includes('ClipboardItem') && main.includes('clipboard.write([new ClipboardItem') && main.includes('legacyClipboard') && main.includes('clipboard.writeImage') && main.includes('clipboard.read()'));
+check('Photo clipboard works on Electron 44 ClipboardItem and legacy runtimes without clearing first',
+ main.includes('ClipboardItem') && main.includes('clipboard.write([new ClipboardItem') && main.includes('legacyClipboard') && main.includes('clipboard.writeImage') &&
+ !main.includes('clipboard.clear') && !main.includes('copyImageAt') && main.includes("ipcMain.handle('photo:copy'"));
+check('A failed or refused photo copy cannot touch the existing clipboard', !/clipboard\.clear\s*\(/.test(main) && /writePhotoClipboard[\s\S]*PhotoBytes\.inspect\(data\)/.test(main));
 check('npm test includes the photo menu unit check', /node tests\/photo-menu\.cjs/.test(pkg.scripts.test));
 check('The Electron UI test command is registered', pkg.scripts['test:photo-menu-ui'] === 'electron tests/photo-menu-ui.cjs');
 
@@ -151,4 +140,43 @@ check('The Electron UI test command is registered', pkg.scripts['test:photo-menu
  check('Photo labels are translated, not left as keys', ['ru', 'uk', 'it', 'fr', 'pt', 'zh'].every(lang => used.every(key => more[lang][key] && more[lang][key] !== key)));
 }
 
-console.log(`\n${count} of ${count} passed`);
+(async () => {
+ const prevWindow = global.window, prevDocument = global.document;
+ try {
+  const copyCalls = [];
+  global.window = { openghost: { copyPhoto: async request => { copyCalls.push(request); return true; } } };
+  const copied = await Photo.act('copyImage', local);
+  check('ogpic Copy image uses the validated saved-photo main path',
+   copied.ok && copyCalls.length === 1 && copyCalls[0].ogpic === local.url);
+  global.window = { openghost: { copyPhoto: async () => false } };
+  const refused = await Photo.act('copyImage', local);
+  check('Failed ogpic Copy image reports failure without clearing or restoring other clipboard formats',
+   refused.ok === false && refused.key === 'photo.copyFailed');
+
+  const saveCalls = [];
+  global.window = {
+   openghost: {
+    savePhoto: async request => {
+     saveCalls.push(request);
+     return request.bytes?.[0] === 0x89 ? { saved: true, path: 'x.png' } : { saved: false, reason: 'unsupported' };
+    },
+   },
+  };
+  global.document = {
+   createElement: () => ({
+    getContext: () => ({ drawImage() {} }),
+    toBlob: resolve => resolve({ arrayBuffer: async () => new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer }),
+   }),
+  };
+  const fallbackPhoto = { url: 'blob:gif', name: 'anim.gif', element: { tagName: 'IMG', complete: true, naturalWidth: 2, naturalHeight: 2 }, bytes: new Uint8Array([0x47, 0x49, 0x46]) };
+  const saved = await Photo.act('saveImage', fallbackPhoto);
+  check('Unsupported bytes fall back to PNG only after the main validator returns unsupported',
+   saved.ok && saveCalls.length === 2 && saveCalls[0].bytes[0] === 0x47 && saveCalls[1].bytes[0] === 0x89);
+  const pngOnly = await Photo.act('savePng', fallbackPhoto);
+  check('Save PNG skips the raw attempt and keeps the main validation path', pngOnly.ok && saveCalls.length === 3 && saveCalls[2].bytes[0] === 0x89);
+ } finally {
+  global.window = prevWindow;
+  global.document = prevDocument;
+ }
+ console.log(`\n${count} of ${count} passed`);
+})().catch(error => { console.error(error); process.exit(1); });

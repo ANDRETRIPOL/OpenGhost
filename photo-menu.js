@@ -4,14 +4,8 @@
 // Right-click actions on a photo: which lines a photo has (by where it came from), and how each line is done.
 // The menu itself belongs to edit-menu.js, the one owner of contextmenu; components here only register the element
 // they own, so nothing is guessed from CSS size or alt text. Pure helpers run in Node tests too.
-const LIMITS = { bytes: 25 * 1024 * 1024, pixels: 32 * 1000 * 1000 };
-const EXT = { png: 'png', jpeg: 'jpg', webp: 'webp' };
-const MIME = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' };
 const MIMES = { 'image/png': 'png', 'image/jpeg': 'jpeg', 'image/jpg': 'jpeg', 'image/pjpeg': 'jpeg', 'image/webp': 'webp' };
-const IMAGE_EXT = /\.(?:png|jpe?g|jfif|webp|gif|bmp|avif|tiff?)$/i;
-const RESERVED = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
 const OWNED = new WeakMap();
-const RECT_TOLERANCE = 2;
 const LOAD_TIMEOUT = 5000;
 const TOOL_DONE_TIME = 1400;
 const TOOL_STATUS_TIME = 2800;
@@ -25,11 +19,6 @@ const TOOL_ICONS = {
 };
 const TOOL_CHECK = '<svg class="photo-icon is-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
 const TOOL_ORDER = ['annotate', 'savePng', 'saveImage', 'copyAddress', 'copyImage'];
-
-const isArr = value => value && typeof value.length === 'number';
-const ascii = (bytes, at, length) => { let out = ''; for (let k = 0; k < length; k++) out += String.fromCharCode(bytes[at + k] ?? 0); return out; };
-const u32 = (bytes, at) => ((bytes[at] * 0x1000000) + (bytes[at + 1] << 16) + (bytes[at + 2] << 8) + bytes[at + 3]) >>> 0;
-const u32le = (bytes, at) => ((bytes[at] | (bytes[at + 1] << 8) | (bytes[at + 2] << 16) | (bytes[at + 3] << 24)) >>> 0);
 
 function formatOfMime(mime) {
  return MIMES[String(mime || '').trim().toLowerCase()] || '';
@@ -62,116 +51,6 @@ function publicAddress(photo) {
  } catch { return ''; }
 }
 
-// PNG, JPEG and WebP by their own bytes: size and pixel caps are checked before anything decodes the picture.
-function inspectBytes(input) {
- if (!isArr(input)) return { error: 'unsupported' };
- if (input.length > LIMITS.bytes) return { error: 'tooBig' };
- const bytes = input;
- let format = '', width = 0, height = 0;
- if (bytes.length >= 24 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a && ascii(bytes, 12, 4) === 'IHDR') {
-  format = 'png'; width = u32(bytes, 16); height = u32(bytes, 20);
- } else if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
-  let at = 2;
-  while (at + 3 < bytes.length) {
-   if (bytes[at] !== 0xff) { at++; continue; }
-   while (at < bytes.length && bytes[at] === 0xff) at++;
-   if (at >= bytes.length) break;
-   const marker = bytes[at++];
-   if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
-   if (marker === 0xd9 || marker === 0xda) break;
-   if (at + 1 >= bytes.length) break;
-   const length = (bytes[at] << 8) | bytes[at + 1];
-   if (length < 2) break;
-   const sof = (marker >= 0xc0 && marker <= 0xc3) || (marker >= 0xc5 && marker <= 0xc7) || (marker >= 0xc9 && marker <= 0xcb) || (marker >= 0xcd && marker <= 0xcf);
-   if (sof) {
-    if (at + 6 >= bytes.length) break;
-    height = (bytes[at + 3] << 8) | bytes[at + 4];
-    width = (bytes[at + 5] << 8) | bytes[at + 6];
-    format = 'jpeg';
-    break;
-   }
-   at += length;
-  }
- } else if (bytes.length >= 16 && ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 4) === 'WEBP') {
-  let at = 12;
-  while (at + 8 <= bytes.length) {
-   const kind = ascii(bytes, at, 4), size = u32le(bytes, at + 4), start = at + 8;
-   if (kind === 'VP8 ') {
-    if (start + 10 <= bytes.length && bytes[start + 3] === 0x9d && bytes[start + 4] === 0x01 && bytes[start + 5] === 0x2a) {
-     width = (bytes[start + 6] | (bytes[start + 7] << 8)) & 0x3fff;
-     height = (bytes[start + 8] | (bytes[start + 9] << 8)) & 0x3fff;
-     format = 'webp';
-    }
-    break;
-   }
-   if (kind === 'VP8L') {
-    if (start + 5 <= bytes.length && bytes[start] === 0x2f) {
-     const bits = u32le(bytes, start + 1);
-     width = (bits & 0x3fff) + 1;
-     height = ((bits >>> 14) & 0x3fff) + 1;
-     format = 'webp';
-    }
-    break;
-   }
-   if (kind === 'VP8X') {
-    if (start + 10 <= bytes.length) {
-     width = (bytes[start + 4] | (bytes[start + 5] << 8) | (bytes[start + 6] << 16)) + 1;
-     height = (bytes[start + 7] | (bytes[start + 8] << 8) | (bytes[start + 9] << 16)) + 1;
-     format = 'webp';
-    }
-    break;
-   }
-   at = start + size + (size & 1);
-  }
- }
- if (!format || !width || !height) return { error: 'unsupported' };
- if (width * height > LIMITS.pixels) return { error: 'tooBig' };
- return { format, mime: MIME[format], ext: EXT[format], width, height };
-}
-
-function lastSegment(text) {
- const raw = String(text ?? '').trim();
- if (!raw) return '';
- if (/^data:/i.test(raw)) return '';
- if (/^https?:\/\//i.test(raw)) {
-  try {
-   const url = new URL(raw);
-   const name = url.pathname.split('/').filter(Boolean).pop() || '';
-   try { return decodeURIComponent(name); } catch { return name; }
-  } catch {
-   return raw.replace(/[?#].*$/, '').split('/').filter(Boolean).pop() || '';
-  }
- }
- return raw.split(/[\\/]/).filter(Boolean).pop() || '';
-}
-
-// A filename stem without a path, service characters, trailing dots or a Windows device name; the extension is added
-// from the verified bytes later.
-function safeStem(text, fallback = 'image') {
- let stem = lastSegment(text);
- if (IMAGE_EXT.test(stem)) stem = stem.replace(IMAGE_EXT, '');
- stem = stem.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
- stem = stem.replace(/^[. ]+|[. ]+$/g, '').slice(0, 80).trim();
- if (!stem) stem = fallback;
- if (RESERVED.test(stem)) stem = `image-${stem}`;
- stem = stem.slice(0, 80).replace(/[. ]+$/g, '');
- return stem || fallback;
-}
-
-function safeImageName(text, fallback = 'image.png') {
- const raw = String(text ?? '').trim();
- const wanted = IMAGE_EXT.exec(raw) || [];
- const stemText = wanted.length ? raw.slice(0, -wanted[0].length) : raw;
- const fallbackExt = IMAGE_EXT.exec(fallback) || ['.png'];
- let ext = (wanted[0] || fallbackExt[0]).toLowerCase().replace(/\.jpeg$|\.jfif$/i, '.jpg');
- const fallbackStem = String(fallback).replace(IMAGE_EXT, '') || 'image';
- return `${safeStem(stemText, safeStem(fallbackStem))}${ext}`;
-}
-
-function fileName(name, format, fallback = 'image') {
- return `${safeStem(name, fallback)}.${EXT[format] || 'png'}`;
-}
-
 function annotateAvailable(photo) {
  const annotate = photo?.annotate;
  if (!annotate) return false;
@@ -183,7 +62,7 @@ function annotateAvailable(photo) {
 // Which bridges this window really has; no line is shown for an action it cannot do.
 function caps() {
  const api = typeof window !== 'undefined' ? window.openghost : null;
- return { copy: typeof api?.copyImage === 'function', copyAt: typeof api?.copyImageAt === 'function', save: typeof api?.savePhoto === 'function' };
+ return { copy: typeof api?.copyImage === 'function', copyPhoto: typeof api?.copyPhoto === 'function', save: typeof api?.savePhoto === 'function' };
 }
 
 // Ordered lines for one photo. caps says which bridges this window really has; no line is shown for a video frame.
@@ -191,11 +70,13 @@ function lines(photo, caps = {}) {
  if (!photo || photo.video) return [];
  const kind = urlKind(photo.url);
  if (kind === 'other') return [];
- const can = { copy: caps.copy !== false, copyAt: caps.copyAt !== false, save: caps.save !== false };
+ const can = { copy: caps.copy !== false, copyPhoto: caps.copyPhoto !== false, save: caps.save !== false };
  const out = [];
- const copyDisabled = kind === 'remote' || kind === 'ogpic' ? !can.copyAt : !can.copy;
- out.push({ name: 'copyImage', labelKey: 'photo.copy', icon: 'copyImage', disabled: copyDisabled, reasonKey: copyDisabled ? 'photo.copyUnavailable' : '' });
  const hasBytes = !!(photo.file || photo.bytes);
+ if (kind !== 'remote' || hasBytes) {
+  const canCopy = kind === 'ogpic' ? can.copyPhoto : can.copy;
+  out.push({ name: 'copyImage', labelKey: 'photo.copy', icon: 'copyImage', disabled: !canCopy, reasonKey: !canCopy ? 'photo.copyUnavailable' : '' });
+ }
  const canSave = kind === 'remote' ? hasBytes && can.save : can.save;
  if (canSave) {
   let pngOnly = false;
@@ -335,14 +216,6 @@ function visibleRect(element) {
  return { left, top, width, height, right, bottom };
 }
 
-function sameRect(one, two) {
- return !!one && !!two && ['left', 'top', 'width', 'height'].every(key => Math.abs(one[key] - two[key]) <= RECT_TOLERANCE);
-}
-
-function insidePoint(point, rect) {
- return !!point && !!rect && Number.isFinite(point.x) && Number.isFinite(point.y) && point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom;
-}
-
 function dataUrlBytes(url) {
  const text = String(url || ''), comma = text.indexOf(',');
  if (comma < 0) return null;
@@ -350,14 +223,12 @@ function dataUrlBytes(url) {
  if (!mime.startsWith('image/')) return null;
  const body = text.slice(comma + 1);
  if (base64) {
-  if (body.length > Math.ceil(LIMITS.bytes / 3) * 4 + 8) return { error: 'tooBig' };
   try {
    const binary = atob(body), out = new Uint8Array(binary.length);
    for (let k = 0; k < binary.length; k++) out[k] = binary.charCodeAt(k);
    return out;
   } catch { return null; }
  }
- if (body.length > LIMITS.bytes * 3) return { error: 'tooBig' };
  try {
   const decoded = decodeURIComponent(body), out = new Uint8Array(decoded.length);
   for (let k = 0; k < decoded.length; k++) out[k] = decoded.charCodeAt(k) & 0xff;
@@ -382,14 +253,12 @@ async function imageFor(photo) {
  return loaded && img.naturalWidth > 0 ? { img, width: img.naturalWidth, height: img.naturalHeight } : null;
 }
 
-// Decodes the photo at its real pixel size into a PNG, checked against the project limits before and after drawing.
+// Decodes the photo at its real pixel size into a PNG when the main validator asks for a fallback.
 async function canvasPng(photo, failKey) {
- if (photo.file && Number(photo.file.size) > LIMITS.bytes) return { ok: false, key: 'photo.tooBig' };
  const found = await imageFor(photo);
  if (!found) return { ok: false, key: failKey };
  const { img, width, height } = found;
  if (!width || !height) return { ok: false, key: failKey };
- if (width * height > LIMITS.pixels) return { ok: false, key: 'photo.tooBig' };
  const canvas = document.createElement('canvas');
  canvas.width = width; canvas.height = height;
  let blob = null;
@@ -400,32 +269,29 @@ async function canvasPng(photo, failKey) {
   blob = await new Promise(resolve => { try { canvas.toBlob(resolve, 'image/png'); } catch { resolve(null); } });
  } catch { return { ok: false, key: failKey }; }
  if (!blob) return { ok: false, key: failKey };
- if (blob.size > LIMITS.bytes) return { ok: false, key: 'photo.tooBig' };
  return { ok: true, bytes: new Uint8Array(await blob.arrayBuffer()) };
 }
 
 async function copyPixels(photo) {
  const api = window.openghost;
  if (typeof api?.copyImage !== 'function') return { ok: false, key: 'photo.copyUnavailable' };
- const png = await canvasPng(photo, 'photo.copyFailed');
- if (!png.ok) return png;
  let copied = false;
- try { copied = await api.copyImage(png.bytes); } catch { copied = false; }
+ if (photo.bytes instanceof Uint8Array) {
+  try { copied = await api.copyImage(photo.bytes); } catch { copied = false; }
+ }
+ if (!copied) {
+  const png = await canvasPng(photo, 'photo.copyFailed');
+  if (!png.ok) return png;
+  try { copied = await api.copyImage(png.bytes); } catch { copied = false; }
+ }
  return copied ? { ok: true, key: 'photo.copied' } : { ok: false, key: 'photo.copyFailed' };
 }
 
-// For remote http(s) and app-kept ogpic photos the pixels are those the window really shows at an integer point of
-// the same element the menu was opened on. If the photo moved or rebuilt since, nothing is copied.
-async function copyAt(photo, context = {}) {
+async function copySaved(photo) {
  const api = window.openghost;
- if (typeof api?.copyImageAt !== 'function') return { ok: false, key: 'photo.copyUnavailable' };
- const now = visibleRect(photo.element);
- if (!now || !sameRect(now, context.openedRect)) return { ok: false, key: 'photo.changed' };
- const point = insidePoint(context.point, now) ? context.point : { x: now.left + now.width / 2, y: now.top + now.height / 2 };
- const x = Math.round(point.x), y = Math.round(point.y);
- if (!Number.isFinite(x) || !Number.isFinite(y)) return { ok: false, key: 'photo.changed' };
+ if (typeof api?.copyPhoto !== 'function') return { ok: false, key: 'photo.copyUnavailable' };
  let copied = false;
- try { copied = await api.copyImageAt(x, y); } catch { copied = false; }
+ try { copied = await api.copyPhoto({ ogpic: String(photo?.url || '') }); } catch { copied = false; }
  return copied ? { ok: true, key: 'photo.copied' } : { ok: false, key: 'photo.copyFailed' };
 }
 
@@ -436,42 +302,41 @@ function saveResult(result) {
  return { ok: false, key: keys[result?.reason] || 'photo.saveFailed' };
 }
 
+async function sourceBytes(photo) {
+ if (photo.bytes instanceof Uint8Array) return photo.bytes;
+ const kind = urlKind(photo.url);
+ if (kind === 'data' && !photo.file) return dataUrlBytes(photo.url);
+ if (photo.file) {
+  try { return new Uint8Array(await photo.file.arrayBuffer()); } catch { return null; }
+ }
+ return null;
+}
+
 async function savePhoto(photo, forcePng) {
  const kind = urlKind(photo.url);
  const api = window.openghost;
  if (typeof api?.savePhoto !== 'function') return { ok: false, key: 'photo.saveUnavailable' };
- if (kind === 'ogpic') {
+ const savePng = async () => {
+  const png = await canvasPng(photo, 'photo.saveFailed');
+  if (!png.ok) return png;
   let result = null;
-  try { result = await api.savePhoto({ name: photo.name || '', ogpic: photo.url }); } catch { result = null; }
+  try { result = await api.savePhoto({ name: photo.name || '', bytes: png.bytes }); } catch { result = null; }
   return saveResult(result);
- }
- if (kind === 'remote' && !photo.file && !photo.bytes) return { ok: false, key: 'photo.saveUnavailable' };
- let bytes = null;
- if (!forcePng) {
-  if (photo.bytes instanceof Uint8Array) bytes = photo.bytes;
-  else if (kind === 'data' && !photo.file) {
-   const decoded = dataUrlBytes(photo.url);
-   if (decoded?.error === 'tooBig') return { ok: false, key: 'photo.tooBig' };
-   bytes = decoded;
-  } else if (photo.file) {
-   if (Number(photo.file.size) > LIMITS.bytes) return { ok: false, key: 'photo.tooBig' };
-   try { bytes = new Uint8Array(await photo.file.arrayBuffer()); } catch { bytes = null; }
-  }
-  if (bytes) {
-   const info = inspectBytes(bytes);
-   if (info.error === 'tooBig') return { ok: false, key: 'photo.tooBig' };
-   if (!info.error) {
-    let result = null;
-    try { result = await api.savePhoto({ name: photo.name || '', bytes }); } catch { result = null; }
-    return saveResult(result);
-   }
-  }
- }
- const png = await canvasPng(photo, 'photo.saveFailed');
- if (!png.ok) return png;
+ };
+ if (forcePng) return savePng();
  let result = null;
- try { result = await api.savePhoto({ name: photo.name || '', bytes: png.bytes }); } catch { result = null; }
- return saveResult(result);
+ if (kind === 'ogpic') {
+  try { result = await api.savePhoto({ name: photo.name || '', ogpic: photo.url }); } catch { result = null; }
+ } else {
+  if (kind === 'remote' && !photo.file && !photo.bytes) return { ok: false, key: 'photo.saveUnavailable' };
+  const bytes = await sourceBytes(photo);
+  if (bytes) {
+   try { result = await api.savePhoto({ name: photo.name || '', bytes }); } catch { result = null; }
+  }
+ }
+ // Main is the single format validator: an unsupported original becomes PNG through the renderer fallback.
+ if (result?.reason === 'unsupported') return savePng();
+ return result ? saveResult(result) : savePng();
 }
 
 async function copyAddress(photo) {
@@ -501,7 +366,7 @@ async function annotate(photo) {
 }
 
 async function act(name, photo, context = {}) {
- if (name === 'copyImage') return urlKind(photo?.url) === 'remote' || urlKind(photo?.url) === 'ogpic' ? copyAt(photo, context) : copyPixels(photo);
+ if (name === 'copyImage') return urlKind(photo?.url) === 'ogpic' ? copySaved(photo) : copyPixels(photo);
  if (name === 'saveImage' || name === 'savePng') return savePhoto(photo, name === 'savePng');
  if (name === 'copyAddress') return copyAddress(photo);
  if (name === 'annotate') return annotate(photo);
@@ -513,9 +378,9 @@ function changed() {
 }
 
 const PhotoMenu = {
- LIMITS, attach, detach, photoFromTarget, selectionRelevant,
- urlKind, isRemoteUrl, publicAddress, formatOfMime, dataFormat, inspectBytes,
- safeStem, safeImageName, fileName, caps, lines, toolLines, attachTools, act, visibleRect, sameRect, changed,
+ attach, detach, photoFromTarget, selectionRelevant,
+ urlKind, isRemoteUrl, publicAddress, formatOfMime, dataFormat,
+ caps, lines, toolLines, attachTools, act, visibleRect, changed,
 };
 
 if (typeof window !== 'undefined') window.PhotoMenu = PhotoMenu;

@@ -73,7 +73,7 @@ class EditMenu {
  }
 
  photoCaps() {
-  return window.PhotoMenu?.caps?.() || { copy: false, copyAt: false, save: false };
+  return window.PhotoMenu?.caps?.() || { copy: false, copyPhoto: false, save: false };
  }
 
  // What was right-clicked: a field with words, words selected here, or a photo registered by its component. Nothing
