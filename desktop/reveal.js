@@ -64,6 +64,34 @@ async function reveal(targets, shell, platform = process.platform, known = {}, b
  return await shell.openPath(folder) ? 'missing' : 'opened';
 }
 
+const COPY_TEXT = 16 * 1024 * 1024;
+
+// Words of a text file as the file viewer reads them: a byte-order mark says UTF-16; bytes that hold nothing or too
+// many control signs are not text; what is not good UTF-8 is read as Windows-1251.
+function decodeText(bytes) {
+ if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes.subarray(2));
+ if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes.subarray(2));
+ const head = bytes.subarray(0, 8192);
+ let control = 0;
+ for (const b of head) {
+  if (b === 0) return null;
+  if (b < 9 || (b > 13 && b < 32 && b !== 27)) control++;
+ }
+ if (control > head.length * 0.01) return null;
+ try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/, ''); } catch { return new TextDecoder('windows-1251').decode(bytes); }
+}
+
+// The words of a text file, read from its place on disk: { text } or { error: 'missing' | 'big' | 'binary' }.
+async function text(target, known = {}) {
+ const found = await locate(target, known);
+ if (!found?.stat.isFile()) return { error: 'missing' };
+ if (found.stat.size > COPY_TEXT) return { error: 'big' };
+ const bytes = await fs.promises.readFile(found.full).catch(() => null);
+ if (!bytes) return { error: 'missing' };
+ const words = decodeText(bytes);
+ return words === null ? { error: 'binary' } : { text: words };
+}
+
 // A terminal opened in a folder of such a list, or for a file of it in the file's folder with the file already written
 // on its line, ready to run with Enter or to be put after a program (python, node...). Nothing is run: the user presses
 // Enter. On Windows it is PowerShell (in Windows Terminal when there is one); on macOS Terminal, where zsh, the shell
@@ -127,4 +155,4 @@ function onPath(name) {
  });
 }
 
-module.exports = { open, reveal, terminal, locate };
+module.exports = { open, reveal, text, terminal, locate };

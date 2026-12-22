@@ -139,7 +139,7 @@ const ICONS = {
   + '<svg class="dg-icon is-saved" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>',
  copy: '<svg class="dg-icon is-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><rect x="5.25" y="5.25" width="8.5" height="8.5" rx="2.25"/><path d="M10.75 3.25a2 2 0 0 0-2-2h-4.5a3 3 0 0 0-3 3v4.5a2 2 0 0 0 2 2"/></svg>'
   + '<svg class="dg-icon is-copied" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>',
- reveal: '<svg class="dg-icon is-reveal" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.25 4.25A1.5 1.5 0 0 1 3.75 2.75h2.6l1.4 1.85h4.5a1.5 1.5 0 0 1 1.5 1.5v6.15a1.5 1.5 0 0 1-1.5 1.5h-8.5a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M5.75 8.25h4.5M8.5 6.5l1.75 1.75L8.5 10"/></svg>',
+ reveal: '<svg class="dg-icon is-reveal" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.25 4.1a1.75 1.75 0 0 1 1.75-1.75h2.6l1.4 1.85H12a1.75 1.75 0 0 1 1.75 1.75v6.3A1.75 1.75 0 0 1 12 14H4a1.75 1.75 0 0 1-1.75-1.75z"/><path d="M5.35 8.15h5.1M8.3 6.05l2.1 2.1-2.1 2.1"/></svg>',
 };
 
 let uid = 0;

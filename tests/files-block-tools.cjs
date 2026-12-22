@@ -33,7 +33,20 @@ const check = (name, value) => { assert.ok(value, name); count++; console.log('o
   check('Nothing found is reported missing without opening anything', await run([path.join(base, 'gone.txt'), path.join(away, 'gone.md')], base) === 'missing' && calls.length === 0);
   check('A missing base falls back to the folder holding the files', await run([a, b], path.join(root, 'no-such-base')) === 'opened' && calls.length === 1 && calls[0][0] === 'open' && calls[0][1] === base);
   check('Empty and invalid targets are safely missing', await run([null, 4, '']) === 'missing' && calls.length === 0);
-  console.log(`${count} files-block reveal checks passed.`);
+
+  const utf8 = path.join(base, 'note.md'), utf16 = path.join(base, 'utf16.txt'), cp1251 = path.join(base, 'cp1251.txt'), binary = path.join(base, 'bin.dat'), big = path.join(base, 'big.txt');
+  fs.writeFileSync(utf8, '\uFEFF# Привет\nстрока');
+  fs.writeFileSync(utf16, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Привет', 'utf16le')]));
+  fs.writeFileSync(cp1251, Buffer.from([0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2]));
+  fs.writeFileSync(binary, Buffer.from([0, 1, 2, 3, 0, 4]));
+  const fd = fs.openSync(big, 'w'); fs.ftruncateSync(fd, 16 * 1024 * 1024 + 1); fs.closeSync(fd);
+  check('A UTF-8 file is read as its words without the BOM', (await Reveal.text(utf8)).text === '# Привет\nстрока');
+  check('A UTF-16 file with a BOM is read as text', (await Reveal.text(utf16)).text === 'Привет');
+  check('Text that is not UTF-8 falls back to Windows-1251', (await Reveal.text(cp1251)).text === 'Привет');
+  check('A binary file is not copied as text', (await Reveal.text(binary)).error === 'binary');
+  check('A missing file reports missing for text copy', (await Reveal.text(path.join(base, 'gone.md'))).error === 'missing');
+  check('A file past the text copy cap is refused', (await Reveal.text(big)).error === 'big');
+  console.log(`${count} files-block reveal/text checks passed.`);
  } finally {
   fs.rmSync(root, { recursive: true, force: true });
  }

@@ -323,6 +323,14 @@ ipcMain.handle('path:copy', async (event, target) => {
  clipboard.writeText(paths.join('\n'));
  return true;
 });
+// A text file's words into the clipboard, read from its place on disk ('missing', 'big' or 'binary' when not text).
+ipcMain.handle('file:copy', async (event, target) => {
+ if (!fromApp(event) || typeof target !== 'string') return false;
+ const read = await Reveal.text(target, knownFolders());
+ if (read.error) return read.error;
+ clipboard.writeText(read.text);
+ return true;
+});
 // macOS asks the user before an app first opens Desktop, Documents, Downloads or another disk, whatever the agent's own
 // permission mode says; no app can answer for the user. With Full Disk Access given to OpenGhost once it no longer asks.
 // Whether it is given can only be told by trying: the system's own record of permissions is readable with it alone.

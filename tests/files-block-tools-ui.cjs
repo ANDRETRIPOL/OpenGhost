@@ -53,6 +53,7 @@ app.whenReady().then(async () => {
    copyPath: target => { calls.push(['copy', target]); return Promise.resolve(true); },
    revealPath: (target, base) => { calls.push(['reveal', target, base]); return Promise.resolve('shown'); },
    saveFile: (source, name, bytes) => { calls.push(['save', source, name, bytes]); return Promise.resolve(true); },
+   copyContents: target => { calls.push(['contents', target]); return Promise.resolve(true); },
    terminalAt: target => { calls.push(['terminal', target]); return Promise.resolve('opened'); },
   };
   window.source='files\\n  title Downloads\\n  path C:\\\\Users\\\\test\\\\Downloads\\n  report.md | 7.1 KB | 2026-09-27 14:05\\n  notes.txt | 1 KB | 2026-09-27 14:05\\n  photos/ | 2 items | 2026-09-27 14:05';
@@ -93,10 +94,16 @@ app.whenReady().then(async () => {
  await wait(`calls.some(c=>c[0]==='open')`);
  check('Left click on a folder still opens it in the file manager', await js(`calls.find(c=>c[0]==='open')[1]==='C:\\\\Users\\\\test\\\\Downloads\\\\photos'&&!document.querySelector('dialog.viewer')`));
 
- // Right click opens the four-item action menu: save for a file, reveal, copy and terminal.
+ // Right click opens the four-item action menu: save for a file, reveal, copy contents and terminal.
  await js(`calls.length=0;document.querySelector('[data-key^="fv:row:0"]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:240,clientY:150}));void 0`);
  await wait(`!!PlaceMenu.one?.id`);
  check('Right click opens the place menu with Save as, Show in folder, Copy and Terminal', await js(`[...document.querySelectorAll('.row-menu-line')].map(b=>b.dataset.name).join(',')==='save,reveal,copy,terminal'&&[...document.querySelectorAll('.row-menu-line .row-menu-word')].map(b=>b.textContent).join('|')==='Сохранить как…|Открыть в проводнике|Скопировать|Открыть в терминале'`));
+ await js(`document.querySelector('.row-menu-line[data-name="copy"]').click();void 0`);
+ await wait(`calls.some(c=>c[0]==='contents')`);
+ check('The menu Copy action copies that row file content', await js(`calls.find(c=>c[0]==='contents')[1]==='C:\\\\Users\\\\test\\\\Downloads\\\\report.md'&&!calls.some(c=>c[0]==='copy')`));
+ await pause(450);
+ await js(`calls.length=0;document.querySelector('[data-key^="fv:row:0"]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:240,clientY:150}));void 0`);
+ await wait(`!!PlaceMenu.one?.id`);
  await js(`document.querySelector('.row-menu-line[data-name="save"]').click();void 0`);
  await wait(`calls.some(c=>c[0]==='save')`);
  check('The menu Save as action targets that row file', await js(`(()=>{const c=calls.find(c=>c[0]==='save');return c[1]==='C:\\\\Users\\\\test\\\\Downloads\\\\report.md'&&c[2]===''})()`));
