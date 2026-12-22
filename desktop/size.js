@@ -37,15 +37,11 @@ function payload() {
  return savedBounds ? { choice, bounds: savedBounds } : { choice };
 }
 
-function writeState(sync = false) {
+// The file is tiny: one synchronous writer keeps a late write from landing over the bounds saved on close.
+function writeState() {
  clearTimeout(saveTimer);
  saveTimer = 0;
- const text = JSON.stringify(payload());
- if (sync) {
-  try { fs.writeFileSync(file(), text); } catch {}
- } else {
-  fs.promises.writeFile(file(), text).catch(() => {});
- }
+ try { fs.writeFileSync(file(), JSON.stringify(payload())); } catch {}
 }
 
 function read() {
@@ -101,12 +97,12 @@ function remember(win, immediate = false) {
  const unchanged = savedBounds && savedBounds.x === rect.x && savedBounds.y === rect.y && savedBounds.width === rect.width && savedBounds.height === rect.height && savedBounds.maximized === rect.maximized;
  savedBounds = rect;
  if (immediate) {
-  writeState(true);
+  writeState();
   return true;
  }
  if (unchanged) return false;
  clearTimeout(saveTimer);
- saveTimer = setTimeout(() => writeState(false), SAVE_DELAY);
+ saveTimer = setTimeout(writeState, SAVE_DELAY);
  return true;
 }
 
@@ -163,7 +159,7 @@ function setSplit(win, split) {
 function pick(win, next) {
  if (next !== 'auto' && !SIZES.includes(next)) return;
  choice = next;
- writeState(false);
+ writeState();
  for (const each of BrowserWindow.getAllWindows()) if (each.__sized) apply(each);
  return win ? state(win) : null;
 }

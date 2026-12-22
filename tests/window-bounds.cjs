@@ -38,6 +38,7 @@ Module._load = function (request, parent, isMain) {
  return origLoad.call(this, request, parent, isMain);
 };
 
+(async () => {
 try {
  const sizePath = path.join(__dirname, '..', 'desktop', 'size.js');
  const loadSize = () => {
@@ -149,8 +150,26 @@ try {
   mainSrc.includes('win.__restoreMaximized') &&
   mainSrc.includes('win.maximize()'));
 
+ // 10. A delayed debounced save cannot overwrite the bounds written on close (or another immediate save).
+ const origAsyncWrite = fs.promises.writeFile;
+ let releaseOld;
+ fs.promises.writeFile = (...args) => new Promise(resolve => { releaseOld = () => origAsyncWrite(...args).then(resolve, resolve); });
+ const delayed = makeWin({ bounds: { x: 300, y: 300, width: 800, height: 600 } });
+ Size.attach(delayed);
+ delayed.emit('resize');
+ await new Promise(resolve => setTimeout(resolve, 300));
+ const newer = makeWin({ bounds: { x: 20, y: 30, width: 900, height: 700 } });
+ Size.remember(newer, true);
+ if (releaseOld) releaseOld();
+ await new Promise(resolve => setTimeout(resolve, 20));
+ fs.promises.writeFile = origAsyncWrite;
+ const afterRace = JSON.parse(fs.readFileSync(path.join(tmp, 'size.json'), 'utf8'));
+ check('a delayed earlier save never overwrites newer bounds saved on close',
+  afterRace.bounds?.x === 20 && afterRace.bounds?.y === 30 && afterRace.bounds?.width === 900 && afterRace.bounds?.height === 700);
+
  console.log(`\n${count} checks passed.`);
 } finally {
  Module._load = origLoad;
  fs.rmSync(tmp, { recursive: true, force: true });
 }
+})();
