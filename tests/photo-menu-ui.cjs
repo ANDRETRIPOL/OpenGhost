@@ -563,7 +563,7 @@ app.whenReady().then(async () => {
  await clickLine('copyImage');
  await menuClosed();
  const ogpicCopied = clipboardPixels();
- check('ogpic Copy image copies the app-kept JPEG bytes through the validated main path', !!ogpicCopied && ogpicCopied.size.width === 48 && ogpicCopied.size.height === 36, JSON.stringify(ogpicCopied));
+ check('ogpic Copy image copies the app-kept JPEG bytes through the validated main path', !!ogpicCopied && ogpicCopied.size.width === 64 && ogpicCopied.size.height === 48 && ogpicCopied.tl[0] > 200 && ogpicCopied.tl[1] < 40 && ogpicCopied.tl[2] < 40 && ogpicCopied.tr[1] > 200 && ogpicCopied.tr[0] < 40 && ogpicCopied.bl[2] > 200 && ogpicCopied.bl[0] < 40, JSON.stringify(ogpicCopied));
  // Keyboard on the ogpic stack slide; programmatic slide change closes the open menu.
  await js(`document.querySelector('.md-gallery .media').focus(); void 0`);
  await key('F10', 8, 'F10');
