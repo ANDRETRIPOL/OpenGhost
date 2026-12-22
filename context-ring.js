@@ -292,8 +292,8 @@ class ContextRingElement extends IconButton {
   }, () => {});
  }
  setInfo(info) {
-  const I = window.I18n || {};
-  const view = info ? summary(info, I.t || (key => key), I.lang || 'en') : null;
+  const I = window.I18n || {}, lang = I.lang || 'en';
+  const view = info ? summary(info, I.t || (key => key), lang) : null;
   if (!view) {
    this.hidden = true;
    this.pinned = false;
@@ -302,7 +302,7 @@ class ContextRingElement extends IconButton {
    return;
   }
   this.hidden = false;
-  const sig = JSON.stringify([view.used, view.window, view.limit, view.fill, view.model, view.economyOn, view.compacting, view.lanes]);
+  const sig = JSON.stringify([lang, view.used, view.window, view.limit, view.fill, view.model, view.economyOn, view.compacting, view.lanes]);
   if (sig === this.signature) return;
   this.signature = sig;
   this.dataset.tone = view.tone;

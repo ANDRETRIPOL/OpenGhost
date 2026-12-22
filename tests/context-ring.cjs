@@ -135,6 +135,7 @@ check('styles.css sets the ring size quietly', /\.composer-context\s*\{/.test(st
 check('quick and mini chats do not mount the ring', !read('quick-chat.js').includes('context-ring') && !read('mini-chat.js').includes('context-ring'));
 check('ring markup is a tooltip linked by aria-describedby with ring progress', ringSrc.includes("setAttribute('role', 'tooltip')") && ringSrc.includes('aria-describedby') && ringSrc.includes('stroke-dashoffset') && ringSrc.includes("setProperty('--p'"));
 check('ring has no native title tooltip', !ringSrc.includes("setAttribute('title'") && ringSrc.includes("removeAttribute('title')"));
+check('the tooltip cache is keyed by language too', /const I = window\.I18n \|\| \{\}, lang = I\.lang \|\| 'en';/.test(ringSrc) && ringSrc.includes('JSON.stringify([lang, view.used'));
 check('ring unfolds like the app menus with a spring and staggered lines', ringSrc.includes('function spring(') && ringSrc.includes('.animate(') && ringSrc.includes('tip-line') && ringSrc.includes('transformOrigin'));
 check('ring opens on hover, focus and click and respects reduced motion', ringSrc.includes("addEventListener('pointerenter'") && ringSrc.includes("addEventListener('focus'") && ringSrc.includes('activate()') && ringSrc.includes('prefers-reduced-motion'));
 
