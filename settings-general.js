@@ -308,7 +308,7 @@ class GeneralSettings {
    context.setInstructions(this.input.value);
    this.paintCount();
   });
-  root.querySelector('.general-drop').addEventListener('click', () => this.picker.click());
+  this.block.querySelector('.general-drop').addEventListener('click', () => this.picker.click());
   this.picker.addEventListener('change', () => {
    this.add(this.picker.files);
    this.picker.value = '';

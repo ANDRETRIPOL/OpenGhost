@@ -260,6 +260,9 @@ const check = (name, ok, detail = '') => {
   menuList.innerHTML.includes('data-value="chatgpt:*" aria-selected="true"') &&
   menuList.innerHTML.includes('data-value="openai:*" aria-selected="true"') &&
   menuList.innerHTML.includes('data-value="chatgpt:gpt-6.3-astra" aria-selected="false"'));
+ check('files add button is looked up inside the files block, not the wrapper add button',
+  read('settings-general.js').includes("this.block.querySelector('.general-drop').addEventListener('click', () => this.picker.click())") &&
+  !read('settings-general.js').includes("root.querySelector('.general-drop')"));
  UC.removeWrapper(wMulti.id);
 
  // --- 6. All 7 locales have every settings.wrappers* key ------------------------------------------------------------
