@@ -46,6 +46,36 @@ const check = (name, value) => { assert.ok(value, name); count++; console.log('o
   check('A binary file is not copied as text', (await Reveal.text(binary)).error === 'binary');
   check('A missing file reports missing for text copy', (await Reveal.text(path.join(base, 'gone.md'))).error === 'missing');
   check('A file past the text copy cap is refused', (await Reveal.text(big)).error === 'big');
+
+  // File viewer Save as: zero-byte files save, and a reply that lands after navigation marks nothing.
+  const vm = require('node:vm');
+  const box = { window: {}, I18n: { t: key => key }, FileKinds: { describe: () => ({ ext: 'txt', glyph: 'text' }) }, console, setTimeout, clearTimeout };
+  box.window.window = box.window;
+  vm.createContext(box);
+  const VmBytes = vm.runInContext('Uint8Array', box);
+  box.TextEncoder = class { encode(text) { return VmBytes.from(new TextEncoder().encode(text)); } };
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'file-viewer.js'), 'utf8'), box);
+  const View = box.window.FileViewer;
+  const setup = (items, saveFile) => {
+   const save = { set: new Set() };
+   save.classList = { add: name => save.set.add(name), remove: name => save.set.delete(name), contains: name => save.set.has(name) };
+   box.window.openghost = { saveFile };
+   const viewer = Object.create(View.prototype);
+   Object.assign(viewer, { items, index: 0, save });
+   return viewer;
+  };
+  const saves = [];
+  let viewer = setup([{ name: 'empty.txt', text: '' }], async (source, name, bytes) => { saves.push({ source, name, bytes }); return true; });
+  await viewer.saveAs();
+  check('Save as sends an empty file as zero bytes instead of skipping it', saves.length === 1 && ArrayBuffer.isView(saves[0].bytes) && saves[0].bytes.length === 0 && viewer.save.classList.contains('is-done'));
+  let release = null;
+  const pending = new Promise(resolve => { release = resolve; });
+  viewer = setup([{ name: 'a.txt', path: path.join(root, 'a.txt') }, { name: 'b.txt', path: path.join(root, 'b.txt') }], () => pending);
+  const saving = viewer.saveAs();
+  viewer.index = 1;
+  release(true);
+  await saving;
+  check('A Save as reply that lands after moving to another file marks nothing', !viewer.save.classList.contains('is-done'));
   console.log(`${count} files-block reveal/text checks passed.`);
  } finally {
   fs.rmSync(root, { recursive: true, force: true });

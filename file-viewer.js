@@ -195,11 +195,11 @@ class FileViewer {
     if (item.text !== undefined) bytes = new TextEncoder().encode(item.text);
     else if (item.file) bytes = new Uint8Array(await item.file.arrayBuffer());
    } catch { return; }
-   if (!bytes?.length) return;
+   if (!(bytes instanceof Uint8Array)) return;
   }
   this.saving = true;
   try {
-   if (await window.openghost.saveFile(place, item.name || '', bytes) !== true) return;
+   if (await window.openghost.saveFile(place, item.name || '', bytes) !== true || this.item !== item) return;
    this.save.classList.add('is-done');
    clearTimeout(this.savedTimer);
    this.savedTimer = setTimeout(() => this.save.classList.remove('is-done'), 1600);
@@ -216,6 +216,8 @@ class FileViewer {
  // and a file leafed past in the meantime is not drawn over the next one.
  show(k) {
   this.index = k;
+  clearTimeout(this.savedTimer);
+  this.save.classList.remove('is-done');
   const token = ++this.token, item = this.item;
   this.kind = kindOf(item);
   this.fit = null;

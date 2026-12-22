@@ -277,7 +277,7 @@ ipcMain.handle('file:save', async (event, source, name, bytes) => {
  if (!fromApp(event)) return false;
  const place = typeof source === 'string' && source.trim() ? source.trim() : '';
  if (place && !path.isAbsolute(place)) return false;
- const data = bytes instanceof Uint8Array && bytes.length ? Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength) : null;
+ const data = bytes instanceof Uint8Array ? Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength) : null;
  if (!place && !data) return false;
  let found = null;
  if (place) {
