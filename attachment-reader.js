@@ -42,7 +42,7 @@ async function readImage(file) {
  const scale = Math.min(1, IMAGE.side / Math.max(width, height));
  if (type && scale === 1 && file.size <= IMAGE.bytes) {
   bitmap.close();
-  return { type: 'image', url: await dataUrl(file, type), width, height };
+  return { type: 'image', url: await dataUrl(file, type), width, height, format: type };
  }
  const w = Math.max(1, Math.round(width * scale)), h = Math.max(1, Math.round(height * scale));
  const canvas = new OffscreenCanvas(w, h);
@@ -51,7 +51,7 @@ async function readImage(file) {
  ctx.drawImage(bitmap, 0, 0, w, h);
  bitmap.close();
  const blob = await canvas.convertToBlob({ type: 'image/webp', quality: IMAGE.quality });
- return { type: 'image', url: await dataUrl(blob, 'image/webp'), width, height };
+ return { type: 'image', url: await dataUrl(blob, 'image/webp'), width, height, format: type };
 }
 
 // Waits for one event of a video after starting what fires it; an error or a stall ends the wait.

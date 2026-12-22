@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeTheme, shell } = require('electron');
+const { app, BrowserWindow, Menu, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, nativeTheme, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const Tools = require('./tools');
@@ -20,6 +20,7 @@ const Calendar = require('./calendar');
 const Skills = require('./skills');
 const Update = require('./update');
 const Pictures = require('./pictures');
+const PhotoBytes = require('./photo-bytes');
 const GenMedia = require('./gen-media');
 const Rules = require('./rules');
 const MCP = require('./mcp');
@@ -169,7 +170,7 @@ function createWindow(unseen = false) {
   }),
   webPreferences: {
    zoomFactor: size.zoom,
-   additionalArguments: [...(GLASS ? ['--openghost-glass'] : []), ...languages()],
+   additionalArguments: [...(GLASS ? ['--openghost-glass'] : []), ...languages(), `--openghost-photo-limits=${PhotoBytes.LIMITS.bytes},${PhotoBytes.LIMITS.pixels}`],
    preload: path.join(__dirname, 'preload.js'),
    contextIsolation: true,
    sandbox: true,
@@ -270,17 +271,59 @@ ipcMain.handle('file:bytes', async (event, target) => {
   return { error: 'missing' };
  }
 });
-// A drawing of the chat as a PNG, saved where the user picks, Downloads offered first.
-ipcMain.handle('image:save', async (event, name, bytes) => {
- if (!fromApp(event) || !(bytes instanceof Uint8Array) || !bytes.length) return false;
- const stem = String(name || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'drawing';
+// A drawing of the chat as a PNG, or a photo as PNG/JPEG/WebP, saved where the user picks, Downloads offered first.
+// The extension and filter follow the verified bytes; the page only sends a suggested name (existing drawings keep
+// saveImage(name, bytes) and still save PNG).
+const asBytes = value => value instanceof Uint8Array && value.length ? Buffer.from(value.buffer, value.byteOffset, value.byteLength) : null;
+async function saveImageFile(event, { name, bytes, ogpic, fallback }) {
+ let data = null;
+ if (typeof ogpic === 'string' && ogpic) data = await Pictures.read(ogpic);
+ else data = asBytes(bytes);
+ if (!data) return { saved: false, reason: 'unavailable' };
+ const info = PhotoBytes.inspect(data);
+ if (info.error) return { saved: false, reason: info.error };
  let where = '';
  try { where = app.getPath('downloads'); } catch {}
  const window = BrowserWindow.fromWebContents(event.sender);
- const choice = await dialog.showSaveDialog(window, { defaultPath: path.join(where, `${stem}.png`), filters: [{ name: 'PNG', extensions: ['png'] }] });
- if (choice.canceled || !choice.filePath) return false;
- await fs.promises.writeFile(choice.filePath, Buffer.from(bytes));
- return true;
+ const choice = await dialog.showSaveDialog(window, { defaultPath: path.join(where, PhotoBytes.fileName(name, info.format, fallback)), filters: [{ name: info.label, extensions: [info.ext] }] });
+ if (choice.canceled || !choice.filePath) return { saved: false, reason: 'canceled' };
+ try { await fs.promises.writeFile(choice.filePath, data); return { saved: true, path: choice.filePath }; } catch { return { saved: false, reason: 'failed' }; }
+}
+ipcMain.handle('image:save', async (event, name, bytes) => {
+ if (!fromApp(event)) return false;
+ return (await saveImageFile(event, { name, bytes, fallback: 'drawing' })).saved;
+});
+ipcMain.handle('photo:save', async (event, request) => {
+ if (!fromApp(event) || !request || typeof request !== 'object') return { saved: false, reason: 'unavailable' };
+ return saveImageFile(event, {
+  name: typeof request.name === 'string' ? request.name : '',
+  bytes: request.bytes,
+  ogpic: typeof request.ogpic === 'string' ? request.ogpic : '',
+  fallback: 'image',
+ });
+});
+// Electron 44 replaced clipboard.readImage/writeImage with the async clipboard.read/write and ClipboardItem API;
+// older runtimes keep the calls they have. A validated photo is written in one action and never clears the clipboard
+// first, so a refused or failed copy leaves rich clipboard formats untouched.
+const legacyClipboard = () => typeof clipboard.writeImage === 'function' && typeof clipboard.readImage === 'function';
+async function writePhotoClipboard(data) {
+ const info = PhotoBytes.inspect(data);
+ if (info.error) return false;
+ try {
+  if (legacyClipboard()) {
+   const image = nativeImage.createFromBuffer(data);
+   if (!image || image.isEmpty()) return false;
+   clipboard.writeImage(image);
+  } else {
+   await clipboard.write([new ClipboardItem({ [info.mime]: new Blob([data], { type: info.mime }) })]);
+  }
+  return true;
+ } catch { return false; }
+}
+ipcMain.handle('image:copy', async (event, bytes) => fromApp(event) ? writePhotoClipboard(asBytes(bytes)) : false);
+ipcMain.handle('photo:copy', async (event, request) => {
+ if (!fromApp(event) || !request || typeof request !== 'object' || typeof request.ogpic !== 'string' || !request.ogpic) return false;
+ return writePhotoClipboard(await Pictures.read(request.ogpic));
 });
 ipcMain.handle('path:terminal', (event, target) => fromApp(event) ? Reveal.terminal(target, process.platform, knownFolders()) : 'missing');
 ipcMain.handle('path:copy', async (event, target) => {

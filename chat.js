@@ -1942,6 +1942,7 @@ class Chat {
 
  // Locks a protected chat: its view closes at once, and its messages leave memory as soon as no reply is being written into them.
  seal(conv, delay = 0) {
+  window.PhotoMenu?.changed?.();
   conv.locked = true;
   const drop = () => {
    if (!conv.locked || conv.turn) return;
@@ -2064,6 +2065,7 @@ class Chat {
   if (prev === conv) return;
   this.stopFollow();
   this.rowGlide?.hide?.();
+  window.PhotoMenu?.changed?.();
   this.anchor = null;
   if (prev) {
    this.onLeave?.(prev);
@@ -6930,8 +6932,14 @@ class Chat {
  attachmentViews(attachments) {
   const views = [], media = attachments.filter(item => (item.image || item.video) && item.url), files = attachments.filter(item => !item.image && !media.includes(item));
   if (media.length) {
-   const slider = new MediaSlider(media.map(({ url, width, height, name, note, video, duration }) => ({ url, width, height, name, note, video: !!video, duration })));
-   const items = media.map(({ url, width, height, name }) => ({ url, width, height, name }));
+   // The photo menu needs each slide's own source: sent file bytes while the window still has them, or the original
+   // data URL of a saved picture; a video frame carries the flag so it never counts as a photo.
+   const photo = item => ({
+    url: item.url, name: item.name || '', kind: 'sent', file: item.file || null,
+    originalFormat: item.payload?.format || '', video: !!item.video,
+   });
+   const slider = new MediaSlider(media.map(item => ({ ...photo(item), width: item.width, height: item.height, note: item.note, duration: item.duration })));
+   const items = media.map(photo);
    slider.openable(k => window.PhotoViewer?.open({ items, index: k, slider }));
    views.push(slider.el);
   }

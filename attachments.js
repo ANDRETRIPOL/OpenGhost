@@ -188,6 +188,8 @@ class Attachments {
     if (item.url) preview.append(thumb(item.url));
     preview.addEventListener('click', () => this.openPhoto(item));
     el.append(preview);
+    // Right-click on the photo's button or thumbnail opens the photo menu owned by edit-menu.js.
+    window.PhotoMenu?.attach(preview, () => this.photoMenu(item, preview));
    } else if (item.url) el.append(thumb(item.url));
    if (item.video) el.append(element('span', 'attachment-duration', duration(item)));
   } else {
@@ -226,12 +228,26 @@ class Attachments {
   return el;
  }
 
+ // The photo the right-click menu acts on: its draft full-size blob, original file bytes and the thumbnail element.
+ photoMenu(item, preview) {
+  if (!item.image) return null;
+  const img = preview?.querySelector?.('.attachment-thumb') || null;
+  return {
+   kind: 'draft', url: item.url, name: item.name || '', file: item.file || null,
+   originalFormat: item.payload?.format || '', video: false, annotate: null,
+   element: img || preview, anchor: preview,
+  };
+ }
+
  // Draft photos use the same viewer as sent ones. Take a snapshot so files/videos never become photo slides.
  openPhoto(item) {
   if (!this.items.includes(item) || !item.image || !item.url || !window.PhotoViewer) return;
   const photos = this.items.filter(photo => photo.image && photo.url);
   const preview = PhotoViewer.open({
-   items: photos.map(photo => ({ url: photo.url, name: photo.name, width: photo.width, height: photo.height })),
+   items: photos.map(photo => ({
+    url: photo.url, name: photo.name, width: photo.width, height: photo.height,
+    kind: 'draft', file: photo.file || null, originalFormat: photo.payload?.format || '',
+   })),
    index: photos.indexOf(item),
    opener: item.el.querySelector('.attachment-preview'),
   });

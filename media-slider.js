@@ -43,7 +43,12 @@ class MediaSlider {
    this.setRatio(RATIO.fallback);
    this.imgs[0].addEventListener('load', () => this.setRatio(this.imgs[0].naturalWidth / this.imgs[0].naturalHeight), { once: true });
   }
-  new ResizeObserver(entries => { this.width = entries[0].contentRect.width; this.render(); }).observe(this.el);
+  this.resizeObserver = new ResizeObserver(entries => {
+   const size = entries.find(entry => entry.target === this.el);
+   if (size) { this.width = size.contentRect.width; this.render(); }
+   this.placeTools();
+  });
+  this.resizeObserver.observe(this.el);
  }
 
  build() {
@@ -83,10 +88,21 @@ class MediaSlider {
    this.cards.push(card);
    this.shades.push(shade);
    this.imgs.push(img);
+   if (!image.video) window.PhotoMenu?.attach(img, () => this.photoOf(k, img));
   });
+  if (this.images.some(image => !image.video)) {
+   el.classList.add('has-photo-tools');
+   const band = document.createElement('span');
+   band.className = 'media-tools-band';
+   band.setAttribute('aria-hidden', 'true');
+   el.append(band);
+  }
+  this.refreshTools();
+  // Keyboard Shift+F10/Menu on the focused stack opens the menu for the slide on top.
+  window.PhotoMenu?.attach(el, () => this.photoOf(this.index, this.imgs[this.index]), { keyboardOnly: true });
   // A click that did not drag the stack opens the photo on top, when whoever shows the stack lets it (see openable).
   el.addEventListener('click', e => {
-   if (this.onOpen && !this.dragged && !e.target.closest('button')) this.onOpen(this.index);
+   if (this.onOpen && !this.dragged && !e.target.closest('button, .media-tools-band')) this.onOpen(this.index);
   });
   el.addEventListener('keydown', e => this.onKey(e));
   if (this.count < 2) return;
@@ -121,6 +137,46 @@ class MediaSlider {
   el.addEventListener('lostpointercapture', e => this.onUp(e));
   el.addEventListener('wheel', e => this.onWheel(e), { passive: false });
   this.sync();
+ }
+
+ // The hover pill belongs to the stack, not a card: it stands in the band above the photo like the diagram tools,
+ // so it can never be clipped by the card's rounded overflow. It follows the actions of the slide on top.
+ refreshTools() {
+  for (const node of this.el.querySelectorAll(':scope > .photo-tools, :scope > .photo-tools-status')) node.remove();
+  this.tools = null;
+  if (!this.el.classList.contains('has-photo-tools')) return;
+  const photo = this.photoOf(this.index, this.imgs[this.index]);
+  if (!photo) return;
+  this.tools = window.PhotoMenu?.attachTools?.(this.el, () => this.photoOf(this.index, this.imgs[this.index]));
+  this.placeTools();
+ }
+
+ placeTools() {
+  const stage = this.tools && this.el.isConnected ? this.el.closest('.message') : null;
+  if (stage !== this.toolStage) {
+   if (this.toolStage) this.resizeObserver?.unobserve(this.toolStage);
+   if (stage) this.resizeObserver?.observe(stage);
+   this.toolStage = stage;
+  }
+  if (!this.tools || !this.el.isConnected) return;
+  // A sent photo is right-aligned; the diagram begins at the left of the message column. Translate from that
+  // same origin so the whole pill and its icons travel together rather than expanding around a fixed center.
+  const lead = stage ? Math.max(0, Math.round(this.el.getBoundingClientRect().left - stage.getBoundingClientRect().left)) : 0;
+  const width = this.el.clientWidth, inset = Math.min(18, Math.max(0, width - 132));
+  this.tools.style.left = `${-lead}px`;
+  window.Diagram?.placeToolbar(this.tools, lead + width - inset - this.tools.offsetWidth, 4);
+  this.tools.classList.add('is-positioned');
+ }
+
+ // The photo of one slide, for the right-click menu: source and original bytes come from whoever made the stack.
+ photoOf(k, element) {
+  const image = this.images[k];
+  if (!image || image.video) return null;
+  return {
+   kind: image.kind || 'stack', url: image.url, name: image.name || '', file: image.file || null,
+   originalFormat: image.originalFormat || '', annotate: image.annotate || null, video: false,
+   element: element || this.imgs[k] || null, anchor: this.el,
+  };
  }
 
  // The photos open large on a click or on Enter (photo-viewer.js).
@@ -165,9 +221,14 @@ class MediaSlider {
  }
 
  go(i) {
+  const was = this.index;
   this.index = clamp(i, 0, this.count - 1);
   this.sync();
   this.wake();
+  if (this.index !== was) {
+   this.refreshTools();
+   window.PhotoMenu?.changed?.();
+  }
   // Whoever shows the stack may want to say which picture is on top now.
   this.onChange?.(this.index);
  }
@@ -196,7 +257,7 @@ class MediaSlider {
 
  onDown(e) {
   this.dragged = false;
-  if (e.button !== 0 || e.target.closest('button') || !this.width) return;
+  if (e.button !== 0 || e.target.closest('button, .media-tools-band') || !this.width) return;
   this.drag = { id: e.pointerId, x: e.clientX, from: this.pos, start: this.index, moved: false, samples: [[e.timeStamp, e.clientX]] };
  }
 
