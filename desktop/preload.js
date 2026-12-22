@@ -59,6 +59,10 @@ contextBridge.exposeInMainWorld('openghost', {
  saveImage: (name, bytes) => ipcRenderer.invoke('image:save', name, bytes),
  // A right-clicked photo: saved as PNG/JPEG/WebP (by its verified bytes, or app-kept ogpic bytes), copied as pixels
  // (validated bytes, or the app's own kept ogpic), never a path or web address crossing the bridge.
+ photoLimits: (found => {
+  const [bytes, pixels] = String(found || '').split('=')[1]?.split(',').map(Number) || [];
+  return bytes > 0 && pixels > 0 ? { bytes, pixels } : null;
+ })(process.argv.find(item => item.startsWith('--openghost-photo-limits='))),
  savePhoto: request => ipcRenderer.invoke('photo:save', request),
  copyImage: bytes => ipcRenderer.invoke('image:copy', bytes),
  copyPhoto: request => ipcRenderer.invoke('photo:copy', request),

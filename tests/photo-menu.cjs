@@ -105,6 +105,7 @@ const pictures = read('desktop/pictures.js'), css = read('styles.css'), pkg = JS
 check('index.html loads photo-menu.js before edit-menu.js', html.indexOf('photo-menu.js') > 0 && html.indexOf('photo-menu.js') < html.indexOf('edit-menu.js'));
 check('EditMenu remains the only contextmenu owner and uses PhotoMenu', (edit.match(/addEventListener\('contextmenu'/g) || []).length === 1 && edit.includes('PhotoMenu') && html.split('edit-menu.js').length === 2);
 check('Preload exposes verified photo copy and save while keeping saveImage', ['saveImage:', 'savePhoto:', 'copyImage:', 'copyPhoto:'].every(key => preload.includes(key)) && !preload.includes('copyImageAt'));
+check('Main passes its photo limits to the page, and the preload exposes them', preload.includes('photoLimits:') && preload.includes('--openghost-photo-limits=') && main.includes('`--openghost-photo-limits=${PhotoBytes.LIMITS.bytes},${PhotoBytes.LIMITS.pixels}`'));
 check('Main process has the narrow image IPC handlers', ['image:copy', 'photo:copy', 'photo:save', "image:save"].every(key => main.includes(`'${key}'`)) && main.includes("require('electron')") && main.includes('nativeImage') && !main.includes('image:copyAt'));
 check('App picture store can read its own kept bytes without the browser session', pictures.includes('async function read(') && /module\.exports\s*=\s*\{[^}]*\bread\b/.test(pictures));
 const slider = read('media-slider.js');
@@ -174,6 +175,28 @@ check('The Electron UI test command is registered', pkg.scripts['test:photo-menu
    saved.ok && saveCalls.length === 2 && saveCalls[0].bytes[0] === 0x47 && saveCalls[1].bytes[0] === 0x89);
   const pngOnly = await Photo.act('savePng', fallbackPhoto);
   check('Save PNG skips the raw attempt and keeps the main validation path', pngOnly.ok && saveCalls.length === 3 && saveCalls[2].bytes[0] === 0x89);
+
+  const drawCalls = [], readCalls = [];
+  global.window = { openghost: { photoLimits: Bytes.LIMITS, savePhoto: async () => ({ saved: false, reason: 'unsupported' }) } };
+  global.document = {
+   createElement: () => ({
+    getContext: () => ({ drawImage: (...args) => drawCalls.push(args) }),
+    toBlob: resolve => resolve(null),
+   }),
+  };
+  const tooManyPixels = await Photo.act('saveImage', {
+   url: 'blob:huge', name: 'huge.bmp', bytes: new Uint8Array([0x42, 0x4d]),
+   element: { tagName: 'IMG', complete: true, naturalWidth: 10000, naturalHeight: 4000 },
+  });
+  check('Oversized pixel photo is refused before drawImage or canvas creation',
+   !tooManyPixels.ok && tooManyPixels.key === 'photo.tooBig' && drawCalls.length === 0);
+  const tooHeavy = await Photo.act('saveImage', {
+   url: 'blob:heavy', name: 'heavy.png',
+   file: { size: Bytes.LIMITS.bytes + 1, arrayBuffer: async () => { readCalls.push(1); return new ArrayBuffer(1); } },
+   element: { tagName: 'IMG', complete: true, naturalWidth: 4, naturalHeight: 4 },
+  });
+  check('Oversized input bytes are refused before the file is read',
+   !tooHeavy.ok && tooHeavy.key === 'photo.tooBig' && readCalls.length === 0 && saveCalls.length === 3);
  } finally {
   global.window = prevWindow;
   global.document = prevDocument;

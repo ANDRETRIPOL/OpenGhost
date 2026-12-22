@@ -253,12 +253,20 @@ async function imageFor(photo) {
  return loaded && img.naturalWidth > 0 ? { img, width: img.naturalWidth, height: img.naturalHeight } : null;
 }
 
+// Main owns the limits; the page reads the same numbers so a too-large photo is refused before a blob or canvas is made.
+function limits() {
+ const value = typeof window !== 'undefined' ? window.openghost?.photoLimits : null;
+ return value && Number(value.bytes) > 0 && Number(value.pixels) > 0 ? { bytes: Number(value.bytes), pixels: Number(value.pixels) } : null;
+}
+
 // Decodes the photo at its real pixel size into a PNG when the main validator asks for a fallback.
 async function canvasPng(photo, failKey) {
  const found = await imageFor(photo);
  if (!found) return { ok: false, key: failKey };
  const { img, width, height } = found;
  if (!width || !height) return { ok: false, key: failKey };
+ const cap = limits();
+ if (cap && width * height > cap.pixels) return { ok: false, key: 'photo.tooBig' };
  const canvas = document.createElement('canvas');
  canvas.width = width; canvas.height = height;
  let blob = null;
@@ -323,6 +331,10 @@ async function savePhoto(photo, forcePng) {
   try { result = await api.savePhoto({ name: photo.name || '', bytes: png.bytes }); } catch { result = null; }
   return saveResult(result);
  };
+ const cap = limits();
+ const size = photo.bytes instanceof Uint8Array ? photo.bytes.length : photo.file ? Number(photo.file.size) || 0
+  : kind === 'data' ? Math.floor(String(photo.url || '').split(',')[1]?.length * 3 / 4 || 0) : 0;
+ if (cap && size > cap.bytes) return { ok: false, key: 'photo.tooBig' };
  if (forcePng) return savePng();
  let result = null;
  if (kind === 'ogpic') {

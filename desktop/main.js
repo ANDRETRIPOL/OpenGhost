@@ -170,7 +170,7 @@ function createWindow(unseen = false) {
   }),
   webPreferences: {
    zoomFactor: size.zoom,
-   additionalArguments: [...(GLASS ? ['--openghost-glass'] : []), ...languages()],
+   additionalArguments: [...(GLASS ? ['--openghost-glass'] : []), ...languages(), `--openghost-photo-limits=${PhotoBytes.LIMITS.bytes},${PhotoBytes.LIMITS.pixels}`],
    preload: path.join(__dirname, 'preload.js'),
    contextIsolation: true,
    sandbox: true,
