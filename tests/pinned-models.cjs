@@ -130,6 +130,8 @@ Object.assign(s, {
  providerOrder: [],
  keys: { openai: 'fixture', deepseek: 'fixture', anthropic: 'fixture' },
  hand: {},
+ account: { connected: false },
+ copilot: { connected: false },
  accepted: new Set(),
  catalog: {},
  find: id => models.find(m => m.id === id) || null,
