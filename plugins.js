@@ -165,6 +165,8 @@ class PluginCard {
   if (plugin.commands?.length) facts.push(`<span class="mcp-sheet-fact">${escapeHtml(I18n.t('ext.plugin.count.commands', { count: plugin.commands.length }))}</span>`);
   if (plugin.mcpServers?.length) facts.push(`<span class="mcp-sheet-fact">${escapeHtml(I18n.t('ext.plugin.count.mcp', { count: plugin.mcpServers.length }))}</span>`);
   if (plugin.rules?.length) facts.push(`<span class="mcp-sheet-fact">${escapeHtml(I18n.t('ext.plugin.count.rules', { count: plugin.rules.length }))}</span>`);
+  const hookEvents = Object.keys(plugin.hooks || {});
+  if (hookEvents.length) facts.push(`<span class="mcp-sheet-fact">${escapeHtml(I18n.t('ext.plugin.count.hooks', { count: hookEvents.length }))}</span>`);
   if (plugin.scripts?.length) facts.push(`<span class="mcp-sheet-fact is-local">${escapeHtml(I18n.t('ext.plugin.count.scripts', { count: plugin.scripts.length }))}</span>`);
   facts.push(`<button type="button" class="mcp-sheet-inside" aria-expanded="false">${escapeHtml(I18n.t('mcp.card.show'))}</button>`);
 
@@ -180,6 +182,9 @@ class PluginCard {
   }
   if (plugin.rules?.length) {
    detailsParts.push(`<div class="mcp-sheet-detail-item"><div class="mcp-sheet-detail-head"><span class="mcp-sheet-detail-name">${escapeHtml(I18n.t('ext.plugin.part.rules'))}</span></div><div class="mcp-sheet-chips">${plugin.rules.map(r => `<span class="mcp-sheet-chip">${escapeHtml(r.name)}</span>`).join('')}</div></div>`);
+  }
+  if (hookEvents.length) {
+   detailsParts.push(`<div class="mcp-sheet-detail-item"><div class="mcp-sheet-detail-head"><span class="mcp-sheet-detail-name">${escapeHtml(I18n.t('ext.plugin.part.hooks'))}</span></div><div class="mcp-sheet-chips">${hookEvents.map(event => `<span class="mcp-sheet-chip">${escapeHtml(event)}</span>`).join('')}</div></div>`);
   }
 
   // Inline encrypted secret inputs for any placeholder keys inside bundled MCP servers

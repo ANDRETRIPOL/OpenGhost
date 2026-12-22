@@ -4307,7 +4307,7 @@ class Chat {
  ruleContext(conv, turn, agent = null) {
   const config = turn?.config || this.config(conv);
   return {
-   cwd: this.cwd(conv), chat: conv.id, mode: this.modeOf(conv), effort: config.effort || '', agent, lang: I18n.lang,
+   cwd: this.cwd(conv), chat: conv.id, mode: this.modeOf(conv), effort: config.effort || '', config, agent, lang: I18n.lang,
    ask: messages => Providers.complete(config, { messages, maxTokens: RULE_ANSWER, signal: turn?.controller?.signal, waited: true }),
    notify: (rule, text) => { window.Notify?.replied(`rule:${conv.id}:${rule.id}`, rule.name, text); },
    log: line => { window.openghost?.rules?.log(line).catch(() => {}); },
@@ -4318,7 +4318,8 @@ class Chat {
  async rules(conv, turn, event, facts, agent = null) {
   if (!window.Rules || !conv || this.isPlainChat(conv)) return null;
   try {
-   if (!(await Rules.watched(event, this.cwd(conv)))) return null;
+   const config = turn?.config || this.config(conv);
+   if (!(await Rules.watched(event, this.cwd(conv), config))) return null;
    const got = await Rules.fire(event, facts, this.ruleContext(conv, turn, agent));
    if (got) this.ruleLine(conv, turn, event, got, agent);
    return got;

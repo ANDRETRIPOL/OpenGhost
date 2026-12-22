@@ -29,7 +29,10 @@ const LOG_MOST = 2 * 1024 * 1024;
 const jobs = new Map();
 let watcher = null, gitBash;
 
-const ENV = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(ELECTRON_|npm_)/i.test(name)));
+// Markers other agents leave in an inherited environment (Cursor, Codex, Copilot, Qoder, CodeBuddy, a plugin root of
+// theirs): dropped so a hook process sees OpenGhost as Claude Code-like rather than as the terminal app it started from.
+const FOREIGN_ENV = /^(?:COPILOT_PLUGIN_DATA|PLUGIN_DATA|PLUGIN_ROOT|CLAUDE_PLUGIN_ROOT|QODER_SESSION_ID|QODER_CONFIG_DIR|CODEBUDDY_PLUGIN_ROOT|CODEBUDDY_CONFIG_DIR|CURSOR_VERSION|CURSOR_PROJECT_DIR|CURSOR_PLUGIN_ROOT)$/i;
+const ENV = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(ELECTRON_|npm_)/i.test(name) && !FOREIGN_ENV.test(name)));
 
 function readJson(file) {
  try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch (error) { return error.code === 'ENOENT' ? null : { error: error.message }; }

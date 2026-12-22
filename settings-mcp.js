@@ -1467,6 +1467,7 @@ class McpSettings {
    p.commands?.length ? t('ext.plugin.count.commands', { count: p.commands.length }) : '',
    p.mcpServers?.length ? t('ext.plugin.count.mcp', { count: p.mcpServers.length }) : '',
    p.rules?.length ? t('ext.plugin.count.rules', { count: p.rules.length }) : '',
+   Object.keys(p.hooks || {}).length ? t('ext.plugin.count.hooks', { count: Object.keys(p.hooks || {}).length }) : '',
   ].filter(Boolean);
 
   const drawerItems = [
@@ -1474,6 +1475,7 @@ class McpSettings {
    ...(p.skills || []).map(s => `<div class="ext-plg-item"><span class="ext-plg-kind">${esc(s.name)}</span><span class="ext-plg-desc">${esc(s.description)}</span></div>`),
    ...(p.mcpServers || []).map(m => `<div class="ext-plg-item"><span class="ext-plg-kind">MCP · ${esc(m.name)}</span><span class="ext-plg-desc">${esc(m.url || m.command)}</span></div>`),
    ...(p.rules || []).map(r => `<div class="ext-plg-item"><span class="ext-plg-kind">${esc(t('ext.plugin.part.rules'))} · ${esc(r.name)}</span><span class="ext-plg-desc">${esc(r.description)}</span></div>`),
+   ...Object.keys(p.hooks || {}).map(event => `<div class="ext-plg-item"><span class="ext-plg-kind">${esc(t('ext.plugin.part.hooks'))} · ${esc(event)}</span><span class="ext-plg-desc"></span></div>`),
   ];
 
   const mark = (starterMeta?.icon && STARTER_MARKS[starterMeta.icon]) || Plugins.glyph;

@@ -325,6 +325,7 @@ function importClaude(hooks, from = {}) {
    for (const handler of Array.isArray(group?.hooks) ? group.hooks : []) {
     if (!handler || typeof handler !== 'object') continue;
     const { if: ccIf, statusMessage, once, ...rest } = handler;
+    if (from.root && (rest.type === 'command' || rest.type === 'http')) rest.pluginRoot = String(from.root);
     // Named by what it runs: its script's file, the address's site, the MCP tool, or the start of its words.
     const script = String(handler.command || '').match(/([\w.-]+\.(?:sh|ps1|py|js|mjs|cjs|ts|rb|bat|cmd))\b/i)?.[1];
     const what = handler.type === 'command' ? (script || String(handler.command || '').replace(/\s+/g, ' ').trim().slice(0, 32))
@@ -337,7 +338,9 @@ function importClaude(hooks, from = {}) {
      ...(group.matcher ? { matcher: String(group.matcher) } : {}),
      ...(ccIf ? { ccIf: String(ccIf) } : {}),
      if: [], then: [rest],
-     from: { kind: 'claude-code', ...(from.file ? { file: from.file } : {}), ...(from.scope ? { scope: from.scope } : {}) },
+     from: from.plugin
+      ? { kind: 'plugin', plugin: String(from.plugin), ...(from.root ? { root: String(from.root) } : {}) }
+      : { kind: 'claude-code', ...(from.file ? { file: from.file } : {}), ...(from.scope ? { scope: from.scope } : {}) },
     });
    }
   }
@@ -474,15 +477,50 @@ async function saveProject(cwd, rules) {
  return project(cwd, true);
 }
 
-async function all(cwd) {
+// Hooks of enabled plugins (plugins.js snapshot) as rules of their own: never saved to the user's or a project's
+// rules. A plugin scoped to models adds its hooks only for chats and helpers on those models; the cache follows the
+// snapshot object itself, so enabling, disabling, updating or removing a plugin replaces its rules at once.
+const pluginState = { snap: null, entries: [] };
+async function pluginRules(config) {
+ const P = window.Plugins;
+ if (!P) return [];
+ if (P.ready && typeof P.ready.then === 'function') await P.ready;
+ const snap = typeof P.snapshot === 'function' ? P.snapshot() : null;
+ if (!snap) return [];
+ if (pluginState.snap !== snap) {
+  const entries = [];
+  for (const p of snap.plugins || []) {
+   if (!p || p.enabled === false) continue;
+   const hooks = p.hooks && typeof p.hooks === 'object' ? p.hooks : null;
+   if (!hooks || !Object.keys(hooks).length) continue;
+   const rules = importClaude(hooks, { plugin: p.id, root: p.dir || '' });
+   if (rules.length) entries.push({ plugin: p, rules });
+  }
+  pluginState.snap = snap;
+  pluginState.entries = entries;
+ }
+ const out = [];
+ for (const { plugin: p, rules } of pluginState.entries) {
+  if (p.enabled === false) continue;
+  if (config && p.models) {
+   const ok = typeof P.allows === 'function' ? P.allows(p.id, config)
+    : typeof P.matchModel === 'function' ? P.matchModel(p.models, config) : true;
+   if (!ok) continue;
+  }
+  out.push(...rules);
+ }
+ return out;
+}
+
+async function all(cwd, config) {
  if (!state.loaded) load();
  await state.loaded;
- return [...state.user, ...(await projectRules(cwd))];
+ return [...state.user, ...(await projectRules(cwd)), ...(await pluginRules(config))];
 }
 
 // Whether any rule waits for a moment: a moment nobody watches costs nothing more.
-async function watched(event, cwd) {
- return (await all(cwd)).some(rule => rule.on !== false && rule.event === event);
+async function watched(event, cwd, config) {
+ return (await all(cwd, config)).some(rule => rule.on !== false && rule.event === event);
 }
 
 // The JSON a handler gets: Claude Code's common fields and the moment's own.
@@ -524,8 +562,13 @@ async function act(rule, action, event, facts, ctx) {
  }
  else if (type === 'command' || type === 'http') {
   const handler = { ...action, timeout: action.timeout || (QUICK.has(event) ? TIMEOUT.quick : TIMEOUT[type]) };
-  if (action.async) { bridge()?.run(`rule-${++seq}`, handler, inputOf(event, facts, ctx), { cwd: ctx.cwd }).catch(() => {}); return out; }
-  const result = await bridge()?.run(`rule-${++seq}`, handler, inputOf(event, facts, ctx), { cwd: ctx.cwd, env: ctx.effort ? { CLAUDE_EFFORT: ctx.effort } : {} }).catch(error => ({ code: null, error: error.message }));
+  const env = {
+   ...(action.pluginRoot ? { CLAUDE_PLUGIN_ROOT: String(action.pluginRoot) } : {}),
+   ...(ctx.effort ? { CLAUDE_EFFORT: ctx.effort } : {}),
+   ...(action.env && typeof action.env === 'object' ? action.env : {}),
+  };
+  if (action.async) { bridge()?.run(`rule-${++seq}`, handler, inputOf(event, facts, ctx), { cwd: ctx.cwd, env }).catch(() => {}); return out; }
+  const result = await bridge()?.run(`rule-${++seq}`, handler, inputOf(event, facts, ctx), { cwd: ctx.cwd, env }).catch(error => ({ code: null, error: error.message }));
   return readAnswer(event, result, handler);
  }
  else if (type === 'prompt') {
@@ -544,7 +587,7 @@ const PROMPT_JUDGE = 'You check one moment of an AI agent\'s work against a rule
 //   ctx: { cwd, chat, mode, effort, agent, ask(messages, action) → text, notify(rule, text), log(line), signal }
 // → null when no rule applies, else { ...outcome, rules: [the rules that applied] }
 async function fire(event, facts, ctx = {}) {
- const rules = (await all(ctx.cwd)).filter(rule => applies(rule, event, facts) && !problems(rule).length);
+ const rules = (await all(ctx.cwd, ctx.config)).filter(rule => applies(rule, event, facts) && !problems(rule).length);
  if (!rules.length) return null;
  const answers = await Promise.all(rules.map(async rule => {
   const results = [];

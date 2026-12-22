@@ -448,6 +448,143 @@ rl.on('line', line => {
  }
 }
 
+// ---- 3b. Plugin hooks: manifest "hooks" read from the bundle, fail-open, bounded
+async function testPluginHooks() {
+ const buf = value => Buffer.isBuffer(value) ? value : Buffer.from(typeof value === 'string' ? value : JSON.stringify(value), 'utf8');
+ const bundle = entries => new Map(Object.entries(entries).map(([k, v]) => [k, buf(v)]));
+ const manifest = (name, extra = {}) => buf({ name, description: 'Hook fixture', version: '1.0.0', ...extra });
+ const hookMap = {
+  SessionStart: [{ matcher: 'startup|resume|clear|compact', hooks: [{ type: 'command', command: 'node "${CLAUDE_PLUGIN_ROOT}/hooks/activate.js"', timeout: 15, statusMessage: 'Loading' }] }],
+  UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'node tracker.js', timeout: 15 }] }],
+  SubagentStart: [{ hooks: [{ type: 'command', command: 'node sub.js', timeout: 15 }] }],
+ };
+
+ const sample = bundle({
+  '.claude-plugin/plugin.json': manifest('hook-sample-fixture', { hooks: ['./hooks/hooks.json', './hooks/empty.json'] }),
+  'hooks/hooks.json': { hooks: hookMap },
+  'hooks/empty.json': { hooks: {}, modules: ['./modules/register.tsx'] },
+  'skills/sample-skill/SKILL.md': '---\nname: sample-skill\ndescription: Fixture skill\n---\nBe concise.',
+ });
+ const info = PluginsHost.inspectBundle(sample, { fallbackName: 'hook-sample-fixture', installDir: 'C:/plugins/hook-sample-fixture' });
+ check('plugin hooks: manifest array reads supported events, ignores empty modules file, and keeps the skill visible',
+  info.skills.length === 1 && info.skills[0].name === 'sample-skill'
+  && Object.keys(info.hooks).length === 3
+  && ['SessionStart', 'SubagentStart', 'UserPromptSubmit'].every(event => info.hookEvents.includes(event))
+  && info.hooks.SessionStart?.[0]?.matcher === 'startup|resume|clear|compact'
+  && info.hooks.SessionStart[0].hooks[0].command.includes('activate.js')
+  && info.hooks.SubagentStart[0].hooks[0].command === 'node sub.js'
+  && info.hooks.UserPromptSubmit[0].hooks[0].command === 'node tracker.js');
+
+ const codex = bundle({
+  '.codex-plugin/plugin.json': manifest('codex-fixture', { hooks: './hooks/codex.json' }),
+  'hooks/codex.json': { hooks: { UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'node codex.js' }] }] } },
+ });
+ const codexInfo = PluginsHost.inspectBundle(codex, { fallbackName: 'codex-fixture' });
+ const inline = bundle({
+  '.claude-plugin/plugin.json': manifest('inline-fixture', { hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'node inline.js' }] }] } }),
+ });
+ const inlineInfo = PluginsHost.inspectBundle(inline, { fallbackName: 'inline-fixture' });
+ const unwrapped = bundle({
+  '.claude-plugin/plugin.json': manifest('unwrapped-fixture', { hooks: './hooks/flat.json' }),
+  'hooks/flat.json': { SessionStart: [{ hooks: [{ type: 'command', command: 'node flat.js' }] }] },
+ });
+ const unwrappedInfo = PluginsHost.inspectBundle(unwrapped, { fallbackName: 'unwrapped-fixture' });
+ check('plugin hooks: string path, inline event map, and unwrapped event map are all read',
+  codexInfo.hooks.UserPromptSubmit?.[0]?.hooks[0]?.command === 'node codex.js'
+  && inlineInfo.hooks.SessionStart?.[0]?.hooks[0]?.command === 'node inline.js'
+  && unwrappedInfo.hooks.SessionStart?.[0]?.hooks[0]?.command === 'node flat.js');
+
+ const defaultOnly = bundle({
+  '.claude-plugin/plugin.json': manifest('default-hooks-fixture'),
+  'hooks/hooks.json': { hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'node default.js' }] }] } },
+ });
+ const defaultInfo = PluginsHost.inspectBundle(defaultOnly, { fallbackName: 'default-hooks-fixture' });
+ const merged = bundle({
+  '.claude-plugin/plugin.json': manifest('merged-hooks-fixture', { hooks: [{ UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'node inline.js' }] }] }] }),
+  'hooks/hooks.json': { hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'node default.js' }] }] } },
+ });
+ const mergedInfo = PluginsHost.inspectBundle(merged, { fallbackName: 'merged-hooks-fixture' });
+ check('plugin hooks: default hooks/hooks.json is read without manifest hooks, and Claude manifest hooks add to it',
+  defaultInfo.hooksProfile === 'claude' && Object.keys(defaultInfo.hooks).join(',') === 'SessionStart'
+  && mergedInfo.hooksProfile === 'claude' && Object.keys(mergedInfo.hooks).sort().join(',') === 'SessionStart,UserPromptSubmit');
+
+ const codexEmpty = bundle({
+  '.codex-plugin/plugin.json': manifest('codex-empty-fixture', { hooks: {} }),
+  'hooks/hooks.json': { hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'node should-not-run.js' }] }] } },
+ });
+ const codexEmptyInfo = PluginsHost.inspectBundle(codexEmpty, { fallbackName: 'codex-empty-fixture' });
+ const codexExplicit = bundle({
+  '.codex-plugin/plugin.json': manifest('codex-explicit-fixture', { hooks: './hooks/only.json' }),
+  'hooks/hooks.json': { hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'node default.js' }] }] } },
+  'hooks/only.json': { hooks: { UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'node explicit.js' }] }] } },
+ });
+ const codexExplicitInfo = PluginsHost.inspectBundle(codexExplicit, { fallbackName: 'codex-explicit-fixture' });
+ check('plugin hooks: Codex explicit hooks replace default hooks/hooks.json, including explicit empty',
+  codexEmptyInfo.hooksProfile === 'codex' && Object.keys(codexEmptyInfo.hooks).length === 0
+  && codexExplicitInfo.hooksProfile === 'codex' && Object.keys(codexExplicitInfo.hooks).join(',') === 'UserPromptSubmit'
+  && codexExplicitInfo.hooks.UserPromptSubmit[0].hooks[0].command === 'node explicit.js');
+
+ const portable = bundle({
+  'plugin.json': manifest('portable-codex-fixture', { extensions: { 'com.openai': { hooks: './hooks/portable.json' } } }),
+  '.codex-plugin/plugin.json': manifest('portable-codex-fixture', { hooks: './hooks/legacy.json' }),
+  'hooks/portable.json': { hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'node portable.js' }] }] } },
+  'hooks/legacy.json': { hooks: { SubagentStart: [{ hooks: [{ type: 'command', command: 'node legacy.js' }] }] } },
+ });
+ const portableInfo = PluginsHost.inspectBundle(portable, { fallbackName: 'portable-codex-fixture' });
+ check('plugin hooks: portable extensions["com.openai"] takes priority over the legacy .codex-plugin overlay',
+  portableInfo.hooksProfile === 'codex' && Object.keys(portableInfo.hooks).join(',') === 'SessionStart'
+  && portableInfo.hooks.SessionStart[0].hooks[0].command === 'node portable.js');
+
+ const unsafe = bundle({
+  '.claude-plugin/plugin.json': manifest('unsafe-fixture', { hooks: [
+   '../evil.json', 'C:\\evil.json', '/etc/evil.json', './hooks/../hooks/missing.json',
+   './hooks/missing.json', './hooks/bad.json', './hooks/ok.json', './hooks/ok.json',
+  ] }),
+  'hooks/bad.json': '{ not json',
+  'hooks/ok.json': { hooks: { SubagentStart: [{ hooks: [{ type: 'command', command: 'node ok.js' }, 'not a handler'] }] } },
+ });
+ const unsafeInfo = PluginsHost.inspectBundle(unsafe, { fallbackName: 'unsafe-fixture' });
+ check('plugin hooks: traversal, absolute, missing and malformed paths are skipped fail-open, duplicates collapse',
+  unsafeInfo.id === 'unsafe-fixture'
+  && Object.keys(unsafeInfo.hooks).length === 1
+  && unsafeInfo.hooks.SubagentStart.length === 1
+  && unsafeInfo.hooks.SubagentStart[0].hooks.length === 1
+  && unsafeInfo.hooks.SubagentStart[0].hooks[0].command === 'node ok.js');
+
+ const malformed = bundle({
+  '.claude-plugin/plugin.json': manifest('bad-hooks', { hooks: 42 }),
+  'skills/still-here/SKILL.md': '---\nname: still-here\ndescription: Skill survives broken hooks\n---\nBody',
+ });
+ const malformedInfo = PluginsHost.inspectBundle(malformed, { fallbackName: 'bad-hooks' });
+ const many = Object.fromEntries(Array.from({ length: 140 }, (_, k) => [`Event${k}`, [{ hooks: [{ type: 'command', command: `node ${k}.js` }] }]]));
+ const capped = PluginsHost.inspectBundle(bundle({ '.claude-plugin/plugin.json': manifest('many-hooks', { hooks: many }) }), { fallbackName: 'many-hooks' });
+ check('plugin hooks: malformed manifest hooks do not break skills, and events are capped',
+  malformedInfo.skills.length === 1 && malformedInfo.skills[0].name === 'still-here' && Object.keys(malformedInfo.hooks).length === 0
+  && Object.keys(capped.hooks).length <= 50);
+
+ // A local plugin through PluginManager: snapshot exposes hooks, enabling/disabling keeps the skill path intact.
+ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'og-hooks-'));
+ try {
+  const src = path.join(tmpDir, 'src-hooked');
+  fs.mkdirSync(path.join(src, '.claude-plugin'), { recursive: true });
+  fs.mkdirSync(path.join(src, 'hooks'), { recursive: true });
+  fs.mkdirSync(path.join(src, 'skills', 'hooked-skill'), { recursive: true });
+  fs.writeFileSync(path.join(src, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'hooked-plugin', version: '1.0.0', description: 'Offline fixture', hooks: './hooks/hooks.json' }));
+  fs.writeFileSync(path.join(src, 'hooks', 'hooks.json'), JSON.stringify({ hooks: hookMap }));
+  fs.writeFileSync(path.join(src, 'skills', 'hooked-skill', 'SKILL.md'), '---\nname: hooked-skill\ndescription: Safe fixture skill\n---\nBody');
+  const mgr = new PluginsHost.PluginManager({ pluginsDir: path.join(tmpDir, 'plugins'), registryFile: path.join(tmpDir, 'plugins.json') });
+  const ready = await mgr.prepare(src);
+  assert.ok(ready.token, ready.error || 'prepare failed');
+  const res = await mgr.commit(ready.token, { connectMcp: false });
+  const snap = mgr.snapshot().plugins.find(p => p.id === 'hooked-plugin');
+  check('plugin hooks: installed snapshot exposes hooks and skills still load from the plugin',
+   res.ok && snap?.hooks?.SessionStart?.length === 1 && snap.hookEvents.includes('UserPromptSubmit')
+   && mgr.enabledSkillEntries().some(e => e.name === 'hooked-skill' && e.isCommand === false));
+ } finally {
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+ }
+}
+
 // ---- 4. Ghost-only enforcement & 7-locale parity for all ext.* keys
 function testGhostOnlyAndLocales() {
  const chatSrc = read('chat.js');
@@ -495,6 +632,7 @@ function testGhostOnlyAndLocales() {
  await testConnectorsAndPresets();
  await testStaticOAuthEndToEnd();
  await testPluginsEndToEnd();
+ await testPluginHooks();
  testGhostOnlyAndLocales();
  console.log(`\nAll ${passed} Extensions (Connectors + Static OAuth + Zip/Plugins + Presets) checks passed!`);
 })().catch(err => {
