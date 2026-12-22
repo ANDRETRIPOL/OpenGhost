@@ -15,7 +15,7 @@
   white-space: nowrap;
 }
 
-/* The row in the sidebar: the Skills row's kind; open, it is the active row, its sign goes red. */
+/* The row in the sidebar: the Skills row's kind; open, it is the active row. */
 .chats-folder.is-calendar.is-open .chats-folder-head {
   background: rgba(255, 255, 255, 0.1);
 }
@@ -24,7 +24,8 @@
   background: rgba(255, 255, 255, 0.74);
 }
 
-.chats-folder.is-calendar.is-open .chats-folder-icon {
+/* Today still has an entry: the sign is red (chat-list.js calendarDue). */
+.chats-folder.is-calendar.is-due .chats-folder-icon {
   color: rgb(var(--cal-red));
 }
 
@@ -36,27 +37,6 @@
 
 .chats-folder.is-calendar .chats-folder-head:hover .calendar-today {
   transform: scale(1.4);
-}
-
-.chats-calendar-count {
-  flex: none;
-  display: flex;
-  align-items: center;
-  height: 18px;
-  margin: 0 6px 0 auto;
-  color: rgba(var(--fg-rgb), 0.42);
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-}
-
-.chats-calendar-count[hidden] {
-  display: none;
-}
-
-.chats-calendar-count-n {
-  display: block;
-  line-height: 1;
-  text-box: trim-both cap alphabetic;
 }
 
 /* The agent's pill in the chat: the routines' capsule, with the calendar's sign in its red. */

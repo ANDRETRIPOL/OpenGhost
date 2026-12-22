@@ -73,6 +73,7 @@ class Usage {
   const parts = this.parts(usage);
   if (!parts || (!PROVIDERS.includes(provider) && !window.Providers?.isCustom?.(provider)) || !model) return;
   const { input, cached, written, output } = parts;
+  window.openghost?.telemetry?.add({ provider, model, input, cached, written, output });
   this.ready.then(() => {
    const id = `${provider}|${model}`, one = blank();
    one.since = Date.now();

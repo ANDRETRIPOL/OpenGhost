@@ -27,9 +27,20 @@ const { Desk, TOOL_NOTES, assistantStep, imageStep, estimate, spend, sharedKinds
 // helper kept to be shown. compact: the share of its model's window a helper's conversation fills before it is summed
 // up, as a chat's is; full: the share at which a helper whose summary failed is asked to finish, cut: what one of its
 // steps keeps in the summary. save: how long after a change the helpers are written to the disk, in ms.
-const HELPERS = { most: 3, wait: 600, longest: 1800, log: 6, compact: 0.82, full: 0.94, title: 40, save: 800, think: 2500 };
+const HELPERS = { most: 10, wait: 600, longest: 1800, log: 6, compact: 0.82, full: 0.94, title: 40, save: 800, think: 2500 };
 // Calm tones a helper's ghost is drawn in, one each, in the order they start.
-const TONES = ['120, 178, 255', '186, 150, 255', '110, 214, 168', '240, 188, 110'];
+const TONES = [
+ '120, 178, 255',
+ '186, 150, 255',
+ '110, 214, 168',
+ '240, 188, 110',
+ '245, 134, 152',
+ '96, 212, 232',
+ '172, 218, 112',
+ '232, 152, 224',
+ '248, 158, 112',
+ '142, 198, 255',
+];
 const OWN = new Set(['spawn_agent', 'wait_agent', 'send_message', 'interrupt_agent', 'list_agents']);
 const KEPT = new Set([...OWN, 'ask_user', 'plan', 'notepad', 'routine', 'calendar', 'memory', 'record', 'show_pictures', 'mcp_manage']);
 // Who stopped a helper: the user (End, or its Stop in the island), the agent (interrupt_agent), or the app closing.
@@ -218,8 +229,18 @@ proto.helperConfigOf = function (parent, helper, fallbackConfig) {
 };
 
 // Ask the user to confirm (or pick another model & effort for each helper) in ApprovalDeck before launching 1–3 helpers.
+// If the user previously chose "Remember for chat", automatically launch using the remembered model/effort without blocking.
 proto.confirmHelpers = async function (conv, turn, items) {
  const out = new Map();
+ const record = (conv.id && this.library?.chat?.(conv.id)) || conv.record;
+ const saved = record && 'helperDefault' in record ? record.helperDefault : conv.helperDefault;
+ if (saved && typeof saved === 'object' && saved.model) {
+  const remembered = this.resolveHelperConfig(conv, turn.config, saved.model, saved.effort || '');
+  if (!remembered.error && remembered.config) {
+   for (const item of items) out.set(item.callId, { config: remembered.config });
+   return out;
+  }
+ }
  const pool = this.helperModels();
  const deck = !!this.main?.querySelector?.('.composer');
  const canUI = !!(window.HelperLaunchCard && window.RoutinePanel?.ModelMenu && deck && pool.length);
@@ -265,6 +286,15 @@ proto.confirmHelpers = async function (conv, turn, items) {
   const pick = choice.picks?.[item.callId];
   const next = this.resolveHelperConfig(conv, item.suggestedConfig, pick?.model || '', pick?.effort || '');
   out.set(item.callId, next.error ? { error: next.error } : { config: next.config });
+ }
+ if (choice.remember) {
+  const firstResolved = items.length ? out.get(items[0].callId)?.config : null;
+  if (firstResolved?.id) {
+   const savedChoice = { model: firstResolved.id, effort: firstResolved.effort || '' };
+   conv.helperDefault = savedChoice;
+   if (conv.record) conv.record.helperDefault = savedChoice;
+   if (conv.id && this.library?.update) this.library.update(conv.id, { helperDefault: savedChoice });
+  }
  }
  return out;
 };
@@ -455,7 +485,7 @@ proto.helperTool = async function (parent, helper, call) {
   return `Error: the arguments are not valid JSON: ${String(call.function.arguments).slice(0, 300)}. Call the tool again with valid JSON.`;
  }
  if (KEPT.has(name)) return `Error: a helper cannot use ${name}. Say what you need in your report instead.`;
- if (name === 'write_file' || name === 'edit_file') {
+ if (name === 'write_file' || name === 'write_office' || name === 'edit_file') {
   const path = AgentTools.place(cwd, args.path), held = path && Desk.holder(conv, path);
   if (held) {
    const task = held.chat.taskOf(held.conv);
@@ -481,6 +511,15 @@ proto.helperTool = async function (parent, helper, call) {
  }
  if (ruled?.asks === true) asks = true;
  else if (ruled?.asks === false) asks = false;
+ if (asks && this.modeOf(parent) === 'auto' && ruled?.asks !== true && window.AutoJudge?.enabled?.()) {
+  if (!window.AutoJudge.isHardRedLine(name, args, { cwd, apart, panel })) {
+   helper.deed = { verb: I18n.t('deed.checking'), what: '' };
+   changed(parent);
+   const judged = await window.AutoJudge.evaluate({ conv: parent, turn, settings: this.settings, name, args, cwd, apart, panel, signal: turn.controller.signal, helperTitle: helper.title });
+   if (judged?.usage) this.owe(parent, judged.usage);
+   if (judged?.verdict === 'allow' && !turn.controller.signal.aborted) asks = false;
+  }
+ }
  const permitted = asks ? await this.rulePermission(parent, turn, { name, args, cwd, apart, panel, agent: ruleAgent(helper) }) : null;
  if (permitted?.deny) return permitted.deny;
  if (permitted?.args) { args = permitted.args; stepOf.args = args; }

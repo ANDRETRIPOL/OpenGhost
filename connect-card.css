@@ -1,0 +1,108 @@
+/* The composer of someone with no model yet (connect-card.js): the same plate, the same places. */
+.composer.is-unconnected {
+  display: grid;
+  cursor: default;
+}
+
+/* All in one place, the card over the rest: what is under it keeps its width, and the tallest of them is the height. */
+.composer.is-unconnected > :not(.composer-folder) {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.composer.is-unconnected > :not(.connect-card, .composer-folder) {
+  opacity: 0;
+  transition: none;
+}
+
+.connect-card {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 3px 0 3px 4px;
+  color: var(--fg-primary);
+  font-family: var(--font);
+  user-select: none;
+}
+
+.connect-title {
+  font: 600 16px/22px var(--font-display);
+  letter-spacing: -0.008em;
+}
+
+.connect-text {
+  margin-top: 2px;
+  color: var(--fg-secondary);
+  font-size: 13.5px;
+  line-height: 19px;
+  text-wrap: pretty;
+}
+
+.connect-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.connect-services {
+  display: flex;
+  gap: 6px;
+  margin-left: -4px;
+}
+
+.connect-card button {
+  border: 0;
+  outline: none;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.12s ease;
+}
+
+.connect-card button:active {
+  transform: scale(0.96);
+}
+
+.connect-card button:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.connect-service {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(var(--fg-rgb), 0.06);
+  color: rgba(var(--fg-rgb), 0.66);
+}
+
+.connect-service:hover {
+  background: rgba(var(--fg-rgb), 0.11);
+  color: var(--fg-primary);
+}
+
+.connect-service svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+}
+
+.connect-card .connect-go {
+  flex: none;
+  height: 36px;
+  padding: 0 20px;
+  border-radius: 18px;
+  background: var(--fg-primary);
+  color: var(--chat-bg);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.connect-card .connect-go:hover {
+  opacity: 0.9;
+}

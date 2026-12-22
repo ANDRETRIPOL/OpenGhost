@@ -59,6 +59,7 @@ class AppearanceSettings {
   this.paint();
   if (window.Look) new LookSettings(root);
   if (window.Backdrops) new PictureSettings(root);
+  if (window.SidebarScene) new SceneSettings(root);
   if (window.openghost?.size) new SizeSettings(root, window.openghost.size);
  }
 
@@ -97,9 +98,11 @@ class AppearanceSettings {
  }
 }
 
-// Settings → Appearance, under the themes: the colour of the user's own messages and the chat's ground (look.js). The
+// Settings → Appearance, under the themes: the colour of the user's own messages, the chat's ground and its texture (look.js). The
 // rows show what the theme on screen has and change that theme alone; the other theme keeps its own.
-const LOOK_PARTS = ['bubble', 'ground'];
+const LOOK_PARTS = ['bubble', 'ground', 'texture'];
+// How wide a texture's swatch is (styles.css).
+const SAMPLE = 38;
 
 const GLIDE = { duration: 560, step: 28, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
 
@@ -113,7 +116,7 @@ class LookSettings {
     </div>
     <div class="look-swatches" role="radiogroup" aria-labelledby="look-${part}"></div>
    </div>`).join(''));
-  this.rows = [...root.querySelectorAll('.look-row')];
+  this.rows = [...root.querySelectorAll('.look-row[data-part]')];
   for (const row of this.rows) {
    const part = row.dataset.part, box = row.querySelector('.look-swatches');
    box.addEventListener('click', event => {
@@ -126,18 +129,24 @@ class LookSettings {
   this.render();
  }
 
+ name(part, id) {
+  return I18n.t(part === 'texture' && id === Look.STOCK ? 'look.texture.none' : `look.${id}`);
+ }
+
  // The swatches are drawn anew when the theme changes (each theme has its own grounds), and only marked otherwise.
  render() {
   const theme = Look.theme;
   for (const row of this.rows) {
    const part = row.dataset.part, box = row.querySelector('.look-swatches'), options = Look.options(part), now = Look.get(part);
-   const fresh = box.dataset.theme !== theme;
+   const fresh = box.dataset.drawn !== theme;
    if (fresh) {
-    box.dataset.theme = theme;
+    // Not data-theme: that would give the row the theme's own ground in place of the picked one.
+    box.dataset.drawn = theme;
     box.innerHTML = options.map(item => {
-     const name = escapeHtml(I18n.t(`look.${item.id}`));
-     const paint = item.bg ? ` style="background: rgb(${item.bg.join(', ')})${item.fg ? `; color: rgb(${item.fg.join(', ')})` : ''}"` : '';
-     return `<button type="button" class="look-swatch${item.bg ? '' : ' is-stock'}" role="radio" data-id="${item.id}" aria-label="${name}" title="${name}"${paint}>${part === 'bubble' ? 'Aa' : ''}</button>`;
+     const name = escapeHtml(this.name(part, item.id)), rgb = color => `rgb(${color.join(', ')})`;
+     const paint = part === 'texture' ? item.id === Look.STOCK ? '' : ` style="background: ${escapeHtml(ChatTexture.tile(item.id, theme, SAMPLE))}, var(--chat-bg)"`
+      : item.bg ? ` style="background: ${rgb(item.bg)}${item.fg ? `; color: ${rgb(item.fg)}` : ''}"` : '';
+     return `<button type="button" class="look-swatch${item.id === Look.STOCK ? ' is-stock' : ''}" role="radio" data-id="${item.id}" aria-label="${name}" title="${name}"${paint}>${part === 'bubble' ? 'Aa' : ''}</button>`;
     }).join('') + '<i class="look-gap" aria-hidden="true" hidden></i>';
    }
    this.arrange(box, part, !fresh);
@@ -147,7 +156,7 @@ class LookSettings {
     swatch.tabIndex = on ? 0 : -1;
    }
    row.querySelector('.look-theme').textContent = I18n.t(`settings.look.${theme}`);
-   row.querySelector('.look-name').textContent = I18n.t(`look.${now}`);
+   row.querySelector('.look-name').textContent = this.name(part, now);
   }
  }
 
@@ -278,6 +287,56 @@ class PictureSettings {
   const all = [...this.box.querySelectorAll('.picture-tile')], at = all.findIndex(tile => tile.dataset.id === Backdrops.get());
   const next = all[(at + step + all.length) % all.length];
   Backdrops.pick(next.dataset.id);
+  next.focus();
+ }
+}
+
+// Settings → Appearance, under the chat's pictures: the living wallpaper of the sidebar (sidebar-scene.js), or none, the
+// window as clear as it is. One pick for both themes. Each is shown by a small still of itself, drawn when the page is
+// first seen.
+class SceneSettings {
+ constructor(root) {
+  const tile = id => { const name = escapeHtml(I18n.t(id ? `look.scene.${id}` : 'look.scene.none')); return `<button type="button" class="picture-tile${id ? '' : ' is-none'}" role="radio" data-id="${id}" aria-label="${name}" title="${name}"></button>`; };
+  root.insertAdjacentHTML('beforeend', `
+   <div class="settings-row look-row scene-row">
+    <div class="look-head">
+     <span class="settings-label" id="look-scene">${escapeHtml(I18n.t('settings.look.scene'))}</span>
+     <span class="look-note"><span class="look-name"></span></span>
+    </div>
+    <div class="picture-tiles" role="radiogroup" aria-labelledby="look-scene">${['', ...SidebarScene.names].map(tile).join('')}</div>
+   </div>`);
+  this.row = root.querySelector('.scene-row');
+  this.tiles = [...this.row.querySelectorAll('.picture-tile')];
+  this.row.addEventListener('click', event => { const tile = event.target.closest('.picture-tile'); if (tile) SidebarScene.pick(tile.dataset.id); });
+  this.row.addEventListener('keydown', event => this.onKey(event));
+  SidebarScene.onChange(() => this.render());
+  const seen = new IntersectionObserver(entries => {
+   if (!entries.some(entry => entry.isIntersecting)) return;
+   seen.disconnect();
+   const stills = SidebarScene.thumbs();
+   // Without a graphics card for it there is nothing to pick.
+   if (!stills.size) { this.row.hidden = true; return; }
+   for (const tile of this.tiles) if (tile.dataset.id) tile.style.backgroundImage = `url("${stills.get(tile.dataset.id)}")`;
+  });
+  seen.observe(this.row);
+  this.render();
+ }
+
+ render() {
+  for (const tile of this.tiles) {
+   const on = tile.dataset.id === SidebarScene.picked;
+   tile.setAttribute('aria-checked', String(on));
+   tile.tabIndex = on ? 0 : -1;
+   if (on) this.row.querySelector('.look-name').textContent = tile.title;
+  }
+ }
+
+ onKey(event) {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+  if (!step || !event.target.closest('.picture-tile')) return;
+  event.preventDefault();
+  const at = this.tiles.findIndex(tile => tile.dataset.id === SidebarScene.picked), next = this.tiles[(at + step + this.tiles.length) % this.tiles.length];
+  SidebarScene.pick(next.dataset.id);
   next.focus();
  }
 }

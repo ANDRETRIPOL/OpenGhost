@@ -76,9 +76,9 @@ app.whenReady().then(async()=>{
  await js(`splitView.pane.main.querySelector('.composer-add').button.click()`);await pause(450);
  check('Right chat add (+) menu anchors above the right add button inside the right pane',await js(`(()=>{const m=splitView.pane.main.getBoundingClientRect(),b=splitView.pane.main.querySelector('.composer-add').getBoundingClientRect(),p=splitView.pane.addMenu.dock.panel.getBoundingClientRect();return splitView.pane.addMenu.dock.open&&!addMenu.dock.open&&Math.abs(p.left-b.left)<24&&p.bottom<=b.top+4&&p.top>m.top+100&&p.left>=m.left&&p.right<=m.right})()`));
  await js(`splitView.pane.addMenu.dock.close()`);await pause(350);
- await js(`main.querySelector('.notes-toggle').click()`);await pause(250);
+ await js(`main.querySelector('.notes-toggle').click()`);await pause(250);await js(`Promise.all(notepad.root.getAnimations().map(a=>a.finished.catch(()=>{}))).then(()=>null)`);
  check('Left chat Notes panel opens over the left chat Notes button',await js(`(()=>{const m=main.getBoundingClientRect(),r=notepad.root.getBoundingClientRect();return notepad.state==='open'&&r.left>=m.left&&r.right<=m.right})()`));
- await js(`notepad.close({instant:true});splitView.pane.main.querySelector('.notes-toggle').click()`);await pause(250);
+ await js(`notepad.close({instant:true});splitView.pane.main.querySelector('.notes-toggle').click()`);await pause(250);await js(`Promise.all(splitView.pane.notepad.root.getAnimations().map(a=>a.finished.catch(()=>{}))).then(()=>null)`);
  check('Right chat Notes panel opens over the right chat Notes button',await js(`(()=>{const m=splitView.pane.main.getBoundingClientRect(),r=splitView.pane.notepad.root.getBoundingClientRect();return splitView.pane.notepad.state==='open'&&r.left>=m.left&&r.right<=m.right})()`));
  await js(`splitView.pane.notepad.close({instant:true})`);await pause(150);
  check('Divider bar is centered between the left and right chat cards',await js(`(()=>{const a=main.getBoundingClientRect(),b=splitView.pane.main.getBoundingClientRect(),d=splitView.divider.getBoundingClientRect(),gapCenter=(a.right+b.left)/2,divCenter=(d.left+d.right)/2;return Number.isInteger(a.width)&&Math.abs(gapCenter-divCenter)<0.6})()`));
@@ -161,6 +161,9 @@ app.whenReady().then(async()=>{
  check('Simultaneous questions have distinct accessible labels',await js(`main.querySelector('.ask-question').id!==splitView.pane.main.querySelector('.ask-question').id`));
  await js(`chat.active.ask.settle('fixture');splitView.pane.chat.active.ask.settle('fixture');Promise.all([askRight,askLeft]).then(()=>null)`);await pause(450);
  await js(`window.approval=splitView.pane.chat.approve(chat.active,turns[0].turn,turns[0].turn.part.view,{name:'read_file',args:{path:'fixture.txt'},cwd:'C:/fixture',apart:false});void 0`);await pause(150);
+ // Words are waiting in this field, so the approval stands over it as a banner and opens into the card when pressed.
+ check('With a draft in the field the approval waits as a banner in its own pane only',await js(`!!composerInput.value.trim()&&!!composer.querySelector('.approval-pill')&&!splitView.pane.composer.querySelector('.approval-pill')&&!composer.classList.contains('is-approving')`));
+ await js(`composer.querySelector('.approval-pill').click()`);await pause(150);
  check('Approval appears in the pane currently showing its conversation',await js(`composer.classList.contains('is-approving')&&!splitView.pane.composer.classList.contains('is-approving')`));
  await js(`[...turns[0].turn.approvals][0].card.settle('deny');approval.then(()=>null)`);await pause(400);
  await js(`chat.setMode('ask');splitView.pane.chat.setMode('full')`);

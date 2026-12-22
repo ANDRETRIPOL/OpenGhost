@@ -24,7 +24,7 @@ check('A stopped helper goes on from where it stopped, its conversation kept', /
 check('Helpers are kept on the disk with the chat, and one at work when the app closed comes back stopped', /this\.library\.saveHelpers\(conv\.id, listOf\(conv\)\.map\(stored\)\)/.test(helpers) && /stoppedBy: stopped \? 'restart'/.test(helpers) && /saveHelpers\(id, items\)/.test(read('library.js')) && /'permissions', 'helpers'\]\.map\(kind => this\.store\.remove/.test(read('library.js')));
 check('The chat counts as at work while only its helpers are: End shows and the window stays awake', /Object\.defineProperty\(proto, 'working'/.test(helpers) && /busy: chat\.working, suggest: chat\.busy/.test(read('script.js')) && /conv\.turn \|\| window\.Helpers\?\.working\(conv\)\.length/.test(read('script.js')));
 check('A helper\'s step waits for the user\'s OK in the chat\'s own card, named, also with the agent not at work', /const host = parent\.turn \|\| \{ approvals: \(parent\.helperApprovals \|\|= new Set\(\)\)/.test(helpers) && /helper: helper\.title, signal: turn\.controller\.signal/.test(helpers) && /request\.helper\) about\.title = I18n\.t\('helpers\.asks'/.test(chatJs) && /request\.signal\?\.addEventListener\('abort', \(\) => card\.settle\('deny'\)/.test(chatJs) && /\.\.\.\(conv\?\.helperApprovals \|\| \[\]\)/.test(chatJs));
-check('The line beside the ghost goes along under a message that waits, and says when the model thinks', /if \(turn\.deed && !turn\.writing\) this\.say\(turn, turn\.next, turn\.deed\)/.test(chatJs) && /onReasoning: \(delta, stream\) => this\.think\(turn, view, stream\.reasoning\)/.test(chatJs) && /onReasoning: \(delta, stream\) => this\.helperThinks\(parent, helper, stream\.reasoning\)/.test(helpers));
+check('The line beside the ghost goes along under a message that waits, and says when the model thinks', /if \(turn\.deed && !turn\.writing\) this\.say\(turn, turn\.next, turn\.deed\)/.test(chatJs) && /onReasoning: \(delta, stream\) => \{ this\.connected\(turn\); this\.think\(turn, view, stream\.reasoning\); \}/.test(chatJs) && /onReasoning: \(delta, stream\) => this\.helperThinks\(parent, helper, stream\.reasoning\)/.test(helpers));
 {
  // What the model thinks about, from its thinking so far: GPT's latest heading, else the latest finished sentence.
  const context = { window: { matchMedia: () => ({ matches: false }) }, I18n: { t: key => key }, AgentTools: {} };
@@ -227,9 +227,112 @@ check('A class on the plan island is set only when it changes (no endless watch)
   check('declining a 3-helper batch declines all 3 in a single prompt',
    seenBatches.length === 1 && declReplies.every(r => r.includes('declined')) && (!parent3.helpers || parent3.helpers.size === 0));
 
+  // 7. Clicking "Remember for chat" persists helperDefault and auto-launches subsequent helpers without prompting
+  const savedStore = new Map([['c4', { id: 'c4', kind: 'ghost' }]]);
+  chat.library = {
+   chat: id => savedStore.get(id) || null,
+   update: (id, patch) => { const c = savedStore.get(id); if (c) Object.assign(c, patch); return c; },
+  };
+  seenBatches.length = 0;
+  started2.length = 0;
+  chat.runHelper = (p, h, cfg) => { started2.push({ title: h.title, model: cfg.id, effort: cfg.effort }); h.state = 'done'; };
+  ctx.window.HelperLaunchCard = class {
+   constructor({ items }) {
+    seenBatches.push(items);
+    this.info = { title: 'Helpers' };
+    const picks = {};
+    for (const item of items) picks[item.callId] = { model: 'deepseek:deepseek-chat', effort: 'none' };
+    this.answer = Promise.resolve({ action: 'allow', picks, remember: true });
+   }
+   settle() {}
+  };
+  const parent4 = new FakeConv(savedStore.get('c4'));
+  parent4.id = 'c4'; parent4.model = 'openai:gpt-5'; parent4.effort = 'high';
+  const turn4 = { id: 't4', controller: new AbortController(), config: chat.settings.configFor('openai:gpt-5', 'high'), approvals: new Set() };
+  await chat.spawnHelper(parent4, turn4, { task_name: 'First', message: 'Task 1' }, 'rem-1');
+  check('remember for chat saves helperDefault on chat record and library',
+   seenBatches.length === 1 &&
+   savedStore.get('c4').helperDefault?.model === 'deepseek:deepseek-chat' &&
+   started2[0]?.model === 'deepseek:deepseek-chat');
+
+  // Second spawn in the same chat must NOT show HelperLaunchCard and must auto-use remembered model
+  await chat.spawnHelper(parent4, turn4, { task_name: 'Second', message: 'Task 2' }, 'rem-2');
+  check('subsequent spawn_agent auto-launches with remembered model without showing confirmation card',
+   seenBatches.length === 1 &&
+   started2.length === 2 &&
+   started2[1]?.model === 'deepseek:deepseek-chat');
+
+  // 8. If the remembered model becomes unavailable, fall back cleanly to prompting
+  savedStore.get('c4').helperDefault = { model: 'disconnected:ghost', effort: 'high' };
+  await chat.spawnHelper(parent4, turn4, { task_name: 'Third', message: 'Task 3' }, 'rem-3');
+  check('unavailable remembered helper model falls back to showing HelperLaunchCard',
+   seenBatches.length === 2 && started2.length === 3);
+
+  // 9. Resetting helperDefault (as the sidebar three-dot menu does) restores prompting on next spawn
+  chat.library.update('c4', { helperDefault: null });
+  parent4.helperDefault = null;
+  await chat.spawnHelper(parent4, turn4, { task_name: 'Fourth', message: 'Task 4' }, 'rem-4');
+  check('after resetting helperDefault, spawn_agent shows HelperLaunchCard again',
+   seenBatches.length === 3 && started2.length === 4);
+
+  // 10. Sidebar three-dot menu shows reset-helpers only on unlocked Ghost chats with helperDefault set
+  const listCtx = {
+   window: { matchMedia: () => ({ matches: true }) },
+   I18n: { t: key => key },
+   Glyphs: { pencil: 'p', fork: 'f', padlock: 'l', shield: 's', ghost: 'g', trash: 'd' },
+   console, setTimeout, clearTimeout,
+  };
+  vm.createContext(listCtx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'chat-list.js'), 'utf8'), listCtx);
+  const rowStub = () => ({ rename: { disabled: false }, lock: { disabled: false, getAttribute: () => '' } });
+  const chatsMap = new Map([
+   ['g1', { id: 'g1', kind: 'ghost', helperDefault: { model: 'deepseek:deepseek-chat', effort: 'none' } }],
+   ['g2', { id: 'g2', kind: 'ghost' }],
+   ['p1', { id: 'p1', kind: 'chat', helperDefault: { model: 'deepseek:deepseek-chat', effort: 'none' } }],
+  ]);
+  const lockedIds = new Set();
+  const listStub = {
+   workspace: 'ghost',
+   rows: new Map([['g1', rowStub()], ['g2', rowStub()], ['p1', rowStub()]]),
+   chat: { settings: { mode: 'auto' } },
+   library: {
+    chat: id => chatsMap.get(id) || null,
+    isLocked: id => lockedIds.has(id),
+    permissions: async () => [],
+    resetPermissions() {},
+   },
+  };
+  const mG1 = await listCtx.window.ChatList.prototype.menuItems.call(listStub, 'g1');
+  const mG2 = await listCtx.window.ChatList.prototype.menuItems.call(listStub, 'g2');
+  const mP1 = await listCtx.window.ChatList.prototype.menuItems.call(listStub, 'p1');
+  lockedIds.add('g1');
+  const mG1Locked = await listCtx.window.ChatList.prototype.menuItems.call(listStub, 'g1');
+  check('sidebar three-dot menu shows reset-helpers only for unlocked Ghost chats with saved helperDefault',
+   mG1.some(i => i.name === 'reset-helpers') &&
+   !mG2.some(i => i.name === 'reset-helpers') &&
+   !mP1.some(i => i.name === 'reset-helpers') &&
+   !mG1Locked.some(i => i.name === 'reset-helpers'));
+
+  // 11. Up to 10 concurrent helpers are supported (11th is refused) with 10 distinct ghost tones
+  check('Helpers cap is 10 concurrent helpers with 10 distinct tones',
+   ctx.window.Helpers.HELPERS.most === 10 && ctx.window.Helpers.TONES.length >= 10);
+  const parent10 = new FakeConv({ id: 'c10', kind: 'ghost', helperDefault: { model: 'deepseek:deepseek-chat', effort: 'none' } });
+  parent10.id = 'c10'; parent10.model = 'openai:gpt-5'; parent10.effort = 'high';
+  const turn10 = { id: 't10', controller: new AbortController(), config: chat.settings.configFor('openai:gpt-5', 'high'), approvals: new Set() };
+  chat.runHelper = (p, h) => { h.state = 'working'; };
+  for (let i = 1; i <= 10; i++) {
+   const r = await chat.spawnHelper(parent10, turn10, { task_name: `Part ${i}`, message: `Work ${i}` }, `c10-${i}`);
+   assert.ok(r.includes('started'), `Helper ${i} should start: ${r}`);
+  }
+  const eleventh = await chat.spawnHelper(parent10, turn10, { task_name: 'Part 11', message: 'Overflow' }, 'c10-11');
+  check('10 helpers run concurrently and the 11th is refused cleanly',
+   ctx.window.Helpers.working(parent10).length === 10 && eleventh.includes('10 helpers are at work already'));
+
   clearTimeout(parent.helperSave);
   clearTimeout(parent2.helperSave);
   clearTimeout(parent3.helperSave);
+  clearTimeout(parent4.helperSave);
+  clearTimeout(parent10.helperSave);
   for (const name of results) console.log(`ok  ${name}`);
   console.log(`\n${results.length} checks passed`);
  })().catch(err => { console.error(err); process.exit(1); });

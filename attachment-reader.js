@@ -291,7 +291,8 @@ async function contents(file, info, video, path, pictures) {
 async function read(file, info, { video = false, pictures = false } = {}) {
  const path = window.openghost?.pathOf?.(file) || '';
  const payload = await contents(file, info, video, path, pictures);
- return payload.type === 'text' || payload.type === 'none' ? { ...payload, path } : payload;
+ if (payload.type === 'text' || payload.type === 'none') return { ...payload, path };
+ return payload.type === 'image' && path ? { ...payload, path } : payload;
 }
 
 window.AttachmentReader = { read };

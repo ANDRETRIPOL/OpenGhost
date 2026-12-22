@@ -1,0 +1,725 @@
+/* Composer-only photo annotation studio (hosted inside PhotoViewer dialog).
+   Features a bottom-to-top frosted iridescent entry sweep and freehand glowing rainbow pen highlighting. */
+
+/* Footer button in PhotoViewer (only rendered for composer photos). */
+.viewer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.viewer-frame .viewer-annotate {
+  position: static;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(var(--fg-rgb), 0.06);
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.14);
+  color: rgba(var(--fg-rgb), 0.88);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 560;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.viewer-frame .viewer-annotate svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.viewer-frame .viewer-annotate:hover {
+  background: rgba(var(--fg-rgb), 0.11);
+}
+
+.viewer-frame .viewer-annotate:active {
+  transform: scale(0.96);
+}
+
+.viewer-frame .viewer-annotate:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.viewer-frame .viewer-annotate.has-marks {
+  background: linear-gradient(135deg, rgba(106, 210, 255, 0.16), rgba(157, 134, 255, 0.16), rgba(255, 125, 184, 0.16));
+  box-shadow: inset 0 0 0 1px rgba(157, 134, 255, 0.36);
+  color: var(--fg-primary);
+}
+
+.viewer-annotate-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #141518;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-box: trim-both cap alphabetic;
+}
+
+html:not([data-theme="light"]) .viewer-annotate-badge {
+  background: #fff;
+  color: #141518;
+}
+
+.viewer-annotate-badge[hidden],
+.viewer-annotate-badge:empty {
+  display: none;
+}
+
+/* Composer thumbnail badge showing active annotation count (bottom-left corner). */
+.attachment-marks {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4.5px;
+  border-radius: 999px;
+  background: #141518;
+  box-shadow: 0 0 0 1.5px var(--composer-bg), 0 2px 5px rgba(0, 0, 0, 0.32);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-box: trim-both cap alphabetic;
+  pointer-events: none;
+}
+
+html:not([data-theme="light"]) .attachment-marks {
+  background: #fff;
+  color: #141518;
+}
+
+.attachment-marks:empty {
+  display: none;
+}
+
+/* Dialog mode when annotating: hide regular viewer image & frame chrome smoothly. */
+dialog.viewer.is-annotating .viewer-frame,
+dialog.viewer.is-annotating .viewer-img {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* The studio, in the middle of the window: the photo lies in a quiet well, and beside it, on the card itself, one column
+   holds all the rest, from the name to the buttons. No bars above or below, so the photo has the whole height. */
+.annotator {
+  position: fixed;
+  left: 50%;
+  top: calc(50% + var(--titlebar-height, 0px) / 2);
+  transform: translate(-50%, -50%);
+  width: min(1120px, calc(100vw - 48px));
+  height: min(720px, calc(100vh - var(--titlebar-height, 0px) - 48px));
+  min-height: 360px;
+  display: flex;
+  border-radius: 22px;
+  background: var(--chat-bg);
+  box-shadow: var(--contour), 0 22px 60px rgba(0, 0, 0, calc(0.45 * var(--shadow)));
+  color: var(--fg-primary);
+  font-size: 14px;
+  overflow: hidden;
+  user-select: none;
+  animation: annotator-in 0.24s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+[data-theme="light"] .annotator {
+  box-shadow: 0 0 0 1px rgba(30, 48, 88, 0.1), 0 22px 60px rgba(0, 0, 0, calc(0.36 * var(--shadow)));
+}
+
+@keyframes annotator-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.965);
+  }
+}
+
+/* The photo is measured by this well (cqw, cqh), so it fits whatever the window and the column leave it. */
+.annotator-stage {
+  container-type: size;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.26);
+}
+
+[data-theme="light"] .annotator-stage {
+  background: rgba(var(--fg-rgb), 0.045);
+}
+
+.annotator-canvas-wrap {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+  line-height: 0;
+  overflow: hidden;
+}
+
+.annotator-img {
+  display: block;
+  max-width: 100cqw;
+  max-height: 100cqh;
+  width: auto;
+  height: auto;
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+/* 1-to-1 bottom-to-top frosted iridescent aurora sweep across the photo on entry. */
+.annotator-sweep {
+  position: absolute;
+  inset: -12%;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 2;
+  background:
+    linear-gradient(
+      to top,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(106, 210, 255, 0.34) 22%,
+      rgba(157, 134, 255, 0.44) 44%,
+      rgba(255, 125, 184, 0.4) 64%,
+      rgba(255, 178, 110, 0.32) 82%,
+      rgba(255, 255, 255, 0) 100%
+    );
+  -webkit-backdrop-filter: blur(10px) saturate(1.55) brightness(1.12);
+  backdrop-filter: blur(10px) saturate(1.55) brightness(1.12);
+  -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 32%, #000 68%, transparent 100%);
+  mask-image: linear-gradient(to top, transparent 0%, #000 32%, #000 68%, transparent 100%);
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+
+.annotator-canvas-wrap.is-sweeping .annotator-sweep {
+  animation: annotator-aurora-sweep 0.92s cubic-bezier(0.22, 0.78, 0.28, 1) both;
+}
+
+@keyframes annotator-aurora-sweep {
+  0% {
+    opacity: 0;
+    transform: translateY(78%) scaleY(0.92);
+  }
+  18% {
+    opacity: 0.98;
+  }
+  72% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-88%) scaleY(1.06);
+  }
+}
+
+/* Soft lingering iridescent perimeter halo around the edges of the photo (center stays 100% crisp). */
+.annotator-edge-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.65s ease;
+  box-shadow:
+    inset 0 0 26px 4px rgba(157, 134, 255, 0.28),
+    inset 14px 0 28px -6px rgba(106, 210, 255, 0.26),
+    inset -14px 0 28px -6px rgba(255, 125, 184, 0.24),
+    inset 0 12px 24px -6px rgba(106, 210, 255, 0.2),
+    inset 0 -12px 24px -6px rgba(255, 178, 110, 0.22);
+}
+
+.annotator-canvas-wrap.is-sweeping .annotator-edge-glow,
+.annotator-canvas-wrap.is-ready-glow .annotator-edge-glow {
+  opacity: 1;
+}
+
+.annotator-canvas-wrap.is-ready-glow .annotator-edge-glow {
+  animation: annotator-edge-breathe 4.4s ease-in-out infinite;
+}
+
+@keyframes annotator-edge-breathe {
+  0%, 100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Interactive freehand pen canvas */
+.annotator-draw {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* Numbered zone badges layer above the drawing canvas */
+.annotator-badges {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+/* Optically centered digit inside circular badges (matching helper-island). */
+.annotator-num-digit {
+  display: block;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-box: trim-both cap alphabetic;
+}
+
+.annotator-zone-badge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1.75px solid rgba(255, 255, 255, 0.92);
+  border-radius: 50%;
+  background: #141518;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.34);
+  color: #fff;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease;
+}
+
+html:not([data-theme="light"]) .annotator-zone-badge {
+  background: #fff;
+  border-color: rgba(20, 21, 24, 0.2);
+  color: #141518;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.45);
+}
+
+.annotator-zone-badge.is-wide {
+  font-size: 9.5px;
+  letter-spacing: -0.04em;
+}
+
+.annotator-zone-badge:hover,
+.annotator-zone-badge.is-hovered {
+  transform: translate(-50%, -50%) scale(1.14);
+}
+
+.annotator-zone-badge.is-selected {
+  transform: translate(-50%, -50%) scale(1.16);
+  box-shadow: 0 0 0 3px rgba(130, 175, 255, 0.45), 0 3px 12px rgba(0, 0, 0, 0.38);
+}
+
+/* The column of notes. It is a part of the card, not a card in it: one flat ground, told from the well by its tone alone. */
+.annotator-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 312px;
+  min-height: 0;
+}
+
+.annotator-side-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 14px 12px 22px;
+}
+
+.annotator-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.annotator-side-title {
+  font: 600 17px/22px var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+.annotator-name {
+  margin-top: 2px;
+  color: var(--fg-secondary);
+  font-size: 12.5px;
+  line-height: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.annotator-name:empty {
+  display: none;
+}
+
+.annotator-tools {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  margin-top: -4px;
+}
+
+.annotator button {
+  border: 0;
+  outline: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.annotator-tool {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--fg-secondary);
+  transition: background-color 0.14s ease, color 0.14s ease, opacity 0.2s ease;
+}
+
+.annotator-tool svg {
+  width: 17px;
+  height: 17px;
+}
+
+.annotator-tool:not(:disabled):hover {
+  background: rgba(var(--fg-rgb), 0.07);
+  color: var(--fg-primary);
+}
+
+.annotator-tool:disabled {
+  opacity: 0.34;
+  cursor: default;
+}
+
+.annotator button:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+/* Runs on under its own soft edges, with no scrollbar: a long list is moved by the wheel or by going from note to note. */
+.annotator-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 12px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 18px), transparent);
+}
+
+.annotator-list[hidden] {
+  display: none;
+}
+
+/* A note is as tall as what is written in it; its number and its cross stay level with the first line. */
+.annotator-item {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 11px 8px 11px 10px;
+  border-radius: 14px;
+  transition: background-color 0.16s ease;
+}
+
+.annotator-item.is-hovered {
+  background: rgba(var(--fg-rgb), 0.035);
+}
+
+.annotator-item.is-selected {
+  background: rgba(var(--fg-rgb), 0.065);
+}
+
+.annotator-item.is-new {
+  animation: annotator-note-in 0.34s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+}
+
+@keyframes annotator-note-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.annotator .annotator-item-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  background: #141518;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+html:not([data-theme="light"]) .annotator .annotator-item-num {
+  background: #fff;
+  color: #141518;
+}
+
+.annotator .annotator-item-num.is-wide {
+  font-size: 9.5px;
+  letter-spacing: -0.04em;
+}
+
+.annotator-note-input {
+  field-sizing: content;
+  flex: 1;
+  min-width: 0;
+  min-height: 20px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  overflow: hidden;
+  resize: none;
+  background: transparent;
+  color: var(--fg-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  user-select: text;
+}
+
+.annotator-note-input::placeholder {
+  color: var(--fg-tertiary);
+}
+
+.annotator-item-del {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: -1px 0;
+  padding: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--fg-secondary);
+  opacity: 0;
+  transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.annotator-item.is-hovered .annotator-item-del,
+.annotator-item.is-selected .annotator-item-del,
+.annotator-item-del:focus-visible {
+  opacity: 1;
+}
+
+.annotator-item-del svg {
+  width: 11px;
+  height: 11px;
+}
+
+.annotator-item-del:hover {
+  background: rgba(var(--fg-rgb), 0.09);
+  color: var(--fg-primary);
+}
+
+/* Before the first zone: the gesture itself, drawn once. The pen goes round, the number lands on it, the note is written. */
+.annotator-empty {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 0 30px 26px;
+  text-align: center;
+}
+
+.annotator-empty[hidden] {
+  display: none;
+}
+
+.annotator-gesture {
+  width: 148px;
+  height: auto;
+  overflow: visible;
+}
+
+.annotator-gesture-pen {
+  fill: none;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 1 1;
+  animation: annotator-gesture-pen 1.1s 0.7s cubic-bezier(0.5, 0.05, 0.3, 1) backwards;
+}
+
+.annotator-gesture-num {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: annotator-gesture-num 0.4s 1.7s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+
+.annotator-gesture-num circle {
+  fill: var(--fg-primary);
+}
+
+.annotator-gesture-num path {
+  fill: none;
+  stroke: var(--chat-bg);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.annotator-gesture-line {
+  stroke: rgba(var(--fg-rgb), 0.2);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 1 1;
+  animation: annotator-gesture-pen 0.5s 2s cubic-bezier(0.3, 0.6, 0.3, 1) backwards;
+}
+
+.annotator-gesture-line + .annotator-gesture-line {
+  animation-delay: 2.25s;
+}
+
+@keyframes annotator-gesture-pen {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  1% {
+    opacity: 1;
+  }
+}
+
+@keyframes annotator-gesture-num {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+.annotator-empty-text {
+  margin: 0;
+  max-width: 220px;
+  color: var(--fg-secondary);
+  font-size: 13.5px;
+  line-height: 20px;
+  text-wrap: balance;
+}
+
+.annotator-foot {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 8px 16px 16px;
+}
+
+.annotator-cancel,
+.annotator-done {
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 19px;
+  font-size: 14px;
+  line-height: 1;
+  transition: background-color 0.14s ease, opacity 0.14s ease, transform 0.12s ease;
+}
+
+.annotator .annotator-cancel {
+  background: rgba(var(--fg-rgb), 0.07);
+  color: var(--fg-primary);
+  font-weight: 550;
+}
+
+.annotator .annotator-cancel:hover {
+  background: rgba(var(--fg-rgb), 0.11);
+}
+
+.annotator .annotator-done {
+  flex: 1;
+  background: var(--fg-primary);
+  color: var(--chat-bg);
+  font-weight: 600;
+}
+
+.annotator .annotator-done:hover {
+  opacity: 0.9;
+}
+
+.annotator-cancel:active,
+.annotator-done:active {
+  transform: scale(0.98);
+}
+
+.annotator .annotator-done:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* A narrow window: the column goes under the photo. */
+@media (max-width: 720px) {
+  .annotator {
+    flex-direction: column;
+  }
+
+  .annotator-stage {
+    padding: 14px;
+  }
+
+  .annotator-side {
+    width: auto;
+    height: min(280px, 46%);
+  }
+
+  .annotator-side-head {
+    padding-top: 14px;
+  }
+
+  .annotator-gesture {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .annotator,
+  .annotator-item.is-new,
+  .annotator-gesture *,
+  .annotator-canvas-wrap.is-sweeping .annotator-sweep,
+  .annotator-canvas-wrap.is-ready-glow .annotator-edge-glow {
+    animation: none;
+  }
+}

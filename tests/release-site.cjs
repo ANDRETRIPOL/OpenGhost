@@ -35,39 +35,42 @@ const release = (version, extra = {}) => ({
   tag_name: `v${version}`, draft: false, prerelease: true,
   html_url: `${base}/tag/v${version}`,
   assets: [`OpenGhost-${version}-Setup.exe`, `OpenGhost-${version}-mac.dmg`, `OpenGhost-${version}-linux.tar.gz`].map(name => ({ name, state: 'uploaded', size: 123, browser_download_url: `${base}/download/v${version}/${name}` })),
-  body: '- **Extensions hub.** Connectors, plugins & MCP.\n- **Image, video and audio generation in Chat.** Six new providers.',
+  body: '- **Living wallpaper.** A slow cloth of colour under the sidebar.\n- **Notes on a photo.** Circle a place and write what to do.',
   ...extra,
 });
-const old = release('1.6.1'), beta = release('1.6.2');
-check('Package, lock and site fallback agree', () => assert.deepEqual([pkg.version, lock.version, lock.packages[''].version, api.fallback], ['1.6.2', '1.6.2', '1.6.2', '1.6.2']));
-check('Draft is never selected', () => assert.equal(api.pickRelease([release('9.0.0', { draft: true }), beta]).version, '1.6.2'));
-check('A beta is selected after a stable release', () => assert.equal(api.pickRelease([old, beta]).version, '1.6.2'));
+const old = release('1.6.1'), beta = release('1.6.3');
+check('Package, lock and site fallback agree', () => assert.deepEqual([pkg.version, lock.version, lock.packages[''].version, api.fallback], ['1.6.3', '1.6.3', '1.6.3', '1.6.3']));
+check('Draft is never selected', () => assert.equal(api.pickRelease([release('9.0.0', { draft: true }), beta]).version, '1.6.3'));
+check('A beta is selected after a stable release', () => assert.equal(api.pickRelease([old, beta]).version, '1.6.3'));
 check('Version order is numeric, not lexical', () => assert.equal(api.pickRelease([release('1.6.3'), release('1.6.4')]).version, '1.6.4'));
 check('Major and minor version order is numeric', () => assert.equal(api.pickRelease([release('1.99.0'), release('2.0.0'), release('1.100.0')]).version, '2.0.0'));
-check('An object from release.json is accepted', () => assert.equal(api.pickRelease(beta).version, '1.6.2'));
-check('Malformed versions are ignored', () => assert.equal(api.pickRelease([release('1.6.3junk'), release('1.5'), release('nightly'), beta]).version, '1.6.2'));
+check('An object from release.json is accepted', () => assert.equal(api.pickRelease(beta).version, '1.6.3'));
+check('Malformed versions are ignored', () => assert.equal(api.pickRelease([release('1.6.9junk'), release('1.5'), release('nightly'), beta]).version, '1.6.3'));
 check('Null and empty data are safe', () => assert.equal([null, {}, [], { message: 'rate limit' }, [null, {}]].every(value => api.pickRelease(value) === null), true));
-check('A release with missing platform files is skipped', () => assert.equal(api.pickRelease([release('1.6.3', { assets: beta.assets.slice(0, 2) }), beta]).version, '1.6.2'));
-check('A file still uploading is not offered', () => assert.equal(api.pickRelease([release('1.6.3', { assets: release('1.6.3').assets.map((a, i) => i ? a : { ...a, state: 'starter' }) }), beta]).version, '1.6.2'));
+check('A release with missing platform files is skipped', () => assert.equal(api.pickRelease([release('1.6.4', { assets: beta.assets.slice(0, 2) }), beta]).version, '1.6.3'));
+check('A file still uploading is not offered', () => assert.equal(api.pickRelease([release('1.6.4', { assets: release('1.6.4').assets.map((a, i) => i ? a : { ...a, state: 'starter' }) }), beta]).version, '1.6.3'));
 for (const [kind, suffix] of [['win', 'Setup.exe'], ['mac', 'mac.dmg'], ['linux', 'linux.tar.gz']]) {
-  check(`${kind} uses its exact release asset`, () => assert.equal(api.readRelease(beta).assets[kind].url, `${base}/download/v1.6.2/OpenGhost-1.6.2-${suffix}`));
+  check(`${kind} uses its exact release asset`, () => assert.equal(api.readRelease(beta).assets[kind].url, `${base}/download/v1.6.3/OpenGhost-1.6.3-${suffix}`));
 }
-check('English notes name extensions and media generation', () => assert.match(api.notes.en.join(' '), /Extensions hub[\s\S]*Generate images, video and audio/));
-check('Russian notes name extensions and media generation', () => assert.match(api.notes.ru.join(' '), /Расширения[\s\S]*Генерация фото, видео и звука/));
-check('Ukrainian notes name extensions and media generation', () => assert.match(api.notes.uk.join(' '), /Розширення[\s\S]*Генерація фото, відео та звуку/));
+check('English notes name the wallpaper and the notes on a photo', () => assert.match(api.notes.en.join(' '), /living wallpaper[\s\S]*Notes on a photo/));
+check('Russian notes name the wallpaper and the notes on a photo', () => assert.match(api.notes.ru.join(' '), /Живые обои[\s\S]*Заметки на фото/));
+check('Ukrainian notes name the wallpaper and the notes on a photo', () => assert.match(api.notes.uk.join(' '), /Живі шпалери[\s\S]*Нотатки на фото/));
 check('All three website languages have five current highlights', () => assert.deepEqual(Object.values(api.notes).map(notes => notes.length), [5, 5, 5]));
-check('Release notes are read from the release body', () => assert.match(api.readRelease(beta).notes.join(' '), /Extensions hub[\s\S]*Image, video and audio/));
-check('README has the three versioned downloads and the extensions hub', () => {
+check('Release notes are read from the release body', () => assert.match(api.readRelease(beta).notes.join(' '), /Living wallpaper[\s\S]*Notes on a photo/));
+check('README has the three versioned downloads, what is new and what is counted', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   for (const asset of beta.assets) assert.ok(readme.includes(asset.browser_download_url));
-  assert.match(readme, /Extensions hub/);
+  assert.match(readme, /Living wallpaper[\s\S]*What OpenGhost counts/);
 });
-check('Pages includes prereleases instead of using the stable-only endpoint', () => {
+check('The release the site is told of can be a beta', () => {
+  const worker = fs.readFileSync(path.join(root, 'site/worker.mjs'), 'utf8');
+  assert.ok(worker.includes('/releases?per_page=20'));
+  assert.ok(!worker.includes('/releases/latest'));
+  assert.ok(worker.includes('!release.draft'));
+});
+check('The old address leads to the new one', () => {
   const workflow = fs.readFileSync(path.join(root, '.github/workflows/pages.yml'), 'utf8');
-  assert.ok(workflow.includes('/releases?per_page=20'));
-  assert.ok(!workflow.includes('/releases/latest'));
-  assert.ok(workflow.includes('select(.draft == false'));
-  assert.ok(workflow.includes('map(tonumber)'));
+  assert.ok(workflow.includes('url=https://openghost.tech/') && workflow.includes('node site/build.cjs'));
 });
 async function main() {
   const API = `https://api.github.com/repos/${api.repo}/releases?per_page=20`;
@@ -78,14 +81,14 @@ async function main() {
     assert.equal(requests[0].init.cache, 'no-store');
     assert.equal(requests.length, 1);
   });
-  check('The newest beta is painted', () => assert.equal(api.current().version, '1.6.2'));
+  check('The newest beta is painted', () => assert.equal(api.current().version, '1.6.3'));
   requests = []; replies = [new Error('offline'), { ok: true, json: async () => beta }];
   await api.loadRelease();
   check('A missing release.json falls back to the releases list of the API', () => assert.equal(requests[1].url, API));
-  check('The API fallback keeps the beta version', () => assert.equal(api.current().version, '1.6.2'));
+  check('The API fallback keeps the beta version', () => assert.equal(api.current().version, '1.6.3'));
   requests = []; replies = [{ ok: false }, { ok: false }];
   await api.loadRelease();
-  check('Both failures leave the current version intact', () => assert.equal(api.current().version, '1.6.2'));
+  check('Both failures leave the current version intact', () => assert.equal(api.current().version, '1.6.3'));
   requests = []; replies = [{ ok: true, json: async () => ({}) }, { ok: true, json: async () => [old, beta] }];
   await api.loadRelease();
   check('An empty release.json also asks the API', () => assert.equal(requests[1].url, API));

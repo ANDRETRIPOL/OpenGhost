@@ -7,10 +7,11 @@ const path = require('node:path');
 const { app, net } = require('electron');
 const Media = require('./media');
 const Pdf = require('./pdf');
+const Office = require('./office');
 const Browser = require('./browser');
 
 const OUTPUT = { head: 12000, tail: 18000 };
-const TIMEOUT = { shell: 120, max: 900, git: 120, fetch: 30, probe: 10 };
+const TIMEOUT = { shell: 120, max: 900, git: 120, fetch: 30, probe: 10, background: 3600 };
 const EXIT_GRACE = 800;
 const READ = { lines: 2000, chars: 200000, max: 20 * 1024 * 1024 };
 const FETCH_BYTES = 5 * 1024 * 1024;
@@ -98,6 +99,14 @@ function kill(child) {
  }
 }
 
+// The commands under way that the user's message sent to the background: the agent no longer waits for them, so the time
+// it gave them for its own waiting does not stop them any more. A command that hangs still ends: after an hour, or by End.
+const live = new Map();
+function background(id) {
+ const job = live.get(String(id));
+ if (job && !job.away) { job.away = true; job.extend?.(); }
+}
+
 function run(id, exe, args, { cwd, timeout }) {
  return new Promise(resolve => {
   let child;
@@ -108,15 +117,22 @@ function run(id, exe, args, { cwd, timeout }) {
    return;
   }
   const output = new Output(), started = Date.now();
-  let timedOut = false, cancelled = false, finished = false, grace = 0;
-  const timer = setTimeout(() => { timedOut = true; kill(child); }, timeout * 1000);
+  let timedOut = false, cancelled = false, finished = false, grace = 0, timer = 0;
+  const job = id && live.get(id);
+  const limit = seconds => {
+   clearTimeout(timer);
+   timeout = seconds;
+   timer = setTimeout(() => { timedOut = true; kill(child); }, Math.max(0, seconds * 1000 - (Date.now() - started)));
+  };
+  limit(job?.away ? TIMEOUT.background : timeout);
+  if (job) job.extend = () => { if (!finished && !timedOut) limit(TIMEOUT.background); };
   const finish = result => {
    if (finished) return;
    finished = true;
    clearTimeout(timer);
    clearTimeout(grace);
    jobs.delete(id);
-   resolve({ ...result, output: output.text(), timedOut, cancelled, seconds: (Date.now() - started) / 1000 });
+   resolve({ ...result, output: output.text(), timedOut, cancelled, timeout, seconds: (Date.now() - started) / 1000 });
   };
   if (id) jobs.set(id, () => { cancelled = true; kill(child); });
   child.stdout.setEncoding('utf8');
@@ -236,7 +252,7 @@ async function runShell(id, { command, timeout }, cwd) {
  const result = await run(id, exe, args, { cwd, timeout: seconds });
  fs.promises.rm(file, { force: true }).catch(() => {});
  if (result.error && result.code === null) return { error: result.error };
- return { code: result.code, output: result.output, timedOut: result.timedOut, cancelled: result.cancelled, seconds: result.seconds, timeout: seconds };
+ return { code: result.code, output: result.output, timedOut: result.timedOut, cancelled: result.cancelled, seconds: result.seconds, timeout: result.timeout };
 }
 
 async function cancellable(id, work) {
@@ -256,6 +272,12 @@ async function fileText(id, full, file, stat) {
   const found = await cancellable(id, signal => Pdf.study(full, signal));
   const pages = found.pages ? ` (${found.pages} ${found.pages === 1 ? 'page' : 'pages'})` : '';
   return found.text ? { text: found.text, pdf: found.pages } : { error: `${file}${pages} has no text in it: its pages are pictures, such as scans. Look at them with pdf_pages.` };
+ }
+ if (Office.isOffice(full)) {
+  if (stat.size > READ.max) return { error: `${file} is ${formatSize(stat.size)}, too big to read at once.` };
+  const found = await Office.readOffice(full);
+  if (found?.error) return found;
+  return found ? { text: found.text, office: found.office, sheets: found.sheets, slides: found.slides } : { error: `${file} could not be read as an Office document.` };
  }
  if (stat.size > READ.max) return { error: `${file} is ${formatSize(stat.size)}, too big to read at once. Read parts of it with ${SYSTEM.tool} (${SYSTEM.readParts}).` };
  const buffer = await fs.promises.readFile(full);
@@ -278,7 +300,14 @@ async function readFile(id, { path: file, offset, limit }, cwd) {
  const slice = lines.slice(start - 1, start - 1 + count);
  let text = slice.join('\n'), cut = false;
  if (text.length > READ.chars) { text = text.slice(0, READ.chars); cut = true; }
- return { path: full, text, start, end: start - 1 + slice.length, total: lines.length, cut, pdf: found.pdf };
+ return { path: full, text, start, end: start - 1 + slice.length, total: lines.length, cut, pdf: found.pdf, office: found.office, sheets: found.sheets, slides: found.slides };
+}
+
+async function writeOffice(id, args, cwd) {
+ const file = args?.path;
+ if (typeof file !== 'string' || !file.trim()) return { error: 'path is required' };
+ const full = resolvePath(cwd, file);
+ return Office.writeOffice(full, args || {}, { lang: args?.lang });
 }
 
 async function writeFile(id, { path: file, content }, cwd) {
@@ -396,17 +425,32 @@ function pageRequest(href, { headers = {}, signal } = {}) {
   request.on('response', response => {
    if (done) return;
    done = true;
-   const head = new Headers();
-   for (const [name, value] of Object.entries(response.headers)) for (const one of [].concat(value)) head.append(name, String(one));
-   const body = new ReadableStream({
-    start(stream) {
-     response.on('data', chunk => stream.enqueue(new Uint8Array(chunk)));
-     response.on('end', () => stream.close());
-     response.on('error', error => stream.error(error));
-    },
-    cancel() { request.abort(); },
-   });
-   resolve({ status: response.statusCode, ok: response.statusCode >= 200 && response.statusCode < 300, url: where, headers: head, body });
+   try {
+    const head = new Headers();
+    for (const [name, value] of Object.entries(response.headers || {})) {
+     for (const one of [].concat(value)) {
+      const str = String(one);
+      try {
+       head.append(name, str);
+      } catch {
+       // Non-ByteString header value (e.g. U+2026 ellipsis in Set-Cookie/Link): keep Latin-1 safe copy or skip without crashing main process.
+       try { head.append(name, str.replace(/[^\x00-\xff]/g, '?')); } catch {}
+      }
+     }
+    }
+    const body = new ReadableStream({
+     start(stream) {
+      response.on('data', chunk => stream.enqueue(new Uint8Array(chunk)));
+      response.on('end', () => stream.close());
+      response.on('error', error => stream.error(error));
+     },
+     cancel() { request.abort(); },
+    });
+    resolve({ status: response.statusCode, ok: response.statusCode >= 200 && response.statusCode < 300, url: where, headers: head, body });
+   } catch (error) {
+    try { request.abort(); } catch {}
+    reject(error);
+   }
   });
   request.end();
  });
@@ -557,6 +601,7 @@ const TOOLS = {
  pdf_pages: pdfPages,
  video_frames: videoFrames,
  write_file: writeFile,
+ write_office: writeOffice,
  edit_file: editFile,
  list_files: listFiles,
  git: runGit,
@@ -585,6 +630,8 @@ async function workingFolder(cwd) {
 async function runTool(id, name, args, cwd, sender) {
  const browser = name.startsWith('browser_'), tool = TOOLS[name], params = args && typeof args === 'object' ? args : {};
  if (!browser && !tool) return { error: `Unknown tool ${name}` };
+ // Known from here on: a command can be sent to the background before it has started.
+ if (name === SYSTEM.tool) live.set(String(id || ''), {});
  const files = name === 'browser_upload' || (name === 'browser_screenshot' && params.save_to !== undefined);
  try {
   if (!browser || files) await workingFolder(cwd);
@@ -592,6 +639,8 @@ async function runTool(id, name, args, cwd, sender) {
   return await tool(String(id || ''), params, cwd);
  } catch (error) {
   return { error: explain(error, error.file) };
+ } finally {
+  live.delete(String(id || ''));
  }
 }
 
@@ -648,4 +697,4 @@ async function release(dir) {
  return fs.promises.rmdir(dir).then(() => true, () => false);
 }
 
-module.exports = { runTool, cancel, cancelAll, environment, guide, release, mark, changed, changes, ports, CHATS, pageRequest };
+module.exports = { runTool, cancel, background, cancelAll, environment, guide, release, mark, changed, changes, ports, CHATS, pageRequest };

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="How many people use OpenGhost, an AI agent for the desktop, and which models they run through it.">
+<title>OpenGhost usage statistics</title>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/page.css">
+<script src="/charts.js" defer></script>
+<script src="/page.js" defer></script>
+</head>
+<body>
+<header class="top">
+ <a href="https://openghost.tech" aria-label="OpenGhost website"><img src="/icon.png" alt="" width="40" height="40"></a>
+ <div class="top-words"><h1>OpenGhost usage statistics</h1><p id="about"></p></div>
+ <div class="top-tools"><a class="button" id="csv" download>Download CSV</a><button type="button" id="pdf">Save as PDF</button></div>
+</header>
+<p class="sample" id="sample" hidden>Sample data. These numbers are made up to show how the page works.</p>
+<nav class="period" aria-label="Period">
+ <div class="choices" role="group" aria-label="Quick periods" id="quick"></div>
+ <label>Month <select id="month"></select></label>
+ <label>From <input type="date" id="from"></label>
+ <label>to <input type="date" id="to"></label>
+ <label>Models by <select id="maker"></select></label>
+</nav>
+<main id="main" aria-busy="true">
+ <section class="tiles" id="tiles" aria-label="Key numbers"></section>
+ <section class="card wide"><div class="card-head"><h2>Daily active users</h2></div><div class="chart" id="chart-active"></div></section>
+ <section class="card wide"><div class="card-head"><h2 id="tokens-title">Tokens per day</h2><div class="legend" id="legend"></div></div><div class="chart" id="chart-tokens"></div></section>
+ <section class="card wide"><div class="card-head"><h2 id="growth-title">Growth</h2><div class="choices" role="group" aria-label="Growth by" id="growth-by"></div></div><div class="scroll"><table id="growth"></table></div></section>
+ <section class="card wide"><div class="card-head"><h2 id="models-title">Models</h2><span class="note" id="models-note"></span></div><div class="scroll"><table id="models"></table></div></section>
+ <section class="card"><h2 id="makers-title">Model makers, by tokens</h2><div class="bars" id="makers"></div></section>
+ <section class="card"><h2 id="each-title">Per active user, per day</h2><dl class="facts" id="each"></dl></section>
+ <section class="card"><h2>New users who came back</h2><div class="bars" id="returning"></div><p class="note" id="returning-note"></p></section>
+ <section class="card wide"><div class="card-head"><h2>Peak hours, UTC</h2><span class="note" id="hours-note"></span></div><div class="chart is-low" id="chart-hours"></div></section>
+ <section class="card"><h2>Countries</h2><div class="bars" id="countries"></div></section>
+ <section class="card"><h2>Systems</h2><div class="bars" id="systems"></div></section>
+ <section class="card"><h2>App versions</h2><div class="bars" id="versions"></div></section>
+ <section class="card wide method"><h2>How we count</h2><dl id="method"></dl></section>
+</main>
+<p class="failed" id="failed" role="alert" hidden></p>
+</body>
+</html>

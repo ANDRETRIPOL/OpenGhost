@@ -1,0 +1,25 @@
+// stats.openghost.tech. Locally, with made-up numbers:  node server/stats/sample.mjs && npx wrangler dev -c server/stats/wrangler.jsonc --env sample
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "openghost-stats",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-22",
+  "workers_dev": false,
+  "routes": [{ "pattern": "stats.openghost.tech", "custom_domain": true }],
+  "assets": { "directory": "page", "binding": "ASSETS", "run_worker_first": true },
+  "d1_databases": [{ "binding": "DB", "database_name": "openghost-stats", "database_id": "490bfd1a-0a69-4f40-b4ba-350854dbda75", "migrations_dir": "migrations" }],
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
+  "triggers": { "crons": ["17 3 * * *"] },
+  // START: the first day that counts.
+  "vars": { "START": "2026-12-23" },
+  // One log line for each request would hold the sender's address: only what the code itself says is logged.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false }, "traces": { "enabled": false } },
+  "env": {
+    "sample": {
+      "routes": [],
+      "vars": { "START": "", "SAMPLE": "1" },
+      "d1_databases": [{ "binding": "DB", "database_name": "openghost-stats-sample", "database_id": "sample", "migrations_dir": "migrations" }],
+      "ratelimits": [{ "name": "LIMIT", "namespace_id": "1002", "simple": { "limit": 300, "period": 60 } }]
+    }
+  }
+}

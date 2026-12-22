@@ -78,6 +78,16 @@ const COMPACT = {
  // of them, is taken as data the work no longer needs. At most `most` items are listed.
  keep: { least: 5, share: 0.2, most: 400 },
  again: (summary, lost) => `[Your summary of all this]\n${summary}\n\n[Items of the summary before it that yours left out]\n${lost.join('\n')}\n\nWrite the summary again, whole: keep every one of these items that the work still needs, written out exactly as above, along with everything else your summary keeps.`,
+ // The summary written from the chat's own request, which the provider then reads from its cache (Chat.digest): what is
+ // said at the end of that request, in front of the same instructions a summary always has.
+ here: 'This message comes from the app, not from the user. The conversation is about to outgrow the context window, so it is compacted now. Do not go on with the task, do not answer the user and do not call any tool: your whole reply is the summary and nothing else. The conversation to summarize is everything above. Leave out what the app adds anew after the summary: your instructions, the notes from the app and your private record.',
+ // The cache counts as alive when the last request read at least this share of itself from it, no longer ago than this:
+ // Claude keeps it five minutes, GPT five to ten, DeepSeek for hours.
+ alive: { share: 0.5, ms: 4 * 60 * 1000, deepseek: 60 * 60 * 1000 },
+ // A model that thinks takes this much more room, for the thinking before the summary. A summary shorter than `least`
+ // characters is no summary of a full chat.
+ think: 16000,
+ least: 400,
  // The most characters one request of a summary carries. Nothing is cut to fit: a transcript longer than this, or than
  // the model can read at once, is summarized in parts (pieces).
  total: 2400000,
@@ -110,6 +120,10 @@ const TOOL_NOTES = {
  background: 'Still running, in the background now: the user sent you a message and asked you to read it at once, so this command goes on by itself while you read it. Read the message next. Do not run the command again, and do not wait or look for it: once it ends, a note from the app tells you how it ended, and if you have finished by then, the app brings you back to it.',
  backgroundDone: 'This note comes from the app, not from the user: a command you left running in the background has ended. The command:',
  backgroundStopped: 'This note comes from the app, not from the user: the user pressed End, which also stopped a command you had left running in the background. It did not finish. The command:',
+ // Nor is a call of a connected service (MCP): cut halfway, nobody would know whether it did its work.
+ backgroundCall: 'Still running, in the background now: the user sent you a message and asked you to read it at once, so this call goes on by itself while you read it. Read the message next. Do not make the call again, and do not count on its result yet: once it ends, a note from the app gives you its result, and if you have finished by then, the app brings you back to it.',
+ backgroundCallDone: 'This note comes from the app, not from the user: a call of a connected service you left running in the background has ended. The call:',
+ backgroundCallStopped: 'This note comes from the app, not from the user: the user pressed End, which also stopped a call of a connected service you had left running in the background. It may have done its work or not: check before you make it again. The call:',
  cancelled: 'Cancelled: the user stopped the agent.',
  reconnect: 'This note comes from the app, not from the user: the last response was interrupted by a temporary provider failure. Continue the user\'s task from the saved progress, without restarting or repeating text already shown. Completed tool calls and their results above remain valid: do not run them again just because the response was interrupted. Incomplete tool calls from the failed response were discarded and were not executed; request them afresh only if still needed. Continue working without asking the user to press Retry.',
  images: 'This message comes from the app, not from the user: the pictures your last tool calls returned, in order.',
@@ -150,18 +164,19 @@ const TOOL_NOTES = {
  plan: 'This note comes from the app, not from the user: your plan for the task under way, as it stands now. The user sees it at the top of the chat.',
  planNudge: 'This note comes from the app, not from the user: this task has taken a good many steps, and there is no plan for it. If it has several parts, make the plan now with the plan tool, the parts already done included, check those again and close them with what you saw, then go on by it. If it is one small thing, go on without.',
  // The turn ended with the agent's answer while steps were open: the answer counts as their work.
- planAnswered: list => `This note comes from the app, not from the user: you gave your answer, and your plan still has open steps: ${list}. Your answer counts as their work: close each step it completes with done and a line of what the answer shows, drop the ones it made unneeded, and do only what is truly left. Do not write the answer again.`,
+ planAnswered: list => `This note comes from the app, not from the user: you gave your answer, and your plan still has open steps: ${list}. Your answer counts as their work: close each step it completes with done and a line of what the answer shows, drop the ones it made unneeded, and do only what is truly left. Do not write the answer again: end your turn without writing anything, and the one you gave stands. Only if what you did since changes it, write the whole answer anew, as your last message is the one that stays open.`,
  planBack: list => `This note comes from the app, not from the user: you ended your turn, but your plan still has open steps: ${list}. Go on with them now. End only if the user's latest message put this work aside or the next step needs them: then call plan with action wait and say why, or drop the steps they no longer want, with the reason.`,
 };
 // Answers that mean a tool did nothing: the user said no, stopped the agent or wrote instead. They do no step's work.
-const UNDONE = new Set([TOOL_NOTES.declined, TOOL_NOTES.cancelled, TOOL_NOTES.message, TOOL_NOTES.browserMessage, TOOL_NOTES.cut, TOOL_NOTES.notDone, TOOL_NOTES.background]);
+const UNDONE = new Set([TOOL_NOTES.declined, TOOL_NOTES.cancelled, TOOL_NOTES.message, TOOL_NOTES.browserMessage, TOOL_NOTES.cut, TOOL_NOTES.notDone, TOOL_NOTES.background, TOOL_NOTES.backgroundCall]);
 // The notes that tell the agent a message waits for it: a step put off or cut short for one.
 // What a message sent now may cut short: reading from the internet and steps in the browser, as Claude Code does; a
-// command goes on in the background instead (Chat.keepRunning). Every other step (a file written, a note, the plan) is
+// command, or a call of a connected service (MCP), goes on in the background instead (Chat.keepRunning). Every other step (a file written, a note, the plan) is
 // quick and changes something: it is let finish, so what it did is not lost and the agent learns its real result.
 const CUT_FOR_MESSAGE = new Set(['web_search', 'fetch_url', 'find_media']);
 const cuttable = name => !!name && (name === AgentTools.shell || name.startsWith('browser_') || CUT_FOR_MESSAGE.has(name) || !!window.MCP?.isTool?.(name));
-const FOR_MESSAGE = new Set([TOOL_NOTES.message, TOOL_NOTES.browserMessage, TOOL_NOTES.cut, TOOL_NOTES.notDone, TOOL_NOTES.background]);
+const goesOn = name => name === AgentTools.shell || !!window.MCP?.isTool?.(name);
+const FOR_MESSAGE = new Set([TOOL_NOTES.message, TOOL_NOTES.browserMessage, TOOL_NOTES.cut, TOOL_NOTES.notDone, TOOL_NOTES.background, TOOL_NOTES.backgroundCall]);
 // The user's rules (rules.js) at the moments of the work. What they tell the agent comes as notes of the app, only when a
 // rule acted: a chat with no rules has nothing of it. The app's own tools (the notepad, memory, the plan...) are no steps
 // a rule watches: the plan's steps have moments of their own (TaskCreated, TaskCompleted).
@@ -320,7 +335,8 @@ const PICTURES = {
  none: 'Error: show_pictures needs pictures: one to eight, each with a caption, and a ref, a part of the screen (x, y, width, height), photos, a url or a path; with none of them the whole screen of the browser is shown.',
  noBrowser: 'there is no page open in the built-in browser',
  noPhotos: 'this page has no photos of its own to show: pass the ref of a picture or of a card, or a part of the screen',
- done: 'They are in your answer now, under what you have written so far: go on with the work. Do not show them again and do not write their addresses.',
+ // Each picture's own line comes with it: the work folds under the final answer, and that answer can bring one back.
+ done: lines => `The user sees them now, under what you have written so far: go on with the work and do not show them again meanwhile. Once you finish they fold away with the work, so put the ones your final answer rests on into it, each by its own line exactly as it stands here:\n${lines.join('\n')}`,
 };
 
 // The user's notepad beside a chat (notepad.js), and what the agent's notepad tool answers.
@@ -601,7 +617,7 @@ function pdfNote(item, payload, shown, agent) {
 function fileBlock(item, payload, agent, shown = []) {
  let head = `<file name="${attr(item.name)}"`;
  if (item.note) head += ` note="${attr(item.note)}"`;
- const place = agent && payload.path && (payload.pdf || payload.truncated || payload.type === 'none') ? ` path="${attr(payload.path)}"` : '';
+ const place = agent && payload.path ? ` path="${attr(payload.path)}"` : '';
  const pages = payload.pdf && payload.pages ? ` pages="${payload.pages}"` : '';
  if (payload.type === 'text') return `${head}${place}${pages}${payload.truncated ? ' truncated="true"' : ''}>\n${payload.text}\n</file>${payload.pdf ? pdfNote(item, payload, shown, agent) : ''}`;
  if (payload.type === 'video') return videoBlock(head, item, payload, agent);
@@ -633,7 +649,15 @@ async function userContent({ text, attachments }, agent) {
    files.push(fileBlock(item, payload, agent, shown));
    return;
   }
-  const label = `Image ${item.name}${item.note ? `. The user's note: ${item.note}` : ''}`;
+  const annText = item.annotations?.length
+   ? (window.PhotoAnnotator?.formatForModel
+    ? PhotoAnnotator.formatForModel(item.annotations)
+    : ['Highlighted zones on this image (numbered iridescent pen outlines):', ...item.annotations.map(m => `${m.number}. ${m.note ? String(m.note).replace(/\n+/g, ' / ') : '(highlighted without a note)'}`)].join('\n'))
+   : '';
+  const originHint = agent
+   ? (payload.path ? ` (path: ${payload.path})` : ' (attached directly in chat, not a file on disk — inspect the image below directly)')
+   : '';
+  const label = [`Image ${item.name}${originHint}${item.note ? `. The user's note: ${item.note}` : ''}`, annText].filter(Boolean).join('\n');
   parts.push({ type: 'text', text: label }, { type: 'image_url', image_url: { url: payload.url } });
  });
  parts.push(...pages);
@@ -656,8 +680,9 @@ function withPictures(messages, pictures) {
 // A pasted text keeps only its first line and length here; the text itself went to the model with the message.
 // A video keeps its place on the disk, so the agent can go on watching it, and the frame its card shows. A PDF keeps
 // its place and how many pages it has, so the agent can go on looking at them.
-const slim = ({ name, size, image, width, height, note, pasted, payload }) => ({
+const slim = ({ name, size, image, width, height, note, annotations, pasted, payload }) => ({
  name, size, image: !!image, width, height, note,
+ annotations: annotations?.length ? annotations.map(({ number, kind, note: text }) => ({ number, kind: kind || 'stroke', note: text || '' })) : undefined,
  pasted: pasted && { preview: pasted.preview, lines: pasted.lines },
  // Any other file keeps its place on the disk too, so it opens in the file viewer again once the chat is opened anew.
  path: !pasted && (payload?.type === 'text' || payload?.type === 'none') && payload.path ? payload.path : undefined,
@@ -781,6 +806,7 @@ function blocks(entries) {
  const out = [];
  for (const entry of entries) {
   if (entry.role === 'compact') out.push(`[Summary of what came before]\n${entry.summary}`);
+  else if (entry.role === 'mode-move') out.push(`[Chat moved to ${entry.to === 'chat' ? 'Chat' : 'Ghost'} mode]`);
   // Everything since the last summary goes in whole, the user's words, the agent's and the tools' alike: a transcript
   // longer than one request can take is summarized in parts, never cut.
   else if (entry.role === 'user') out.push(`User: ${textOf(entry.content) || entry.text || ''}`);
@@ -852,21 +878,111 @@ function parts(list, most) {
  return out;
 }
 
+const CHAT_TOOL_NAMES = new Set(['web_search', 'fetch_url', 'ask_user', 'notepad', 'routine', 'calendar', 'memory']);
+const GHOST_DIGEST_SKIP = new Set(['record', 'plan']);
+const GHOST_DIGEST = { step: 1000, turn: 4500 };
+
+function stepsFitPlain(steps) {
+ for (const step of steps || []) {
+  for (const call of step?.tool_calls || []) {
+   if (!CHAT_TOOL_NAMES.has(call?.function?.name)) return false;
+  }
+ }
+ return true;
+}
+
+function mediaSummary(entry) {
+ if (!Array.isArray(entry?.media) || !entry.media.length) return '';
+ return entry.media.map(item => {
+  const kind = item?.kind || 'media';
+  const where = item?.path || item?.url || '';
+  const prompt = item?.prompt ? ` — "${String(item.prompt).slice(0, 140)}"` : '';
+  return `[Generated ${kind}${where ? `: ${where}` : ''}${prompt}]`;
+ }).join('\n');
+}
+
+// Preserve key results of earlier Ghost mode tool work (MCP, files, terminal, browser, helpers) as compact plain text
+// when the chat is moved to Chat mode, so Chat models keep full context without sending undeclared tool_calls.
+function ghostTurnDigest(entry) {
+ const reply = replyText(entry);
+ const steps = entry?.steps || [];
+ if (!steps.length) return reply || mediaSummary(entry);
+ const results = new Map();
+ for (const step of steps) {
+  if (step?.role === 'tool' && step.tool_call_id) {
+   results.set(step.tool_call_id, textOf(step.content || '').replace(/\s+/g, ' ').trim());
+  }
+ }
+ const lines = [];
+ let budget = GHOST_DIGEST.turn;
+ for (const step of steps) {
+  for (const call of step?.tool_calls || []) {
+   const name = call?.function?.name || '';
+   if (!name || GHOST_DIGEST_SKIP.has(name)) continue;
+   let args = String(call.function.arguments || '').replace(/\s+/g, ' ').trim();
+   if (args.length > 180) args = `${args.slice(0, 180)}…`;
+   let out = results.get(call.id) || '';
+   if (out.length > GHOST_DIGEST.step) out = `${out.slice(0, GHOST_DIGEST.step)}…`;
+   const line = `- ${name}(${args})${out ? ` => ${out}` : ''}`;
+   if (budget - line.length < 0 && lines.length) break;
+   lines.push(line);
+   budget -= line.length;
+  }
+ }
+ if (!lines.length) return reply || mediaSummary(entry);
+ const head = `[Earlier Ghost mode tool results — context only, agent tools are not available in Chat mode:]\n${lines.join('\n')}`;
+ return reply ? `${head}\n\n${reply}` : head;
+}
+
+function hasGhostHistory(conv) {
+ for (const entry of conv?.messages || []) {
+  if (entry?.role === 'mode-move' && entry.to === 'chat') return true;
+  if (entry?.role === 'assistant' && entry.steps?.length && !stepsFitPlain(entry.steps)) return true;
+ }
+ return false;
+}
+
+const MODE_MOVE_NOTES = {
+ head: 'Workspace mode change:',
+ toChat: 'Workspace mode change:\nThis chat was moved from Ghost agent mode to Chat mode. Earlier Ghost tool work (files, terminal, browser, MCP, plugins, helpers) is provided above as plain text for context only. Those agent tools are NOT available in Chat mode — do not claim to run commands, read/edit local files, drive the browser, or call MCP tools; discuss, research, and analyze using the context above (and web search if available).',
+ toGhost: 'Workspace mode change:\nThis chat was moved from Chat mode to Ghost agent mode. You now have full agent tools (files, terminal, browser, MCP, helpers) and can act directly on the earlier discussion and research.',
+};
+
 // The messages some entries of a chat go to the model as. `reader` is the model that will read them: a step another
 // model signed is given back without that signature, so the commands and the text stay and the signature cannot be refused.
-function flat(entries, reader) {
+function flat(entries, reader, { plain = false } = {}) {
  const out = [];
  for (const entry of entries) {
   if (entry.role === 'user') out.push({ role: 'user', content: entry.content ?? entry.text ?? '' });
   else if (entry.role === 'multi') {
-   const chosen = window.MultiChat?.pickedResponse?.(entry) || (entry.responses || []).find(r => r.content?.trim() || r.steps?.length);
-   if (!chosen) continue;
-   if (chosen.steps?.length) out.push(...(reader && chosen.model && chosen.model !== reader ? chosen.steps.map(unsigned) : chosen.steps));
-   else if (chosen.content) out.push({ role: 'assistant', content: chosen.content });
+   const chosen = entry.picked ? window.MultiChat?.pickedResponse?.(entry) : null;
+   if (chosen) {
+    if (chosen.steps?.length && (!plain || stepsFitPlain(chosen.steps))) out.push(...(reader && chosen.model && chosen.model !== reader ? chosen.steps.map(unsigned) : chosen.steps));
+    else {
+     const text = plain && chosen.steps?.length ? ghostTurnDigest(chosen) : replyText(chosen);
+     if (text) out.push({ role: 'assistant', content: text });
+    }
+   } else {
+    const visible = (entry.responses || []).filter(r => r.content?.trim() || r.steps?.length);
+    if (visible.length === 1) {
+     const one = visible[0];
+     if (one.steps?.length && (!plain || stepsFitPlain(one.steps))) out.push(...(reader && one.model && one.model !== reader ? one.steps.map(unsigned) : one.steps));
+     else {
+      const text = plain && one.steps?.length ? ghostTurnDigest(one) : replyText(one);
+      if (text) out.push({ role: 'assistant', content: text });
+     }
+    } else if (visible.length >= 2) {
+     const joined = visible.map(r => `[${r.name || r.model || r.slot}]\n${replyText(r).trim()}`).filter(Boolean).join('\n\n---\n\n');
+     if (joined) out.push({ role: 'assistant', content: joined });
+    }
+   }
   }
   else if (entry.role !== 'assistant') continue;
-  else if (entry.steps) out.push(...(reader && entry.model && entry.model !== reader ? entry.steps.map(unsigned) : entry.steps));
-  else if (entry.content) out.push({ role: 'assistant', content: entry.content });
+  else if (entry.steps && (!plain || stepsFitPlain(entry.steps))) out.push(...(reader && entry.model && entry.model !== reader ? entry.steps.map(unsigned) : entry.steps));
+  else {
+   const text = plain && entry.steps?.length ? ghostTurnDigest(entry) : (replyText(entry) || mediaSummary(entry));
+   if (text) out.push({ role: 'assistant', content: text });
+  }
  }
  return out;
 }
@@ -1708,12 +1824,19 @@ class Chat {
   this.ruleModel(conv, from, id);
  }
 
+ // Whether what the chat holds now goes into a model's window, with the room every request leaves free. A chat of 300K
+ // moves to a window of 800K whatever window it comes from.
+ fits(id, conv = this.active) {
+  const size = conv?.tokens || estimate(flat(conv?.messages || []));
+  return size <= this.settings.windowOf(id) * (1 - CONTEXT.reserve);
+ }
+
  // Who writes the summary when a chat moves to another model. The new one, when it reads at least as much as the one in
- // use: the one in use may be out of credit, which is often why the chat moves. Otherwise the one in use, which the chat
- // already fits.
+ // use or the chat goes into it as it is: the one in use may be out of credit, which is often why the chat moves.
+ // Otherwise the one in use, which the chat already fits.
  summarizerFor(id, conv = this.active) {
   const now = this.modelOf(conv);
-  return this.settings.windowOf(id) >= this.settings.windowOf(now) ? id : now;
+  return this.settings.windowOf(id) >= this.settings.windowOf(now) || this.fits(id, conv) ? id : now;
  }
 
  // The chat moves to another model through a summary. On a failed summary it stays with the model it had.
@@ -1802,6 +1925,117 @@ class Chat {
 
  isBusy(id) {
   return !!this.conversations.get(id)?.turn;
+ }
+
+ // True while anything in this chat is actively running: main turn (single or multi-model), helpers, background jobs, or mini chat.
+ isChatActive(id) {
+  const conv = this.conversations.get(id);
+  if (!conv) return false;
+  if (conv.turn || conv.loading) return true;
+  if ((window.Helpers?.working?.(conv)?.length || 0) > 0) return true;
+  if (this.jobsRunning?.(conv)) return true;
+  if (conv.mini?.turn) return true;
+  return false;
+ }
+
+ // Check whether a saved chat can be moved between Chat and Ghost workspaces right now.
+ canMoveWorkspace(id) {
+  const record = id ? this.library.chat(id) : null;
+  if (!record) return { ok: false, target: '', reason: 'draft' };
+  const target = record.kind === 'chat' ? 'ghost' : 'chat';
+  if (record.routine) return { ok: false, target, reason: 'routine' };
+  if (this.isLocked(id)) return { ok: false, target, reason: 'locked' };
+  if (this.isChatActive(id)) return { ok: false, target, reason: 'busy' };
+  return { ok: true, target, reason: '' };
+ }
+
+ // One-click move of an idle chat between Chat and Ghost modes, preserving full history and switching cleanly.
+ moveWorkspace(id, target = null) {
+  const check = this.canMoveWorkspace(id);
+  if (!check.ok) return false;
+  const record = this.library.chat(id);
+  const next = target === 'chat' || target === 'ghost' ? target : check.target;
+  const toPlain = next === 'chat';
+  if ((record.kind === 'chat') === toPlain) return false;
+
+  const conv = this.conversations.get(id) || null;
+  const patch = { kind: toPlain ? 'chat' : '' };
+
+  if (toPlain) {
+   // Respect Chat mode's 5-pin cap if moving a pinned Ghost chat into a full pinned section.
+   if (record.pinned) {
+    const pinnedPlain = (this.library.chats || []).filter(c => c && c.id !== id && c.kind === 'chat' && c.pinned).length;
+    if (pinnedPlain >= 5) patch.pinned = false;
+   }
+  } else {
+   // Ghost mode is single-model and cannot run media-only models: clear multi-model slots & ensure an agent-capable model.
+   if (record.models) patch.models = null;
+   const currentModel = record.model || conv?.model || '';
+   const resolved = this.settings?.resolve ? this.settings.resolve(currentModel, { allowMedia: false }) : currentModel;
+   if (resolved && resolved !== currentModel) patch.model = resolved;
+   if (!record.mode && this.settings?.mode) patch.mode = this.settings.mode;
+  }
+
+  this.library.update(id, patch);
+
+  const notice = { role: 'mode-move', to: next, at: window.MessageDates?.now?.() ?? Date.now() };
+  const recordNotice = targetConv => {
+   if (!targetConv || targetConv.locked) return;
+   targetConv.messages ||= [];
+   // Avoid stacking duplicate consecutive move notices if toggled back and forth without sending messages.
+   if (targetConv.messages.at(-1)?.role === 'mode-move') {
+    targetConv.messages[targetConv.messages.length - 1] = notice;
+    const prevEl = targetConv.list?.lastElementChild;
+    if (prevEl?.classList?.contains('thread-mode-move')) prevEl.replaceWith(this.modeMoveNotice(notice));
+   } else {
+    targetConv.messages.push(notice);
+    if (targetConv.list) {
+     const el = this.modeMoveNotice(notice);
+     targetConv.list.append(el);
+     window.MessageDates?.sync?.(targetConv.list);
+    }
+   }
+   this.save?.(targetConv);
+  };
+
+  if (conv) {
+   conv.kind = toPlain ? 'chat' : '';
+   conv.sent = 0;
+   if (!toPlain) {
+    conv.models = null;
+    conv.slotState = new Map();
+    if (patch.model) conv.model = patch.model;
+    conv.mode = this.modeOf(conv);
+    if (!conv.brief && this.library.record) {
+     this.library.record(id).then(brief => { if (brief && !this.isPlainChat(conv)) conv.brief = brief; }).catch(() => {});
+    }
+   }
+   if (!conv.loading) recordNotice(conv);
+  }
+
+  // If this chat is in an open Split View, close the split cleanly before switching spaces so panes never mix Chat & Ghost.
+  if (this.workspace?.opened && (this.workspace.leftId === id || this.workspace.rightId === id)) {
+   this.workspace.close({ forget: false, animate: false });
+  }
+
+  // Switch workspace smoothly without restoring a different previous chat, keeping this exact chat open on screen.
+  if (window.workspaceMode) {
+   window.workspaceMode.apply(next, { animate: true, restore: false });
+  } else {
+   this.workspaceMode = next;
+  }
+
+  if (this.active?.id !== id) {
+   Promise.resolve(this.open(id)).then(() => {
+    const loaded = this.conversations.get(id);
+    if (loaded && loaded.messages?.at(-1) !== notice) recordNotice(loaded);
+   }).catch(() => {});
+  } else {
+   this.syncAsk?.();
+   this.onPlan?.(conv);
+   this.onChange?.();
+  }
+  return true;
  }
 
  // A reply came while the chat was not on screen. Kept with the chat in the list too, so it is still marked after a restart.
@@ -2694,7 +2928,9 @@ class Chat {
   QueuedRing.put(bubble, { now: () => this.sendNow(conv, bubble), remove: () => this.withdraw(conv, bubble, true) });
   this.dismissGhost(turn.part.view);
   // The ghost waits under the message now, and still says what the agent does: the message is read once that is done.
-  if (turn.deed && !turn.writing) this.say(turn, turn.next, turn.deed);
+  // So does the wait for a connection that was lost.
+  if (turn.outage) this.showRetry(turn, turn.outage);
+  else if (turn.deed && !turn.writing) this.say(turn, turn.next, turn.deed);
   for (const pending of turn.approvals) pending.card.settle(TOOL_NOTES.message);
   turn.mcpCard?.settle('message');
   turn.pluginCard?.settle('message');
@@ -2713,14 +2949,15 @@ class Chat {
   if (turn.next && !turn.queue.length && turn.writing) this.dismissGhost(turn.next);
   if (back) this.onRecall?.({ ...prompt, ...splitQuotes(prompt.text) });
   // Pictures of a message thrown away are let go once it no longer shows them.
-  else gone.then(() => { for (const item of prompt.attachments) if (item.image && item.url) URL.revokeObjectURL(item.url); });
+  else gone.then(() => { for (const item of prompt.attachments) if (item.image) { if (item.url) URL.revokeObjectURL(item.url); if (item.originalUrl && item.originalUrl !== item.url) URL.revokeObjectURL(item.originalUrl); } });
  }
 
  // Send now: the user will not wait for the agent's work to go on. An answer the model is writing, its words or a call
  // of a tool, is let finish, so nothing it wrote is lost; one it has not begun to write (it only thinks yet) is stopped,
  // as there is nothing of it to keep. Then the waiting messages are read, in the same turn: of the calls in that answer
  // only the quick ones that change something are made (see cuttable), the others are not started. An action under way
- // is cut as End cuts it, or a command goes on in the background (keepRunning). Nothing else of the work ends.
+ // is cut as End cuts it; a command or a call of a connected service goes on in the background (keepRunning). Nothing
+ // else of the work ends.
  sendNow(conv, bubble) {
   const turn = conv.turn;
   if (!turn || turn.controller.signal.aborted || !turn.queue.some(item => item.bubble === bubble)) return;
@@ -2738,17 +2975,23 @@ class Chat {
   turn.urgent = true;
   if (turn.writing || turn.calling) return;
   turn.step?.abort();
-  if (turn.tool && turn.toolName !== AgentTools.shell && cuttable(turn.toolName)) AgentTools.cancel(turn.tool);
+  if (turn.tool && !goesOn(turn.toolName) && cuttable(turn.toolName)) AgentTools.cancel(turn.tool);
  }
 
  // A command under way when a message is sent now goes on by itself, as in Claude Code: stopped halfway, an install or a
  // build would be left broken. Its end is kept with the chat and told to the agent in a note at its next request, this
  // turn's or a later one's (backgroundNotes). End stops it with the rest. Once it has ended, `finish` adds what the app
  // saw it do (its files, its ports) and it counts for the plan as a command that ended in its turn does; `after` runs.
+ // A call of a connected service goes on the same way, its pictures told with its result.
  keepRunning(conv, { id, name = AgentTools.shell, args, running, finish = null, after }) {
-  const job = { id, command: String(args.command || '').trim(), output: '', done: false };
+  const call = name !== AgentTools.shell;
+  const job = { id, call, command: call ? `${name} ${JSON.stringify(args)}`.slice(0, 600) : String(args.command || '').trim(), output: '', images: [], done: false };
   (conv.jobs ||= []).push(job);
-  const ended = running.then(output => String(output ?? ''), error => `Error: ${error.message}`).then(async output => {
+  if (!call) AgentTools.background?.(id);
+  const ended = running.then(output => {
+   if (output?.images?.length) job.images = output.images;
+   return String((typeof output === 'object' ? output?.text : output) ?? '');
+  }, error => `Error: ${error.message}`).then(async output => {
    if (job.stopped) return output;
    try { output = finish ? await finish(output) : output; } catch {}
    this.proveStep(conv, name, JSON.stringify(args), output);
@@ -2759,7 +3002,7 @@ class Chat {
    after?.();
    if (!this.wakeForJobs(conv)) this.onChange();
   });
-  return TOOL_NOTES.background;
+  return call ? TOOL_NOTES.backgroundCall : TOOL_NOTES.background;
  }
 
  // While a command goes on in the background the chat is at work, as while helpers are: End is there to stop it.
@@ -2795,7 +3038,11 @@ class Chat {
   const ended = (conv.jobs || []).filter(job => job.done);
   if (!ended.length) return [];
   conv.jobs = conv.jobs.filter(job => !job.done);
-  return ended.map(job => ({ role: 'user', content: job.stopped ? `${TOOL_NOTES.backgroundStopped}\n${job.command}` : `${TOOL_NOTES.backgroundDone}\n${job.command}\n\n${job.output}` }));
+  const notes = ended.map(job => ({ role: 'user', content: job.stopped
+   ? `${job.call ? TOOL_NOTES.backgroundCallStopped : TOOL_NOTES.backgroundStopped}\n${job.command}`
+   : `${job.call ? TOOL_NOTES.backgroundCallDone : TOOL_NOTES.backgroundDone}\n${job.command}\n\n${job.output}` }));
+  const images = ended.flatMap(job => job.stopped ? [] : job.images || []);
+  return images.length ? [...notes, imageStep(images)] : notes;
  }
 
  // Formats the before/after page details when the user hands browser control back to the agent.
@@ -2915,7 +3162,7 @@ class Chat {
  // what the app itself sees of it, for the step to be closed on (plan-proof.js). Whether it counts as work done.
  proveStep(conv, name, rawArgs, output) {
   // A command gone on in the background has shown nothing yet: it is proved once it has ended (keepRunning).
-  if (output === TOOL_NOTES.background) return false;
+  if (output === TOOL_NOTES.background || output === TOOL_NOTES.backgroundCall) return false;
   const worked = !/^Error\b/.test(output) && !UNDONE.has(output);
   const saw = AgentPlan.saw(conv, { name, shell: name === AgentTools.shell, args: rawArgs, output, worked });
   if (this.planWatch(conv)) {
@@ -3133,12 +3380,18 @@ class Chat {
    const kept = Memory.on ? Memory.lines() : '', known = told(TOOL_NOTES.memory);
    const memory = kept || known ? `${TOOL_NOTES.memory}\n${kept || (Memory.on ? TOOL_NOTES.memoryEmpty : TOOL_NOTES.memoryOff)}` : '';
    if (memory && memory !== known) out.push({ role: 'user', content: memory });
+   if (hasGhostHistory(conv) && told(MODE_MOVE_NOTES.head) !== MODE_MOVE_NOTES.toChat) {
+    out.push({ role: 'user', content: MODE_MOVE_NOTES.toChat });
+   }
    return out;
   }
   if (!this.agent(conv)) return [];
   const told = head => messages.findLast(message => message.role === 'user' && typeof message.content === 'string' && message.content.startsWith(head))?.content || '';
   const out = [], state = `${TOOL_NOTES.state}\n${AgentPrompt.state({ mode: this.modeOf(conv) })}`;
   if (state !== told(TOOL_NOTES.state)) out.push({ role: 'user', content: state });
+  if ((conv.messages || []).some(e => e?.role === 'mode-move' && e.to === 'ghost') && told(MODE_MOVE_NOTES.head) !== MODE_MOVE_NOTES.toGhost) {
+   out.push({ role: 'user', content: MODE_MOVE_NOTES.toGhost });
+  }
   // A browser that holds nothing gets no note, unless an earlier note says it held something.
   const held = this.browserOf(conv)?.context(this.seat(conv)) || '', before = told(TOOL_NOTES.browser);
   const browser = held || before ? `${TOOL_NOTES.browser}\n${held || TOOL_NOTES.browserEmpty}` : '';
@@ -3252,9 +3505,10 @@ class Chat {
  // so the agent has the user's own words and its own last answers, not only what the summary says of them.
  history(conv) {
   const messages = conv.messages, start = messages.findLastIndex(entry => entry.role === 'compact' && !entry.slot), entry = messages[start];
+  const plain = this.isPlainChat(conv);
   const hasChosen = messages.some(item => item?.chosen);
   const reader = hasChosen ? (this.settings?.resolve ? this.modelOf(conv) : (conv.record?.model || conv.model || undefined)) : undefined;
-  const flatten = items => hasChosen ? this.flatForReader(items, reader) : flat(items);
+  const flatten = items => hasChosen ? this.flatForReader(items, reader, { plain }) : flat(items, undefined, { plain });
   if (!entry) return flatten(messages);
   const out = [{ role: 'system', content: `${COMPACT.head}\n\n${entry.summary}` }];
   if (entry.skills) out.push({ role: 'user', content: `${COMPACT.skills}\n\n${entry.skills}` });
@@ -3263,11 +3517,11 @@ class Chat {
   // Those steps go without their signed thinking: a thinking block is bound to everything before it, and before them
   // now stands the summary, so the API turns them down (Claude Haiku 5.5: "bound to a different conversation"). Their
   // text and commands stay; steps made after the summary keep their thinking.
-  const tail = entry.tail ? flat([messages[start - 1]], entry.model).slice(-entry.tail).map(unsigned) : [];
+  const tail = entry.tail ? flat([messages[start - 1]], entry.model, { plain }).slice(-entry.tail).map(unsigned) : [];
   const kept = entry.turns ? keptTurns(messages.slice(0, tail.length ? start - 1 : start).slice(-entry.turns), entry.room) : [];
   if (kept.length) out.push({ role: 'user', content: COMPACT.kept }, ...kept);
   // A summary made by an earlier version kept its last steps with their commands.
-  else if (entry.keep) out.push({ role: 'user', content: COMPACT.keptSteps }, ...flat(messages.slice(0, start), entry.model).slice(-entry.keep).map(unsigned));
+  else if (entry.keep) out.push({ role: 'user', content: COMPACT.keptSteps }, ...flat(messages.slice(0, start), entry.model, { plain }).slice(-entry.keep).map(unsigned));
   if (tail.length) out.push({ role: 'user', content: COMPACT.tail }, ...tail);
   if (entry.resume) out.push({ role: 'user', content: COMPACT.resume });
   return [...out, ...flatten(messages.slice(start + 1))];
@@ -3276,14 +3530,14 @@ class Chat {
  // Cross-model safe flattening for multi-model chosen turns: the model that actually authored a reply keeps its
  // exact `steps` (preserving signed thinking & prompt cache); any other model sees only the clean chosen reply text
  // so foreign tool_call_id formats and provider-bound thinking signatures never cause API rejections.
- flatForReader(entries, reader) {
+ flatForReader(entries, reader, { plain = false } = {}) {
   const out = [];
   for (const entry of entries) {
    if (entry.role === 'user') out.push({ role: 'user', content: entry.content ?? entry.text ?? '' });
    else if (entry.role !== 'assistant') continue;
-   else if (entry.steps?.length && (!reader || !entry.model || entry.model === reader)) out.push(...entry.steps);
+   else if (entry.steps?.length && (!reader || !entry.model || entry.model === reader) && (!plain || stepsFitPlain(entry.steps))) out.push(...entry.steps);
    else {
-    const text = replyText(entry);
+    const text = plain && entry.steps?.length ? ghostTurnDigest(entry) : (replyText(entry) || mediaSummary(entry));
     if (text) out.push({ role: 'assistant', content: text });
    }
   }
@@ -3292,7 +3546,7 @@ class Chat {
 
  // Returns an unfinished/unpicked multi-model turn waiting for the user to choose the winning answer, or null.
  pendingMulti(conv = this.active) {
-  if (!conv?.messages?.length || conv.turn) return null;
+  if (!this.isPlainChat(conv) || !conv?.messages?.length || conv.turn) return null;
   for (let k = conv.messages.length - 1; k >= 0; k--) {
    const item = conv.messages[k];
    if (item?.role === 'multi') {
@@ -3325,10 +3579,10 @@ class Chat {
     if (kept.length) out.push({ role: 'user', content: COMPACT.kept }, ...kept);
    }
    const afterLane = MultiChat.laneEntries(slice.slice(start + 1), slotId, { includeCompact: false });
-   out.push(...this.flatForReader(afterLane, readerModelId));
+   out.push(...this.flatForReader(afterLane, readerModelId, { plain: true }));
   } else {
    const lane = MultiChat.laneEntries(slice, slotId, { includeCompact: false });
-   out.push(...this.flatForReader(lane, readerModelId));
+   out.push(...this.flatForReader(lane, readerModelId, { plain: true }));
   }
   if (activeResp?.steps?.length) out.push(...activeResp.steps);
   return out;
@@ -3635,9 +3889,26 @@ class Chat {
   this.onChange();
  }
 
+ // Its connection is back, or it is stopped: the ghost stands there again.
+ laneBack(lane) {
+  if (!lane.outage) return;
+  lane.outage = false;
+  NoticeLine.over(lane.view?.status);
+ }
+
+ waitLane(lane, wait) {
+  const status = lane.view?.status;
+  if (!status) return;
+  status.hidden = false;
+  status.classList.remove('is-gone');
+  lane.outage = true;
+  NoticeLine.waiting(status, wait);
+ }
+
  sayLane(lane, words) {
   const status = lane.view?.status;
   if (!status || !words || lane.writing) return;
+  this.laneBack(lane);
   status.hidden = false;
   status.classList.remove('is-gone');
   lane.deed = words;
@@ -3697,8 +3968,9 @@ class Chat {
     signal: lane.controller.signal,
     session: `${this.session(conv)}:${slot.id}`,
     retryBudget: lane.retryBudget,
-    onReasoning: (_delta, stream) => this.thinkLane(lane, stream.reasoning),
+    onReasoning: (_delta, stream) => { this.laneBack(lane); this.thinkLane(lane, stream.reasoning); },
     onContent: (_delta, stream) => {
+     this.laneBack(lane);
      if (!stream.content.trim()) return;
      lane.writing = true;
      turn.text = true;
@@ -3706,8 +3978,8 @@ class Chat {
      multiView.dismissCardGhost(slot.id);
      view?.stream?.push(resp.content);
     },
-    onCalling: () => { lane.calling = true; },
-    onRetry: () => this.sayLane(lane, { verb: I18n.t('chat.reconnecting'), what: '' }),
+    onCalling: () => { lane.calling = true; this.laneBack(lane); },
+    onRetry: wait => this.waitLane(lane, wait),
    });
   } catch (error) {
    const partialText = error.partial?.content || '';
@@ -3757,10 +4029,10 @@ class Chat {
   const again = await Providers.retry(lane.config, error, {
    signal: lane.controller.signal,
    retryBudget: lane.retryBudget,
-   onRetry: () => {
+   onRetry: wait => {
     lane.view?.stream?.checkpoint?.();
     this.save(conv);
-    this.sayLane(lane, { verb: I18n.t('chat.reconnecting'), what: '' });
+    this.waitLane(lane, wait);
    },
   });
   if (!again) return false;
@@ -4210,8 +4482,9 @@ class Chat {
     retryBudget: turn.retryBudget ||= { used: 0 },
     // The model thinks before it acts: said beside the ghost, where the last step's words would stay otherwise, with
     // what it thinks about (agent-line.js).
-    onReasoning: (delta, stream) => this.think(turn, view, stream.reasoning),
+    onReasoning: (delta, stream) => { this.connected(turn); this.think(turn, view, stream.reasoning); },
     onContent: (delta, stream) => {
+     this.connected(turn);
      if (!stream.content.trim()) return;
      turn.text = true;
      // While words are coming the ghost stays away, also from a place kept for a message that was then taken back.
@@ -4222,8 +4495,8 @@ class Chat {
      view.stream.push(part.entry.content);
     },
     // A call being written counts as writing: a message sent now waits for it (sendNow).
-    onCalling: () => { turn.calling = true; },
-    onRetry: () => this.showRetry(view),
+    onCalling: () => { turn.calling = true; this.connected(turn); },
+    onRetry: wait => this.showRetry(turn, wait),
    });
   } catch (error) {
    // Only plain visible text is safe to keep from a failed stream. Its tool arguments and signed/native thinking
@@ -4263,6 +4536,8 @@ class Chat {
   const usage = result.usage;
   conv.tokens = usage ? usage.total_tokens || usage.prompt_tokens + usage.completion_tokens : estimate(messages) + estimate([part.entry.steps.at(-1)]);
   conv.real = usage ? conv.tokens : 0;
+  // Whether the provider read this request from its cache, for a summary that would be read from there too (digest).
+  conv.warm = usage?.prompt_tokens > 0 ? { model: turn.config.id, effort: turn.config.effort, speed: turn.config.speed, share: this.cachedOf(usage) / usage.prompt_tokens, at: Date.now() } : null;
   // How the provider's count of this request compares with the app's own: the app's next counts are corrected by it.
   if (usage?.prompt_tokens > 0 && counted > 0) conv.ratio = Math.min(3, Math.max(0.8, usage.prompt_tokens / counted));
   const calls = part.entry.steps.at(-1).tool_calls || [];
@@ -4280,11 +4555,11 @@ class Chat {
    const again = await Providers.retry(turn.config, error, {
     signal: turn.controller.signal,
     retryBudget: turn.retryBudget,
-    onRetry: () => {
+    onRetry: wait => {
      turn.reconnecting = true;
      turn.part.view.stream.checkpoint?.();
      this.save(conv);
-     this.showRetry(turn.next || turn.part.view);
+     this.showRetry(turn, wait);
     },
    });
    if (!again) return false;
@@ -4479,6 +4754,18 @@ class Chat {
    review.addEventListener('click', () => { this.settings.open(); this.settings.page('rules'); window.dispatchEvent(new CustomEvent('rules-project', { detail: this.cwd(conv) })); });
    turn.part?.view?.el?.before(this.ruleNote(I18n.t('rule.line.untrusted', { count: held.rules.length }), review));
   }
+  // Plugins whose hooks the user has not been asked about (put in before hooks ran, or from the settings): the same.
+  await window.Plugins?.ready;
+  const waiting = this.isPlainChat(conv) ? [] : window.Plugins?.heldHooks?.() || [];
+  if (waiting.length && !conv.hooksHeldTold) {
+   conv.hooksHeldTold = true;
+   const review = document.createElement('button');
+   review.type = 'button';
+   review.className = 'message-rule-action';
+   review.textContent = I18n.t('rule.line.review');
+   review.addEventListener('click', () => window.PluginPill?.onOpen?.());
+   turn.part?.view?.el?.before(this.ruleNote(I18n.t('ext.hooks.line', { names: waiting.map(plugin => plugin.displayName || plugin.name).join(', ') }), review));
+  }
   if (conv.messages.filter(item => item.role === 'user').length === 1) {
    const started = await this.rules(conv, turn, 'SessionStart', { extra: { source: conv.record?.forkOf ? 'fork' : 'startup', model: turn.config.id || '' }, source: conv.record?.forkOf ? 'fork' : 'startup' });
    if (started?.context.length) notes.push(RULE_NOTES.started(started.acted.map(item => item.name), started.context));
@@ -4560,7 +4847,7 @@ class Chat {
   if (name === 'record') return this.useRecord(conv, turn, args);
   if (name === 'plan') return this.usePlan(conv, turn, args);
   // A file another agent is changing in its own turn is that agent's until it is done.
-  if (name === 'write_file' || name === 'edit_file') {
+  if (name === 'write_file' || name === 'write_office' || name === 'edit_file') {
    const path = AgentTools.place(cwd, args.path), held = path && Desk.holder(conv, path);
    if (held) {
     const task = held.chat.taskOf(held.conv);
@@ -4591,6 +4878,14 @@ class Chat {
   }
   if (ruled?.asks === true) asks = true;
   else if (ruled?.asks === false) asks = false;
+  if (asks && this.modeOf(conv) === 'auto' && ruled?.asks !== true && !turn.queue.length && window.AutoJudge?.enabled?.()) {
+   if (!window.AutoJudge.isHardRedLine(name, args, { cwd, apart, panel: browserPanel })) {
+    this.say(turn, view, { verb: I18n.t('deed.checking'), what: '' });
+    const judged = await window.AutoJudge.evaluate({ conv, turn, settings: this.settings, name, args, cwd, apart, panel: browserPanel, signal: turn.controller.signal });
+    if (judged?.usage) this.owe(conv, judged.usage);
+    if (judged?.verdict === 'allow' && !turn.controller.signal.aborted && !turn.queue.length) asks = false;
+   }
+  }
   if (asks) {
    if (turn.queue.length) return TOOL_NOTES.message;
    const permitted = await this.rulePermission(conv, turn, { name, args, cwd, apart, panel: browserPanel });
@@ -4673,7 +4968,7 @@ class Chat {
    if (!handed) {
     const running = AgentTools.run(name, args, { id, cwd, apart, panel });
     const done = await Promise.race([running, stopped]);
-    if (done === TOOL_NOTES.cut && name === AgentTools.shell) return this.keepRunning(conv, { id, args, running });
+    if (done === TOOL_NOTES.cut && goesOn(name)) return this.keepRunning(conv, { id, name, args, running });
     // A change made to a file is shown a moment under the ghost's line, then folds away (agent-line.js).
     if (name === 'edit_file' && typeof done === 'string' && done.startsWith('Edited ')) this.glanceEdit(turn.next || view, args);
     // Take control in the middle of the step: the step was cut, and the agent waits for the browser as above.
@@ -4720,6 +5015,7 @@ class Chat {
   // A chat with a password keeps its pictures sealed (desktop/pictures.js).
   const sealed = this.library.isProtected(conv.id);
   const shown = [], told = [];
+  let lines = [];
   for (const [k, item] of items.entries()) {
    if (turn.controller.signal.aborted) return TOOL_NOTES.cancelled;
    const caption = String(item.caption || '').replace(/\s+/g, ' ').trim();
@@ -4748,7 +5044,7 @@ class Chat {
   if (shown.length) {
    // Caption and page as Markdown takes them: no brackets in the one, no spaces or brackets in the other.
    const words = text => text.replace(/[[\]]/g, '').trim();
-   const lines = shown.map(picture => picture.page
+   lines = shown.map(picture => picture.page
     ? `[![${words(picture.caption)}](${picture.url})](${picture.page.replace(/[<>()\s]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)})`
     : `![${words(picture.caption)}](${picture.url})`);
    const part = turn.part;
@@ -4757,7 +5053,7 @@ class Chat {
    this.dismissGhost(view);
    view.stream.push(part.entry.content);
   }
-  return [...told, shown.length ? PICTURES.done : ''].filter(Boolean).join('\n');
+  return [...told, lines.length ? PICTURES.done(lines) : ''].filter(Boolean).join('\n');
  }
 
  // A picture from the built-in browser, for show_pictures: of an element, of a part of the screen or of all of it.
@@ -5054,7 +5350,7 @@ class Chat {
    return;
   }
   if (plan.on) turn.compacts = (turn.compacts || 0) + 1;
-  await this.compact(conv, turn);
+  await this.compact(conv, turn, null, { auto: true });
   // Should the next request still not fit under the limit (a heavy start of every request), the summary is made once
   // more without the task's latest steps, before anything is sent.
   const made = conv.messages.findLast(entry => entry.role === 'compact');
@@ -5070,7 +5366,55 @@ class Chat {
   };
  }
 
- async compact(conv, turn, labels = null, { bare = false } = {}) {
+ cachedOf(usage) {
+  return Number(usage?.cached_tokens ?? usage?.prompt_cache_hit_tokens ?? usage?.prompt_tokens_details?.cached_tokens) || 0;
+ }
+
+ // Whether the provider still holds this chat in its cache, by what it said of the last request. Another model, effort
+ // or speed since then reads nothing of it. A model on the user's own computer has no price to save on, and Copilot
+ // keeps its sessions itself.
+ isWarm(conv, config) {
+  const warm = conv.warm;
+  return !!warm && !['copilot', 'local'].includes(config.provider) && warm.model === config.id && warm.effort === config.effort && warm.speed === config.speed
+   && warm.share >= COMPACT.alive.share && Date.now() - warm.at < (config.provider === 'deepseek' ? COMPACT.alive.deepseek : COMPACT.alive.ms);
+ }
+
+ // The summary of the chat's messages up to `at`, asked of the chat's own model by the request it just made with a word
+ // from the app at its end: everything before that word is read from the provider's cache, for a tenth of the price or
+ // less. → the summary, or '' when this way is not open or brought nothing whole; then it is written from a transcript,
+ // as ever (compact). An error of the provider's that would meet any other request too is thrown on.
+ async digest(conv, turn, at, { plan, most, words, prior, onUsage }) {
+  const config = turn.config;
+  if (!Providers.digest || !this.isWarm(conv, config)) return '';
+  const window = Number(config.window) || this.settings.windowOf(config.id), size = this.ahead(conv, conv.tokens || estimate(this.history(conv)), plan);
+  // The chat, the thinking and the summary must go into one window; in economy the request stays under the price step.
+  const thinks = config.effort && config.effort !== 'none' ? COMPACT.think : 0, least = Math.min(most, COMPACT.output) + Math.ceil(thinks / 4);
+  const room = Math.floor(Math.min(Number(config.output) || Infinity, window - size * 1.02 - 2000, most + thinks));
+  if (room < least || (plan.on && plan.step && size >= plan.step * 0.97)) return '';
+  // Word for word the request before (request): the system prompt, the history, the pictures, the cache mark, the tools.
+  const upTo = Object.create(conv, { messages: { value: conv.messages.slice(0, at) } });
+  const messages = [...(await this.system(conv)).map(content => ({ role: 'system', content })), ...withPictures(this.history(upTo), UserContext.pictures())];
+  const seam = this.seam(conv, messages);
+  if (messages[seam]) messages[seam] = { ...messages[seam], cache: true };
+  const ask = async text => {
+   const { text: written, whole } = await Providers.digest(config, { messages: [...messages, { role: 'user', content: text }], tools: this.activeTools(conv), signal: turn.controller.signal, session: this.session(conv), maxTokens: room, onUsage });
+   return whole && written.length >= COMPACT.least ? written : '';
+  };
+  try {
+   const told = `${COMPACT.here}\n\n${words}`, written = await ask(told);
+   const lost = written && prior ? dropped(prior, written) : [];
+   if (!lost.length) return written;
+   const again = await ask(`${told}\n\n${COMPACT.again(written, lost)}`);
+   return again && dropped(prior, again).length < lost.length ? again : written;
+  } catch (error) {
+   // Only a request turned down for what is in it is worth another of a different shape. A key that is wrong, a limit
+   // that is spent or a connection that is gone would meet the next one too.
+   if (![400, 413, 422].includes(error?.status)) throw error;
+   return '';
+  }
+ }
+
+ async compact(conv, turn, labels = null, { bare = false, auto = false } = {}) {
   const messages = conv.messages;
   let at = messages.length;
   while (at > 0 && (messages[at - 1].role === 'user' || (messages[at - 1].steps && !messages[at - 1].steps.length))) at--;
@@ -5096,7 +5440,7 @@ class Chat {
    else turn.part.view.el.before(notice);
   }
   this.viewOf(conv)?.followBottom();
-  let summary = '';
+  let summary = '', cached = false;
   const costs = [];
   // In economy the summary and what stays after it are measured by the chat's limit, and the request that writes the
   // summary stays under it too, so it never costs the higher price the chat is kept from.
@@ -5112,9 +5456,13 @@ class Chat {
    // What does not fit one request is summarized part by part, each part with the summary so far: nothing is left out.
    // A whole number: OpenAI turns down a decimal one (13,200 × 1.5 is 19,800.000000000004 in floating point).
    const most = ghost ? Math.max(room, Math.min(Math.ceil(window.Economy.summaryTokens(level) * 1.5), Number(turn.config.output) || COMPACT.output * 4)) : room;
-   const parts = pieces(source, Math.max(Math.floor(reach / 2), reach - Math.ceil(most * CONTEXT.chars) - 4000));
+   const words = [ghost ? `${COMPACT.prompt} ${COMPACT.ghost(ghost.words)}` : COMPACT.prompt, keepAlso ? `The user's rules ask this of the summary: ${keepAlso}` : ''].filter(Boolean).join(' ');
+   // A chat summarized in the middle of its work is still in the provider's cache: its own model reads it from there.
+   if (auto) summary = await this.digest(conv, turn, at, { plan, most, words, prior: earlier >= 0 ? messages[earlier].summary : '', onUsage: usage => { costs.push(usage); } });
+   cached = !!summary;
+   const parts = cached ? [] : pieces(source, Math.max(Math.floor(reach / 2), reach - Math.ceil(most * CONTEXT.chars) - 4000));
    const ask = content => Providers.complete(turn.config, {
-    messages: [{ role: 'system', content: [ghost ? `${COMPACT.prompt} ${COMPACT.ghost(ghost.words)}` : COMPACT.prompt, keepAlso ? `The user's rules ask this of the summary: ${keepAlso}` : ''].filter(Boolean).join(' ') }, { role: 'user', content }],
+    messages: [{ role: 'system', content: words }, { role: 'user', content }],
     maxTokens: most,
     signal: turn.controller.signal,
     waited: true,
@@ -5144,7 +5492,8 @@ class Chat {
    this.finishNotice(notice, false);
    return false;
   }
-  const entry = { role: 'compact', summary, resume: middle, model: turn.config.id };
+  // `cached`: which of the two ways the summary was written, for a look into a chat's file.
+  const entry = { role: 'compact', summary, resume: middle, model: turn.config.id, ...(cached ? { cached: true } : {}) };
   const from = messages.findLastIndex((item, k) => k < at && item.role === 'compact'), before = messages.slice(from + 1, at);
   // The skills in use go on past the summary word for word: a summary of their instructions would lose them halfway.
   const skills = Skills.blocks([...(from >= 0 && messages[from].skills ? [{ content: messages[from].skills }] : []), ...flat(before)]);
@@ -5172,8 +5521,9 @@ class Chat {
   for (const cost of costs) spend(entry, cost);
   messages.splice(at, 0, entry);
   this.nodes.set(entry, notice);
-  // The chat starts anew from the summary: nothing of the requests before it is in the next one.
+  // The chat starts anew from the summary: nothing of the requests before it is in the next one, nor in a cache.
   conv.sent = 0;
+  conv.warm = null;
   conv.tokens = estimate([...(await this.system(conv)).map(content => ({ content })), ...this.history(conv)]);
   // In economy the tools count too: the next request is held to the limit on this count.
   if (plan.on && (this.agent(conv) || this.isPlainChat(conv))) conv.tokens += Math.ceil(JSON.stringify(this.activeTools(conv) || []).length / CONTEXT.chars);
@@ -5752,7 +6102,7 @@ class Chat {
     await Plugins.discard(ready.token);
     return reply.choice === 'message' ? TOOL_NOTES.message : `The user chose not to install "${ready.plugin.displayName || ready.plugin.name}" right now.`;
    }
-   const res = await Plugins.commit(ready.token, { secretsByServer: reply.secretsByServer || {}, connectMcp: true });
+   const res = await Plugins.commit(ready.token, { secretsByServer: reply.secretsByServer || {}, connectMcp: true, allowHooks: true });
    if (!res?.ok) return `Error: ${res?.error || 'Could not install plugin.'}`;
    await Promise.all([Plugins.refresh(), window.MCP?.refreshList?.(), Skills.refresh?.(this.cwd(conv))]);
    const p = res.plugin;
@@ -6522,6 +6872,7 @@ class Chat {
   if (entry.role === 'compact') return entry.slot ? null : this.compactNotice(false, null, entry.count);
   if (entry.role === 'multi' && window.MultiChat) return new MultiChat.MultiTurnView({ entry, conv, chat: this, live: false }).el;
   if (entry.role === 'fork') return this.forkNotice(entry);
+  if (entry.role === 'mode-move') return this.modeMoveNotice(entry);
   if (entry.role === 'reminder' || entry.role === 'noted') return NotePill.build(entry);
   if (entry.role === 'routine') return RoutinePill.build(entry);
   if (entry.role === 'calendar' && window.CalendarPill) return CalendarPill.build(entry);
@@ -6642,6 +6993,18 @@ class Chat {
   return el;
  }
 
+ modeMoveNotice(entry) {
+  const el = document.createElement('div');
+  el.className = 'thread-mode-move';
+  const text = document.createElement('span');
+  text.className = 'thread-mode-move-text';
+  text.textContent = I18n.t(entry?.to === 'chat' ? 'chat.movedToChat' : 'chat.movedToGhost');
+  el.append(text);
+  el.__entry = entry;
+  window.MessageDates?.mark?.(el, entry?.at);
+  return el;
+ }
+
  // The marks where forks begin say how their chats stand now: renamed, or gone. Asked when a chat comes on screen and
  // whenever the list of chats changes.
  syncForks(conv = this.active) {
@@ -6712,6 +7075,7 @@ class Chat {
   const place = turn.next || view;
   this.showGhost(place);
   if (!words) return;
+  this.connected(turn);
   turn.deed = words;
   AgentLine.show(place.status, words);
  }
@@ -6761,10 +7125,22 @@ class Chat {
   if (view.el.closest('.thread-list') === this.active?.list) this.followBottom();
  }
 
- // A dropped connection is being asked again. The line sits with the ghost and leaves with it, when words arrive or the
- // turn ends.
- showRetry(view) {
-  if (!view.status?.querySelector('.message-retry')) this.showLine(view, I18n.t('chat.reconnecting'));
+ // A dropped connection waits to be asked again (notice-line.js), in the ghost's place: `wait` is what Providers.retry
+ // tells of it. The line goes when the model is heard again, or with the ghost when the turn ends.
+ showRetry(turn, wait) {
+  const view = turn.next || turn.part.view;
+  this.showGhost(view);
+  turn.outage = wait;
+  if (!NoticeLine.waiting(view.status, wait)) return;
+  const list = view.el.closest('.thread-list');
+  list?.__conversation?.browserCard?.trackLayout?.();
+  if (list && list === this.active?.list) this.followBottom();
+ }
+
+ connected(turn) {
+  if (!turn.outage) return;
+  turn.outage = null;
+  for (const view of [turn.next, turn.part?.view]) NoticeLine.over(view?.status);
  }
 
  // A quiet line beside the ghost of a reply: what the agent is waiting for. It comes in the way the mode's name does when
@@ -6809,14 +7185,13 @@ class Chat {
  }
 
  fail(conv, view, error) {
-  const box = document.createElement('div');
-  box.className = 'message-error';
-  box.textContent = error.message;
-  const actions = document.createElement('div');
-  actions.className = 'message-actions';
-  if (error.status === 401) actions.append(this.action(I18n.t('chat.open-settings'), () => this.settings.open()));
-  actions.append(this.action(I18n.t('chat.retry'), () => this.retry(conv, view)));
-  view.el.append(box, actions);
+  const kind = Providers.trouble(error), actions = [];
+  // Straight to the field of the key, with the same words beside it.
+  if (kind === 'key') actions.push({ label: I18n.t('settings'), onClick: () => this.settings.open(error.message, this.config(conv).provider) });
+  // Another model answers where this one's service cannot: its picker, in a window that has one.
+  if (this.onPickModel && ['money', 'rate', 'server'].includes(kind)) actions.push({ label: I18n.t('notice.model'), onClick: () => this.onPickModel() });
+  actions.push({ label: I18n.t('chat.retry'), again: true, main: true, onClick: () => this.retry(conv, view) });
+  view.el.append(NoticeLine.stopped({ text: error.message, kind, actions }));
  }
 
  retry(conv, view) {
@@ -6838,15 +7213,6 @@ class Chat {
   note.className = 'message-note';
   note.textContent = text;
   view.el.append(note);
- }
-
- action(label, onClick) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'message-action';
-  button.textContent = label;
-  button.addEventListener('click', onClick);
-  return button;
  }
 
  userMessage({ text, attachments, at }) {
@@ -6930,7 +7296,11 @@ class Chat {
  attachmentViews(attachments) {
   const views = [], media = attachments.filter(item => (item.image || item.video) && item.url), files = attachments.filter(item => !item.image && !media.includes(item));
   if (media.length) {
-   const slider = new MediaSlider(media.map(({ url, width, height, name, note, video, duration }) => ({ url, width, height, name, note, video: !!video, duration })));
+   const tooltipOf = item => {
+    const ann = (item.annotations || []).filter(m => m.note && String(m.note).trim()).map(m => `${m.number}. ${String(m.note).trim()}`).join('\n');
+    return [item.note, ann].filter(Boolean).join('\n');
+   };
+   const slider = new MediaSlider(media.map(item => ({ url: item.url, width: item.width, height: item.height, name: item.name, note: tooltipOf(item), video: !!item.video, duration: item.duration })));
    const items = media.map(({ url, width, height, name }) => ({ url, width, height, name }));
    slider.openable(k => window.PhotoViewer?.open({ items, index: k, slider }));
    views.push(slider.el);
@@ -7162,6 +7532,11 @@ class SideChat extends Chat {
  // mark goes on the chat's last message, however many of the mini chat's own have come after it.
  seam(conv, messages) {
   return messages.findIndex(message => message.role === 'user' && typeof message.content === 'string' && (message.content.startsWith(SIDE.note) || message.content.startsWith(SIDE.noteChat))) - 1;
+ }
+
+ // Its request opens with the whole chat it stands over, and a summary of that is not one of the mini chat.
+ isWarm() {
+  return false;
  }
 
  async compactIfNeeded(conv, turn) {

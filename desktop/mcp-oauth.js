@@ -197,7 +197,7 @@ async function registerClient(registrationEndpoint, redirectUri, { signal = null
  const postReg = async includeAuthMethod => {
   const body = {
    client_name: 'OpenGhost',
-   client_uri: 'https://openghost.app',
+   client_uri: 'https://openghost.tech',
    redirect_uris: [redirectUri],
    grant_types: ['authorization_code', 'refresh_token'],
    response_types: ['code'],

@@ -470,7 +470,8 @@ class LockScreen {
   root.classList.remove('is-checking');
   root.classList.add('is-opening');
   setOpen(this.seal, 1, SPRING.open);
-  const view = this.main.querySelector('.thread-view'), timing = { duration: OPENING.duration, delay: OPENING.thaw, easing: EASE.motion };
+  // The words alone, as in workspace-mode.js: the view holds a copy of the ground and its picture.
+  const view = this.main.querySelector('.thread-view > .thread'), timing = { duration: OPENING.duration, delay: OPENING.thaw, easing: EASE.motion };
   const thaw = this.frost.animate([
    { backdropFilter: 'blur(24px) saturate(1.4)', backgroundColor: this.cover(1) },
    { backdropFilter: 'blur(24px) saturate(1.4)', backgroundColor: this.cover(0.5), offset: 0.3 },
@@ -562,8 +563,8 @@ class LockCard {
   }, true);
   window.addEventListener('resize', () => this.close(true));
   scroller?.addEventListener('scroll', () => this.close(), { passive: true });
-  // The title's face is found among the system's fonts ahead of time, so the first card doesn't wait for it.
-  (window.requestIdleCallback || (fn => setTimeout(fn, 60)))(() => document.fonts?.load('560 34px "OpenGhost Display"').catch(() => {}));
+  // The title's face is found ahead of time, so the first card doesn't wait for it.
+  (window.requestIdleCallback || (fn => setTimeout(fn, 60)))(() => document.fonts?.load(`560 34px ${getComputedStyle(document.documentElement).getPropertyValue('--font-display') || 'system-ui'}`).catch(() => {}));
   // The veil keeps covering the stage when its words take more or less room.
   new ResizeObserver(() => { if (this.id) this.frost(); }).observe(this.body);
  }

@@ -27,11 +27,13 @@ const levelsOf = entry => (entry.supported_reasoning_levels || []).map(level => 
 // handed out to helpers (multi_agent_reasoning_effort), else as its Max, else as its highest other level, and lets the
 // model hand work out on its own. The backend turns "ultra" itself down.
 const ULTRA = 'ultra';
+const PERSISTENT = 'persistent';
+const NON_WIRE = new Set([ULTRA, PERSISTENT]);
 const ultraOf = (entry, levels) => {
  if (!levels.includes(ULTRA)) return undefined;
  const named = entry.multi_agent_reasoning_effort;
- if (named && named !== ULTRA && levels.includes(named)) return named;
- return levels.includes('max') ? 'max' : levels.filter(level => level !== ULTRA).at(-1) || 'medium';
+ if (named && !NON_WIRE.has(named) && levels.includes(named)) return named;
+ return levels.includes('max') ? 'max' : levels.filter(level => !NON_WIRE.has(level)).at(-1) || 'medium';
 };
 const offered = list => list.filter(entry => entry?.slug && entry.visibility === 'list').sort((a, b) => (a.priority ?? Infinity) - (b.priority ?? Infinity));
 
@@ -204,6 +206,7 @@ async function target({ provider, key, session, model, fast, speed }, { chatgpt,
 // the longest silence was 5.6 s, a model thinking at length included. Thirty seconds of nothing is six of them missed.
 // For an API key the app has no measure of its own and takes the one OpenAI's Codex takes for any stream: five minutes.
 const QUIET = { chatgpt: 30000, other: 300000 };
+const PERSISTENT_QUIET = 120000;
 
 async function stream(request, context) {
  const { signal: outer } = context;
@@ -211,7 +214,7 @@ async function stream(request, context) {
  const own = new AbortController(), relay = () => own.abort(), signal = own.signal;
  if (outer?.aborted) own.abort();
  else outer?.addEventListener('abort', relay, { once: true });
- const quiet = request.provider === 'chatgpt' ? QUIET.chatgpt : QUIET.other;
+ const quiet = request.provider === 'chatgpt' ? (request.effort === PERSISTENT ? PERSISTENT_QUIET : QUIET.chatgpt) : QUIET.other;
  let timer = 0, lost = false;
  const alive = () => { clearTimeout(timer); timer = setTimeout(() => { lost = true; own.abort(); }, quiet); };
  try {
@@ -229,6 +232,15 @@ async function answer(request, context) {
  const { model: api, effort, vision = true, messages, tools } = request;
  const { signal, alive, onEvent = () => {} } = context;
  const { instructions, input } = convert(messages, vision);
+ const persistent = effort === PERSISTENT;
+ // Codex advertises "persistent" in the catalogue (e.g. gpt-6.3-astra), but the ChatGPT Codex backend expects
+ // effort: "disabled" on the wire, while the public Responses API uses reasoning.experimental.persistent.deadline
+ // together with the hosted clock tool and omits reasoning.effort.
+ const reasoning = persistent
+  ? (request.provider === 'chatgpt' ? { effort: 'disabled', summary: 'auto' } : { experimental: { persistent: { deadline: '24h' } }, summary: 'auto' })
+  : effort && effort !== 'none'
+   ? { effort: effort === ULTRA ? request.ultraEffort || 'xhigh' : effort, summary: 'auto' }
+   : { effort: 'none' };
  const body = {
   model: api,
   instructions,
@@ -236,11 +248,15 @@ async function answer(request, context) {
   store: false,
   stream: true,
   include: ['reasoning.encrypted_content'],
-  reasoning: effort && effort !== 'none' ? { effort: effort === ULTRA ? request.ultraEffort || 'xhigh' : effort, summary: 'auto' } : { effort: 'none' },
+  reasoning,
  };
  if (request.fast === true && ['standard', 'fast'].includes(request.speed)) body.service_tier = request.speed === 'fast' ? 'priority' : 'default';
- if (tools?.length) {
-  body.tools = tools.map(tool => ({ type: 'function', name: tool.function.name, description: tool.function.description, parameters: tool.function.parameters, strict: false }));
+ const requestTools = tools?.length
+  ? tools.map(tool => ({ type: 'function', name: tool.function.name, description: tool.function.description, parameters: tool.function.parameters, strict: false }))
+  : [];
+ if (persistent && request.provider !== 'chatgpt') requestTools.push({ type: 'clock' });
+ if (requestTools.length) {
+  body.tools = requestTools;
   body.tool_choice = 'auto';
   body.parallel_tool_calls = true;
  }
@@ -269,7 +285,7 @@ async function answer(request, context) {
  let textItem = '';
  const say = delta => { result.content += delta; onEvent({ type: 'content', delta }); };
  for await (const event of events(response.body, alive)) {
-  if ((event.type === 'response.output_item.added' || event.type === 'response.output_item.done') && ['function_call', 'reasoning'].includes(event.item?.type)
+  if ((event.type === 'response.output_item.added' || event.type === 'response.output_item.done') && ['function_call', 'reasoning', 'clock_call'].includes(event.item?.type)
    || event.type === 'response.function_call_arguments.delta') onEvent({ type: 'activity', calling: event.type === 'response.function_call_arguments.delta' || event.item?.type === 'function_call' });
   if (event.type === 'response.output_text.delta') {
    // Separate message items read as separate paragraphs.

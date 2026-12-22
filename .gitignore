@@ -3,3 +3,4 @@ dist/
 
 _site/
 .wrangler/
+server/stats/.sample.sql

@@ -11,6 +11,7 @@
 //  - rules/        (Persistent guidelines *.md / *.mdc -> injected while enabled, never overriding permissions)
 //  - .mcp.json     (Bundled MCP servers -> managed atomically via desktop/mcp.js with ${CLAUDE_PLUGIN_ROOT})
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -729,6 +730,7 @@ async function fetchFromGithub({ owner, repo, rest }, wantPlugin = '') {
   return /^(?:\.(?:claude|cursor|codex)-plugin\/)?plugin\.json$/i.test(rel)
    || /^skills\/[^/]+\/SKILL\.md$/i.test(rel)
    || /^commands\/[^/]+\.md$/i.test(rel)
+   || /^hooks\/hooks\.json$/i.test(rel)
    || /^\.mcp\.json$/i.test(rel);
  });
 
@@ -822,6 +824,107 @@ function replaceRootVars(value, rootDir) {
   return out;
  }
  return value;
+}
+
+// Safely resolves a relative path inside the plugin bundle (never escaping bundle root).
+function resolveBundleRel(raw) {
+ if (typeof raw !== 'string') return '';
+ const trimmed = raw.trim().replace(/\\/g, '/').replace(/^\.\/+/, '');
+ if (!trimmed || trimmed.startsWith('/') || /^[a-zA-Z]:/.test(trimmed)) return '';
+ const norm = path.posix.normalize(trimmed);
+ if (!norm || norm === '.' || norm === '..' || norm.startsWith('../')) return '';
+ return norm;
+}
+
+const HOOK_LIMIT = { events: 50, handlers: 100 };
+
+// A plugin's hooks run by themselves on the user's computer, so they stay off until the user has allowed them: these very
+// hooks, known by their contents. When they change (an update, a file edited in place) they are asked about again.
+const hookDigestOf = hooks => hooks ? crypto.createHash('sha256').update(JSON.stringify(hooks)).digest('hex') : '';
+// '' when it has none, 'allowed', 'off' (the user said no to these), or 'held' (the user has not been asked yet).
+function hooksStateOf(choice, digest) {
+ if (!digest) return '';
+ if (!choice || choice.digest !== digest) return 'held';
+ return choice.allowed === true ? 'allowed' : 'off';
+}
+
+// Parses Claude Code / Cursor / Codex plugin lifecycle hooks from default hooks/hooks.json and/or manifest.hooks.
+// Bounded, path-safe, deduplicated, and fail-open on malformed JSON so broken hooks never break the rest of a plugin.
+function extractPluginHooks(files, manifest, installDir) {
+ const rawSources = [];
+ const seenFiles = new Set();
+
+ const addFile = rel => {
+  const clean = resolveBundleRel(rel);
+  if (!clean || seenFiles.has(clean) || !files.has(clean)) return;
+  seenFiles.add(clean);
+  const parsed = tryJson(files.get(clean).toString('utf8'));
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) rawSources.push({ rel: clean, data: parsed });
+ };
+
+ // Standard default hook locations in Claude Code / Codex / Cursor plugin bundles.
+ addFile('hooks/hooks.json');
+ addFile('hooks.json');
+
+ // Manifest-declared hooks: relative file path, array of paths, or inline event map.
+ const declared = manifest?.hooks;
+ if (typeof declared === 'string') {
+  addFile(declared);
+ } else if (Array.isArray(declared)) {
+  for (const item of declared) {
+   if (typeof item === 'string') addFile(item);
+  }
+ } else if (declared && typeof declared === 'object') {
+  rawSources.push({ rel: 'manifest.hooks', data: declared });
+ }
+
+ const merged = {};
+ const seenHandlerKeys = new Set();
+ let eventCount = 0;
+ let handlerCount = 0;
+ let firstFile = '';
+
+ for (const src of rawSources) {
+  const rootObj = src.data.hooks && typeof src.data.hooks === 'object' && !Array.isArray(src.data.hooks)
+   ? src.data.hooks
+   : src.data;
+  for (const [eventName, rawGroups] of Object.entries(rootObj || {})) {
+   if (!eventName || !Array.isArray(rawGroups)) continue;
+   if (!merged[eventName] && eventCount >= HOOK_LIMIT.events) continue;
+   for (const group of rawGroups) {
+    if (!group || typeof group !== 'object') continue;
+    // Support both standard `{ matcher?, hooks: [...] }` groups and shorthand direct handler objects `{ type, command }`.
+    const list = Array.isArray(group.hooks)
+     ? group.hooks
+     : (typeof group.type === 'string' ? [group] : []);
+    const cleanHandlers = [];
+    const matcher = typeof group.matcher === 'string' && group.matcher.trim() ? group.matcher.trim() : undefined;
+    for (const h of list) {
+     if (handlerCount >= HOOK_LIMIT.handlers) break;
+     if (!h || typeof h !== 'object' || typeof h.type !== 'string' || !h.type.trim()) continue;
+     const expanded = installDir ? replaceRootVars(h, installDir) : { ...h };
+     const dedupeKey = `${eventName}|${matcher || ''}|${JSON.stringify(expanded)}`;
+     if (seenHandlerKeys.has(dedupeKey)) continue;
+     seenHandlerKeys.add(dedupeKey);
+     cleanHandlers.push(expanded);
+     handlerCount++;
+    }
+    if (!cleanHandlers.length) continue;
+    if (!merged[eventName]) { merged[eventName] = []; eventCount++; }
+    merged[eventName].push(matcher ? { matcher, hooks: cleanHandlers } : { hooks: cleanHandlers });
+    if (!firstFile && src.rel !== 'manifest.hooks') firstFile = src.rel;
+   }
+  }
+ }
+
+ const hookEvents = Object.keys(merged).sort();
+ return {
+  hooks: hookEvents.length ? merged : null,
+  hookCount: handlerCount,
+  hookEvents,
+  hooksFile: firstFile,
+  hookDigest: hookEvents.length ? hookDigestOf(merged) : '',
+ };
 }
 
 function inspectBundle(files, { fallbackName = 'plugin', installDir = '', source = '', from = '', starterId = '' } = {}) {
@@ -944,9 +1047,12 @@ function inspectBundle(files, { fallbackName = 'plugin', installDir = '', source
   }
  }
 
- const componentTotal = skills.length + commands.length + agents.length + rules.length + mcpSpecs.length;
+ // 6. Lifecycle Hooks (hooks/hooks.json and/or manifest.hooks)
+ const { hooks, hookCount, hookEvents, hooksFile, hookDigest } = extractPluginHooks(files, manifest, installDir);
+
+ const componentTotal = skills.length + commands.length + agents.length + rules.length + mcpSpecs.length + hookCount;
  if (!manifestInfo && componentTotal === 0) {
-  throw new Refusal('No plugin manifest (plugin.json) or plugin components (skills, commands, rules, .mcp.json) were found here.');
+  throw new Refusal('No plugin manifest (plugin.json) or plugin components (skills, commands, rules, hooks, .mcp.json) were found here.');
  }
 
  // Build up to 3 fanned preview pages for the SkillCard-style PluginCard
@@ -961,6 +1067,8 @@ function inspectBundle(files, { fallbackName = 'plugin', installDir = '', source
  }
  if (mcpSpecs.length && files.has('.mcp.json')) {
   pages.push({ title: '.mcp.json', text: files.get('.mcp.json').toString('utf8').slice(0, 380), name: `${mcpSpecs.length} MCP` });
+ } else if (hooksFile && files.has(hooksFile)) {
+  pages.push({ title: hooksFile, text: files.get(hooksFile).toString('utf8').slice(0, 380), name: `${hookCount} hooks` });
  } else if (rules[0] && files.has(rules[0].relPath)) {
   pages.push({ title: rules[0].relPath, text: files.get(rules[0].relPath).toString('utf8').slice(0, 380), name: rules[0].name });
  } else if (commands[0] && pages.length < 2 && files.has(commands[0].relPath)) {
@@ -987,6 +1095,10 @@ function inspectBundle(files, { fallbackName = 'plugin', installDir = '', source
   commands,
   agents,
   rules,
+  hooks,
+  hookCount,
+  hookEvents,
+  hookDigest,
   mcpServers: mcpSpecs,
   scripts,
   fileCount: keys.length,
@@ -1034,6 +1146,9 @@ class PluginManager {
      enabled: p.enabled !== false,
      installedAt: Number(p.installedAt) || Date.now(),
      updatedAt: Number(p.updatedAt) || Date.now(),
+     // Absent for a plugin put in before hooks ran at all: its hooks are held until the user is asked.
+     hookChoice: p.hookChoice && typeof p.hookChoice === 'object' && p.hookChoice.digest
+      ? { digest: String(p.hookChoice.digest), allowed: p.hookChoice.allowed === true } : null,
     }));
   } else {
    this.entries = [];
@@ -1064,6 +1179,7 @@ class PluginManager {
     id: entry.id,
     displayName: entry.displayName || info.displayName,
     enabled: entry.enabled,
+    hooksState: hooksStateOf(entry.hookChoice, info.hookDigest),
     installedAt: entry.installedAt,
     updatedAt: entry.updatedAt,
     dir,
@@ -1076,6 +1192,11 @@ class PluginManager {
     commands: [],
     agents: [],
     rules: [],
+    hooks: null,
+    hookCount: 0,
+    hookEvents: [],
+    hookDigest: '',
+    hooksState: '',
     mcpServers: [],
     scripts: [],
     fileCount: 0,
@@ -1300,7 +1421,8 @@ class PluginManager {
   }
  }
 
- async commit(token, { secretsByServer = {}, connectMcp = true } = {}) {
+ // `allowHooks`: the user saw the hooks' commands and agreed to them (the card in the chat). Without it they are held.
+ async commit(token, { secretsByServer = {}, connectMcp = true, allowHooks = false } = {}) {
   this.ensureLoaded();
   const staged = this.staged.get(token);
   if (!staged) return { error: 'This plugin installation expired. Please try again.' };
@@ -1336,6 +1458,11 @@ class PluginManager {
     enabled: true,
     installedAt: prev?.installedAt || now,
     updatedAt: now,
+    // A yes is never carried over by an update, as the scripts the hooks run may be new; a no to the same hooks is.
+    hookChoice: !preview.hookDigest ? null
+     : allowHooks === true ? { digest: preview.hookDigest, allowed: true }
+     : prev?.hookChoice?.digest === preview.hookDigest && !prev.hookChoice.allowed ? prev.hookChoice
+     : null,
    };
    if (prev) {
     const idx = this.entries.findIndex(e => e.id === preview.id);
@@ -1407,6 +1534,22 @@ class PluginManager {
   return { ok: true, plugin: this.inspectInstalled(entry) };
  }
 
+ // The user's word on a plugin's hooks, for the hooks they were shown (`digest`): if the plugin has changed since,
+ // nothing is allowed and they are asked again.
+ setHooks(id, digest, allowed) {
+  this.ensureLoaded();
+  const entry = this.entries.find(e => e.id === id);
+  if (!entry) return { ok: false, error: 'Plugin not found' };
+  const now = this.inspectInstalled(entry);
+  const same = !!now.hookDigest && now.hookDigest === digest;
+  if (same) {
+   entry.hookChoice = { digest, allowed: allowed === true };
+   this.saveToDisk();
+  }
+  this.emitChange();
+  return same ? { ok: true, plugin: this.inspectInstalled(entry) } : { ok: false, error: 'The hooks of this plugin have changed' };
+ }
+
  remove(id) {
   this.ensureLoaded();
   const entry = this.entries.find(e => e.id === id);
@@ -1449,6 +1592,7 @@ function setup({ fromApp, getMcpManager, changed, skillsChanged } = {}) {
  ipcMain.handle('plugins:discard', (event, token) => fromApp(event) ? manager.discard(token) : false);
  ipcMain.handle('plugins:install', (event, source, opts) => fromApp(event) ? manager.installDirect(source, opts || {}) : { error: 'Not allowed' });
  ipcMain.handle('plugins:toggle', (event, id, enabled) => fromApp(event) ? manager.toggle(id, enabled) : { ok: false, error: 'Not allowed' });
+ ipcMain.handle('plugins:set-hooks', (event, id, digest, allowed) => fromApp(event) ? manager.setHooks(id, digest, allowed) : { ok: false, error: 'Not allowed' });
  ipcMain.handle('plugins:remove', (event, id) => fromApp(event) ? manager.remove(id) : { ok: false, error: 'Not allowed' });
  ipcMain.handle('plugins:pick-local', async (event, kind = 'folder') => {
   if (!fromApp(event)) return '';

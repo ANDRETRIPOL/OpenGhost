@@ -101,7 +101,10 @@ class Attachments {
 
  destroy() {
   for (const [type, handler] of Object.entries(this.drag)) window.removeEventListener(type, handler);
-  for (const item of this.take()) if (item.url) URL.revokeObjectURL(item.url);
+  for (const item of this.take()) {
+   if (item.url) URL.revokeObjectURL(item.url);
+   if (item.originalUrl && item.originalUrl !== item.url) URL.revokeObjectURL(item.originalUrl);
+  }
  }
 
  get count() {
@@ -187,7 +190,7 @@ class Attachments {
     preview.setAttribute('aria-label', I18n.t('attach.preview', { name: item.name }));
     if (item.url) preview.append(thumb(item.url));
     preview.addEventListener('click', () => this.openPhoto(item));
-    el.append(preview);
+    el.append(preview, element('span', 'attachment-marks'));
    } else if (item.url) el.append(thumb(item.url));
    if (item.video) el.append(element('span', 'attachment-duration', duration(item)));
   } else {
@@ -226,16 +229,71 @@ class Attachments {
   return el;
  }
 
- // Draft photos use the same viewer as sent ones. Take a snapshot so files/videos never become photo slides.
+ // Draft photos use the same viewer as sent ones, with composer-only annotation enabled in the main window.
  openPhoto(item) {
   if (!this.items.includes(item) || !item.image || !item.url || !window.PhotoViewer) return;
   const photos = this.items.filter(photo => photo.image && photo.url);
-  const preview = PhotoViewer.open({
+  const options = {
    items: photos.map(photo => ({ url: photo.url, name: photo.name, width: photo.width, height: photo.height })),
    index: photos.indexOf(item),
    opener: item.el.querySelector('.attachment-preview'),
-  });
+  };
+  if (window.PhotoAnnotator && !window.openghost?.quick) {
+   options.annotate = {
+    get: k => {
+     const photo = photos[k];
+     if (!photo) return null;
+     return { name: photo.name, sourceUrl: photo.originalUrl || photo.url, marks: photo.annotations || [] };
+    },
+    save: async (k, result) => {
+     const photo = photos[k];
+     if (!photo || !this.items.includes(photo)) return;
+     await this.applyAnnotations(photo, result);
+    },
+   };
+  }
+  const preview = PhotoViewer.open(options);
   if (preview) { this.preview = preview; this.previewItems = photos; }
+ }
+
+ // Non-destructively bakes annotations onto a draft photo while keeping the clean original for further edits.
+ async applyAnnotations(item, { marks = [], blob = null, dataUrl = '', width = 0, height = 0 } = {}) {
+  if (!item.payload && item.ready) {
+   try { await item.ready; } catch {}
+  }
+  if (!item.originalUrl) item.originalUrl = item.url;
+  if (!item.originalFile) item.originalFile = item.file;
+  if (!item.originalPayload && item.payload) item.originalPayload = item.payload;
+
+  const list = Array.isArray(marks) ? marks : [];
+  if (!list.length || !blob || !dataUrl) {
+   if (item.url && item.url !== item.originalUrl) URL.revokeObjectURL(item.url);
+   item.url = item.originalUrl;
+   item.file = item.originalFile;
+   item.annotations = [];
+   if (item.originalPayload) {
+    item.payload = item.originalPayload;
+    item.ready = Promise.resolve(item.originalPayload);
+    item.width = item.originalPayload.width || item.width;
+    item.height = item.originalPayload.height || item.height;
+   }
+  } else {
+   const nextUrl = URL.createObjectURL(blob);
+   if (item.url && item.url !== item.originalUrl) URL.revokeObjectURL(item.url);
+   item.url = nextUrl;
+   item.width = width || item.width;
+   item.height = height || item.height;
+   item.annotations = list;
+   const origPath = item.originalPayload?.path || item.payload?.path || '';
+   item.payload = origPath ? { type: 'image', url: dataUrl, width: item.width, height: item.height, path: origPath } : { type: 'image', url: dataUrl, width: item.width, height: item.height };
+   item.ready = Promise.resolve(item.payload);
+   const baseName = (item.name || 'image').replace(/\.[^.]+$/, '');
+   item.file = new File([blob], `${baseName}.png`, { type: 'image/png' });
+  }
+  const img = item.el?.querySelector('.attachment-thumb');
+  if (img && item.url) img.src = item.url;
+  if (item.el?.isConnected) this.paintMeta(item);
+  this.onChange();
  }
 
  // A file of the composer opens in the file viewer, with the composer's other files (not its photos, not its pasted
@@ -261,9 +319,14 @@ class Attachments {
 
  paintMeta(item) {
   const el = item.el, note = el.querySelector('.attachment-note'), meta = el.querySelector('.attachment-meta');
+  const marksCount = item.annotations?.length || 0;
+  const marksBadge = el.querySelector('.attachment-marks');
+  if (marksBadge) marksBadge.textContent = marksCount ? String(marksCount) : '';
+  el.classList.toggle('has-marks', marksCount > 0);
   el.classList.toggle('has-note', !!item.note);
   el.classList.toggle('is-unreadable', blind(item.payload));
-  el.title = blind(item.payload) ? I18n.t('attach.unreadable') : item.note || '';
+  const markSummary = marksCount ? (item.annotations || []).map(m => `${m.number}. ${m.note || '•'}`).join('\n') : '';
+  el.title = blind(item.payload) ? I18n.t('attach.unreadable') : [item.note, markSummary].filter(Boolean).join('\n');
   note.setAttribute('aria-label', I18n.t(item.note ? 'note.edit' : 'note.add', { name: item.name }));
   if (!meta) return;
   meta.replaceChildren();
@@ -307,6 +370,7 @@ class Attachments {
   this.items.splice(at, 1);
   if (this.editing === item) this.panel.hidePopover();
   if (item.url) URL.revokeObjectURL(item.url);
+  if (item.originalUrl && item.originalUrl !== item.url) URL.revokeObjectURL(item.originalUrl);
   const el = item.el;
   this.onChange();
   if (keyboard && this.items.length) this.items[Math.min(at, this.items.length - 1)].el.querySelector('.attachment-remove').focus({ preventScroll: true });

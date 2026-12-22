@@ -15,10 +15,10 @@ copy('site/index.html', 'index.html');
 // The site's icon at the addresses it is looked for: OpenRouter and others show it as the app's logo.
 copy('desktop/icon.ico', 'favicon.ico');
 copy('desktop/icon.png', 'apple-touch-icon.png');
-// The app itself, as it is in this commit: all stylesheets, scripts, icons, sounds, provider marks.
+// The app itself, as it is in this commit: all stylesheets, scripts, icons, sounds, fonts, provider marks.
 for (const name of fs.readdirSync(root)) if (name === 'index.html' || /\.(css|js)$/.test(name)) copy(name, `app/${name}`);
 for (const name of ['icon.png', 'cursor.png']) copy(`desktop/${name}`, `app/desktop/${name}`);
-for (const name of ['sounds', 'brands']) if (fs.existsSync(path.join(root, name))) copy(name, `app/${name}`);
+for (const name of ['sounds', 'brands', 'fonts']) if (fs.existsSync(path.join(root, name))) copy(name, `app/${name}`);
 // The demo layer: loaded before every other script of the app, it seeds realistic workspace data and answers in advance.
 for (const name of ['demo.js', 'demo-scenarios.js', 'demo.css', 'preview.html', 'preview-boot.js', 'preview.js']) copy(`site/demo/${name}`, `app/${name}`);
 copy('site/demo/photos', 'app/demo-photos');

@@ -13,7 +13,7 @@ const server=http.createServer(async(req,res)=>{
   assert.equal(req.url,'/responses');let text='';for await(const chunk of req)text+=chunk;const body=JSON.parse(text);
   assert.ok(body.model.startsWith('gpt-9-effort-ui-'),'Only fixture models use the loopback server');
   report.requests.push({model:body.model,effort:body.reasoning?.effort??null,include:body.include??null,session:body.prompt_cache_key});
-  if(body.reasoning?.effort==='ultra'){res.writeHead(400,{'Content-Type':'application/json'});res.end(JSON.stringify({error:{code:'invalid_value',param:'reasoning.effort',message:'Unsupported value for reasoning.effort: ultra. Supported values: low, medium, high.'}}));return}
+  if(body.reasoning?.effort==='max'){res.writeHead(400,{'Content-Type':'application/json'});res.end(JSON.stringify({error:{code:'invalid_value',param:'reasoning.effort',message:'Unsupported value for reasoning.effort: max. Supported values: low, medium, high.'}}));return}
   res.writeHead(200,{'Content-Type':'text/event-stream'});
   for(const event of [{type:'response.output_text.delta',item_id:'reply',delta:'EFFORT_'+String(body.reasoning?.effort||'MISSING').toUpperCase()+'_OK'},{type:'response.completed',response:{usage:{input_tokens:100,output_tokens:5,total_tokens:105}}}])res.write('data: '+JSON.stringify(event)+'\n\n');res.end();
  }catch(e){finish(e)}
@@ -64,7 +64,7 @@ app.whenReady().then(async()=>{
  const boot=async()=>{await wait("typeof chat!=='undefined'&&!!library.home&&!!effortSlider");await js('library.ready.then(()=>null)');await wait("!document.documentElement.classList.contains('is-splash')");await js("document.querySelector('.tour-skip')?.click();void 0");await wait("!document.querySelector('.tour')")};
  await boot();if(await js("I18n.lang!=='ru'")){await js("I18n.set('ru');void 0");win.webContents.reload();await pause(100);await boot()}
  await js("openghost.notify.set({on:false,sound:false}).then(()=>null)");
- await js(`(()=>{Chat.prototype.foresee=()=>{};Chat.prototype.name=()=>{};Chat.prototype.keepFacts=async()=>{};settings.models=[{id:'openai:effort-ui',provider:'openai',api:'gpt-9-effort-ui-main',name:'GPT · проверка effort',context:128000,efforts:['low','medium','high','ultra'],defaultEffort:'medium',tools:false,vision:true}];settings.model='openai:effort-ui';settings.keys.openai='fixture-only';settings.connected=()=>true;syncAll()})()`);
+ await js(`(()=>{Chat.prototype.foresee=()=>{};Chat.prototype.name=()=>{};Chat.prototype.keepFacts=async()=>{};settings.models=[{id:'openai:effort-ui',provider:'openai',api:'gpt-9-effort-ui-main',name:'GPT · проверка effort',context:128000,efforts:['low','medium','high','max'],defaultEffort:'medium',tools:false,vision:true}];settings.model='openai:effort-ui';settings.keys.openai='fixture-only';settings.connected=()=>true;syncAll()})()`);
  win.webContents.debugger.attach('1.3');await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled',{enabled:true});
  const settle=async()=>{await wait("!Theme.moving&&effortSlider.morph.settled&&(effortSlider.opened||!effortSlider.panel.matches(':popover-open'))");await pause(220)};
  const cdp=(method,args)=>win.webContents.debugger.sendCommand(method,args);
@@ -76,9 +76,9 @@ app.whenReady().then(async()=>{
  const shot=async(name)=>{await settle();const p=path.join(output,name+'.png');fs.writeFileSync(p,(await win.webContents.capturePage()).toPNG());report.screenshots.push(p)};
  check('Real desktop client and separate test profile',app.getPath('userData')===path.join(output,'profile')&&await js('chat instanceof Chat&&!!openghost.llm'));
  for(const theme of ['light','dark']){
-  await js(`Theme.set('${theme}').then(()=>null)`);await settle();await fresh('openai:effort-ui');await choose('ultra');const before=report.requests.length;await send('Проверка неподдерживаемого уровня.');
+  await js(`Theme.set('${theme}').then(()=>null)`);await settle();await fresh('openai:effort-ui');await choose('max');const before=report.requests.length;await send('Проверка неподдерживаемого уровня.');
   check(theme+': invalid effort produces one request and a visible error',report.requests.length===before+1&&await js("!!chat.active.list.querySelector('.message-error')"));
-  check(theme+': API error does not overwrite the selected level',await js("chat.effort==='ultra'&&chat.active.record.effort==='ultra'&&settings.find(chat.model).efforts.includes('high')"));await shot(theme+'-invalid-effort');
+  check(theme+': API error does not overwrite the selected level',await js("chat.effort==='max'&&chat.active.record.effort==='max'&&settings.find(chat.model).efforts.includes('high')"));await shot(theme+'-invalid-effort');
   await choose('high');await send('Проверка поддерживаемого High.');const originalId=await js('chat.activeId');
   check(theme+': High reaches the real adapter after the error',report.requests.at(-1).effort==='high'&&report.requests.at(-1).include?.[0]==='reasoning.encrypted_content'&&await js("chat.active.messages.at(-1).content.includes('EFFORT_HIGH_OK')"));
   await click('effortSlider.button');await wait('effortSlider.opened');await shot(theme+'-high-recovered');await key('Escape',27);

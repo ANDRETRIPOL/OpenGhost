@@ -1,0 +1,236 @@
+/* The capsule that tells what stopped the agent (notice-line.js): one line, matt, with the colour in its mark alone.
+   The words of a service can be long: then they run on in the same capsule and the buttons go under them. */
+.notice {
+  --notice-tone: var(--fg-rgb);
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 46px;
+  padding: 6px 6px 6px 16px;
+  border-radius: 23px;
+  background: rgba(var(--fg-rgb), 0.055);
+  color: var(--fg-primary);
+  font-family: var(--font);
+  font-size: var(--font-size);
+  font-weight: 550;
+  line-height: 1.45;
+  overflow: hidden;
+}
+
+.notice[data-kind="money"],
+.notice[data-kind="rate"] {
+  --notice-tone: 222, 176, 118;
+}
+
+.notice[data-kind="key"],
+.notice[data-kind="net"],
+.notice[data-kind="server"],
+.notice[data-kind="other"] {
+  --notice-tone: 228, 140, 130;
+}
+
+[data-theme="light"] .notice[data-kind="money"],
+[data-theme="light"] .notice[data-kind="rate"] {
+  --notice-tone: 166, 102, 26;
+}
+
+[data-theme="light"] .notice[data-kind="key"],
+[data-theme="light"] .notice[data-kind="net"],
+[data-theme="light"] .notice[data-kind="server"],
+[data-theme="light"] .notice[data-kind="other"] {
+  --notice-tone: 184, 66, 56;
+}
+
+.notice-say {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 14px 6px 0;
+}
+
+/* As tall as a line of the words, so that it stands level with the first of them. */
+.notice-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 19px;
+  height: 1.45em;
+  margin-left: -2px;
+  color: rgb(var(--notice-tone));
+}
+
+.notice-mark svg {
+  display: block;
+  width: 19px;
+  height: 19px;
+}
+
+.notice-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.notice-seconds {
+  display: inline-block;
+  min-width: 1.25ch;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.notice-actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-left: auto;
+  user-select: none;
+}
+
+.notice-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 17px;
+  outline: none;
+  background: transparent;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--small-font-size);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.12s ease;
+}
+
+.notice-button:hover {
+  background: rgba(var(--fg-rgb), 0.07);
+  color: var(--fg-primary);
+}
+
+.notice[data-kind="wait"] .notice-button {
+  background: rgba(var(--fg-rgb), 0.07);
+  color: var(--fg-primary);
+}
+
+.notice[data-kind="wait"] .notice-button:hover {
+  background: rgba(var(--fg-rgb), 0.12);
+}
+
+.notice-button.is-main,
+.notice-button.is-main:hover {
+  background: var(--fg-primary);
+  color: var(--chat-bg);
+}
+
+.notice-button.is-main:hover {
+  opacity: 0.9;
+}
+
+.notice-button:active {
+  transform: scale(0.97);
+}
+
+.notice-button:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.notice-again {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+  transition: transform 0.35s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+
+.notice-button:hover .notice-again {
+  transform: rotate(90deg);
+}
+
+/* The wait, running out from left to right under the words. */
+.notice-fill {
+  position: absolute;
+  inset: 0;
+  background: rgba(var(--fg-rgb), 0.075);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+
+.notice-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.notice-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--fg-primary);
+  animation: notice-dot 1.2s infinite;
+}
+
+.notice-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.notice-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes notice-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+
+  30% {
+    opacity: 1;
+  }
+}
+
+/* It stands where the ghost and the line of its work stood, and they come back when it goes. */
+.message-status.is-waiting > :not(.notice) {
+  display: none;
+}
+
+.message-content:not(:empty) + .notice {
+  margin-top: 12px;
+}
+
+.message-tools + .notice {
+  margin-top: 6px;
+}
+
+/* In a card of an answer beside others there is less room, and the card is black in both themes. */
+.multi-card .notice {
+  font-size: var(--small-font-size);
+}
+
+.multi-card .notice:is([data-kind="money"], [data-kind="rate"]) {
+  --notice-tone: 222, 176, 118;
+}
+
+.multi-card .notice:is([data-kind="key"], [data-kind="net"], [data-kind="server"], [data-kind="other"]) {
+  --notice-tone: 228, 140, 130;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice-dots i,
+  .notice-again {
+    animation: none;
+    transition: none;
+  }
+}

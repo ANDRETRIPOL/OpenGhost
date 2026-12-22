@@ -5,8 +5,8 @@ const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');let count=0;fu
 const c={window:{},console,AbortController,DOMException,setTimeout,clearTimeout,I18n:{t:k=>k},Skills:{blocks:()=>''},Usage:{parts:()=>null},Providers:{}};vm.createContext(c);vm.runInContext(read('agent-plan.js'),c);c.AgentPlan=c.window.AgentPlan;vm.runInContext(read('chat.js'),c);const C=c.window.Chat;
 const user=text=>({role:'user',content:text}),assistant=text=>({role:'assistant',content:text,model:'old',steps:[{role:'assistant',content:text}]});
 const failure=(status=402,code='insufficient_quota')=>Object.assign(Error('CONTROLLED_COMPACT_FAILURE'),{status,code});
-function fixture({old=64000,target=128000,pending=false}={}){
- const messages=[user('Keep SECRET_NONCE_9281 and finish the task'),assistant('Saved SECRET_NONCE_9281')];if(pending)messages.push(user('Continue once'));const conv={id:'fixture',record:{id:'fixture',model:'old',effort:'low',named:true},messages,tokens:63000,list:{append(){}}};
+function fixture({old=64000,target=128000,pending=false,tokens=63000}={}){
+ const messages=[user('Keep SECRET_NONCE_9281 and finish the task'),assistant('Saved SECRET_NONCE_9281')];if(pending)messages.push(user('Continue once'));const conv={id:'fixture',record:{id:'fixture',model:'old',effort:'low',named:true},messages,tokens,list:{append(){}}};
  const notices=[],calls=[],saved=[],requests=[];let reopened=0;
  const chat=Object.create(C.prototype),windows={old,new:target};
  const view=()=>({el:{hidden:true,before(){},classList:{remove(){}},querySelector(){return null}},stream:{finish:async()=>{}},status:{remove(){}}});
@@ -35,6 +35,9 @@ async function main(){
   check(`Equal/larger context ${size}: summary retains the earlier conversation`,f.conv.messages.some(m=>m.role==='compact'&&m.summary.includes('SECRET_NONCE_9281'))&&f.calls[0].opts.messages[1].content.includes('SECRET_NONCE_9281'));
   check(`Equal/larger context ${size}: successful switch remains on the selected model`,f.conv.record.model==='new'&&f.conv.turn.switch==='');
  }
+ // Out of credit on a large window, and the chat goes into a smaller one: the model in use is not asked at all.
+ const fits=fixture({old:1000000,target:800000,tokens:500000});c.Providers.complete=async(config,opts)=>{fits.calls.push({id:config.id,opts});if(config.id==='old')throw failure();return 'SUMMARY SECRET_NONCE_9281'};fits.chat.switchModel('new');await fits.chat.pending;
+ check('A chat that goes into a smaller window moves there without its old model, which is out of credit',fits.calls.every(call=>call.id==='new')&&fits.conv.record.model==='new'&&fits.conv.messages.some(m=>m.role==='compact'&&m.model==='new'));
  const small=fixture({target:32000});c.Providers.complete=async(config,opts)=>{small.calls.push({id:config.id,opts});throw failure()};small.chat.switchModel('new');let smallError;try{await small.chat.pending}catch(e){smallError=e}
  check('A smaller target never receives the unsummarized old context',small.calls.length===1&&small.calls[0].id==='old'&&!!smallError);
  await small.chat.end(small.conv,small.conv.turn,smallError,null);

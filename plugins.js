@@ -86,9 +86,67 @@ const Plugins = {
  discard: token => bridge ? bridge.discard(token) : Promise.resolve(false),
  install: (source, opts) => bridge ? bridge.install(source, opts) : Promise.resolve({ error: 'Plugins are only available in the desktop app.' }),
  toggle: (id, enabled) => bridge ? bridge.toggle(id, enabled) : Promise.resolve({ ok: false }),
+ setHooks: (id, digest, allowed) => bridge?.setHooks ? bridge.setHooks(id, digest, allowed) : Promise.resolve({ ok: false }),
  remove: id => bridge ? bridge.remove(id) : Promise.resolve({ ok: false }),
  pickLocal: kind => bridge ? bridge.pickLocal(kind) : Promise.resolve(''),
  openFolder: id => bridge ? bridge.openFolder(id) : Promise.resolve(false),
+
+ // Enabled plugins whose hooks wait for the user's word.
+ heldHooks: () => (snapshot.plugins || []).filter(p => p.enabled && p.hooksState === 'held'),
+
+ // What a plugin's hooks run and when: [{ when, matcher, what, runs }]. Whatever is run is given whole, never cut, so
+ // the user agrees to all of it; characters that would hide or turn round a part of it are shown as a mark.
+ hookList(plugin) {
+  const plain = text => String(text ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '\ufffd').replace(/\s+/g, ' ').trim();
+  const out = [];
+  for (const [event, groups] of Object.entries(plugin?.hooks || {})) {
+   for (const group of Array.isArray(groups) ? groups : []) {
+    for (const handler of group?.hooks || []) {
+     const rule = window.Rules?.importClaude({ [event]: [{ ...group, hooks: [handler] }] })[0];
+     const args = Array.isArray(handler.args) ? handler.args.map(arg => /[\s"]/.test(String(arg)) ? JSON.stringify(String(arg)) : String(arg)) : [];
+     const sent = Array.isArray(handler.allowedEnvVars) && handler.allowedEnvVars.length ? `(${handler.allowedEnvVars.join(', ')})` : '';
+     const what = handler.command ? [handler.command, ...args].join(' ')
+      : handler.url ? [handler.url, sent].filter(Boolean).join(' ')
+      : handler.prompt || [handler.server, handler.tool].filter(Boolean).join(' · ') || handler.type;
+     out.push({
+      when: window.RulesSettings?.moment?.(event) || event,
+      matcher: plain([group.matcher, handler.if].filter(Boolean).join(' · ')),
+      what: plain(what),
+      runs: !rule || !Rules.problems(rule).length,
+     });
+    }
+   }
+  }
+  return out;
+ },
+
+ // The hooks of a plugin as the user sees them everywhere: in the card that installs it, in its row in Settings →
+ // Extensions and in Settings → Rules. With `actions`, the buttons that allow them or switch them off.
+ hooksHtml(plugin, { actions = false, name = false } = {}) {
+  const items = Plugins.hookList(plugin);
+  if (!items.length) return '';
+  const state = actions ? plugin.hooksState || 'held' : 'card';
+  const title = I18n.t({ card: 'ext.hooks.card', held: 'ext.hooks.held', off: 'ext.hooks.off', allowed: 'ext.hooks.on' }[state]);
+  const button = (allow, key, primary = false) => `<button type="button" class="settings-button${primary ? ' is-primary' : ''}" data-hooks="${allow ? 'allow' : 'off'}" data-plugin="${escapeHtml(plugin.id)}" data-digest="${escapeHtml(plugin.hookDigest || '')}">${escapeHtml(I18n.t(key))}</button>`;
+  const buttons = !actions ? ''
+   : state === 'allowed' ? button(false, 'ext.hooks.turnOff')
+   : button(true, 'ext.hooks.allow', true) + (state === 'held' ? button(false, 'ext.hooks.deny') : '');
+  return `<section class="plugin-hooks is-${state}">
+   <h4 class="plugin-hooks-title">${escapeHtml(name ? `${plugin.displayName || plugin.name} · ${title}` : title)}</h4>
+   <p class="plugin-hooks-about">${escapeHtml(I18n.t('ext.hooks.about'))}</p>
+   <ul class="plugin-hooks-list" tabindex="0">${items.map(item => `<li${item.runs ? '' : ' class="is-inert"'}><span class="plugin-hooks-when">${escapeHtml(item.when)}${item.matcher ? ` <span>${escapeHtml(item.matcher)}</span>` : ''}${item.runs ? '' : ` <em>${escapeHtml(I18n.t('ext.hooks.inert'))}</em>`}</span><code>${escapeHtml(item.what)}</code></li>`).join('')}</ul>
+   ${buttons ? `<div class="plugin-hooks-actions">${buttons}</div>` : ''}
+  </section>`;
+ },
+
+ // A press on one of those buttons. → true when it was one.
+ onHooksClick(event) {
+  const button = event.target.closest?.('[data-hooks]');
+  if (!button) return false;
+  button.disabled = true;
+  Plugins.setHooks(button.dataset.plugin, button.dataset.digest, button.dataset.hooks === 'allow').catch(() => {}).then(() => Plugins.refresh());
+  return true;
+ },
 
  // Concise note for Ghost describing enabled plugins and any active plugin rules (never overriding permissions).
  lines() {
@@ -102,6 +160,7 @@ const Plugins = {
    if (p.skills?.length) parts.push(`${p.skills.length} skill${p.skills.length === 1 ? '' : 's'}`);
    if (p.commands?.length) parts.push(`commands: ${p.commands.map(c => `/${c.name}`).join(', ')}`);
    if (p.mcpServers?.length) parts.push(`MCP: ${p.mcpServers.map(m => m.name).join(', ')}`);
+   if (p.hookCount) parts.push(`${p.hookCount} hook${p.hookCount === 1 ? '' : 's'}${p.hooksState === 'allowed' ? '' : ', off until the user allows them in Settings → Extensions'}`);
    rows.push(`- ${p.displayName || p.name}${p.version ? ` v${p.version}` : ''}${parts.length ? ` (${parts.join('; ')})` : ''}`);
    for (const r of p.rules || []) {
     if (!r.body || rulesChars >= 8000) continue;
@@ -165,6 +224,7 @@ class PluginCard {
   if (plugin.commands?.length) facts.push(`<span class="mcp-sheet-fact">${escapeHtml(I18n.t('ext.plugin.count.commands', { count: plugin.commands.length }))}</span>`);
   if (plugin.mcpServers?.length) facts.push(`<span class="mcp-sheet-fact">${escapeHtml(I18n.t('ext.plugin.count.mcp', { count: plugin.mcpServers.length }))}</span>`);
   if (plugin.rules?.length) facts.push(`<span class="mcp-sheet-fact">${escapeHtml(I18n.t('ext.plugin.count.rules', { count: plugin.rules.length }))}</span>`);
+  if (plugin.hookCount) facts.push(`<span class="mcp-sheet-fact is-local">${escapeHtml(I18n.t('ext.plugin.count.hooks', { count: plugin.hookCount }))}</span>`);
   if (plugin.scripts?.length) facts.push(`<span class="mcp-sheet-fact is-local">${escapeHtml(I18n.t('ext.plugin.count.scripts', { count: plugin.scripts.length }))}</span>`);
   facts.push(`<button type="button" class="mcp-sheet-inside" aria-expanded="false">${escapeHtml(I18n.t('mcp.card.show'))}</button>`);
 
@@ -180,6 +240,9 @@ class PluginCard {
   }
   if (plugin.rules?.length) {
    detailsParts.push(`<div class="mcp-sheet-detail-item"><div class="mcp-sheet-detail-head"><span class="mcp-sheet-detail-name">${escapeHtml(I18n.t('ext.plugin.part.rules'))}</span></div><div class="mcp-sheet-chips">${plugin.rules.map(r => `<span class="mcp-sheet-chip">${escapeHtml(r.name)}</span>`).join('')}</div></div>`);
+  }
+  if (isRemove && plugin.hookEvents?.length) {
+   detailsParts.push(`<div class="mcp-sheet-detail-item"><div class="mcp-sheet-detail-head"><span class="mcp-sheet-detail-name">${escapeHtml(I18n.t('ext.plugin.part.hooks'))}</span></div><div class="mcp-sheet-chips">${plugin.hookEvents.map(ev => `<span class="mcp-sheet-chip">${escapeHtml(ev)}</span>`).join('')}</div></div>`);
   }
 
   // Inline encrypted secret inputs for any placeholder keys inside bundled MCP servers
@@ -217,6 +280,7 @@ class PluginCard {
     <h3 class="mcp-sheet-title"><span class="mcp-sheet-line">${headHtml}</span>${nameHtml}</h3>
     <p class="mcp-sheet-about">${escapeHtml(aboutText)}</p>
     <div class="mcp-sheet-facts">${facts.join('')}</div>
+    ${isRemove ? '' : Plugins.hooksHtml(plugin)}
     <div class="mcp-sheet-details" hidden>
      <div class="mcp-sheet-inner">${detailsParts.join('') || `<div class="mcp-sheet-detail-item"><code class="mcp-sheet-code">${escapeHtml(plugin.source || displayName)}</code></div>`}</div>
     </div>

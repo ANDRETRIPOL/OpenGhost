@@ -83,19 +83,22 @@ app.whenReady().then(async()=>{
  win.webContents.setZoomFactor(1);win.setContentSize(1100,850);await settle();
  async function fade(theme,edge){
   await js(`Theme.set('${theme}').then(()=>null)`);await js(`thread.scrollTop=${edge==='top'?'0':'thread.scrollHeight'};void 0`);await settle();await pause(200);
-  const box=await js(`(()=>{const t=main.querySelector('.thread-scrollbar .scrollbar-thumb'),r=t.getBoundingClientRect();window.oldThumb={background:t.style.background,width:t.style.width,transition:t.style.transition};t.style.transition='none';t.style.background='rgb(255, 0, 0)';t.style.width='6px';return {height:r.height}})()`);await pause(100);
+  const box=await js(`(()=>{threadScrollbar.activity();clearTimeout(threadScrollbar.hideTimer);const t=main.querySelector('.thread-scrollbar .scrollbar-thumb'),r=t.getBoundingClientRect();window.oldThumb={background:t.style.background,width:t.style.width,transition:t.style.transition};t.style.transition='none';t.style.background='rgb(255, 0, 0)';t.style.width='6px';return {height:r.height}})()`);await pause(350);
   const geometry=await js(`(()=>{const t=main.querySelector('.thread-scrollbar .scrollbar-thumb').getBoundingClientRect();return{x:t.x+t.width/2,top:t.top,bottom:t.bottom,dpr:devicePixelRatio,bg:getComputedStyle(main).backgroundColor}})()`);
   const native=await win.webContents.capturePage(),size=native.getSize(),pixels=native.toBitmap();
   const pixel=y=>{const x=Math.max(0,Math.min(size.width-1,Math.round(geometry.x*geometry.dpr))),yy=Math.max(0,Math.min(size.height-1,Math.round(y*geometry.dpr))),at=(yy*size.width+x)*4;return [pixels[at+2],pixels[at+1],pixels[at]]};
   const bg=geometry.bg.match(/[\d.]+/g).slice(0,3).map(Number),contrast=p=>p.reduce((sum,v,i)=>sum+Math.abs(v-bg[i]),0);
   const top=pixel(geometry.top+4),bottom=pixel(geometry.bottom-5),edgeValue=contrast(edge==='top'?top:bottom),innerValue=contrast(edge==='top'?bottom:top);
-  report.pixels.push({theme,edge,geometry,top,bottom,edgeValue,innerValue,height:box.height});
-  await check(theme+': scrollbar visibly fades at the '+edge+' edge',innerValue>edgeValue+35);
-  await js(`(()=>{const t=main.querySelector('.thread-scrollbar .scrollbar-thumb');Object.assign(t.style,oldThumb)})()`);
+  const room=await js(`(()=>{const v=main.querySelector('.thread-view').getBoundingClientRect(),c=composer.getBoundingClientRect();return{top:v.top,composer:c.top}})()`);
+  report.pixels.push({theme,edge,geometry,room,top,bottom,edgeValue,innerValue,height:box.height});
+  // The indicator runs between the edge of the thread and the composer, so it is whole at either end of the scrolling.
+  await check(theme+': scrollbar is drawn while scrolling at the '+edge+' edge',innerValue>200);
+  await check(theme+': scrollbar stays inside the thread and above the composer at the '+edge+' edge',geometry.top>=room.top+12&&geometry.bottom<=room.composer);
+  await js(`(()=>{const t=main.querySelector('.thread-scrollbar .scrollbar-thumb');Object.assign(t.style,oldThumb);threadScrollbar.hide()})()`);
   await shot('scroll-'+theme+'-'+edge);
  }
  for(const theme of ['light','dark'])for(const edge of ['top','bottom'])await fade(theme,edge);
- await js(`Theme.set('light');thread.scrollTop=thread.scrollHeight/2;void 0`);await settle();
+ await js(`Theme.set('light');thread.scrollTop=thread.scrollHeight/2;void 0`);await settle();await js(`threadScrollbar.activity();void 0`);await pause(250);
  const drag=await js(`(()=>{const t=main.querySelector('.thread-scrollbar .scrollbar-thumb').getBoundingClientRect();return{x:t.x+t.width/2,y:t.y+t.height/2,before:thread.scrollTop}})()`);
  for(const e of [{type:'mouseMoved',x:drag.x,y:drag.y},{type:'mousePressed',x:drag.x,y:drag.y,button:'left',clickCount:1},{type:'mouseMoved',x:drag.x,y:drag.y+45,button:'left',buttons:1},{type:'mouseReleased',x:drag.x,y:drag.y+45,button:'left',clickCount:1}])await cdp('Input.dispatchMouseEvent',e);
  await settle();await check('Scrollbar dragging still scrolls real messages',await js(`thread.scrollTop>${drag.before}+100`));

@@ -94,10 +94,10 @@ class RowMenu {
   this.g = { y: [0, 0], o: [0, 0] };
   this.pointed = null;
   this.root.replaceChildren(this.glide, ...lines.map(({ name, label, icon, disabled }) => {
-   const line = Object.assign(document.createElement('button'), { type: 'button', className: `row-menu-line is-${name}`, disabled: !!disabled });
+   const line = Object.assign(document.createElement('button'), { type: 'button', className: `row-menu-line is-${name}${icon ? '' : ' is-no-icon'}`, disabled: !!disabled });
    line.dataset.name = name;
    line.setAttribute('role', 'menuitem');
-   line.innerHTML = `${icon}<span class="row-menu-word"></span>`;
+   line.innerHTML = `${icon || ''}<span class="row-menu-word"></span>`;
    line.querySelector('.row-menu-word').textContent = label;
    return line;
   }));

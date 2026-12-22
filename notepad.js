@@ -26,6 +26,8 @@ const AWAY = { opacity: 0, transform: 'scale(1.06)', filter: 'blur(12px)' };
 const MORPH = { duration: 480, easing: EASE.motion };
 // The panel keeps this far from the window's edges; an open note is this tall at most.
 const EDGE = 8;
+// A chat narrower than this gives the panel the whole window instead.
+const LEAST = 320;
 const SHEET = 640;
 // A second press on the bin within this time deletes the note.
 const CONFIRM_TIME = 3000;
@@ -478,11 +480,19 @@ class Notepad {
  }
 
  // The panel stands where the button stood, its corner on the button's corner; it grows down and to the right from there.
+ // It keeps to its own chat: beside another one (split-view.js) it moves left and narrows rather than lie over it.
  place() {
   const home = this.button.getBoundingClientRect(), style = this.root.style;
+  const pane = this.button.closest('.main')?.getBoundingClientRect();
+  let from = EDGE, to = innerWidth - EDGE;
+  if (pane && Math.min(to, pane.right - EDGE) - Math.max(from, pane.left + EDGE) >= LEAST) {
+   from = Math.max(from, pane.left + EDGE);
+   to = Math.min(to, pane.right - EDGE);
+  }
+  style.setProperty('--notepad-width', `min(560px, ${Math.floor(to - from)}px)`);
   const width = this.root.offsetWidth;
   this.top = Math.round(home.top);
-  style.left = `${Math.round(Math.max(EDGE, Math.min(home.left, innerWidth - width - EDGE)))}px`;
+  style.left = `${Math.round(Math.max(from, Math.min(home.left, to - width)))}px`;
   style.top = `${this.top}px`;
   this.root.style.setProperty('--notepad-cols', width < 470 ? 2 : 3);
  }

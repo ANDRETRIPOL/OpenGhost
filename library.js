@@ -475,12 +475,14 @@ class Library {
   // The fork keeps copies of the pictures the agent showed, under its own name, so deleting the chat it came from
   // leaves the fork whole.
   const from = `ogpic://chat/${id}/`, to = `ogpic://chat/${copy.id}/`;
+  // Their lines stand in the agent's steps too, for it to put into an answer (chat.js, usePictures).
+  const moveSteps = steps => steps?.map(step => typeof step.content === 'string' && step.content.includes(from) ? { ...step, content: step.content.split(from).join(to) } : step);
   const hasPic = entry => (typeof entry.content === 'string' && entry.content.includes(from))
    || (entry.role === 'multi' && (entry.responses || []).some(r => typeof r.content === 'string' && r.content.includes(from)));
   if (messages.some(hasPic)) {
    await window.openghost?.pictures?.copy(id, copy.id);
    messages = messages.map(entry => {
-    if (typeof entry.content === 'string' && entry.content.includes(from)) return { ...entry, content: entry.content.split(from).join(to) };
+    if (typeof entry.content === 'string' && entry.content.includes(from)) return { ...entry, content: entry.content.split(from).join(to), ...(entry.steps ? { steps: moveSteps(entry.steps) } : {}) };
     if (entry.role === 'multi' && (entry.responses || []).some(r => typeof r.content === 'string' && r.content.includes(from))) {
      return { ...entry, responses: entry.responses.map(r => typeof r.content === 'string' && r.content.includes(from) ? { ...r, content: r.content.split(from).join(to) } : r) };
     }

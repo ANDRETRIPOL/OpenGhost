@@ -45,7 +45,8 @@ root.classList.toggle('is-glass', !!bridge?.glass);
 
 // The window's own title bar buttons (Windows) sit on the app background and take the theme's symbol color.
 function titleBar() {
- const style = getComputedStyle(root);
+ // Over a living wallpaper (sidebar-scene.js) the title bar is dark whatever the theme.
+ const style = getComputedStyle(root.dataset.scene && document.querySelector('.titlebar') || root);
  const color = hex(style.getPropertyValue('--app-bg')), symbols = hex(style.getPropertyValue('--titlebar-symbols'));
  if (color) bridge?.setTitleBar?.(color, symbols);
 }

@@ -145,6 +145,8 @@ let family = '';
 let monoFont = '';
 let warmed = false;
 const widths = new Map();
+// Widths taken while the app's font was still on its way are another font's.
+document.fonts?.addEventListener?.('loadingdone', () => widths.clear());
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fontFamily = () => family ||= getComputedStyle(document.documentElement).getPropertyValue('--font').trim() || 'system-ui, sans-serif';
@@ -7683,7 +7685,10 @@ class DiagramView {
   setAttrs(copy, { xmlns: 'http://www.w3.org/2000/svg', width: w, height: h, viewBox: `${f(x0 - pad)} ${f(y0 - pad)} ${w} ${h}` });
   copy.removeAttribute('class');
   const font = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-  font.textContent = '@font-face { font-family: "OpenGhost Display"; src: local("Segoe UI Variable Display"); font-weight: 300 700; }';
+  // A picture sees none of the page's fonts: the app's own is put into it, or its words would come out in another one,
+  // wider or narrower than the shapes drawn for them.
+  const own = /^\s*Allo\b/.test(fontFamily()) ? await window.openghost?.font?.().catch(() => '') : '';
+  font.textContent = `@font-face { font-family: "OpenGhost Display"; src: local("Segoe UI Variable Display"); font-weight: 300 700; }${own ? ` @font-face { font-family: Allo; src: url("data:font/woff2;base64,${own}") format("woff2"); font-weight: 100 900; }` : ''}`;
   const back = svg('rect', { x: f(x0 - pad), y: f(y0 - pad), width: w, height: h, fill: ground });
   copy.prepend(font, back);
   const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }));

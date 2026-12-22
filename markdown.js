@@ -169,12 +169,17 @@ function autolink(src, i, live) {
  return { end: i + url.length, html: `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(url)}</a>` };
 }
 
+const CURRENCY_BEFORE_DOLLAR = /(?:^|[\s([{\u00a0])(?:R|US|CA|AU|NZ|HK|SG|MX|AR|CL|CO|NT|S|A|C)$/i;
+const TABLE_BR = /^<br\s*\/?>/i;
+
 function inlineMath(src, i) {
+ if (i > 0 && /[\p{L}\d]/u.test(src[i - 1])) return null;
  if (src[i + 1] === '$' || isSpace(src[i + 1])) return null;
  for (let j = src.indexOf('$', i + 1); j > 0; j = src.indexOf('$', j + 1)) {
   if (src[j - 1] === '\\') continue;
   const body = src.slice(i + 1, j);
   if (isSpace(src[j - 1]) || /\d/.test(src[j + 1] || '') || body.includes('\n')) return null;
+  if (CURRENCY_BEFORE_DOLLAR.test(body) && /^[\s\u00a0]*\d/.test(src.slice(j + 1, j + 4))) continue;
   if (!/[\\^_={}]/.test(body) && !/^[A-Za-z]$/.test(body)) return null;
   return { end: j + 1, html: `<span class="md-imath">${Tex.render(body)}</span>` };
  }
@@ -216,7 +221,7 @@ function emphasis(tokens, live) {
  return tokens.map(t => t.delim ? t.pre + t.delim.repeat(t.count) + t.post : t.html).join('') + tail;
 }
 
-function inline(src, live = false) {
+function inline(src, live = false, breaks = false) {
  const tokens = [];
  let text = '';
  const flush = () => { if (text) { tokens.push({ html: escapeHtml(text) }); text = ''; } };
@@ -224,6 +229,10 @@ function inline(src, live = false) {
  const n = src.length;
  for (let i = 0; i < n;) {
   const c = src[i];
+  if (breaks && c === '<') {
+   const br = TABLE_BR.exec(src.slice(i, i + 10));
+   if (br) { emit('<br>'); i += br[0].length; continue; }
+  }
   if (c === '\\') {
    const next = src[i + 1];
    if (next === '(' || next === '[') {
@@ -932,7 +941,7 @@ function wideTable(block) {
 }
 
 function renderTable(block, state, live) {
- const cell = (tag, text, k, isLive) => `<${tag}${block.align[k] ? ` style="text-align:${block.align[k]}"` : ''}>${inline(text || '', isLive)}</${tag}>`;
+ const cell = (tag, text, k, isLive) => `<${tag}${block.align[k] ? ` style="text-align:${block.align[k]}"` : ''}>${inline(text || '', isLive, true)}</${tag}>`;
  const head = `<thead><tr>${block.head.map((text, k) => cell('th', text, k, live && !block.rows.length && k === block.head.length - 1)).join('')}</tr></thead>`;
  const rows = block.rows.map((row, r) => {
   const lastRow = live && r === block.rows.length - 1;
@@ -1034,7 +1043,7 @@ function renderUserBlocks(parsed, depth = 0) {
     return `<div class="md-code umd-code">${lang}<pre><code>${escapeHtml(block.body)}</code></pre><button class="md-copy" type="button" aria-label="${I18n.t('code.copy')}">${COPY_ICON}</button></div>`;
    }
    case 'table': {
-    const cell = (tag, text, k) => `<${tag}${block.align[k] ? ` style="text-align:${block.align[k]}"` : ''}>${inline(text || '')}</${tag}>`;
+    const cell = (tag, text, k) => `<${tag}${block.align[k] ? ` style="text-align:${block.align[k]}"` : ''}>${inline(text || '', false, true)}</${tag}>`;
     const head = `<thead><tr>${block.head.map((text, k) => cell('th', text, k)).join('')}</tr></thead>`;
     const rows = block.rows.map(row => `<tr>${block.head.map((_, k) => cell('td', row[k], k)).join('')}</tr>`).join('');
     return `<div class="umd-table"><table>${head}<tbody>${rows}</tbody></table></div>`;

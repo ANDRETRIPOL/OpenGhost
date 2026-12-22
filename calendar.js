@@ -63,6 +63,7 @@ const ICONS = {
  left: icon('<path d="M15 6l-6 6 6 6"/>'),
  right: icon('<path d="M9 6l6 6-6 6"/>'),
  plus: icon('<path d="M12 5.5v13M5.5 12h13"/>'),
+ shrink: icon('<path d="M19 9.5h-5.5V4M13.5 9.5L19.5 3.5M5 14.5h5.5V20M10.5 14.5l-6 6"/>'),
  repeat: icon('<path d="M17 4.5l2.5 2.5L17 9.5"/><path d="M5 11.5V10a3 3 0 0 1 3-3h11.5"/><path d="M7 19.5L4.5 17 7 14.5"/><path d="M19 12.5V14a3 3 0 0 1-3 3H4.5"/>'),
  bell: icon('<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5h-14z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'),
  tag: icon('<path d="M4.5 12.3V5.5a1 1 0 0 1 1-1h6.8l7.2 7.2a1 1 0 0 1 0 1.4l-5.8 5.8a1 1 0 0 1-1.4 0z"/><circle cx="8.6" cy="8.6" r="1.2"/>'),
@@ -81,14 +82,22 @@ const ICONS = {
  day: icon('<rect x="4.5" y="5.5" width="15" height="14" rx="3"/><path d="M4.5 9.5h15M9 3.5v3M15 3.5v3"/>'),
 };
 
+// A way to write a day, made once: to make it takes the browser longer than to use it a hundred times.
+const formats = new Map();
+function format(options, where = locale()) {
+ const key = `${where} ${JSON.stringify(options)}`;
+ if (!formats.has(key)) formats.set(key, new Intl.DateTimeFormat(where, options));
+ return formats.get(key);
+}
+
 // Words for days and times, in the app's language.
 const fmt = {
  clock(ms) { const w = Core.toWall(ms); return `${w.h}:${Core.pad(w.mi)}`; },
  span(time) { return time.allDay ? t('cal.allDay') : time.end > time.start + 60000 && time.kind !== 'task' ? `${fmt.clock(time.start)} – ${fmt.clock(time.end)}` : fmt.clock(time.start); },
- weekday(day, style = 'short') { const name = new Intl.DateTimeFormat(locale(), { weekday: style, timeZone: 'UTC' }).format(new Date(Date.UTC(day.y, day.m - 1, day.d))); return name[0].toUpperCase() + name.slice(1).replace(/\.$/, ''); },
- dayMonth(day, month = 'short') { return new Intl.DateTimeFormat(locale(), { day: 'numeric', month, timeZone: 'UTC' }).format(new Date(Date.UTC(day.y, day.m - 1, day.d))); },
- month(day) { const text = new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(day.y, day.m - 1, 1))); return text[0].toUpperCase() + text.slice(1).replace(/\s*г\.$/, ''); },
- long(day) { const text = new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(day.y, day.m - 1, day.d))); return text.replace(/\s*г\.$/, ''); },
+ weekday(day, style = 'short') { const name = format({ weekday: style, timeZone: 'UTC' }).format(new Date(Date.UTC(day.y, day.m - 1, day.d))); return name[0].toUpperCase() + name.slice(1).replace(/\.$/, ''); },
+ dayMonth(day, month = 'short') { return format({ day: 'numeric', month, timeZone: 'UTC' }).format(new Date(Date.UTC(day.y, day.m - 1, day.d))); },
+ month(day) { const text = format({ month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(day.y, day.m - 1, 1))); return text[0].toUpperCase() + text.slice(1).replace(/\s*г\.$/, ''); },
+ long(day) { const text = format({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(day.y, day.m - 1, day.d))); return text.replace(/\s*г\.$/, ''); },
  // «Сегодня», «Завтра», «Вчера», or «Ср, 25 нояб.».
  near(day, today) {
   const gap = Core.dayNumber(day.y, day.m, day.d) - Core.dayNumber(today.y, today.m, today.d);
@@ -182,7 +191,8 @@ class CalendarPage {
   this.next = round('right', t('cal.next'), () => this.go(1));
   this.feedsButton = round('cloud', t('cal.feeds.title'), () => this.hand?.connect(this.feedsButton), ' is-feeds');
   this.addButton = round('plus', t('cal.add'), () => this.hand?.quick({ anchor: this.addButton }), ' is-add');
-  tools.append(this.seg, this.todayButton, this.prev, this.next, this.feedsButton, this.addButton);
+  this.shrinkButton = round('shrink', t('cal.peek.shrink'), () => this.onShrink?.());
+  tools.append(this.seg, this.todayButton, this.prev, this.next, this.feedsButton, this.addButton, this.shrinkButton);
   head.append(this.mark, this.titleBox, tools);
   this.body = el('div', 'cal-body');
   this.root.append(head, this.body);
@@ -190,12 +200,12 @@ class CalendarPage {
   if (window.ResizeObserver) new ResizeObserver(() => { if (this.opened) this.placePlate(false); }).observe(this.seg);
  }
 
- // The row in the sidebar shows how many entries today still has.
+ // The sign of the row in the sidebar is red while today still has an entry: an event not over, a task not done.
  count() {
-  if (!this.list?.calendarCount) return;
+  if (!this.list?.calendarDue) return;
   const now = Date.now(), today = todayWall();
   const times = Store.times(startOf(today), startOf(Core.addDays(today, 1)) - 1).filter(time => time.kind === 'event' ? time.end > now : !time.done);
-  this.list.calendarCount(times.length);
+  this.list.calendarDue(times.length > 0);
  }
 
  toggle() { if (this.opened) this.close(); else this.open(); }
@@ -206,6 +216,8 @@ class CalendarPage {
   if (at?.day) this.anchor = dayOf(at.day) || this.anchor;
   if (this.opened) { this.render({ morph: true }); if (at) this.hand?.reveal(at); return; }
   this.opened = true;
+  // The hand works for this page now, and not for the calendar in small (calendar-peek.js).
+  if (this.hand) this.hand.page = this;
   this.onOpen?.(true);
   this.list?.calendar?.(true);
   this.root.hidden = false;
@@ -397,7 +409,8 @@ class CalendarPage {
 
  minute() {
   const today = todayWall();
-  if (this.lastDay && this.lastDay !== Core.dayKey(today)) { if (this.opened) this.render(); this.count(); }
+  if (this.lastDay && this.lastDay !== Core.dayKey(today) && this.opened) this.render();
+  this.count();
   this.lastDay = Core.dayKey(today);
   if (!this.opened) return;
   for (const line of this.body.querySelectorAll('.cal-now')) line.style.setProperty('--at', this.nowAt());
@@ -767,5 +780,5 @@ class CalendarPage {
 }
 
 window.CalendarPage = CalendarPage;
-window.CalendarUI = { fmt, ICONS, el, word, todayWall, startOf, dayOf, mondayOf, HOUR, EASE, SPRING, reduced, t };
+window.CalendarUI = { fmt, format, ICONS, el, word, roll, todayWall, startOf, dayOf, mondayOf, HOUR, EASE, SPRING, reduced, t };
 })();

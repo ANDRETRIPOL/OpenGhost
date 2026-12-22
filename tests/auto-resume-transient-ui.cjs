@@ -122,7 +122,7 @@ app.whenReady().then(async () => {
   return scenario;
  }
  const recovered = await start('tools', 'Автоматическое продолжение');
- await wait(`chat.active.turn?.reconnecting&&!!chat.active.list.querySelector('.message-retry')`);
+ await wait(`chat.active.turn?.reconnecting&&!!chat.active.list.querySelector('.message-status > .notice')`);
  check('After a real SSE failure the turn stays busy and shows reconnecting, not manual Retry', await js(`chat.busy&&composerSend.hasAttribute('stop')&&chat.active.list.textContent.includes('Связь восстанавливается')&&!chat.active.list.querySelector('.message-error,.message-actions')`));
  await shot('real-reconnecting-light');
  await wait(`chat.active.turn===checkedTurn&&checkedTurn.parts.length===2`);

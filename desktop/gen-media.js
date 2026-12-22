@@ -9,6 +9,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const Local = require('./local');
+const { named, OPENROUTER } = require('./identity');
+
+// Every service is told which app asks (identity.js).
+const fetch = (url, init = {}) => globalThis.fetch(url, { ...init, headers: named(init.headers) });
 
 const HF_ROUTER = 'https://router.huggingface.co';
 const HF_API = 'https://huggingface.co';
@@ -956,7 +960,7 @@ async function runOpenRouterImage(req, { signal, onStatus }) {
  };
  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
   method: 'POST',
-  headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'HTTP-Referer': 'https://openghost.app', 'X-Title': 'OpenGhost' },
+  headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...OPENROUTER },
   body: JSON.stringify(body),
   signal,
  });

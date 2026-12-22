@@ -226,9 +226,11 @@ async function main() {
  check('Current record already in retained steps is not duplicated', mainChat.notes(origin, note).filter(item => item.content.startsWith(api.TOOL_NOTES.record)).length, 0);
  const other = { id: 'other', brief: '', record: { id: 'other' } };
  check('Unrelated chat receives no record note', mainChat.notes(other, []).some(item => item.content.startsWith(api.TOOL_NOTES.record)), false);
- // A switch always happens. The new model writes the summary when it reads at least as much, else the one in use does.
- for (const [label, windows, writer] of [['equal', { old: 100000, new: 100000 }, 'new'], ['larger', { old: 100000, new: 200000 }, 'new'], ['smaller', { old: 200000, new: 100000 }, 'old']]) {
-  const handoff = Object.create(c.window.Chat.prototype), conv = { id: 's', record: { id: 's', model: 'old' }, messages: [user('U'), assistant('A')] };
+ // A switch always happens. The new model writes the summary when it reads at least as much or the chat goes into it,
+ // else the one in use does.
+ for (const [label, windows, writer, tokens] of [['equal', { old: 100000, new: 100000 }, 'new', 95000], ['larger', { old: 100000, new: 200000 }, 'new', 95000], ['smaller, too small for the chat', { old: 1000000, new: 800000 }, 'old', 900000],
+  ['smaller, the chat going into it', { old: 1000000, new: 800000 }, 'new', 500000], ['smaller, the chat just short of its end', { old: 1000000, new: 800000 }, 'old', 750000], ['smaller, the size of the chat not known yet', { old: 1000000, new: 800000 }, 'new', 0]]) {
+  const handoff = Object.create(c.window.Chat.prototype), conv = { id: 's', record: { id: 's', model: 'old' }, tokens, messages: [user('U'), assistant('A')] };
   let summarized = null;
   Object.assign(handoff, { active: conv, modelOf: one => one.record.model, hasHistory: () => true,
    begin: (_conv, config) => ({ config }), summarize: (_conv, turn) => { summarized = [turn.config.id, turn.switch, conv.record.model]; },
@@ -389,7 +391,7 @@ async function main() {
     return request;
    } };
    const engine = { module: { exports: {} }, exports: {}, TextDecoder, URL, Buffer, AbortSignal,
-    require: name => ['node:http', 'node:https'].includes(name) ? transport : require(name),
+    require: name => ['node:http', 'node:https'].includes(name) ? transport : require(name === './identity' ? '../desktop/identity' : name),
     fetch: async url => {
      if (provider === 'ollama') return { ok: true, json: async () => ({ models: [] }) };
      posts++; return { ok: true, body: body() };
@@ -428,7 +430,7 @@ async function main() {
    }
   }
   Object.assign(FakeSDK, { APIConnectionError: ConnectionError, APIError, APIUserAbortError: class extends Error {} });
-  const engine = { module: { exports: {} }, exports: {}, require: name => name === '@anthropic-ai/sdk' ? FakeSDK : require(name) };
+  const engine = { module: { exports: {} }, exports: {}, require: name => name === '@anthropic-ai/sdk' ? FakeSDK : require(name === './identity' ? '../desktop/identity' : name) };
   vm.createContext(engine); vm.runInContext(read('desktop/anthropic.js'), engine);
   const proxy = providerVM(async ({ emit, request }) => {
    try { emit({ type: 'done', result: await engine.module.exports.stream(request, { onEvent: emit }) }); }

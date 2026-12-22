@@ -6,7 +6,7 @@ const EDGE = 8;
 const FADE = 32;
 // After a copy the sign turns into a tick, and the menu goes this long after.
 const COPIED = 650;
-const SOURCE = '.message.is-assistant .message-content';
+const SOURCE = '.message.is-assistant :is(.message-content, .message-work)';
 // The buttons under a message hold none of its words.
 const CHROME = '.message-tools, .message-actions';
 
@@ -87,6 +87,7 @@ class SelectionMenu {
   const of = node => (node.nodeType === 1 ? node : node.parentElement)?.closest(SOURCE);
   const start = of(range.startContainer), end = of(range.endContainer);
   if (start && start === end) return { box: start, range };
+  if (start && end && start.closest('.message') === end.closest('.message')) return { box: start.closest('.message'), range };
   const box = start || end;
   if (!box || (start && end) || this.reaches(range, box)) return null;
   // The cut lands on the reply's first or last letter, not on the reply's box, so the trimmed selection stays inside it.

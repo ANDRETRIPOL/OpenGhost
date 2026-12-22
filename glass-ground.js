@@ -14,10 +14,11 @@ class GlassGround {
   window.addEventListener('resize', () => { for (const entry of this.held.values()) this.follow(entry); });
  }
 
- // Gives back what puts the ground away again, as the pane goes.
+ // Gives back what puts the ground away again, as the pane goes. A living wallpaper (sidebar-scene.js) is drawn by the
+ // page, so a pane over it is frosted as it is.
  hold(pane) {
   const app = document.querySelector('.app');
-  if (!app || !document.documentElement.classList.contains('is-glass')) return () => {};
+  if (!app || !document.documentElement.classList.contains('is-glass') || document.documentElement.dataset.scene) return () => {};
   let entry = this.held.get(pane);
   if (!entry) {
    const ground = document.createElement('div');

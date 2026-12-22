@@ -1,0 +1,849 @@
+/* The calendar in small (calendar-peek.js): a card of clear glass beside the sidebar. The chat's own ground, its
+   picture and its texture are seen through its left half as they are, with no frost, and are lost in black on its
+   right; what is written on that ground steps aside from under it (.is-under-calendar). Every measure is a number of
+   --u, a point of the picture it was made after (a square of 848), so the card is the same at any size. */
+.calp {
+  --size: 456px;
+  --u: calc(var(--size) / 848);
+  --hot: 252, 78, 28;
+  --ink: 255, 255, 255;
+  --late: 255, 146, 108;
+  --dim: rgba(255, 255, 255, 0.56);
+  --faint: rgba(var(--ink), 0.54);
+  position: fixed;
+  z-index: 55;
+  width: var(--size);
+  height: var(--size);
+  border-radius: calc(60 * var(--u));
+  outline: none;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: calc(26 * var(--u));
+  line-height: 1.2;
+  background: linear-gradient(90deg, rgba(10, 10, 14, 0.14) 0%, rgba(10, 10, 14, 0.24) 30%, rgba(4, 4, 6, 0.84) 54%, rgb(0, 0, 0) 70%);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, calc(0.5 * var(--shadow, 1))), 0 6px 20px rgba(0, 0, 0, calc(0.28 * var(--shadow, 1)));
+  user-select: none;
+}
+
+/* On the light theme the ground is light and stays so under the glass: the words on the pane are dark there, and the
+   black begins only past the last of them. */
+html[data-theme="light"] .calp {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.1) 0%, rgba(20, 20, 26, 0.03) 44%, rgba(8, 8, 11, 0.62) 51.8%, rgba(4, 4, 6, 0.93) 57%, rgb(0, 0, 0) 65%);
+}
+
+html[data-theme="light"] .calp-pane {
+  --ink: 22, 22, 28;
+  --late: 196, 62, 18;
+  --faint: rgba(var(--ink), 0.6);
+  background: linear-gradient(170deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.16) 45%, rgba(255, 255, 255, 0.28));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7), inset 0 0 0 1.5px rgba(30, 36, 60, 0.09), inset 0 calc(-14 * var(--u)) calc(30 * var(--u)) rgba(255, 255, 255, 0.3);
+}
+
+.calp[hidden] {
+  display: none;
+}
+
+/* The rim: light caught on the glass, gone where the card is black. */
+.calp::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(105deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.12) 38%, rgba(255, 255, 255, 0.07) 70%, rgba(255, 255, 255, 0.14));
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+.calp-body {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.calp button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.calp svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The pane of the day: a second sheet of glass on the first. */
+.calp-pane {
+  color: rgb(var(--ink));
+  position: absolute;
+  top: calc(20 * var(--u));
+  left: calc(21 * var(--u));
+  width: calc(418 * var(--u));
+  height: calc(806 * var(--u));
+  border-radius: calc(48 * var(--u));
+  overflow: hidden;
+  background: linear-gradient(170deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.045) 45%, rgba(255, 255, 255, 0.075));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.17), inset 0 calc(-14 * var(--u)) calc(30 * var(--u)) rgba(255, 255, 255, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.calp-date {
+  margin: calc(47 * var(--u)) 0 0 calc(42 * var(--u));
+  font-size: calc(40 * var(--u));
+  font-weight: 700;
+  line-height: calc(50 * var(--u));
+  white-space: nowrap;
+}
+
+.calp-weekday {
+  margin: calc(1 * var(--u)) 0 calc(23 * var(--u)) calc(42 * var(--u));
+  color: rgba(var(--ink), 0.92);
+  font-size: calc(27 * var(--u));
+  letter-spacing: 0.03em;
+  line-height: calc(38 * var(--u));
+  white-space: nowrap;
+}
+
+.calp-count {
+  display: flex;
+  align-items: center;
+  gap: calc(18 * var(--u));
+  height: calc(47 * var(--u));
+  padding-left: calc(42 * var(--u));
+  color: rgba(var(--ink), 0.88);
+  font-size: calc(24 * var(--u));
+  letter-spacing: 0.01em;
+}
+
+.calp-sign {
+  flex: none;
+  width: calc(28 * var(--u));
+  height: calc(28 * var(--u));
+}
+
+.calp-heading {
+  margin: calc(49 * var(--u)) 0 calc(29 * var(--u)) calc(45 * var(--u));
+  font-size: calc(29 * var(--u));
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: calc(38 * var(--u));
+}
+
+/* The tasks: they scroll with no bar, fading at the pane's foot. */
+.calp-rows,
+.calp-coming {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.calp-rows::-webkit-scrollbar,
+.calp-coming::-webkit-scrollbar {
+  display: none;
+}
+
+.calp-rows {
+  height: calc(429 * var(--u));
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 26 * var(--u)), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 26 * var(--u)), transparent);
+}
+
+.calp .calp-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: calc(28 * var(--u)) minmax(0, 1fr);
+  grid-template-rows: calc(40 * var(--u)) calc(38 * var(--u));
+  column-gap: calc(16 * var(--u));
+  align-items: center;
+  width: calc(100% - 28 * var(--u));
+  height: calc(106.5 * var(--u));
+  box-sizing: border-box;
+  margin: 0 calc(14 * var(--u));
+  padding: calc(6 * var(--u)) calc(14 * var(--u)) calc(22 * var(--u)) calc(36 * var(--u));
+  border-radius: calc(26 * var(--u));
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.18s ease, opacity 0.2s ease;
+}
+
+.calp .calp-row:is(:hover, :focus-visible, .is-open) {
+  background: rgba(var(--ink), 0.08);
+}
+
+.calp .calp-ring {
+  position: relative;
+  display: block;
+  width: calc(29 * var(--u));
+  height: calc(29 * var(--u));
+  margin: 0;
+  background: none !important;
+  box-shadow: none !important;
+  color: rgb(var(--ink)) !important;
+}
+
+/* A task of high importance has its ring in the card's own colour. */
+.calp .calp-ring.is-p3:not(.is-done) {
+  color: rgb(var(--hot)) !important;
+}
+
+/* Broken into dashes with straight ends: round ones closed the gaps at this size. */
+.calp-ring-wait {
+  stroke-linecap: butt;
+}
+
+/* The ring is small: the press is taken from around it too. */
+.calp button.calp-ring::after {
+  content: "";
+  position: absolute;
+  inset: calc(-12 * var(--u));
+}
+
+.calp-ring-done,
+.calp-ring-tick {
+  opacity: 0;
+}
+
+.calp-ring-wait,
+.calp-ring-done {
+  transform-origin: center;
+  transition: opacity 0.2s ease;
+}
+
+.calp-ring-tick {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.32s var(--cal-ease) 0.06s, opacity 0.1s ease;
+}
+
+.calp button.calp-ring:hover .calp-ring-wait,
+.calp .calp-ring.is-done .calp-ring-wait {
+  opacity: 0;
+}
+
+.calp button.calp-ring:hover .calp-ring-done,
+.calp .calp-ring.is-done .calp-ring-done,
+.calp .calp-ring.is-done .calp-ring-tick {
+  opacity: 1;
+}
+
+.calp .calp-ring.is-done .calp-ring-tick {
+  stroke-dashoffset: 0;
+}
+
+.calp .calp-name {
+  overflow: hidden;
+  color: inherit;
+  font-size: calc(26 * var(--u));
+  font-weight: 400;
+  letter-spacing: 0.012em;
+  line-height: calc(36 * var(--u));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calp-row.is-done .cal-strike {
+  background-size: 100% 1.5px;
+  color: var(--faint);
+}
+
+.calp .calp-when {
+  grid-column: 2;
+  overflow: hidden;
+  color: var(--faint);
+  font-size: calc(24 * var(--u));
+  line-height: calc(34 * var(--u));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calp .calp-when.is-late {
+  color: rgb(var(--late));
+}
+
+.calp .calp-row.is-empty {
+  opacity: calc(0.62 - var(--k, 0) * 0.12);
+}
+
+.calp .calp-row.is-empty:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+
+/* The month and what comes, on black. */
+.calp-side {
+  position: absolute;
+  inset: 0 calc(38 * var(--u)) 0 calc(462 * var(--u));
+}
+
+/* The month's name and the buttons: only while the pointer is on the card, or another month is shown. */
+.calp-tools {
+  position: absolute;
+  top: calc(13 * var(--u));
+  right: 0;
+  left: calc(8 * var(--u));
+  display: flex;
+  align-items: center;
+  height: calc(38 * var(--u));
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.calp:is(:hover, .is-away) .calp-tools,
+.calp-tools:focus-within {
+  opacity: 1;
+}
+
+.calp-month {
+  flex: 1;
+  overflow: hidden;
+  padding-left: calc(10 * var(--u));
+  color: var(--dim);
+  font-size: calc(20 * var(--u));
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calp .calp-tool {
+  flex: none;
+  width: calc(38 * var(--u));
+  height: calc(38 * var(--u));
+  padding: calc(6 * var(--u));
+  border-radius: 50%;
+  color: rgba(255, 255, 255, 0.66);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.calp .calp-tool:is(:hover, :focus-visible) {
+  background: rgba(255, 255, 255, 0.13);
+  color: #fff;
+}
+
+.calp-names,
+.calp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 0 calc(9 * var(--u));
+  text-align: center;
+}
+
+.calp-names {
+  padding-top: calc(54 * var(--u));
+  font-size: calc(21 * var(--u));
+  font-weight: 700;
+  line-height: calc(30 * var(--u));
+}
+
+.calp-grid {
+  grid-template-rows: repeat(var(--weeks, 5), minmax(0, 1fr));
+  height: calc(291 * var(--u));
+  margin-top: calc(15 * var(--u));
+  font-size: calc(22 * var(--u));
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+}
+
+.calp .calp-day {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+
+/* The disc behind a day's number: today's full, the shown day's a ring, the one under the pointer a breath of light. */
+.calp-day::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: calc(46 * var(--u));
+  height: calc(46 * var(--u));
+  margin: calc(-23 * var(--u));
+  border-radius: 50%;
+  transition: background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.calp-day:is(:hover, :focus-visible)::before {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.calp-day.is-on::before {
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.62);
+}
+
+.calp-day.is-today::before {
+  background: rgb(var(--hot));
+}
+
+.calp-day.is-today.is-on::before {
+  box-shadow: none;
+}
+
+.calp-day.is-out {
+  color: rgba(255, 255, 255, 0.27);
+}
+
+/* Something waits on that day: a point under its number. */
+.calp-day.is-busy::after {
+  content: "";
+  position: absolute;
+  top: calc(50% + 14 * var(--u));
+  left: 50%;
+  width: calc(5 * var(--u));
+  height: calc(5 * var(--u));
+  margin-left: calc(-2.5 * var(--u));
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.6;
+}
+
+.calp-coming {
+  position: absolute;
+  top: calc(420 * var(--u));
+  right: 0;
+  bottom: calc(18 * var(--u));
+  left: 0;
+  padding: 0 0 calc(22 * var(--u));
+  -webkit-mask-image: linear-gradient(transparent, #000 calc(12 * var(--u)), #000 calc(100% - 26 * var(--u)), transparent);
+  mask-image: linear-gradient(transparent, #000 calc(12 * var(--u)), #000 calc(100% - 26 * var(--u)), transparent);
+}
+
+.calp-next {
+  padding: calc(13 * var(--u)) 0 0 calc(21 * var(--u));
+  color: rgb(var(--hot));
+  font-size: calc(34 * var(--u));
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: calc(44 * var(--u));
+}
+
+.calp-event {
+  position: relative;
+  display: grid;
+  grid-template-columns: calc(27 * var(--u)) minmax(0, 1fr);
+  column-gap: calc(18 * var(--u));
+  row-gap: calc(5 * var(--u));
+  margin: calc(16 * var(--u)) calc(4 * var(--u)) 0;
+  padding: calc(10 * var(--u)) calc(12 * var(--u)) calc(12 * var(--u)) calc(16 * var(--u));
+  border-radius: calc(24 * var(--u));
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+
+.calp-event:is(:hover, .is-open) {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.calp-event .calp-sign {
+  width: calc(27 * var(--u));
+  height: calc(27 * var(--u));
+  margin-top: calc(5 * var(--u));
+}
+
+/* A hairline between one event and the next; none between two of one day. */
+.calp-event:not(.is-first) {
+  margin-top: calc(24 * var(--u));
+}
+
+.calp-event:not(.is-first)::before {
+  content: "";
+  position: absolute;
+  top: calc(-13 * var(--u));
+  right: calc(12 * var(--u));
+  left: calc(16 * var(--u));
+  height: 1px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.calp-event.is-same {
+  margin-top: 0;
+}
+
+.calp-event.is-same::before {
+  display: none;
+}
+
+.calp-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: calc(26 * var(--u));
+  font-weight: 400;
+  letter-spacing: 0.012em;
+  line-height: calc(37 * var(--u));
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+
+.calp-title b {
+  margin-right: calc(6 * var(--u));
+  font-weight: 700;
+}
+
+.calp-event.is-first .calp-title {
+  font-size: calc(28 * var(--u));
+  line-height: calc(41 * var(--u));
+  -webkit-line-clamp: 2;
+}
+
+.calp-clock {
+  overflow: hidden;
+  color: var(--dim);
+  font-size: calc(24 * var(--u));
+  font-variant-numeric: tabular-nums;
+  line-height: calc(37 * var(--u));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calp .calp-none {
+  display: grid;
+  width: calc(100% - 8 * var(--u));
+  margin: calc(16 * var(--u)) calc(4 * var(--u));
+  padding: calc(14 * var(--u)) calc(17 * var(--u));
+  border-radius: calc(24 * var(--u));
+  color: rgba(255, 255, 255, 0.86);
+  text-align: left;
+  transition: background-color 0.18s ease;
+}
+
+.calp .calp-none:is(:hover, :focus-visible) {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+/* The word that says where a new entry went lies inside the card. */
+.calp > .cal-toast.glass-lens {
+  z-index: 5;
+  max-width: calc(100% - 24px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calp * {
+    transition: none !important;
+  }
+}
+
+/* What stands in the chat right under the card is not seen through its glass: there is only the ground there. A hole
+   as large as the clear part of the card opens in each such thing as the card comes, and closes as it goes. */
+@property --calendar-hole {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.is-under-calendar {
+  --calendar-hole: 1;
+  -webkit-mask: linear-gradient(#000 0 0), linear-gradient(rgba(0, 0, 0, var(--calendar-hole)) 0 0) var(--hole-x) var(--hole-y) / var(--hole-width) var(--hole-height) no-repeat;
+  mask: linear-gradient(#000 0 0), linear-gradient(rgba(0, 0, 0, var(--calendar-hole)) 0 0) var(--hole-x) var(--hole-y) / var(--hole-width) var(--hole-height) no-repeat;
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  mask-clip: no-clip;
+  transition: --calendar-hole 0.2s ease-out;
+}
+
+.is-under-calendar.is-closing {
+  --calendar-hole: 0;
+}
+
+@starting-style {
+  .is-under-calendar {
+    --calendar-hole: 0;
+  }
+}
+
+/* All that comes out of the calendar, small or large: the card of an entry, the field for a new one, menus, the month
+   to pick a day in, other calendars, reminders. Black with white words and one hot colour, as the card's right side:
+   no plates inside, only hairlines, and round days. (.is-noir, calendar-hand.js) */
+.is-noir.glass-lens {
+  --hot: 252, 78, 28;
+  --cal-red: var(--hot);
+  --glass-fill: rgb(11, 11, 13);
+  --glass-rim: linear-gradient(115deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.1) 40%, rgba(255, 255, 255, 0.08) 70%, rgba(255, 255, 255, 0.17));
+  --glass-backdrop: none;
+  --soft: rgba(255, 255, 255, 0.62);
+  --faint: rgba(255, 255, 255, 0.45);
+  --hair: rgba(255, 255, 255, 0.13);
+  --plate: rgba(255, 255, 255, 0.08);
+  --plate-on: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-family: var(--font-display);
+}
+
+.is-noir :is(input, textarea, button, .cal-quick-mirror) {
+  font-family: inherit;
+}
+
+.is-noir.cal-pop.glass-lens {
+  border-radius: 30px;
+}
+
+.is-noir.cal-menu.glass-lens,
+.is-noir.cal-reminder.glass-lens {
+  border-radius: 24px;
+}
+
+/* The card of an entry. */
+.is-noir.cal-card-pop {
+  padding: 20px 14px 14px;
+}
+
+.is-noir .cal-card-top {
+  gap: 12px;
+  padding: 0 8px;
+}
+
+.is-noir .cal-card-top > .cal-ring-mini {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  border: 1.6px dashed rgba(255, 255, 255, 0.9);
+  box-sizing: border-box;
+  box-shadow: none;
+}
+
+.is-noir .cal-card-top > .cal-ring-mini.is-done {
+  border-style: solid;
+  background: none;
+  box-shadow: inset 0 0 0 3px rgb(9, 9, 11), inset 0 0 0 9px #fff;
+}
+
+.is-noir .cal-card-top > .cal-dot {
+  margin: 0 3px;
+}
+
+.is-noir .cal-card-title {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.is-noir .cal-card-when {
+  margin: 5px 8px 12px 43px;
+  color: rgb(var(--hot));
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.is-noir .cal-card-when > .cal-t::first-letter {
+  text-transform: uppercase;
+}
+
+.is-noir .cal-card-from {
+  margin-left: 43px;
+}
+
+.is-noir .cal-fields {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.is-noir .cal-field {
+  gap: 13px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 14px;
+  font-size: 14px;
+}
+
+.is-noir .cal-field + .cal-field::before {
+  right: 10px;
+  left: 10px;
+}
+
+.is-noir .cal-field-icon {
+  width: 18px;
+  height: 18px;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.is-noir .cal-field-label {
+  color: #fff;
+}
+
+.is-noir .cal-field.is-button:hover .cal-field-value {
+  color: #fff;
+}
+
+.is-noir .cal-card-note {
+  margin: 12px 0 0;
+  padding: 11px 14px;
+  border-radius: 16px;
+  font-size: 14px;
+}
+
+.is-noir .cal-card-foot {
+  margin-top: 12px;
+}
+
+.is-noir .cal-btn {
+  height: 34px;
+  border-radius: 17px;
+  font-weight: 450 !important;
+}
+
+.is-noir .cal-btn.is-main {
+  background: #fff;
+  color: #0b0b0d !important;
+}
+
+.is-noir .cal-btn.is-danger {
+  padding: 0 12px;
+  background: none;
+  color: rgb(var(--hot)) !important;
+}
+
+.is-noir .cal-btn.is-danger:hover {
+  background: rgba(var(--hot), 0.15);
+}
+
+/* A new entry in words: the field is a line on the black; what was read as a day or a time is in the hot colour, the
+   rest is white. */
+.is-noir.cal-quick {
+  padding: 12px 14px 16px;
+}
+
+.is-noir .cal-quick-field {
+  border-radius: 0;
+  background: none;
+  box-shadow: 0 1px 0 var(--hair);
+}
+
+.is-noir :is(.cal-quick-mirror, .cal-quick-input) {
+  padding: 0 8px;
+  font-size: 17px;
+  font-weight: 400;
+}
+
+.is-noir .cal-quick-input {
+  caret-color: rgb(var(--hot));
+}
+
+.is-noir .cal-quick-mirror mark.cal-quick-mirror,
+.is-noir .cal-quick-mirror mark {
+  --tone: 255, 255, 255;
+  background: rgba(var(--tone), 0.14);
+}
+
+.is-noir .cal-quick-mirror mark:is(.cal-mark-date, .cal-mark-time) {
+  --tone: 255, 122, 78;
+  background: rgba(var(--hot), 0.2);
+}
+
+.is-noir .cal-quick-chips {
+  margin: 12px 4px 0;
+}
+
+.is-noir .cal-qchip.cal-qchip.cal-qchip {
+  --tone: 255, 255, 255;
+  height: 28px;
+  padding: 0 12px 0 9px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.86) !important;
+  font-weight: 500 !important;
+}
+
+.is-noir button.cal-qchip.cal-qchip.cal-qchip:is(:hover, .is-on) {
+  background: rgba(255, 255, 255, 0.19);
+  color: #fff !important;
+}
+
+.is-noir .cal-qchip.cal-qchip.cal-qchip:is(.is-date, .is-time) {
+  background: rgba(var(--hot), 0.18);
+  color: rgb(255, 122, 78) !important;
+}
+
+.is-noir .cal-qchip.cal-qchip.cal-qchip.is-faint {
+  color: var(--faint) !important;
+}
+
+.is-noir .cal-qchip .cal-ring-mini {
+  border: 1.4px dashed currentColor;
+  box-sizing: border-box;
+  box-shadow: none;
+}
+
+.is-noir .cal-quick-hint {
+  margin: 12px 8px 0;
+}
+
+/* Menus: the one picked has its tick in the hot colour. */
+.is-noir .cal-menu-line {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  font-weight: 400 !important;
+}
+
+.is-noir .cal-menu-line.is-on {
+  font-weight: 600 !important;
+}
+
+.is-noir .cal-menu-tick {
+  color: rgb(var(--hot));
+}
+
+/* The month to pick a day in: the card's own, round days and letters above them. */
+.is-noir.cal-picker {
+  padding: 14px 12px 10px;
+}
+
+.is-noir .cal-picker-month {
+  font-weight: 600;
+}
+
+.is-noir .cal-picker-wd {
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.is-noir .cal-picker-day {
+  justify-self: center;
+  width: 32px;
+  border-radius: 50%;
+}
+
+.is-noir .cal-picker-day.is-out {
+  color: rgba(255, 255, 255, 0.27) !important;
+}
+
+.is-noir .cal-picker-day.is-today:not(.is-on) {
+  color: rgb(var(--hot)) !important;
+}
+
+/* Other calendars, reminders, the word that an entry was added. */
+.is-noir.cal-connect {
+  padding: 18px 16px 14px;
+}
+
+.is-noir .cal-connect-input {
+  height: 40px;
+  border-radius: 20px;
+  padding: 0 16px;
+}
+
+.is-noir.cal-reminder.glass-lens {
+  padding: 15px 16px 14px;
+}
+
+.is-noir .cal-reminder-when {
+  color: rgb(var(--hot));
+  font-size: 13px;
+}
+
+.is-noir .cal-reminder-title {
+  font-weight: 600;
+}

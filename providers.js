@@ -40,12 +40,15 @@ function explain(provider, { status = 0, code = '', message = '' }) {
  // A local server is the user's own program: when it is not there the app says so in plain words, and when it answers
  // with an error, its own words say more than a status would (a model too large for the memory, a name it does not know).
  if (provider === 'local') return code === 'network' ? I18n.t('error.local') : message || I18n.t('error.statusOf', { provider: name, status });
- // A service at the user's own address: the same, but a key it does not take is said as with any other provider.
- if (isCustom(provider) && status !== 401) return code === 'network' ? I18n.t('error.custom') : message || I18n.t('error.statusOf', { provider: name, status });
+ // A service at the user's own address: the same, but a key it does not take and a balance that has run out are said as
+ // with any other provider.
+ if (isCustom(provider) && status !== 401 && status !== 402) return code === 'network' ? I18n.t('error.custom') : message || I18n.t('error.statusOf', { provider: name, status });
  if (provider === 'copilot' && code === 'copilot_cli_missing') return I18n.t('error.copilot.cli');
  if (provider === 'copilot' && code === 'copilot_not_logged_in') return I18n.t('error.copilot.login');
  if (code === 'network') return I18n.t('error.connect', { provider: name });
  if (status === 401) return I18n.t(provider === 'chatgpt' ? 'error.signin' : 'error.key', { provider: name });
+ // A plan has limits rather than money: "payment required" is an empty balance only where one pays as one goes.
+ if (status === 402 && provider !== 'copilot' && provider !== 'chatgpt') return I18n.t('error.balance', { provider: name });
  if (status === 402 || QUOTA.has(code)) return I18n.t('error.quota', { provider: name });
  if (status === 429) return I18n.t('error.rate', { provider: name });
  if (status >= 500) return I18n.t('error.server', { provider: name });
@@ -80,23 +83,40 @@ function transient(error, provider) {
   && String(error.message || '').replace(/\s+/g, ' ').trim().toLowerCase() === OVERLOAD_MESSAGE;
 }
 
-function pause(ms, signal) {
+// What kind of trouble a failure is, for the line that tells of it (notice-line.js).
+function trouble({ status = 0, code = '' } = {}) {
+ status = Number(status) || 0;
+ code = String(code || '').trim().toLowerCase();
+ if (status === 402 || QUOTA.has(code)) return 'money';
+ if (status === 401 || code === 'unready' || code.startsWith('copilot_')) return 'key';
+ if (code === 'network') return 'net';
+ if (status === 429 || code.startsWith('rate_limit')) return 'rate';
+ if (status >= 500 || TRANSIENT_CODES.has(code)) return 'server';
+ return 'other';
+}
+
+// `hand`: given what ends the pause at once, for a user who will not wait.
+function pause(ms, signal, hand) {
  if (signal?.aborted) return Promise.reject(aborted());
  return new Promise((resolve, reject) => {
   const stop = () => { clearTimeout(timer); reject(aborted()); };
-  const timer = setTimeout(() => { signal?.removeEventListener('abort', stop); resolve(); }, ms);
+  const go = () => { clearTimeout(timer); signal?.removeEventListener('abort', stop); resolve(); };
+  const timer = setTimeout(go, ms);
   signal?.addEventListener('abort', stop, { once: true });
+  hand?.(go);
  });
 }
 
 // One outage budget for both safe request replays and Chat's continuation from saved progress. A partial stream
 // must not acquire another six attempts just because the next request contains its retained text.
+// `onRetry` is told of the wait: how long it is, what for, of whom, and `now`, which ends it.
 async function retry(config, error, { signal, onRetry, retryBudget = { used: 0 } } = {}) {
  if (signal?.aborted) throw aborted(error?.partial);
  if (!transient(error, config.provider) || retryBudget.used >= WAITS.length) return false;
  const ms = WAITS[retryBudget.used++];
- onRetry?.();
- await pause(ms, signal);
+ let go = null;
+ onRetry?.({ ms, until: Date.now() + ms, kind: trouble(error), provider: isCustom(config.provider) ? customName(config.provider) : NAMES[config.provider] || config.provider, now: () => go?.() });
+ await pause(ms, signal, end => { go = end; });
  return true;
 }
 
@@ -214,7 +234,7 @@ function sideComplete(config, { messages, signal, maxTokens, waited = false, ...
 // - A model on the user's own computer has no price and no cache to lose, only time: it thinks as little as it can.
 // - The answer is a few words: the room for it is small, larger where the model thinks first, and an answer that runs
 //   on is cut off.
-const PREDICT = { plain: 80, thinking: 2048, most: 400, steep: ['xhigh', 'max', 'ultra'], openai: ['openai', 'chatgpt'] };
+const PREDICT = { plain: 80, thinking: 2048, most: 400, steep: ['xhigh', 'max', 'ultra', 'persistent'], openai: ['openai', 'chatgpt'] };
 async function predict(config, { messages, tools, signal, session }) {
  const efforts = config.efforts || [];
  let effort = config.effort;
@@ -242,6 +262,22 @@ async function predict(config, { messages, tools, signal, session }) {
  } finally {
   signal?.removeEventListener('abort', cut);
  }
+}
+
+// A chat's summary written by the chat's own model from the chat's own request, a word from the app at its end: the
+// provider reads everything before that word from its cache. As with a prediction, nothing else of the request may
+// change, or the cache is lost: not the tools, not the effort, not the speed. → { text, whole }: `whole` is false for an
+// answer cut short, turned down, or that called a tool instead of writing.
+async function digest(config, { messages, tools, signal, session, maxTokens, onUsage }) {
+ const options = { messages, tools, signal, maxTokens, session, aside: true };
+ const result = counted(config, await endure(config, begin => {
+  const live = heard(begin);
+  return config.provider === 'deepseek'
+   ? DeepSeek.streamChat({ key: config.key, model: config.model, effort: config.effort, vision: config.vision, ...options, ...live })
+   : viaMain(config, { ...options, ...live });
+ }, { signal }));
+ onUsage?.(result.usage);
+ return { text: String(result.content || '').trim(), whole: !result.toolCalls?.length && !['length', 'content_filter', 'tool_calls'].includes(result.finishReason) };
 }
 
 // `extra`: what a provider needs besides its key (see the main process's side).
@@ -295,5 +331,5 @@ function generateMedia(config, { prompt, options = {}, images = [], chatId = '',
  });
 }
 
-window.Providers = { stream, complete, predict, models, account, speed, retry, generateMedia, isCustom, customName, NAMES, NEED, AGENT, available: !!bridge };
+window.Providers = { stream, complete, predict, digest, models, account, speed, retry, trouble, generateMedia, isCustom, customName, NAMES, NEED, AGENT, available: !!bridge };
 })();

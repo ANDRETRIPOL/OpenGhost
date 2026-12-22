@@ -5,7 +5,7 @@
 // can't see becomes a note, and what a model needs back of its own thinking goes back with the reply it belongs to.
 const API_URL = 'https://openrouter.ai/api/v1';
 // OpenRouter is told which app a request comes from; nothing of the user's goes into these.
-const APP = { 'HTTP-Referer': 'https://github.com/ANDRETRIPOL/OpenGhost', 'X-Title': 'OpenGhost' };
+const { OPENROUTER: APP } = require('./identity');
 const NO_VISION = '[A picture was here, but the selected model can\'t see pictures]';
 // The effort levels there are, from the least thinking to the most; a level OpenRouter adds later goes after them.
 const LEVELS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];

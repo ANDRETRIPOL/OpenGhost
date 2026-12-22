@@ -113,4 +113,25 @@ const chatSrc = read('chat.js');
 check('copyText returns only final answer when turn work is folded', chatSrc.includes('const isFolded = foldBtn ? foldBtn.getAttribute(\'aria-expanded\') !== \'true\'') && chatSrc.includes('if (split) return split.answer;'));
 check('secondOpinion removes orphaned work-fold button and measures visible element', chatSrc.includes('const visibleEl = els.find(el => !el.classList.contains(\'is-work-hidden\')) || els.at(-1);') && chatSrc.includes('foldBtn.remove();'));
 
+// SelectionMenu supports selecting inside expanded .message-work as well as across .message-work -> .message-content
+const selSrc = read('selection-menu.js');
+check('SelectionMenu includes expanded .message-work in SOURCE selector',
+ selSrc.includes("const SOURCE = '.message.is-assistant :is(.message-content, .message-work)';"));
+check('SelectionMenu supports selection spanning .message-work and .message-content within the same reply',
+ selSrc.includes("if (start && end && start.closest('.message') === end.closest('.message')) return { box: start.closest('.message'), range };"));
+
+// desktop/tools.js pageRequest safely handles non-ByteString (Unicode > 255) HTTP response headers without throwing uncaught exceptions
+const toolsSrc = read('desktop/tools.js');
+check('desktop/tools.js wraps response header append with ByteString fallback',
+ toolsSrc.includes("head.append(name, str.replace(/[^\\x00-\\xff]/g, '?'))"));
+{
+ const head = new Headers();
+ const bad = 'session=abc' + '\u2026' + 'xyz';
+ let threw = false;
+ try { head.append('x-test', bad); } catch {
+  try { head.append('x-test', bad.replace(/[^\x00-\xff]/g, '?')); } catch { threw = true; }
+ }
+ check('Non-ByteString header value (U+2026) sanitizes cleanly into Headers without throwing', !threw && head.get('x-test') === 'session=abc?xyz');
+}
+
 console.log(`\n${count} checks passed`);

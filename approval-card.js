@@ -604,16 +604,21 @@ class HelperLaunchCard {
    el.append(buildControls(this.entries[0], true));
   }
 
-  // Footer: Routine panel action buttons (Cancel + accent Start).
+  // Footer: Routine panel action buttons (Cancel + Remember for chat + accent Start).
   const foot = element('div', 'routine-foot helper-launch-foot');
   this.deny = element('button', 'routine-action helper-launch-cancel', I18n.t('approve.deny'));
+  this.remember = element('button', 'routine-action helper-launch-remember', I18n.t('helpers.launch.remember'));
+  this.remember.title = I18n.t('helpers.launch.rememberHint');
   this.allow = element('button', 'routine-action routine-save helper-launch-start', multi
    ? I18n.t('helpers.launch.startCount', { count: this.entries.length })
    : I18n.t('helpers.launch.start'));
-  this.deny.type = this.allow.type = 'button';
+  this.deny.type = this.remember.type = this.allow.type = 'button';
   this.deny.addEventListener('click', () => this.settle('deny'));
-  this.allow.addEventListener('click', () => this.confirm());
-  foot.append(this.deny, this.allow);
+  this.remember.addEventListener('click', () => this.confirm({ remember: true }));
+  this.allow.addEventListener('click', () => this.confirm({ remember: false }));
+  const right = element('div', 'helper-launch-foot-actions');
+  right.append(this.remember, this.allow);
+  foot.append(this.deny, right);
   el.append(foot);
 
   el.addEventListener('keydown', event => {
@@ -629,10 +634,10 @@ class HelperLaunchCard {
   });
  }
 
- confirm() {
+ confirm({ remember = false } = {}) {
   const picks = {};
   for (const entry of this.entries) picks[entry.callId] = { model: entry.model, effort: entry.effort };
-  this.settle({ action: 'allow', picks });
+  this.settle({ action: 'allow', picks, remember: !!remember });
  }
 
  settle(choice) {

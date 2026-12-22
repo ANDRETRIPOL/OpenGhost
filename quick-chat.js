@@ -36,9 +36,10 @@ if (!bridge.quick) {
   }
  });
  // What the quick chat has no room for is shown in the settings here.
- quick.onSettings(({ reason = '', provider = '', page = '' } = {}) => {
+ quick.onSettings(({ reason = '', provider = '', page = '', service = '' } = {}) => {
   settings.open(reason, provider);
   if (page) settings.page(page);
+  if (service) settings.service(service, true);
  });
  return;
 }
@@ -285,6 +286,8 @@ class QuickChat {
   // keep to the card.
   this.models = new ModelStage({ button: $('.composer-model'), root: popover('model-stage is-quick', 'model'), chat: this.chat, settings, input: this.input });
   this.models.room = () => dialog.getBoundingClientRect();
+  this.chat.onPickModel = () => this.models.open();
+  this.connect = new ConnectCard({ composer: this.composer, settings, input: this.input, busy: () => this.chat.working });
   this.effort = new EffortSlider({ button: $('.composer-effort'), panel: popover('effort-panel is-quick', 'effort', EFFORT), settings, chat: this.chat });
   // How far the chat saves (economy.js): its arc opens over the card, within it.
   this.economy = new EconomyArc({ button: $('.composer-economy'), stage: popover('economy-stage is-quick', 'economy'), chat: this.chat, settings, room: () => dialog.getBoundingClientRect(), composer: this.composer });
@@ -341,6 +344,7 @@ class QuickChat {
   chat.onChange = () => {};
   // There is no room here for the settings: they open in the app's window.
   settings.open = (reason = '', provider = '') => quick.settings({ reason, provider });
+  settings.connect = (service = '') => quick.settings({ page: 'providers', service });
   MemoryPill.onOpen = () => quick.settings({ page: 'memory' });
 
   quick.onShown(data => this.onShown(data));
@@ -514,6 +518,7 @@ class QuickChat {
  sync() {
   const chat = this.chat, busy = chat.busy, has = this.has, ended = this.was && !busy;
   this.was = busy;
+  this.connect?.sync();
   this.send.configure({ busy, empty: !this.text.text().trim() && !this.attachments?.count, stopping: !!chat.active?.turn?.controller.signal.aborted });
   this.field.classList.toggle('has-value', this.input.value !== '');
   for (const button of [this.newButton, this.expandButton, this.clearButton]) button.classList.toggle('is-shown', has);

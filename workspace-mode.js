@@ -538,14 +538,16 @@ class WorkspaceMode {
    ], { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
   }
 
-  // 2. Soft horizontal cross-breathe on the conversation area.
-  const view = this.main?.querySelector('.thread-view');
-  if (view) {
-   for (const a of view.getAnimations()) a.cancel();
-   view.animate([
+  // 2. Soft horizontal cross-breathe on the conversation: its words alone. The view round them holds the fades at the
+  // chat's edges, a copy of its ground with its picture and texture; moved with them, that copy came out past the
+  // chat's round corner and the picture jerked under everything.
+  const thread = this.main?.querySelector('.thread-view > .thread');
+  if (thread) {
+   for (const a of thread.getAnimations()) if (a.id === 'workspace') a.cancel();
+   thread.animate([
     { opacity: 0.68, transform: `translateX(${direction * 8}px)` },
     { opacity: 1, transform: 'none' },
-   ], { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+   ], { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', id: 'workspace' });
   }
 
   // 3. Smooth distortion-free box morph between Ghost two-row composer and Chat single-row pill.

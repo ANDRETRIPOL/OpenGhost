@@ -28,5 +28,23 @@ const src = fs.readFileSync(path.join(root, 'diagram.js'), 'utf8'), from = src.i
 const cleanLabel = vm.runInNewContext(`(${src.slice(from, from + src.slice(from).match(/^[\s\S]*?\r?\n\}/)[0].length)})`);
 const label = cleanLabel('"scanf(\\"%d\\", &a)<br/>вы дали номер: 42"');
 check('a drawing label keeps escaped quotes as quotes, without their slashes', label === 'scanf("%d", &a)\nвы дали номер: 42', JSON.stringify(label));
+
+// Issue #70: Currency signs immediately after letters (R$, US$, CA$) must never open inline LaTeX math,
+// while real inline math ($E = mc^2$, $x$) still renders.
+sandbox.Tex = { render: s => `<tex>${s}</tex>` };
+const brl = window.Markdown.blocks('Valores: R$ 273,00; R$ 150,00 e R$273,00 (taxa = 5%); R$ 150,00 e US$50_00; US$ 20').join('');
+check('R$ and US$ currency amounts never turn into LaTeX math', !brl.includes('md-imath') && brl.includes('R$ 273,00') && brl.includes('R$ 150,00') && brl.includes('US$50_00'), brl);
+const realMath = window.Markdown.blocks('Equation $E = mc^2$ and variable $x$ stay math, while $50 (a = b) and R$ 20 stay text.').join('');
+check('real inline math still renders while $...R$ price pair does not', realMath.includes('<span class="md-imath"><tex>E = mc^2</tex></span>') && realMath.includes('<span class="md-imath"><tex>x</tex></span>') && realMath.includes('R$ 20'), realMath);
+
+// Issue #70: <br> / <br/> / <br /> inside Markdown table cells renders as real line breaks,
+// while `<br>` inside backticks and <br> in regular paragraphs remain escaped text.
+const tbl = window.Markdown.blocks('| Item | Details |\n| --- | --- |\n| A | Line 1<br>Line 2<br />Line 3 |\n| B | Code `<br>` stays |').join('');
+check('<br> inside table cells renders as line breaks while `<br>` in code stays escaped', tbl.includes('Line 1<br>Line 2<br>Line 3') && tbl.includes('<code>&lt;br&gt;</code>'), tbl);
+const userTbl = window.Markdown.renderUser('| H |\n| --- |\n| One<br/>Two |');
+check('<br/> inside user Markdown table cells renders as line break', userTbl.includes('One<br>Two'), userTbl);
+const proseBr = window.Markdown.blocks('Use <br> in HTML.').join('');
+check('<br> in plain prose stays escaped as literal text', proseBr.includes('&lt;br&gt;') && !proseBr.includes('<br>'), proseBr);
+
 console.log(`\n${passed} checks passed${failed ? `, ${failed} failed` : ''}`);
 process.exit(failed ? 1 : 0);

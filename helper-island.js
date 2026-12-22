@@ -161,6 +161,7 @@ class HelperIsland {
   if (this.end.dataset.mark !== mark) { this.end.dataset.mark = mark; this.end.innerHTML = all ? (done ? TICK : CUT) : ''; }
   const count = all ? '' : String(at.length);
   if (this.number.textContent !== count) this.number.textContent = count;
+  this.number.classList.toggle('is-wide', at.length >= 10);
   const label = done ? I18n.t('helpers.allDone') : all ? I18n.t('helpers.allStopped') : I18n.t('helpers.atWork', { count: at.length });
   this.cap.setAttribute('aria-label', `${I18n.t('helpers.title')}: ${label}`);
   this.title.textContent = I18n.t('helpers.title');

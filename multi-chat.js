@@ -1244,29 +1244,15 @@ class MultiTurnView {
 
   view.extra.replaceChildren();
   if (resp.status === 'error' && resp.error) {
-   const err = document.createElement('div');
-   err.className = 'message-error';
-   err.textContent = resp.error;
-   const acts = document.createElement('div');
-   acts.className = 'message-actions';
-   const retry = document.createElement('button');
-   retry.type = 'button';
-   retry.className = 'message-action';
-   retry.textContent = t('chat.retry');
-   retry.addEventListener('click', () => this.chat.retrySlot?.(this.conv, this.entry, resp.slot));
-   acts.append(retry);
-   if (resp.errorStatus === 401 || resp.errorCode === 'unready') {
-    const openSettings = document.createElement('button');
-    openSettings.type = 'button';
-    openSettings.className = 'message-action';
-    openSettings.textContent = t('chat.open-settings');
-    openSettings.addEventListener('click', () => {
+   const kind = window.Providers?.trouble({ status: resp.errorStatus, code: resp.errorCode }) || 'other', actions = [];
+   if (kind === 'key') {
+    actions.push({ label: t('settings'), onClick: () => {
      const provider = this.chat.settings?.find?.(resp.model)?.provider || String(resp.model || '').split(':')[0];
-     this.chat.settings?.open?.('', provider);
-    });
-    acts.append(openSettings);
+     this.chat.settings?.open?.(resp.error, provider);
+    } });
    }
-   view.extra.append(err, acts);
+   actions.push({ label: t('chat.retry'), again: true, main: true, onClick: () => this.chat.retrySlot?.(this.conv, this.entry, resp.slot) });
+   view.extra.append(NoticeLine.stopped({ text: resp.error, kind, actions }));
   } else if (resp.status === 'stopped') {
    const note = document.createElement('div');
    note.className = 'message-note';

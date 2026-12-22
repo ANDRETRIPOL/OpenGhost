@@ -182,6 +182,9 @@ class UsagePeek {
   if (this.state === 'closing') this.finish();
   if (this.state === 'open') return;
   this.state = 'open';
+  // Over a living wallpaper (sidebar-scene.js), dark whatever the theme, the pane is of dark glass, as the sidebar is.
+  if (document.documentElement.dataset.scene) this.root.dataset.theme = 'dark';
+  else delete this.root.dataset.theme;
   // Asked first: what is not known yet is then drawn as on its way.
   this.refresh();
   const still = reducedMotion();

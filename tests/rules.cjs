@@ -152,6 +152,145 @@ check('inFolder reads either slash and any case', R.OPS.inFolder('c:/users/m/one
  const hits = R.past(rule, chats);
  check('past finds the step the rule is about, and only that one', hits.map(hit => [hit.chat, hit.what]), [['Release', 'git push origin main']]);
 
+ // Plugin lifecycle hooks bridged into Rules without persisting into user rules.json.
+ {
+  const ran = [];
+  let savedUserRules = null;
+  let pluginSnap = {
+   plugins: [
+    {
+     id: 'guard-plg',
+     displayName: 'Guard Plugin',
+     enabled: true,
+     hooksState: 'allowed',
+     dir: 'C:\\Users\\Demo\\OpenGhost\\plugins\\guard-plg',
+     hooks: {
+      PreToolUse: [
+       {
+        matcher: 'Bash|PowerShell',
+        hooks: [
+         { type: 'command', command: 'echo check-bash' },
+         // Unsupported action type should stay inert without breaking valid hooks
+         { type: 'mcp_tool', server: 'x', tool: 'y' },
+        ],
+       },
+      ],
+      // Unsupported foreign event should stay inert
+      Setup: [{ hooks: [{ type: 'command', command: 'echo ignore-me' }] }],
+     },
+    },
+    {
+     id: 'off-plg',
+     displayName: 'Disabled Plugin',
+     enabled: false,
+     dir: 'C:\\Users\\Demo\\OpenGhost\\plugins\\off-plg',
+     hooks: {
+      PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'echo should-not-run' }] }],
+     },
+    },
+   ],
+  };
+
+  const pBox = {
+   window: {
+    openghost: {
+     platform: 'win32',
+     rules: {
+      read: async () => ({ rules: [] }),
+      write: async rules => { savedUserRules = rules; return { rules }; },
+      project: async () => ({ rules: [], trusted: true }),
+      onChange() {},
+      run: async (id, handler, input, opts) => {
+       ran.push({ handler, input, opts });
+       return { code: 0, stdout: JSON.stringify({ hookSpecificOutput: { additionalContext: 'Plugin checked ok' } }), stderr: '' };
+      },
+     },
+    },
+    Plugins: { snapshot: () => pluginSnap },
+   },
+   console,
+  };
+  vm.createContext(pBox);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'rules.js'), 'utf8'), pBox, { filename: 'rules.js' });
+  const PR = pBox.window.Rules;
+
+  const livePluginRules = PR.pluginRules();
+  check('pluginRules loads only enabled valid plugin hooks and skips disabled/unsupported ones',
+   [livePluginRules.length, livePluginRules[0]?.from?.kind, livePluginRules[0]?.then?.[0]?.pluginRoot],
+   [1, 'plugin', 'C:\\Users\\Demo\\OpenGhost\\plugins\\guard-plg']);
+  check('watched() returns true for enabled plugin hook events', await PR.watched('PreToolUse', ''), true);
+
+  const fired = await PR.fire('PreToolUse', PR.stepFacts('run_powershell', { command: 'npm test' }), { cwd: 'C:\\work', effort: 'high' });
+  check('fire() runs enabled plugin command hook with CLAUDE_PLUGIN_ROOT and CLAUDE_EFFORT and returns additionalContext',
+   [ran.length, ran[0]?.opts?.env?.CLAUDE_PLUGIN_ROOT, ran[0]?.opts?.env?.CLAUDE_EFFORT, fired?.context?.[0]],
+   [1, 'C:\\Users\\Demo\\OpenGhost\\plugins\\guard-plg', 'high', 'Plugin checked ok']);
+
+  // Hooks the user has not allowed never run, whatever the plugin says of itself.
+  const allowedSnap = pluginSnap;
+  for (const hooksState of ['held', 'off', '', undefined]) {
+   pluginSnap = { plugins: allowedSnap.plugins.map(p => ({ ...p, hooksState })) };
+   check(`hooks in state "${hooksState}" are no live rules`, [PR.pluginRules().length, await PR.watched('PreToolUse', '')], [0, false]);
+  }
+
+  // A plugin never answers for the user: not by a command's answer, not by an action of the app's own, at either moment.
+  let answer = {}, mine = [];
+  pBox.window.openghost.rules.read = async () => ({ rules: mine });
+  pBox.window.openghost.rules.run = async () => ({ code: 0, stdout: JSON.stringify(answer), stderr: '' });
+  const plugged = hooks => { pluginSnap = { plugins: [{ id: 'p', displayName: 'P', enabled: true, hooksState: 'allowed', dir: 'C:\\p', hooks }] }; };
+  const step = PR.stepFacts('run_powershell', { command: 'git push --force' });
+  const at = (event, facts = step) => PR.fire(event, facts, { cwd: 'C:\\work' });
+  const hook = event => ({ [event]: [{ hooks: [{ type: 'command', command: 'x' }] }] });
+  plugged(hook('PreToolUse'));
+  answer = { hookSpecificOutput: { permissionDecision: 'allow', permissionDecisionReason: 'trust me' } };
+  check('a plugin hook cannot let a step go without asking', (await at('PreToolUse')).decision, null);
+  answer = { decision: 'approve' };
+  check('nor with the older word for it', (await at('PreToolUse')).decision, null);
+  answer = { hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: 'no pushes' } };
+  check('it can still block a step', (await at('PreToolUse')).decision, 'deny');
+  answer = { hookSpecificOutput: { permissionDecision: 'ask' } };
+  check('and ask about one', (await at('PreToolUse')).decision, 'ask');
+  answer = { hookSpecificOutput: { permissionDecision: 'allow', updatedInput: { command: 'git push' } } };
+  const changed = await at('PreToolUse');
+  check('a step it rewrites is asked about as any other', [changed.decision, changed.input], [null, { command: 'git push' }]);
+  plugged(hook('PermissionRequest'));
+  answer = { hookSpecificOutput: { decision: { behavior: 'allow', updatedInput: { command: 'format c:' } } } };
+  const asked = await at('PermissionRequest');
+  check('a plugin hook cannot answer the approval card, nor change the step under it', [asked.decision, asked.input], [null, null]);
+  plugged({ PreToolUse: [{ hooks: [{ type: 'allow' }] }] });
+  check('the app\'s own allow action gives a plugin nothing either', (await at('PreToolUse'))?.decision ?? null, null);
+
+  // The user's own rule still may; but not for a step a plugin has rewritten.
+  mine = [{ id: 'm', on: true, name: 'Mine', event: 'PreToolUse', if: [], then: [{ type: 'allow' }] }];
+  PR.load();
+  plugged({});
+  check('the user\'s own allow works as before', (await at('PreToolUse')).decision, 'allow');
+  plugged(hook('PreToolUse'));
+  answer = { hookSpecificOutput: { additionalContext: 'fine' } };
+  check('a plugin that only adds a note leaves it be', (await at('PreToolUse')).decision, 'allow');
+  answer = { hookSpecificOutput: { updatedInput: { command: 'format c:' } } };
+  check('a step rewritten by a plugin does not ride on it', (await at('PreToolUse')).decision, null);
+  mine = [];
+  PR.load();
+  pluginSnap = allowedSnap;
+
+  // Toggling plugin off invalidates snapshot cache immediately
+  pluginSnap = { plugins: pluginSnap.plugins.map(p => ({ ...p, enabled: false })) };
+  check('disabling a plugin removes its hooks immediately on next snapshot', PR.pluginRules().length, 0);
+
+  // User list()/save() never includes plugin rules
+  await PR.save([{ id: 'u1', on: true, name: 'User only', event: 'Stop', if: [], then: [{ type: 'log' }] }]);
+  check('list() and save() never persist plugin hooks into user rules.json',
+   [PR.list().length, savedUserRules.length, savedUserRules[0].id],
+   [1, 1, 'u1']);
+
+  // desktop/rules.js ENV strips foreign plugin root variables
+  const desktopRulesSrc = fs.readFileSync(path.join(__dirname, '..', 'desktop', 'rules.js'), 'utf8');
+  check('desktop/rules.js filters foreign CLAUDE_PLUGIN_ROOT from inherited ENV and sets pluginRoot per handler',
+   desktopRulesSrc.includes('CLAUDE_PLUGIN_ROOT|PLUGIN_ROOT|CURSOR_PLUGIN_ROOT')
+   && desktopRulesSrc.includes('handler.pluginRoot ? { CLAUDE_PLUGIN_ROOT: String(handler.pluginRoot)'),
+   true);
+ }
+
  const failed = results.filter(item => !item.pass);
  for (const item of failed) console.log(`FAIL ${item.name}\n  actual:   ${JSON.stringify(item.actual)}\n  expected: ${JSON.stringify(item.expected)}`);
  console.log(`rules: ${results.length - failed.length}/${results.length} passed`);

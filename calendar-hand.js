@@ -18,6 +18,10 @@ const snap = minutes => Math.round(minutes / STEP) * STEP;
 const clockOf = minutes => `${Math.floor(minutes / 60)}:${Core.pad(minutes % 60)}`;
 const keyClock = minutes => Core.timeKey({ h: Math.floor(minutes / 60) % 24, mi: minutes % 60 });
 
+// All that comes out of the calendar is black with white words, as the calendar in small is, whatever the theme
+// (calendar-peek.css, .is-noir): inside it the dark theme's colours stand.
+const noir = node => { node.classList.add('is-noir'); node.dataset.theme = 'dark'; return node; };
+
 // Moves every child of a box from where it stood to where it stands after `change`: the others make room.
 function flip(box, change) {
  if (!box || reduced()) { change(); return; }
@@ -96,16 +100,15 @@ class CalendarHand {
   this.pop = null;
   this.drag = null;
   this.reminders = [];
-  const body = page.body;
-  body.addEventListener('click', event => this.click(event));
-  body.addEventListener('dblclick', event => this.double(event));
-  body.addEventListener('pointerdown', event => this.down(event));
-  body.addEventListener('wheel', event => this.wheel(event), { passive: false });
+  // The page it works for, and the one that opens at an entry asked for from outside: the calendar in small
+  // (calendar-peek.js) takes both over.
+  this.opener = page;
+  this.wire(page.body);
   this.stack = el('div', 'cal-reminders');
   document.body.append(this.stack);
   const bridge = window.openghost?.calendar;
   bridge?.onRemind(card => this.remind(card));
-  bridge?.onOpen(place => this.page.open({ at: place }));
+  bridge?.onOpen(place => this.opener.open({ at: place }));
   bridge?.ready();
   document.addEventListener('pointerdown', event => {
    const target = event.target;
@@ -118,6 +121,13 @@ class CalendarHand {
  }
 
  attach() {}
+
+ wire(body) {
+  body.addEventListener('click', event => this.click(event));
+  body.addEventListener('dblclick', event => this.double(event));
+  body.addEventListener('pointerdown', event => this.down(event));
+  body.addEventListener('wheel', event => this.wheel(event), { passive: false });
+ }
 
  key(event) {
   if (event.key === 'Escape' && (this.pop || this.menu)) { event.preventDefault(); if (this.menu) this.closeMenu(); else this.dismiss(); return true; }
@@ -463,7 +473,7 @@ class CalendarHand {
  // was pressed.
  popover(cls, anchor) {
   this.dismiss();
-  const root = el('div', `cal-pop glass-lens ${cls}`);
+  const root = noir(el('div', `cal-pop glass-lens ${cls}`));
   root.setAttribute('role', 'dialog');
   document.body.append(root);
   this.pop = { root, anchor };
@@ -577,7 +587,7 @@ class CalendarHand {
 
  toast(text, action = '', act = null) {
   this.page.root.querySelector('.cal-toast')?.remove();
-  const node = el('div', 'cal-toast glass-lens');
+  const node = noir(el('div', 'cal-toast glass-lens'));
   node.append(word(text));
   if (action) { const button = el('button', 'cal-link'); button.type = 'button'; button.append(word(action)); button.addEventListener('click', () => { node.remove(); act?.(); }); node.append(button); }
   this.page.root.append(node);
@@ -714,7 +724,7 @@ class CalendarHand {
  // A small menu, the app's glass, with the highlight gliding under the pointer.
  menuOf(anchor, choices, act) {
   this.closeMenu();
-  const menu = el('div', 'cal-menu glass-lens');
+  const menu = noir(el('div', 'cal-menu glass-lens'));
   menu.setAttribute('role', 'menu');
   for (const choice of choices) {
    const line = el('button', `cal-menu-line${choice.on ? ' is-on' : ''}`);
@@ -761,7 +771,7 @@ class CalendarHand {
  // A small month to pick a day.
  pickDay(anchor, current, act) {
   this.closeMenu();
-  const menu = el('div', 'cal-menu cal-picker glass-lens');
+  const menu = noir(el('div', 'cal-menu cal-picker glass-lens'));
   let shown = Core.parseDay(current) || UI.todayWall();
   shown = { y: shown.y, m: shown.m, d: 1 };
   const draw = () => {
@@ -774,7 +784,7 @@ class CalendarHand {
    head.append(word(fmt.month(shown), 'cal-picker-month'), back, forth);
    const grid = el('div', 'cal-picker-grid');
    const first = UI.mondayOf(shown), today = Core.dayKey(UI.todayWall());
-   for (let k = 0; k < 7; k++) grid.append(word(fmt.weekday(Core.addDays(first, k)).slice(0, 2), 'cal-picker-wd'));
+   for (let k = 0; k < 7; k++) grid.append(word(fmt.weekday(Core.addDays(first, k), 'narrow'), 'cal-picker-wd'));
    for (let k = 0; k < 42; k++) {
     const day = Core.addDays(first, k), key = Core.dayKey(day);
     const cell = el('button', `cal-picker-day${day.m !== shown.m ? ' is-out' : ''}${key === today ? ' is-today' : ''}${key === current ? ' is-on' : ''}`);
@@ -854,7 +864,7 @@ class CalendarHand {
  // A reminder while the app is open: a card of glass at the top right, over whatever is on screen.
  remind(card) {
   if (card.quiet) { this.reminders.push(card); return; }
-  const node = el('div', 'cal-reminder glass-lens');
+  const node = noir(el('div', 'cal-reminder glass-lens'));
   const head = el('div', 'cal-reminder-head');
   const sign = el('span', 'cal-reminder-sign');
   sign.innerHTML = window.Glyphs?.calendar || ICONS.day;
@@ -870,7 +880,7 @@ class CalendarHand {
   const gone = () => { node.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(24px) scale(0.98)' }], { duration: 220, easing: 'ease-in', fill: 'forwards' }).finished.then(() => node.remove(), () => node.remove()); };
   const later = button(t('cal.snooze'), () => this.menuOf(later, [5, 10, 30, 60].map(n => ({ label: n < 60 ? t('cal.snoozeMin', { n }) : t('cal.snoozeHour'), value: n })), n => { Store.snooze(card.id, card.key, n); gone(); }));
   if (card.kind === 'task') button(t('cal.done'), async () => { const item = Store.item(card.id); if (item) await Store.done(item, card.key, true); gone(); });
-  button(t('cal.show'), () => { gone(); this.page.open({ at: { id: card.id, key: card.key } }); }, 'is-main');
+  button(t('cal.show'), () => { gone(); this.opener.open({ at: { id: card.id, key: card.key } }); }, 'is-main');
   close.addEventListener('click', gone);
   node.append(head, title, sub, foot);
   this.stack.append(node);

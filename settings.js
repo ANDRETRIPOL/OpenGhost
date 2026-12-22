@@ -354,7 +354,9 @@ class Settings {
   });
   // A provider that found out something about one of its models asks for its list to be read again.
   window.addEventListener('models-stale', event => { if (this.connected(event.detail)) this.refresh(event.detail).catch(() => {}); });
-  this.refreshAll();
+  // Until the accounts and the lists were asked once, no model only means that none is known yet (connect-card.js).
+  this.settled = false;
+  this.refreshAll().catch(() => {}).finally(() => { this.settled = true; this.tell(); });
  }
 
  // The sections on the left: one highlight glides to the chosen section, and its page rises into view.
@@ -688,6 +690,23 @@ class Settings {
   this.collect();
   this.applyEfforts();
   this.onModels?.();
+  this.tell();
+ }
+
+ // Those who show whether there is a model to write to.
+ watch(heard) {
+  (this.watchers ||= []).push(heard);
+ }
+
+ tell() {
+  for (const heard of this.watchers || []) heard();
+ }
+
+ // For someone who has no model yet: straight to the services, or into the one they chose.
+ connect(provider = '') {
+  this.open();
+  this.page('providers', true);
+  if (provider) this.service(provider, true);
  }
 
  // What another window of the app has changed since this one read it: the keys, the sign-in, the providers' lists of

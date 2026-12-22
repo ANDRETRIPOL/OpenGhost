@@ -6,20 +6,23 @@
 
 [![Discord](https://img.shields.io/badge/Discord-join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/FPfeqjEDNA) [![Website](https://img.shields.io/badge/Website-try%20it%20in%20your%20browser-171717)](https://openghost.tech/)
 
-**v1.6.2 beta**
+**v1.6.3 beta**
 
-[Windows version 1.6.2](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.2/OpenGhost-1.6.2-Setup.exe)
+[Windows version 1.6.3](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.3/OpenGhost-1.6.3-Setup.exe)
 
-[Linux version 1.6.2](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.2/OpenGhost-1.6.2-linux.tar.gz)
+[Linux version 1.6.3](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.3/OpenGhost-1.6.3-linux.tar.gz)
 
-[macOS version 1.6.2](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.2/OpenGhost-1.6.2-mac.dmg)
+[macOS version 1.6.3](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.3/OpenGhost-1.6.3-mac.dmg)
 
 What's new:
-- **Extensions hub (Connectors, Plugins & MCP):** connect 66 official cloud connectors (Notion, Linear, Figma, GitHub, Vercel, Supabase and more) with browser OAuth 2.1, static OAuth, or custom endpoints; install Claude Code plugins (`.zip`, folders, or 8 curated starter packs); and add MCP servers by pasting any JSON config, `npx`/`uvx`/`claude mcp add` command, or URL right into Ghost chat.
-- **Image, video and audio generation in Chat:** 6 new providers — Hugging Face (with HF PRO routing & text LLMs), Google Gemini (Imagen, Veo & Gemini 2.5 text LLMs), fal.ai, Replicate, ElevenLabs, and Suno — plus image generation via OpenAI, OpenRouter, and Custom APIs. Includes a dynamic media controls shelf in the composer, living dot-matrix placeholders, and Notes-style black audio waveform pills with instant playback and scrubbing.
-- **Per-helper model & effort picker:** when the main agent spawns 1 to 3 helpers, choose each helper's own model and reasoning effort in one Routine-style card before launch; each helper keeps its model across `send_message` and compacts against its own context window.
-- **Quick Chat browser & Chat mode upgrades:** the Quick Chat agent now drives the built-in browser with an inline live preview card that expands into the main window; Chat mode gains Mini chat, interactive question cards (`ask_user`), and smooth auto-scroll in solid-black multi-model cards.
-- **Providers, folded work & fixes:** add multiple Custom OpenAI-compatible APIs, track OpenCode Go usage limits, fold completed agent work steps cleanly under one button (copying only the final reply), right-click chat rows, render Markdown in user messages, keep drafts intact when approvals arrive, plus fixes for macOS Dock/Menu Bar, `Cmd+A` in browser typing, Copilot CLI paths on macOS/Linux, and ask-card digit handling.
+- **Living wallpaper and new colours:** a slow cloth of colour under the sidebar, ten dark and eight light chat grounds (a true black among them), nineteen calm message colours, seven chat textures and a new font, Allo.
+- **Notes on a photo:** circle a place on a photo before you send it and write what to do with it. The model sees the marks and reads the notes.
+- **A calendar in small, a new model picker:** a card of clear glass beside the sidebar with the month, the day and your tasks; services and their models in two columns.
+- **When something stops the work:** an empty balance, a wrong key or a lost connection is told in one line with the way out, and a long chat moves to any model it fits, even when the old one is out of limits.
+- **A stronger agent:** it reads and writes Word, Excel and PowerPoint files by itself, runs up to ten helpers at once, asks less often in Auto, and "Send now" no longer cuts a command or an MCP call.
+- **Statistics, said openly:** the app now counts which models are used and how many tokens they take. No chats, no files, no id; one switch turns it off. [What OpenGhost counts](#what-openghost-counts).
+
+The whole list is in the [release notes](https://github.com/ANDRETRIPOL/OpenGhost/releases/tag/v1.6.3).
 
 Older versions are on the [Releases](https://github.com/ANDRETRIPOL/OpenGhost/releases) page.
 
@@ -133,7 +136,7 @@ Photos, videos and files attach from the plus menu or by a drop. A video comes i
 
 ## Tell it once, for every chat
 
-The app itself speaks English, Italian, French and Russian, and you choose the language in Settings, under General. There too you write how to answer and what to know about you, and add the files OpenGhost should always have at hand: notes, a style guide, a CV. Every chat gets them, and a long chat keeps them after it is compacted.
+The app itself speaks English, Chinese, French, Italian, Portuguese, Russian and Ukrainian, and you choose the language in Settings, under General. There too you write how to answer and what to know about you, and add the files OpenGhost should always have at hand: notes, a style guide, a CV. Every chat gets them, and a long chat keeps them after it is compacted.
 
 The memory is the other side of the same page: everything OpenGhost has remembered about you is there to read and to change, to add to or to remove, or to switch off.
 
@@ -147,7 +150,7 @@ If you turn on next-message prediction, OpenGhost suggests a follow-up after a r
 
 ## Make it yours
 
-Light, dark, or the system's theme; the size of the interface; and, new in 1.4.5, the colour of your own messages and of the chat's background, each theme keeping its own. Nothing is picked for you: until you choose, the themes look as they always did.
+Light, dark, or the system's theme; the size of the interface; the colour of your own messages, the ground of the chat and a texture over it, or a picture of yours, each theme keeping its own; and a living wallpaper under the sidebar. Nothing is picked for you: until you choose, the themes look as they always did.
 
 ![Appearance settings with light, dark and system themes, message colours and chat backgrounds](images/readme-appearance.png)
 
@@ -164,6 +167,12 @@ Choose from the models available through your connected providers. You can also 
 ## The key stays on this computer
 
 OpenGhost works with ChatGPT, OpenAI, Claude, DeepSeek and OpenRouter: sign in with your ChatGPT account, or connect OpenAI, Claude, DeepSeek and OpenRouter with an API key. Keys and sign-ins are stored only on your machine, encrypted by the operating system, and the list of models comes from each provider itself. Any chat can also be locked with a password: it is real encryption on your computer, not a lock screen.
+
+## What OpenGhost counts
+
+Since 1.6.3 the app tells its server how it is used, in sums only: the names of the models, how many tokens and requests went to them and at which hours, the version of the app and the system. The server adds the country and does not keep the address. That is all of it: no chats, no files, no keys, no names, and no id, so nobody can be told from anybody else, us included. A model on your own computer or behind your own address is counted without its name.
+
+It is there to know how many people use OpenGhost and with which models, and to talk with model providers on the users' behalf. Settings, General, at the very bottom, switches it off, and what was not sent yet is thrown away. Both ends are in this repository: [what is sent](desktop/telemetry.js) and [what is kept](server/stats).
 
 ## It opens with the ghost
 
@@ -194,7 +203,7 @@ OpenGhost is free. Testing it on real models costs money for every release, and 
 
 [@kodachromez](https://github.com/kodachromez) found eight real bugs in a single report, and [@Bruno8R](https://github.com/Bruno8R) noticed that API keys were kept in plain text. All of it is fixed in v1.2.0. @kodachromez then went through 1.3.0 and found where the browser could not be stopped and where a tab hung: fixed in v1.4.0. Thank you both.
 
-Thanks also to everyone who sent a pull request, taken or not: [@mike13kohler](https://github.com/mike13kohler), [@OussemaHarrabi](https://github.com/OussemaHarrabi), [@anupamme](https://github.com/anupamme), [@onlinegill](https://github.com/onlinegill), [@abdulwalidal](https://github.com/abdulwalidal), [@scadavide55](https://github.com/scadavide55), [@giveen](https://github.com/giveen), [@howdeploy](https://github.com/howdeploy), [@SlyWater](https://github.com/SlyWater), [@omdecku](https://github.com/omdecku), and [@lohrynn](https://github.com/lohrynn), who also found where the quick chat's shadow was cut off by the edge of its window and where glass maps were drawn for buttons that no longer use them. Reading someone else's code and writing up what is wrong in it takes time, and it is what moves this app forward.
+Thanks also to everyone who sent a pull request, taken or not: [@mike13kohler](https://github.com/mike13kohler), [@OussemaHarrabi](https://github.com/OussemaHarrabi), [@anupamme](https://github.com/anupamme), [@onlinegill](https://github.com/onlinegill), [@abdulwalidal](https://github.com/abdulwalidal), [@scadavide55](https://github.com/scadavide55), [@giveen](https://github.com/giveen), [@howdeploy](https://github.com/howdeploy), [@Refold3547](https://github.com/Refold3547), whose long comparison led to native Office files, [@SlyWater](https://github.com/SlyWater), [@omdecku](https://github.com/omdecku), and [@lohrynn](https://github.com/lohrynn), who also found where the quick chat's shadow was cut off by the edge of its window and where glass maps were drawn for buttons that no longer use them. Reading someone else's code and writing up what is wrong in it takes time, and it is what moves this app forward.
 
 ## Building on OpenGhost
 

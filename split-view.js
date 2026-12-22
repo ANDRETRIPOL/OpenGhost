@@ -99,6 +99,8 @@ class SplitPane {
    main.append(panel); return panel;
   };
   this.models = new ModelStage({ button: $('.composer-model'), root: clonePanel('.model-stage'), chat: this.chat, settings, input: this.input });
+  this.chat.onPickModel = () => this.models.open();
+  this.connect = new ConnectCard({ composer: this.composer, settings: base, input: this.input, busy: () => !!this.chat?.working });
   this.effort = new EffortSlider({ button: $('.composer-effort'), panel: clonePanel('.effort-panel'), settings, chat: this.chat });
   this.economy = new EconomyArc({ button: $('.composer-economy'), stage: clonePanel('.economy-stage'), chat: this.chat, settings });
   if (window.MultiChat?.MultiRoster) {
@@ -163,6 +165,7 @@ class SplitPane {
  }
 
  sync() {
+  this.connect?.sync();
   if (!this.chat || !this.attachments || !this.owner.opened) return;
   const chat = this.chat, now = chat.active && !chat.active.locked ? chat.active : null;
   this.lock.sync();

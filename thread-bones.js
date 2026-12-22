@@ -181,7 +181,8 @@ class ThreadBones {
  // the words written are not set anew, and give way to one bar where the first line was.
  veilComposer() {
   const composer = this.composer();
-  if (!composer) return null;
+  // The few words of one with no model yet (connect-card.js) are set anew as it narrows.
+  if (!composer || composer.classList.contains('is-unconnected')) return null;
   const parts = [...composer.children].filter(el => el.offsetWidth && el.offsetHeight && getComputedStyle(el).position !== 'absolute');
   if (!parts.length) return null;
   const box = composer.getBoundingClientRect(), field = (composer.querySelector('.composer-field') || parts[0]).getBoundingClientRect();

@@ -29,7 +29,7 @@ const LOG_MOST = 2 * 1024 * 1024;
 const jobs = new Map();
 let watcher = null, gitBash;
 
-const ENV = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(ELECTRON_|npm_)/i.test(name)));
+const ENV = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(ELECTRON_|npm_|CLAUDE_PLUGIN_ROOT|PLUGIN_ROOT|CURSOR_PLUGIN_ROOT)/i.test(name)));
 
 function readJson(file) {
  try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch (error) { return error.code === 'ENOENT' ? null : { error: error.message }; }
@@ -144,7 +144,8 @@ const fill = (text, env) => String(text).replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}
 // One handler, with the moment's JSON. → { code, stdout, stderr, timedOut, error, ms }
 function runCommand(id, handler, input, { cwd, env: extra = {} }) {
  return new Promise(resolve => {
-  const env = { ...ENV, CLAUDE_PROJECT_DIR: cwd || os.homedir(), OPENGHOST_PROJECT_DIR: cwd || os.homedir(), ...extra };
+  const pluginEnv = handler.pluginRoot ? { CLAUDE_PLUGIN_ROOT: String(handler.pluginRoot), PLUGIN_ROOT: String(handler.pluginRoot) } : {};
+  const env = { ...ENV, CLAUDE_PROJECT_DIR: cwd || os.homedir(), OPENGHOST_PROJECT_DIR: cwd || os.homedir(), ...pluginEnv, ...extra };
   const how = launcher({ ...handler, command: Array.isArray(handler.args) ? handler.command : fill(handler.command, env) });
   const started = Date.now();
   let child, stdout = '', stderr = '', done = false, timedOut = false;
@@ -176,9 +177,10 @@ function runCommand(id, handler, input, { cwd, env: extra = {} }) {
  });
 }
 
-async function runHttp(id, handler, input, { cwd }) {
+async function runHttp(id, handler, input, { cwd, env: extra = {} }) {
  const started = Date.now(), allowed = new Set(Array.isArray(handler.allowedEnvVars) ? handler.allowedEnvVars : []);
- const env = Object.fromEntries(Object.entries({ ...ENV, CLAUDE_PROJECT_DIR: cwd || '' }).filter(([name]) => allowed.has(name)));
+ const pluginEnv = handler.pluginRoot ? { CLAUDE_PLUGIN_ROOT: String(handler.pluginRoot), PLUGIN_ROOT: String(handler.pluginRoot) } : {};
+ const env = Object.fromEntries(Object.entries({ ...ENV, CLAUDE_PROJECT_DIR: cwd || '', ...pluginEnv, ...extra }).filter(([name]) => allowed.has(name)));
  const headers = { 'Content-Type': 'application/json' };
  for (const [name, value] of Object.entries(handler.headers || {})) headers[name] = String(value).replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (all, key) => env[key] ?? '');
  const controller = new AbortController();

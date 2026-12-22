@@ -63,7 +63,7 @@ const TEXT = {
  quotes: list => `Quotations found on no page you opened: ${list}. Quote only what a page you opened says, word for word, or say it in your own words.`,
  judge: list => `A separate check of the files against the user's request found this missing: ${list}. Do it, or say plainly in your answer that it is not done.`,
  audit: 'Note from the app: it read the sources in the answer you just gave against the pages you opened.',
- auditEnd: 'Check them now. If anything in your answer was wrong or unchecked, tell the user in a short line after it, saying what you corrected. If it all holds, end your turn without writing anything: the user needs no word about this check.',
+ auditEnd: 'Check them now. If anything in your answer was wrong or unchecked, write the whole answer anew, put right, and say in it in a short line what you corrected: only your last message stays open in the chat. If it all holds, end your turn without writing anything: the user needs no word about this check.',
 };
 
 const JUDGE = {

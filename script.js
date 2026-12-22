@@ -18,7 +18,7 @@ const composerPlaceholder = document.querySelector('.composer-placeholder');
 
 let chatList = null;
 let folderPill = null;
-let modelStage = null;
+let modelStage = null, connectCard = null;
 let effortSlider = null;
 let economyArc = null;
 let multiRoster = null;
@@ -146,34 +146,32 @@ chatList = new ChatList({
   onSkills: MAIN_WINDOW && Skills.available ? () => spotlight.showSkills() : null,
   // The MCP Extensions row right under Skills (Ghost mode only) opens Settings → MCP Extensions.
   onMcp: MAIN_WINDOW && window.MCP?.available ? () => { settings.open(); settings.page('mcp'); } : null,
-  // The Calendar row under it opens the calendar's page in the chat's place, and closes it (calendar.js).
-  onCalendar: MAIN_WINDOW && window.CalendarStore?.available ? () => calendarPage?.toggle() : null,
+  // The Calendar row under it opens the calendar in small beside the sidebar, and closes it (calendar-peek.js).
+  onCalendar: MAIN_WINDOW && window.CalendarStore?.available ? () => calendarPeek?.toggle() : null,
   // A fork of the whole chat, from its row's menu (chat.js).
   onFork: MAIN_WINDOW ? id => chat.forkChat(id) : null,
   onSplit: MAIN_WINDOW ? id => splitView?.open(id) : null,
+  onMoveWorkspace: MAIN_WINDOW ? id => chat.moveWorkspace(id) : null,
 });
-// Keep the Ghost sidebar Extensions row's live active count badge (connected MCP/Connectors + enabled Plugins) in sync.
-if (MAIN_WINDOW && (window.MCP?.available || window.Plugins?.available)) {
-  const syncExtensionsBadge = () => {
-    const mcpConnected = (window.MCP?.servers?.() || []).filter(s => s.enabled && s.status === 'connected').length;
-    const pluginsActive = window.Plugins?.enabledCount?.() || 0;
-    chatList.mcpCount(mcpConnected + pluginsActive);
-  };
-  if (window.MCP?.available) { MCP.watch(syncExtensionsBadge); MCP.load().then(syncExtensionsBadge); }
-  if (window.Plugins?.available) { Plugins.watch(syncExtensionsBadge); Plugins.load().then(syncExtensionsBadge); }
+// What is connected and installed is known from the start, not only once the settings open.
+if (MAIN_WINDOW) {
+  if (window.MCP?.available) MCP.load();
+  if (window.Plugins?.available) Plugins.load();
 }
-// The calendar (calendar.js): its page lies over the chat; opening a chat or starting a new one puts it away.
-let calendarPage = null;
+// The calendar: in small beside the sidebar (calendar-peek.js), and its page over the chat (calendar.js) one press
+// further. Opening a chat or starting a new one puts either away.
+let calendarPage = null, calendarPeek = null;
 if (MAIN_WINDOW && window.CalendarStore?.available) {
   calendarPage = new CalendarPage({ main, list: chatList });
+  calendarPeek = window.calendarPeek = new CalendarPeek({ page: calendarPage, main, list: chatList });
   for (const name of ['open', 'newChat']) {
     const was = chat[name].bind(chat);
-    chat[name] = (...args) => { calendarPage.close(); return was(...args); };
+    chat[name] = (...args) => { calendarPage.close(); calendarPeek.close(); return was(...args); };
   }
   // A pill of the agent's in the chat (calendar-agent.js) opens the calendar on its entry.
   thread.addEventListener('click', event => {
     const pill = event.target.closest('.thread-note-pill')?.closest('.thread-note.is-calendar-pill');
-    if (pill) calendarPage.open({ at: { id: pill.dataset.calendar, key: pill.dataset.key || '' } });
+    if (pill) calendarPeek.open({ at: { id: pill.dataset.calendar, key: pill.dataset.key || '' } });
   });
 }
 document.querySelector('.titlebar-name').innerHTML = `${Glyphs.ghost}<span>OpenGhost</span>`;
@@ -256,6 +254,9 @@ modelStage = new ModelStage({
   settings,
   input: composerInput,
 });
+chat.onPickModel = () => modelStage.open();
+// With no model to write to, the composer leads to where one is connected.
+connectCard = new ConnectCard({ composer, settings, input: composerInput, busy: () => chat.working });
 effortSlider = new EffortSlider({
   button: document.querySelector('.composer-effort'),
   panel: document.querySelector('.effort-panel'),
@@ -440,6 +441,7 @@ function syncComposer() {
   composerField.classList.toggle('has-value', composerInput.value !== '');
   window.mediaBar?.sync();
   if (typeof composerImprove !== 'undefined') composerImprove?.sync();
+  connectCard?.sync();
 }
 
 // Each chat keeps what was being written in it. When a chat leaves the screen, or locks, the words and files in the field

@@ -134,6 +134,12 @@ const kindOf = rule => { if (Rules.problems(rule).length) return 'wrong'; if (ru
 const clone = value => JSON.parse(JSON.stringify(value));
 
 class RulesSettings {
+ // A moment by the words the user picks it by, for a hook shown elsewhere (plugins.js); '' for one the app has not.
+ static moment(event) {
+  const when = WHEN.find(item => item.event === event);
+  return !when ? '' : when.group === 'step' && when.key !== 'batch' ? t(`when.${when.key}`) : `${t('whenAgent')} ${t(`when.${when.key}`)}`;
+ }
+
  constructor({ root, chat, settings }) {
   this.root = root;
   this.chat = chat;
@@ -187,6 +193,7 @@ class RulesSettings {
   root.addEventListener('keydown', event => this.onKey(event));
   root.addEventListener('pointerdown', event => this.onPointerDown(event));
   Rules.onChange(() => { if (this.view === 'wall' && !this.quiet && this.signature() !== this.wallSig) this.wall({ enter: false }); });
+  window.Plugins?.watch(() => this.pluginHooks());
   this.scope = 'user';
   // The model's name is read anew whenever the page comes into view: the models may have come in after it was drawn.
   new MutationObserver(() => { if (!root.hidden) this.refreshPills(); }).observe(root, { attributes: true, attributeFilter: ['hidden'] });
@@ -224,6 +231,7 @@ class RulesSettings {
     ${rules.map(rule => this.tile(rule)).join('')}
     <button type="button" class="rules-tile is-new" data-action="new">${G.plus}<span class="rules-tile-name">${L(t('new'))}</span></button>
    </div>
+   <div class="rules-plugins" hidden></div>
    <div class="rules-foot">
     <button type="button" class="rules-link" data-action="claude">${G.reply.replace('<svg', '<svg class="rules-link-glyph"')}${L(t('fromClaude'))}</button>
     <button type="button" class="rules-link" data-action="folder">${L(t('file'))}</button>
@@ -231,6 +239,7 @@ class RulesSettings {
   this.grid = this.root.querySelector('.rules-grid');
   this.input = this.root.querySelector('.rules-ask-input');
   this.sizeAsk();
+  this.pluginHooks();
   const seg = this.root.querySelector('.rules-seg.is-scope');
   if (seg) requestAnimationFrame(() => this.segment(seg, this.scope, true));
   // The tiles come in one after another when the wall is first shown. Back from a rule, they stand still: only the
@@ -239,6 +248,16 @@ class RulesSettings {
   [...this.grid.children].forEach((tile, k) => {
    tile.animate([{ opacity: 0, transform: 'scale(0.94)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 30 * k, easing: EASE, fill: 'backwards' });
   });
+ }
+
+ // The hooks of the enabled plugins, under the user's own rules: they act at the same moments, in every project. They are
+ // the plugin's, so they are not edited here, only allowed or switched off.
+ pluginHooks() {
+  const box = this.root.querySelector('.rules-plugins');
+  if (!box) return;
+  const html = (window.Plugins?.list() || []).filter(plugin => plugin.enabled && plugin.hookCount).map(plugin => Plugins.hooksHtml(plugin, { actions: true, name: true })).join('');
+  box.hidden = !html;
+  box.innerHTML = html ? `<h3 class="rules-title">${esc(I18n.t('ext.hooks.section'))}</h3>${html}` : '';
  }
 
  // The project of the chat in use: its folder, unless the chat has no project (a chat's own folder is none).
@@ -926,6 +945,7 @@ class RulesSettings {
  // --- Events --------------------------------------------------------------------------------------------------------
 
  onClick(event) {
+  if (window.Plugins?.onHooksClick(event)) return;
   const action = event.target.closest('[data-action]')?.dataset.action;
   const tile = event.target.closest('.rules-tile[data-rule]');
   if (action === 'toggle' && tile) { event.stopPropagation(); return this.toggle(tile.dataset.rule); }

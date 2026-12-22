@@ -1467,6 +1467,7 @@ class McpSettings {
    p.commands?.length ? t('ext.plugin.count.commands', { count: p.commands.length }) : '',
    p.mcpServers?.length ? t('ext.plugin.count.mcp', { count: p.mcpServers.length }) : '',
    p.rules?.length ? t('ext.plugin.count.rules', { count: p.rules.length }) : '',
+   p.hookCount ? t('ext.plugin.count.hooks', { count: p.hookCount }) : '',
   ].filter(Boolean);
 
   const drawerItems = [
@@ -1475,6 +1476,10 @@ class McpSettings {
    ...(p.mcpServers || []).map(m => `<div class="ext-plg-item"><span class="ext-plg-kind">MCP · ${esc(m.name)}</span><span class="ext-plg-desc">${esc(m.url || m.command)}</span></div>`),
    ...(p.rules || []).map(r => `<div class="ext-plg-item"><span class="ext-plg-kind">${esc(t('ext.plugin.part.rules'))} · ${esc(r.name)}</span><span class="ext-plg-desc">${esc(r.description)}</span></div>`),
   ];
+
+  // Hooks not asked about yet stand open in the row; once answered they are with the rest of what is inside.
+  const hooks = p.hookCount ? Plugins.hooksHtml(p, { actions: true }) : '';
+  const asking = p.enabled && p.hooksState === 'held';
 
   const mark = (starterMeta?.icon && STARTER_MARKS[starterMeta.icon]) || Plugins.glyph;
   const iconStyle = (starterMeta?.light || starterMeta?.dark)
@@ -1503,7 +1508,8 @@ class McpSettings {
       <button type="button" class="memory-switch mcp-server-switch" role="switch" aria-checked="${!!p.enabled}" data-pact="toggle" aria-label="${esc(p.displayName || p.name)}"><span class="memory-switch-knob"></span></button>
      </div>
     </div>
-    ${expanded ? `<div class="mcp-drawer ext-v1-drawer"><div class="ext-plg-items">${drawerItems.join('') || `<p class="mcp-drawer-empty">${esc(p.dir || '')}</p>`}</div></div>` : ''}
+    ${asking ? hooks : ''}
+    ${expanded ? `<div class="mcp-drawer ext-v1-drawer"><div class="ext-plg-items">${drawerItems.join('') + (asking ? '' : hooks) || `<p class="mcp-drawer-empty">${esc(p.dir || '')}</p>`}</div></div>` : ''}
    </div>`;
  }
 
@@ -1511,6 +1517,7 @@ class McpSettings {
   for (const card of this.pluginInstalledWrap.querySelectorAll('[data-plugin-id]')) {
    const id = card.dataset.pluginId;
    card.addEventListener('click', async e => {
+    if (Plugins.onHooksClick(e)) return;
     const btn = e.target.closest('[data-pact]');
     if (!btn) return;
     const act = btn.dataset.pact;

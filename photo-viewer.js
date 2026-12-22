@@ -20,6 +20,7 @@ const COME = { duration: 360, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', delay: 6
 const STORE = /^https:\/\/[\w-]+\.mm\.bing\.net\/th\?/;
 const SHARP = 1600;
 const CHEVRON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg>';
+const ANNOTATE_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.2 2.8a1.5 1.5 0 0 1 2.1 2.1L6 12.2l-3 .9.9-3 7.3-7.3Z"/></svg>';
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const escapeHtml = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -43,11 +44,14 @@ class PhotoViewer {
   return new PhotoViewer(options);
  }
 
- constructor({ items, index = 0, slider = null, opener = null }) {
+ constructor({ items, index = 0, slider = null, opener = null, annotate = null }) {
   this.opener = opener;
   this.items = items;
   this.index = index;
   this.slider = slider;
+  this.annotate = annotate && window.PhotoAnnotator ? annotate : null;
+  this.annotator = null;
+  this.annotatorClosedAt = 0;
   this.hidden = null;
   this.closing = false;
   const many = items.length > 1;
@@ -60,19 +64,29 @@ class PhotoViewer {
     <div class="viewer-foot">
      <span class="viewer-leaf">${many ? `<button type="button" class="viewer-arrow is-prev" aria-label="${escapeHtml(I18n.t('media.prev'))}">${CHEVRON}</button>` : ''}<span class="viewer-count"></span>${many ? `<button type="button" class="viewer-arrow is-next" aria-label="${escapeHtml(I18n.t('media.next'))}">${CHEVRON}</button>` : ''}</span>
      <span class="viewer-source"></span>
-     <button type="button" class="viewer-close">${escapeHtml(I18n.t('viewer.close'))}</button>
+     <span class="viewer-actions">
+      ${this.annotate ? `<button type="button" class="viewer-annotate">${ANNOTATE_ICON}<span class="viewer-annotate-label"></span><span class="viewer-annotate-badge" hidden></span></button>` : ''}
+      <button type="button" class="viewer-close">${escapeHtml(I18n.t('viewer.close'))}</button>
+     </span>
     </div>
    </div>`;
   this.frame = dialog.querySelector('.viewer-frame');
   this.prev = dialog.querySelector('.is-prev');
   this.next = dialog.querySelector('.is-next');
+  this.annotateBtn = dialog.querySelector('.viewer-annotate');
+  this.annotateBtn?.addEventListener('click', () => this.openAnnotator());
   dialog.querySelector('.viewer-close').addEventListener('click', () => this.close());
   this.prev?.addEventListener('click', () => this.go(this.index - 1));
   this.next?.addEventListener('click', () => this.go(this.index + 1));
-  dialog.addEventListener('cancel', event => { event.preventDefault(); this.close(); });
+  dialog.addEventListener('cancel', event => {
+   event.preventDefault();
+   if (this.annotator) { this.closeAnnotator(); return; }
+   if (performance.now() - this.annotatorClosedAt < 120) return;
+   this.close();
+  });
   dialog.addEventListener('keydown', event => this.onKey(event));
-  // A click on the dimmed chat around the photo closes it; on the photo itself nothing happens.
-  dialog.addEventListener('click', event => { if (event.target === dialog) this.close(); });
+  // A click on the dimmed chat around the photo closes it; on the photo itself (or while annotating) nothing happens.
+  dialog.addEventListener('click', event => { if (event.target === dialog && !this.annotator) this.close(); });
   this.resize = () => this.place(this.img, this.index);
   window.addEventListener('resize', this.resize);
   document.body.append(dialog);
@@ -141,6 +155,43 @@ class PhotoViewer {
   this.dialog.querySelector('.viewer-source').innerHTML = item.href && window.LinkChip ? LinkChip.html(item.href) : '';
   this.prev?.classList.toggle('is-hidden', this.index === 0);
   this.next?.classList.toggle('is-hidden', this.index === this.items.length - 1);
+  if (this.annotateBtn && this.annotate) {
+   const info = this.annotate.get?.(this.index);
+   const count = info?.marks?.length || 0;
+   this.annotateBtn.classList.toggle('has-marks', count > 0);
+   this.annotateBtn.querySelector('.viewer-annotate-label').textContent = I18n.t('annotate.button');
+   const badge = this.annotateBtn.querySelector('.viewer-annotate-badge');
+   badge.hidden = !count;
+   badge.textContent = count ? String(count) : '';
+  }
+ }
+
+ openAnnotator() {
+  if (this.closing || this.annotator || !this.annotate || !window.PhotoAnnotator) return;
+  const info = this.annotate.get?.(this.index);
+  if (!info?.sourceUrl) return;
+  this.dialog.classList.add('is-annotating');
+  this.annotator = new PhotoAnnotator({
+   name: info.name || this.items[this.index]?.name || '',
+   sourceUrl: info.sourceUrl,
+   marks: info.marks || [],
+   onSave: async result => {
+    await this.annotate.save?.(this.index, result);
+    this.close({ fromAnnotator: true });
+   },
+   onCancel: () => this.closeAnnotator(),
+  });
+  this.dialog.append(this.annotator.el);
+ }
+
+ closeAnnotator() {
+  if (!this.annotator) return;
+  this.annotatorClosedAt = performance.now();
+  this.annotator.destroy();
+  this.annotator = null;
+  this.dialog.classList.remove('is-annotating');
+  this.say();
+  this.annotateBtn?.focus?.({ preventScroll: true });
  }
 
  // The card the photo left stays empty while the photo is out, so there is only ever one of it.
@@ -197,35 +248,52 @@ class PhotoViewer {
  }
 
  onKey(event) {
+  if (this.annotator) return;
+  if (this.annotate && !event.ctrlKey && !event.metaKey && !event.altKey && (event.code === 'KeyA' || event.key === 'a' || event.key === 'A')) {
+   event.preventDefault();
+   this.openAnnotator();
+   return;
+  }
   const to = { ArrowLeft: this.index - 1, ArrowRight: this.index + 1, Home: 0, End: this.items.length - 1 }[event.key];
   if (to === undefined) return;
   event.preventDefault();
   this.go(to);
  }
 
- close() {
+ close({ fromAnnotator = false } = {}) {
   if (this.closing) return;
   this.closing = true;
   window.removeEventListener('resize', this.resize);
   const dialog = this.dialog, still = reducedMotion();
   // The stack may still be turning to this photo: it is set at once, so the photo lands on a card at rest.
   if (this.slider && this.slider.pos !== this.index) { this.slider.pos = this.index; this.slider.vel = 0; this.slider.render(); }
-  // It goes as the search does: the frame and its photo grow a little, as one thing, into a blur, quickly. The photo's
-  // card in the stack is there again at once, so the chat under the going frame is whole.
   if (this.hidden) this.hidden.style.visibility = '';
   this.hidden = null;
   document.documentElement.classList.remove('is-viewing');
-  const at = this.frame.getBoundingClientRect(), own = this.img.getBoundingClientRect();
-  this.img.style.transformOrigin = `${at.left + at.width / 2 - own.left}px ${at.top + at.height / 2 - own.top}px`;
   const away = still ? { opacity: 0 } : AWAY;
-  dialog.animate({ opacity: [1, 0] }, { ...GO, pseudoElement: '::backdrop' });
-  this.frame.animate(away, GO);
-  const flight = this.img.animate(away, GO);
   const done = () => {
+   if (this.annotator) { this.annotator.destroy(); this.annotator = null; }
    dialog.close();
    dialog.remove();
    (this.opener || this.slider?.el)?.focus?.({ preventScroll: true });
   };
+  if (fromAnnotator && this.annotator) {
+   // Animate the annotator studio itself out without flashing the hidden viewer frame back on screen.
+   dialog.animate({ opacity: [1, 0] }, { ...GO, pseudoElement: '::backdrop' });
+   const flight = this.annotator.el.animate(still ? { opacity: [1, 0] } : { opacity: [1, 0], transform: ['translate(-50%, -50%)', 'translate(-50%, -50%) scale(1.03)'], filter: ['blur(0px)', 'blur(8px)'] }, GO);
+   flight.finished.then(done, done);
+   return;
+  }
+  if (this.annotator) {
+   this.annotator.destroy();
+   this.annotator = null;
+   this.dialog.classList.remove('is-annotating');
+  }
+  const at = this.frame.getBoundingClientRect(), own = this.img.getBoundingClientRect();
+  this.img.style.transformOrigin = `${at.left + at.width / 2 - own.left}px ${at.top + at.height / 2 - own.top}px`;
+  dialog.animate({ opacity: [1, 0] }, { ...GO, pseudoElement: '::backdrop' });
+  this.frame.animate(away, GO);
+  const flight = this.img.animate(away, GO);
   flight.finished.then(done, done);
  }
 }

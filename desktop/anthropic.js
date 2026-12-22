@@ -3,6 +3,7 @@
 // Claude through the official Anthropic SDK with an API key. Anthropic doesn't let other apps use Claude Pro or Max subscriptions,
 // so there is no sign-in here. The chat's history arrives in the Chat Completions shape and goes out as Messages API blocks.
 const SDK = require('@anthropic-ai/sdk');
+const { named } = require('./identity');
 
 const Anthropic = SDK.default ?? SDK;
 const NO_VISION = '[A picture was here, but the selected model can\'t see pictures]';
@@ -28,7 +29,8 @@ const refuses = { fallbacks: new Set(), quiet: new Set() };
 
 // Retries of a dropped connection are the app's own, with one pause for every provider. What stays here is the second
 // ask without an extra the model turned down, further down.
-const client = ({ key, baseURL, defaultHeaders }) => new Anthropic({ apiKey: key, baseURL, defaultHeaders, maxRetries: 0 });
+// The library would name itself in the User-Agent; the app names itself instead (identity.js).
+const client = ({ key, baseURL, defaultHeaders }) => new Anthropic({ apiKey: key, baseURL, defaultHeaders: { ...named(), ...defaultHeaders }, maxRetries: 0 });
 
 // Everything the chat needs about a model comes from the Models API: name, window, vision and the effort levels it takes.
 function describe(model) {

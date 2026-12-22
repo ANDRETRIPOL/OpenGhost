@@ -1505,7 +1505,7 @@
   animation: mcp-sheet-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) 510ms backwards;
 }
 
-.mcp-sheet.is-coming .mcp-sheet-facts {
+.mcp-sheet.is-coming :is(.mcp-sheet-facts, .plugin-hooks) {
   animation: mcp-sheet-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) 570ms backwards;
 }
 
@@ -2932,4 +2932,89 @@
   .ext-v1-drawer {
     padding-left: 0;
   }
+}
+
+/* What a plugin's hooks run by themselves (plugins.js): in the card that installs it, in its row in Settings →
+   Extensions and in Settings → Rules. The commands are shown whole; a long list scrolls. */
+.plugin-hooks {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(var(--fg-rgb), 0.04);
+  text-align: left;
+}
+
+.plugin-hooks.is-card,
+.plugin-hooks.is-held {
+  background: rgba(var(--warn-rgb), 0.1);
+}
+
+.plugin-hooks-title {
+  margin: 0;
+  color: var(--fg-primary);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 18px;
+}
+
+.plugin-hooks-about {
+  margin: 3px 0 0;
+  color: var(--fg-secondary);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+
+.plugin-hooks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  margin: 10px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  outline: none;
+  list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--fg-rgb), 0.25) transparent;
+}
+
+.plugin-hooks-list:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.plugin-hooks-list li.is-inert {
+  opacity: 0.55;
+}
+
+.plugin-hooks-when {
+  display: block;
+  color: var(--fg-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.plugin-hooks-when span {
+  color: var(--fg-muted);
+}
+
+.plugin-hooks-list code {
+  display: block;
+  margin-top: 2px;
+  color: var(--fg-primary);
+  font-family: var(--mono-font, var(--font-mono));
+  font-size: 12px;
+  line-height: 17px;
+  overflow-wrap: anywhere;
+}
+
+.plugin-hooks-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.rules-plugins {
+  margin-top: 22px;
 }

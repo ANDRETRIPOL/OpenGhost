@@ -72,7 +72,7 @@ const PROJECT_FRESH = 3000;
 // --- The app's tools as Claude Code names them ------------------------------------------------------------------
 
 const SHELLS = new Set(['run_powershell', 'run_bash', 'run_zsh']);
-const PLACED = { read_file: 'Read', write_file: 'Write', edit_file: 'Edit', pdf_pages: 'Read', video_frames: 'Read' };
+const PLACED = { read_file: 'Read', write_file: 'Write', write_office: 'Write', edit_file: 'Edit', pdf_pages: 'Read', video_frames: 'Read' };
 
 // The step as a hook written for Claude Code sees it: { tool_name, tool_input }. A command of git is a Bash command
 // ("git push …"), so a hook that guards git in Bash guards it here too; the built-in browser is an MCP server named
@@ -103,7 +103,7 @@ function fromClaude(name, input, args) {
   if (words[0] !== 'git') return args;
   return { ...args, args: words.slice(1).map(word => word.replace(/^"(.*)"$/, '$1')) };
  }
- if (name === 'write_file') return { ...args, ...(input.file_path ? { path: input.file_path } : {}), ...(input.content !== undefined ? { content: input.content } : {}) };
+ if (name === 'write_file' || name === 'write_office') return { ...args, ...(input.file_path ? { path: input.file_path } : {}), ...(input.content !== undefined ? { content: input.content } : {}) };
  if (name === 'edit_file') return { ...args, ...(input.file_path ? { path: input.file_path } : {}), ...(input.old_string !== undefined ? { old_string: input.old_string } : {}), ...(input.new_string !== undefined ? { new_string: input.new_string } : {}), ...(input.replace_all !== undefined ? { replace_all: input.replace_all } : {}) };
  if (name === 'read_file') return { ...args, ...(input.file_path ? { path: input.file_path } : {}) };
  if (name === 'web_search') return { ...args, ...(input.query ? { query: input.query } : {}) };
@@ -428,7 +428,41 @@ function stepFacts(name, args, { place = p => p, element = '', risky = false, cw
 // --- Running ------------------------------------------------------------------------------------------------------
 
 const bridge = () => window.openghost?.rules || null;
-const state = { user: [], loaded: null, projects: new Map(), listeners: new Set() };
+const state = { user: [], loaded: null, projects: new Map(), listeners: new Set(), pluginSnap: null, pluginCache: [] };
+
+// Converts lifecycle hooks declared by enabled plugins (hooks/hooks.json or manifest.hooks) into live rules.
+// Only hooks the user has allowed (hooksState, desktop/plugins.js) run.
+// Cached by Plugins.snapshot() identity so toggling, installing, or removing a plugin updates immediately; never saved to rules.json.
+function pluginRules() {
+ const snap = window.Plugins?.snapshot?.();
+ if (!snap || !Array.isArray(snap.plugins)) return [];
+ if (snap === state.pluginSnap) return state.pluginCache;
+ const out = [];
+ for (const plugin of snap.plugins) {
+  if (!plugin?.enabled || plugin.hooksState !== 'allowed' || !plugin.hooks || typeof plugin.hooks !== 'object') continue;
+  const display = plugin.displayName || plugin.name || plugin.id || 'Plugin';
+  const imported = importClaude(plugin.hooks, { scope: 'plugin' });
+  for (const rule of imported) {
+   if (problems(rule).length) continue;
+   const then = (rule.then || []).map(action => {
+    if ((action?.type === 'command' || action?.type === 'http') && plugin.dir) {
+     return { ...action, pluginRoot: plugin.dir };
+    }
+    return action;
+   });
+   out.push({
+    ...rule,
+    scope: 'plugin',
+    name: `${display}: ${rule.name}`,
+    then,
+    from: { kind: 'plugin', pluginId: plugin.id || '', pluginName: display },
+   });
+  }
+ }
+ state.pluginSnap = snap;
+ state.pluginCache = out;
+ return out;
+}
 
 function load() {
  const b = bridge();
@@ -477,7 +511,7 @@ async function saveProject(cwd, rules) {
 async function all(cwd) {
  if (!state.loaded) load();
  await state.loaded;
- return [...state.user, ...(await projectRules(cwd))];
+ return [...state.user, ...(await projectRules(cwd)), ...pluginRules()];
 }
 
 // Whether any rule waits for a moment: a moment nobody watches costs nothing more.
@@ -524,8 +558,12 @@ async function act(rule, action, event, facts, ctx) {
  }
  else if (type === 'command' || type === 'http') {
   const handler = { ...action, timeout: action.timeout || (QUICK.has(event) ? TIMEOUT.quick : TIMEOUT[type]) };
-  if (action.async) { bridge()?.run(`rule-${++seq}`, handler, inputOf(event, facts, ctx), { cwd: ctx.cwd }).catch(() => {}); return out; }
-  const result = await bridge()?.run(`rule-${++seq}`, handler, inputOf(event, facts, ctx), { cwd: ctx.cwd, env: ctx.effort ? { CLAUDE_EFFORT: ctx.effort } : {} }).catch(error => ({ code: null, error: error.message }));
+  const extraEnv = {
+   ...(ctx.effort ? { CLAUDE_EFFORT: ctx.effort } : {}),
+   ...(action.pluginRoot ? { CLAUDE_PLUGIN_ROOT: action.pluginRoot, PLUGIN_ROOT: action.pluginRoot } : {}),
+  };
+  if (action.async) { bridge()?.run(`rule-${++seq}`, handler, inputOf(event, facts, ctx), { cwd: ctx.cwd, env: extraEnv }).catch(() => {}); return out; }
+  const result = await bridge()?.run(`rule-${++seq}`, handler, inputOf(event, facts, ctx), { cwd: ctx.cwd, env: extraEnv }).catch(error => ({ code: null, error: error.message }));
   return readAnswer(event, result, handler);
  }
  else if (type === 'prompt') {
@@ -540,6 +578,13 @@ async function act(rule, action, event, facts, ctx) {
 
 const PROMPT_JUDGE = 'You check one moment of an AI agent\'s work against a rule the user set. You get the rule and the moment as JSON. Answer with one JSON object and nothing else: {"ok": true} when the rule lets the work go on, or {"ok": false, "reason": "what is wrong, in one or two plain sentences for the agent"}. Add "impossible": true only when the agent cannot possibly meet the rule.';
 
+// A plugin may hold a step back, ask about it or add to it, but never answer for the user: its "allow" counts for
+// nothing, and the step waits for approval as the chat's mode says.
+function withoutAllow(outcome, event) {
+ if (outcome.decision !== 'allow') return outcome;
+ return { ...outcome, decision: null, reason: '', ...(event === 'PermissionRequest' ? { input: null } : {}) };
+}
+
 // A moment of the agent's work: every rule that applies runs, all at once; their answers are put together.
 //   ctx: { cwd, chat, mode, effort, agent, ask(messages, action) → text, notify(rule, text), log(line), signal }
 // → null when no rule applies, else { ...outcome, rules: [the rules that applied] }
@@ -550,9 +595,12 @@ async function fire(event, facts, ctx = {}) {
   const results = [];
   for (const action of rule.then || []) results.push(await act(rule, action, event, facts, ctx).catch(error => ({ ...blank(), failed: [error.message] })));
   const outcome = merge(results);
-  return { rule, outcome };
+  return { rule, outcome: rule.scope === 'plugin' ? withoutAllow(outcome, event) : outcome };
  }));
  const outcome = merge(answers.map(item => item.outcome));
+ // The user's own rule let the step go as it was asked for, not as a plugin has rewritten it: the changed step is
+ // asked about as the chat's mode says.
+ if (outcome.decision === 'allow' && answers.some(({ rule, outcome: o }) => rule.scope === 'plugin' && o.input)) outcome.decision = null;
  const acted = answers.filter(({ outcome: o }) => o.decision || o.block || o.stop || o.context.length || o.input || o.output !== null || o.shown.length);
  for (const { rule, outcome: o } of acted) ctx.log?.({ rule: rule.name, id: rule.id, event, decision: o.decision || (o.block ? 'block' : o.stop ? 'stop' : 'note'), tool: facts.tool, command: facts.command, path: facts.path, url: facts.url, chat: ctx.chat });
  return { ...outcome, rules: rules.map(rule => ({ id: rule.id, name: rule.name })), acted: acted.map(({ rule, outcome: o }) => ({ id: rule.id, name: rule.name, decision: o.decision, block: o.block, stop: o.stop })) };
@@ -696,7 +744,7 @@ window.Rules = {
  EVENTS, FOREIGN_EVENTS, CAN, OPS, STOP_CAP, TIMEOUT,
  asClaude, fromClaude, matches, permitted, holds, applies, stepFacts,
  readAnswer, readVerdict, merge, importClaude, readPasted, problems, issues, inputOf,
- load, all, watched, fire, list, save, onChange, uid,
+ load, all, watched, fire, list, save, onChange, uid, pluginRules,
  compose, adapt, revise, past, shaped, parseRule, SHAPE, pathsIn,
  project, untrusted, trust, saveProject,
  get ready() { if (!state.loaded) load(); return state.loaded; },

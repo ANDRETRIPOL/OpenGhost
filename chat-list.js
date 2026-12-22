@@ -70,8 +70,26 @@ function action(className, name, icon) {
 // Three dots, one over another: the rest of what can be done with a chat.
 const DOTS = '<svg class="glyph glyph-dots" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>';
 
-// The most chats that stand pinned at the top of the list at once.
+// The most chats that stand pinned at the top of the list at once (including forks).
 const PIN_LIMIT = 5;
+// In Chat mode, the left sidebar shows at most this many chats total (pinned + newest unpinned);
+// once total chats exceed this cap, an "All chats" button opens the full archive folder dialog.
+const CHAT_SIDEBAR_LIMIT = 15;
+const CHEVRON_RIGHT = '<svg class="glyph glyph-all-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg>';
+const SEARCH_ICON = '<svg class="glyph glyph-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>';
+
+function archiveBucket(time, now = Date.now()) {
+ const d = new Date(now);
+ const startToday = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+ const startYesterday = startToday - DAY;
+ const startWeek = startToday - 6 * DAY;
+ const startMonth = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+ if (time >= startToday) return 'today';
+ if (time >= startYesterday) return 'yesterday';
+ if (time >= startWeek) return 'week';
+ if (time >= startMonth) return 'month';
+ return 'earlier';
+}
 
 function label(el, text) {
  el.setAttribute('aria-label', text);
@@ -130,7 +148,7 @@ function place(parent, children) {
 }
 
 class ChatList {
- constructor({ root, library, chat, onNewFolder, onNewChat, onLock, onNewRoutine = null, onSkills = null, onMcp = null, onCalendar = null, onFork = null, onSplit = null }) {
+ constructor({ root, library, chat, onNewFolder, onNewChat, onLock, onNewRoutine = null, onSkills = null, onMcp = null, onCalendar = null, onFork = null, onSplit = null, onMoveWorkspace = null }) {
   this.root = root;
   this.list = root.querySelector('.chats-list');
   this.library = library;
@@ -145,7 +163,6 @@ class ChatList {
   this.onSkills = onSkills;
   // The MCP Extensions row right under Skills (Ghost mode only): opens Settings → MCP Extensions.
   this.onMcp = onMcp;
-  this.mcpActiveCount = 0;
   // The Calendar row under it opens the calendar's page in the chat's place (calendar.js); while it is open no chat's
   // row is the active one.
   this.onCalendar = onCalendar;
@@ -153,6 +170,7 @@ class ChatList {
   // Fork a whole chat (chat.js), from the dots' menu; how far in each chat's row stands, as `tree` put it.
   this.onFork = onFork;
   this.onSplit = onSplit;
+  this.onMoveWorkspace = onMoveWorkspace;
   this.depths = new Map();
   // The groups whose chats all show (see `trim`), and the one whose rest is coming out now.
   this.opened = new Set();
@@ -165,8 +183,14 @@ class ChatList {
     if (name === 'rename') this.rename(id);
     else if (name === 'split') this.onSplit?.(id);
     else if (name === 'fork') this.onFork?.(id);
+    else if (name === 'move-workspace') this.onMoveWorkspace?.(id);
     else if (name === 'lock') this.onLock?.(id, row, from);
     else if (name === 'permissions') return this.library.resetPermissions(id);
+    else if (name === 'reset-helpers') {
+     this.library.update?.(id, { helperDefault: null });
+     const open = this.chat?.conversations?.get?.(id);
+     if (open) open.helperDefault = null;
+    }
     else if (name === 'delete') this.remove(id);
    },
   });
@@ -193,10 +217,12 @@ class ChatList {
   this.list.addEventListener('click', event => this.onClick(event));
   this.list.addEventListener('contextmenu', event => this.onContextMenu(event));
   this.list.addEventListener('keydown', event => this.onKey(event));
-  this.list.addEventListener('pointerover', event => this.hover(event.target.closest('.chat-row, .chats-folder-head, .chats-more')));
+  this.list.addEventListener('pointerover', event => this.hover(event.target.closest('.chat-row, .chats-folder-head, .chats-more, .chats-all-trigger')));
   this.list.addEventListener('pointerleave', () => this.hover(null));
   this.list.addEventListener('dragstart', event => this.onDragStart(event));
   this.list.addEventListener('dragend', () => this.onDragEnd());
+  this.plainSidebarIds = new Set();
+  this.archive = null;
   setInterval(() => this.clock(), CLOCK);
   this.render();
  }
@@ -212,12 +238,18 @@ class ChatList {
   // The mode, lock or row can change while the permission file is read.
   if (this.rows.get(id) !== item) return null;
   reset = !plain && reset && (this.chat.modeOf?.({ record: this.library.chat(id) }) || this.chat.settings?.mode) === 'ask' && !this.library.isLocked(id);
+  const resetHelpers = !plain && !this.library.isLocked(id) && !!this.library.chat?.(id)?.helperDefault;
+  const record = this.library.chat?.(id);
+  const canMove = !!(this.onMoveWorkspace && record && !record.routine && !this.library.isLocked(id));
+  const moveBusy = canMove && !!this.chat.isChatActive?.(id);
   return [
    { name: 'rename', label: I18n.t('chat.rename'), icon: Glyphs.pencil, disabled: item.rename.disabled },
    ...(this.onSplit && this.chat.activeId !== id && !this.chat.workspace?.viewOfId(id) ? [{ name: 'split', label: I18n.t('split.open'), icon: Glyphs.split, disabled: this.chat.workspace && !this.chat.workspace.canFit() }] : []),
    ...(this.onFork ? [{ name: 'fork', label: I18n.t('chat.fork'), icon: Glyphs.fork, disabled: this.library.isLocked(id) }] : []),
+   ...(canMove ? [{ name: 'move-workspace', label: I18n.t(plain ? 'chat.moveToGhost' : 'chat.moveToChat'), icon: plain ? Glyphs.ghost : Glyphs.bubble, disabled: moveBusy }] : []),
    { name: 'lock', label: item.lock.getAttribute('aria-label') || I18n.t('chat.lock'), icon: Glyphs.padlock, disabled: item.lock.disabled },
    ...(reset ? [{ name: 'permissions', label: I18n.t('approve.reset'), icon: Glyphs.shield }] : []),
+   ...(resetHelpers ? [{ name: 'reset-helpers', label: I18n.t('helpers.resetChoice'), icon: Glyphs.ghost }] : []),
    { name: 'delete', label: I18n.t('chat.delete'), icon: Glyphs.trash },
   ];
  }
@@ -231,10 +263,55 @@ class ChatList {
   const next = mode === 'chat' ? 'chat' : 'ghost';
   if (next === this.workspace) return;
   this.workspace = next;
+  if (next !== 'chat') this.archive?.close();
   this.hover(null);
   this.switchingWorkspace = true;
   this.render();
   this.switchingWorkspace = false;
+ }
+
+ entryChats(entry) {
+  const pair = this.pairItems?.get(entry.id);
+  return pair?.rows || pair?.chats || [entry];
+ }
+
+ countEntries(entries) {
+  let n = 0;
+  for (const entry of entries) n += this.entryChats(entry).length;
+  return n;
+ }
+
+ takeChats(entries, limit) {
+  if (limit <= 0) return [];
+  const out = [];
+  let used = 0;
+  for (const entry of entries) {
+   const size = this.entryChats(entry).length;
+   if (used + size > limit && used > 0) break;
+   if (used >= limit) break;
+   out.push(entry);
+   used += size;
+  }
+  return out;
+ }
+
+ allChatsTrigger(total) {
+  if (!this.allTriggerEl) {
+   const btn = this.allTriggerEl = element('button', 'chats-all-trigger');
+   btn.type = 'button';
+   btn.dataset.action = 'open-all-chats';
+   btn.setAttribute('aria-haspopup', 'dialog');
+   btn.innerHTML = `<span class="chats-all-trigger-main"><span class="chats-all-trigger-label"></span><span class="chats-all-count"></span></span><span class="chats-all-trigger-chev" aria-hidden="true">${CHEVRON_RIGHT}</span>`;
+  }
+  this.allTriggerEl.querySelector('.chats-all-trigger-label').textContent = I18n.t('chats.all');
+  this.allTriggerEl.querySelector('.chats-all-count').textContent = String(total);
+  label(this.allTriggerEl, `${I18n.t('chats.all')} (${total})`);
+  return this.allTriggerEl;
+ }
+
+ openArchive(tab = 'all') {
+  if (!this.archive) this.archive = new ChatArchiveModal(this);
+  this.archive.open(tab);
  }
 
  heading(text, button) {
@@ -557,16 +634,27 @@ class ChatList {
    const routines = this.onNewRoutine ? live.filter(chat => !chat.pinned && chat.routine).sort((a, b) => soon(a) - soon(b) || recent(a, b)) : [];
    const loose = this.tree(live.filter(chat => !chat.pinned && !routines.includes(chat)));
    const draft = !query && this.chat.isDraft;
+   const pinnedShown = query ? pinned : this.takeChats(pinned, PIN_LIMIT);
+   const pinnedTotal = this.countEntries(pinnedShown);
+   const looseTotal = this.countEntries(loose);
+   const totalPlain = this.countEntries(pinned) + looseTotal;
+   const hasOverflow = !query && totalPlain > CHAT_SIDEBAR_LIMIT;
+   const looseShown = hasOverflow ? this.takeChats(loose, Math.max(0, CHAT_SIDEBAR_LIMIT - pinnedTotal)) : loose;
+   this.plainSidebarIds = new Set([...pinnedShown, ...looseShown].flatMap(entry => this.entryChats(entry).map(c => c.id)));
    if (this.onCalendar && !query) order.push(this.calendarRow());
    if (this.onNewRoutine && (!query || routines.length)) order.push(this.routinesGroup(routines, !!query, seen));
-   if (pinned.length) order.push(this.pinnedHead, ...pinned.map(chat => this.item(chat, seen)));
-   if ((pinned.length || this.onNewRoutine || this.onCalendar) && (loose.length || draft)) order.push(this.chatsHead);
+   if (pinnedShown.length) order.push(this.pinnedHead, ...pinnedShown.map(chat => this.item(chat, seen)));
+   if (hasOverflow) {
+    order.push(this.allChatsTrigger(totalPlain));
+   } else if ((pinnedShown.length || this.onNewRoutine || this.onCalendar) && (looseShown.length || draft)) {
+    order.push(this.chatsHead);
+   }
    if (draft) {
     if (!this.draft.row.isConnected || this.draft.row.parentElement !== this.list) this.draft.fresh = true;
     order.push(this.draft.row);
    }
-   order.push(...loose.map(chat => this.item(chat, seen)));
-   if (!pinned.length && !loose.length && !draft && !routines.length) {
+   order.push(...looseShown.map(chat => this.item(chat, seen)));
+   if (!pinnedShown.length && !looseShown.length && !draft && !routines.length) {
     this.hint.textContent = I18n.t(query ? 'chats.nothing' : 'chats.empty');
     order.push(this.hint);
    }
@@ -615,6 +703,7 @@ class ChatList {
    } else item.row.animate([{ opacity: 0, transform: 'translateX(-8px)' }, { opacity: 1, transform: 'none' }], ENTER);
   }
   if (this.hovered) this.wake(FLIP.duration);
+  if (this.archive?.isOpen()) this.archive.refresh({ animate: true });
  }
 
  folder(folder, chats, searching, seen, draft) {
@@ -665,26 +754,12 @@ class ChatList {
    group.head.removeAttribute('aria-expanded');
    group.head.setAttribute('aria-haspopup', 'dialog');
    group.add.remove();
-   group.count = element('span', 'chats-calendar-count');
-   group.countText = element('span', 'chats-calendar-count-n');
-   group.count.append(group.countText);
-   group.count.hidden = !this.mcpActiveCount;
-   if (this.mcpActiveCount) group.countText.textContent = String(this.mcpActiveCount);
-   group.head.append(group.count);
   }
   return this.mcpGroup.section;
  }
 
- mcpCount(n) {
-  this.mcpActiveCount = Number(n) || 0;
-  const group = this.mcpGroup;
-  if (!group?.count) return;
-  group.count.hidden = !this.mcpActiveCount;
-  group.countText.textContent = this.mcpActiveCount ? String(this.mcpActiveCount) : '';
- }
-
- // The Calendar row: like the Skills row, a head with nothing under it, and at its end how many entries today still
- // has.
+ // The Calendar row: like the Skills row, a head with nothing under it. Its sign is red while today still has something
+ // written on it (calendarDue).
  calendarRow() {
   if (!this.calendarGroup) {
    const group = this.calendarGroup = this.group({ path: null, name: I18n.t('cal.title') }, true, true);
@@ -694,29 +769,24 @@ class ChatList {
    group.head.removeAttribute('aria-expanded');
    group.head.setAttribute('aria-pressed', 'false');
    group.add.remove();
-   group.count = element('span', 'chats-calendar-count');
-   group.countText = element('span', 'chats-calendar-count-n');
-   group.count.append(group.countText);
-   group.count.hidden = true;
-   group.head.append(group.count);
+   group.section.classList.toggle('is-due', !!this.due);
   }
   return this.calendarGroup.section;
  }
 
- // The calendar's page opened or put away: its row is the active one, and no chat's row is.
- calendar(open) {
-  this.calendarOpen = !!open;
+ // The calendar's page opened or put away: its row is the active one, and no chat's row is. `beside`: it is only the
+ // calendar in small (calendar-peek.js), and the chat stays the active one.
+ calendar(open, beside = false) {
+  this.calendarOpen = !!open && !beside;
   const group = this.calendarGroup;
-  if (group) { group.section.classList.toggle('is-open', this.calendarOpen); group.head.setAttribute('aria-pressed', String(this.calendarOpen)); }
+  if (group) { group.section.classList.toggle('is-open', !!open); group.head.setAttribute('aria-pressed', String(!!open)); }
   this.root.classList.toggle('is-calendar-open', this.calendarOpen);
   for (const item of this.rows.values()) item.row.classList.toggle('is-active', !this.calendarOpen && item.row.dataset.id === this.chat.activeId);
  }
 
- calendarCount(n) {
-  const group = this.calendarGroup;
-  if (!group) return;
-  group.count.hidden = !n;
-  group.countText.textContent = n ? String(n) : '';
+ calendarDue(on) {
+  this.due = !!on;
+  this.calendarGroup?.section.classList.toggle('is-due', this.due);
  }
 
  calendarIcon() { return this.calendarGroup?.head.querySelector('.chats-folder-icon') || null; }
@@ -868,7 +938,7 @@ class ChatList {
  measure() {
   const tops = new Map();
   if (reducedMotion()) return tops;
-  for (const node of this.list.querySelectorAll('.chat-row, .chats-more, .chats-folder, .chats-heading')) tops.set(node, node.getBoundingClientRect().top);
+  for (const node of this.list.querySelectorAll('.chat-row, .chats-more, .chats-folder, .chats-heading, .chats-all-trigger')) tops.set(node, node.getBoundingClientRect().top);
   return tops;
  }
 
@@ -908,7 +978,8 @@ class ChatList {
   const button = event.target.closest('[data-action]');
   if (button) {
    const id = button.closest('.chat-row')?.dataset.id, group = button.closest('.chats-folder')?.__group;
-   if (button.dataset.action === 'new-folder') this.onNewFolder();
+   if (button.dataset.action === 'open-all-chats') this.openArchive('all');
+   else if (button.dataset.action === 'new-folder') this.onNewFolder();
    else if (button.dataset.action === 'new-routine') this.onNewRoutine?.(group.head);
    else if (button.dataset.action === 'new-chat') this.newChat(group);
    else if (button.dataset.action === 'delete-folder') this.askDeleteFolder(group);
@@ -1001,22 +1072,33 @@ class ChatList {
   this.onNewChat(group.home ? null : { path: folder.path, name: folder.name });
  }
 
- // At most PIN_LIMIT chats pinned: a press on another one's pin shakes it, and its label says why.
- togglePin(id) {
-  const chat = this.library.chat(id);
-  if (!chat) return;
-  const plain = chat.kind === 'chat';
-  if (!chat.pinned && this.library.chats.filter(one => one.pinned && (plain ? one.kind === 'chat' : one.kind !== 'chat')).length >= PIN_LIMIT) { this.refusePin(id); return; }
-  this.library.update(id, { pinned: !chat.pinned });
+ // At most PIN_LIMIT chats pinned (including forks): a press on another one's pin shakes it, and its label says why.
+ pinnedCount(plain) {
+  return this.library.chats.filter(one => one.pinned && (plain ? one.kind === 'chat' : one.kind !== 'chat')).length;
  }
 
- refusePin(id) {
+ togglePin(id, fromEl = null) {
+  const chat = this.library.chat(id);
+  if (!chat) return false;
+  const plain = chat.kind === 'chat';
+  if (!chat.pinned && this.pinnedCount(plain) >= PIN_LIMIT) { this.refusePin(id, fromEl); return false; }
+  this.library.update(id, { pinned: !chat.pinned });
+  return true;
+ }
+
+ refusePin(id, fromEl = null) {
   const item = this.rows.get(id);
-  if (!item) return;
-  label(item.pin, I18n.t('chat.pinLimit', { n: PIN_LIMIT }));
-  item.pin.animate([{ translate: '0' }, { translate: '-3px 0' }, { translate: '3px 0' }, { translate: '-2px 0' }, { translate: '1px 0' }, { translate: '0' }], { duration: 380, easing: 'ease-out' });
-  clearTimeout(item.pinTimer);
-  item.pinTimer = setTimeout(() => { if (!item.pinned) label(item.pin, I18n.t('chat.pin')); }, 2600);
+  const pinEl = fromEl || item?.pin;
+  if (!pinEl) return;
+  label(pinEl, I18n.t('chat.pinLimit', { n: PIN_LIMIT }));
+  if (!reducedMotion()) {
+   pinEl.animate([{ translate: '0' }, { translate: '-3px 0' }, { translate: '3px 0' }, { translate: '-2px 0' }, { translate: '1px 0' }, { translate: '0' }], { duration: 380, easing: 'ease-out' });
+  }
+  clearTimeout(pinEl.__pinTimer);
+  pinEl.__pinTimer = setTimeout(() => {
+   const cur = this.library.chat(id);
+   if (!cur?.pinned) label(pinEl, I18n.t('chat.pin'));
+  }, 2600);
  }
 
  askDelete(id) {
@@ -1144,6 +1226,449 @@ class ChatList {
   style.height = `${Math.max(0, g.h[0]).toFixed(2)}px`;
   style.opacity = Math.min(1, Math.max(0, g.o[0])).toFixed(3);
   if (moving || now < this.until) this.raf = requestAnimationFrame(this.tick);
+ }
+}
+
+class ChatArchiveModal {
+ constructor(list) {
+  this.list = list;
+  this.tab = 'all'; // 'all' | 'older' | 'pinned'
+  this.query = '';
+  this.confirmId = '';
+  this.confirmTimer = 0;
+  this.dialog = null;
+ }
+
+ isOpen() {
+  return !!this.dialog?.open;
+ }
+
+ ensure() {
+  if (this.dialog) return;
+  const dialog = this.dialog = document.createElement('dialog');
+  dialog.className = 'chats-archive-dialog';
+  dialog.setAttribute('closedby', 'any');
+  dialog.setAttribute('aria-labelledby', 'chats-archive-title');
+  dialog.tabIndex = -1;
+  dialog.innerHTML = `
+   <nav class="chats-archive-nav" aria-label="${I18n.t('chats.all')}">
+    <div class="chats-archive-heading" id="chats-archive-title">
+     <span class="chats-archive-heading-icon" aria-hidden="true">${Glyphs.folder}</span>
+     <span class="chats-archive-heading-text"></span>
+    </div>
+    <div class="chats-archive-tabs" role="tablist" aria-orientation="vertical">
+     <span class="chats-archive-glide" aria-hidden="true"></span>
+     <button type="button" class="chats-archive-tab" role="tab" data-tab="all" aria-selected="true">
+      <span class="chats-archive-tab-icon" aria-hidden="true">${Glyphs.bubble}</span>
+      <span class="chats-archive-tab-label"></span>
+      <span class="chats-all-count" data-count="all"></span>
+     </button>
+     <button type="button" class="chats-archive-tab" role="tab" data-tab="older" aria-selected="false">
+      <span class="chats-archive-tab-icon" aria-hidden="true">${Glyphs.folder}</span>
+      <span class="chats-archive-tab-label"></span>
+      <span class="chats-all-count" data-count="older"></span>
+     </button>
+     <button type="button" class="chats-archive-tab" role="tab" data-tab="pinned" aria-selected="false">
+      <span class="chats-archive-tab-icon" aria-hidden="true">${Glyphs.pin}</span>
+      <span class="chats-archive-tab-label"></span>
+      <span class="chats-all-count" data-count="pinned"></span>
+     </button>
+    </div>
+   </nav>
+   <div class="chats-archive-body">
+    <div class="chats-archive-top">
+     <label class="chats-archive-search">
+      <span class="chats-archive-search-icon" aria-hidden="true">${SEARCH_ICON}</span>
+      <input type="text" class="chats-archive-input" autocomplete="off" spellcheck="false">
+      <button type="button" class="chats-archive-clear" hidden aria-label="${I18n.t('close') || 'Clear'}">${Glyphs.close}</button>
+     </label>
+     <close-button class="chats-archive-close"></close-button>
+    </div>
+    <div class="chats-archive-scroll" role="list"></div>
+   </div>`;
+  document.body.append(dialog);
+
+  this.nav = dialog.querySelector('.chats-archive-nav');
+  this.titleText = dialog.querySelector('.chats-archive-heading-text');
+  this.tabsWrap = dialog.querySelector('.chats-archive-tabs');
+  this.tabGlide = dialog.querySelector('.chats-archive-glide');
+  this.tabs = [...dialog.querySelectorAll('.chats-archive-tab')];
+  this.input = dialog.querySelector('.chats-archive-input');
+  this.clearBtn = dialog.querySelector('.chats-archive-clear');
+  this.closeBtn = dialog.querySelector('.chats-archive-close');
+  this.scroll = dialog.querySelector('.chats-archive-scroll');
+
+  this.closeBtn.addEventListener('dismiss', () => this.close());
+  dialog.addEventListener('click', event => {
+   if (event.target === dialog) this.close();
+  });
+  dialog.addEventListener('close', () => {
+   clearTimeout(this.confirmTimer);
+   this.confirmId = '';
+  });
+  this.tabsWrap.addEventListener('click', event => {
+   const btn = event.target.closest('.chats-archive-tab');
+   if (!btn) return;
+   this.setTab(btn.dataset.tab);
+  });
+  this.input.addEventListener('input', () => {
+   this.query = this.input.value;
+   this.clearBtn.hidden = !this.query;
+   this.renderList({ animate: true });
+  });
+  this.clearBtn.addEventListener('click', () => {
+   this.query = '';
+   this.input.value = '';
+   this.clearBtn.hidden = true;
+   this.input.focus();
+   this.renderList({ animate: true });
+  });
+  this.scroll.addEventListener('scroll', () => this.syncFades(), { passive: true });
+  this.scroll.addEventListener('click', event => this.onListClick(event));
+  dialog.addEventListener('keydown', event => this.onKey(event));
+ }
+
+ open(tab = 'all') {
+  this.ensure();
+  this.tab = tab;
+  this.query = '';
+  this.confirmId = '';
+  clearTimeout(this.confirmTimer);
+  this.input.value = '';
+  this.clearBtn.hidden = true;
+  this.syncCopy();
+  this.refresh();
+  if (!this.dialog.open) this.dialog.showModal();
+  requestAnimationFrame(() => {
+   this.placeGlide(false);
+   this.syncFades();
+   this.input.focus({ preventScroll: true });
+  });
+ }
+
+ close() {
+  if (this.dialog?.open) this.dialog.close();
+ }
+
+ syncCopy() {
+  this.titleText.textContent = I18n.t('chats.all');
+  this.nav.setAttribute('aria-label', I18n.t('chats.all'));
+  this.input.placeholder = I18n.t('chats.archive.search');
+  this.input.setAttribute('aria-label', I18n.t('chats.archive.search'));
+  const labels = {
+   all: I18n.t('chats.archive.tabAll'),
+   older: I18n.t('chats.archive.tabOlder'),
+   pinned: I18n.t('chats.archive.tabPinned'),
+  };
+  for (const btn of this.tabs) {
+   btn.querySelector('.chats-archive-tab-label').textContent = labels[btn.dataset.tab] || '';
+  }
+ }
+
+ setTab(tab) {
+  if (!['all', 'older', 'pinned'].includes(tab) || tab === this.tab) return;
+  this.tab = tab;
+  this.confirmId = '';
+  clearTimeout(this.confirmTimer);
+  this.syncTabStates();
+  this.placeGlide(true);
+  this.scroll.scrollTop = 0;
+  this.renderList({ animate: true });
+  this.syncFades();
+ }
+
+ syncTabStates() {
+  for (const btn of this.tabs) {
+   const active = btn.dataset.tab === this.tab;
+   btn.setAttribute('aria-selected', String(active));
+   btn.tabIndex = active ? 0 : -1;
+  }
+ }
+
+ placeGlide(animate = true) {
+  const active = this.tabs.find(btn => btn.dataset.tab === this.tab);
+  if (!active || !this.tabGlide) return;
+  if (!animate || reducedMotion()) this.tabGlide.style.transition = 'none';
+  this.tabGlide.style.transform = `translateY(${active.offsetTop}px)`;
+  this.tabGlide.style.height = `${active.offsetHeight}px`;
+  this.tabGlide.style.opacity = '1';
+  if (!animate || reducedMotion()) { void this.tabGlide.offsetTop; this.tabGlide.style.transition = ''; }
+ }
+
+ plainChats() {
+  const lib = this.list.library;
+  return lib.chats.filter(c => c && c.kind === 'chat' && !c.routine);
+ }
+
+ refresh({ animate = false } = {}) {
+  if (!this.dialog) return;
+  this.syncCopy();
+  this.syncTabStates();
+  const all = this.plainChats();
+  const sidebarIds = this.list.plainSidebarIds || new Set();
+  const pinned = all.filter(c => c.pinned);
+  const older = all.filter(c => !sidebarIds.has(c.id));
+  this.dialog.querySelector('[data-count="all"]').textContent = String(all.length);
+  this.dialog.querySelector('[data-count="older"]').textContent = String(older.length);
+  this.dialog.querySelector('[data-count="pinned"]').textContent = String(pinned.length);
+  this.renderList({ animate: animate && this.dialog.open });
+  if (this.dialog.open) this.placeGlide(false);
+ }
+
+ renderList({ animate = false } = {}) {
+  const canAnimate = animate && !reducedMotion() && !!this.dialog?.open;
+  const beforeRows = new Map();
+  const beforeHeads = new Map();
+  if (canAnimate) {
+   for (const el of this.scroll.querySelectorAll('.chats-archive-row')) {
+    beforeRows.set(el.dataset.id, el.getBoundingClientRect().top);
+   }
+   for (const el of this.scroll.querySelectorAll('.chats-archive-group')) {
+    const head = el.querySelector('.chats-archive-group-head');
+    if (el.dataset.group && head) beforeHeads.set(el.dataset.group, head.getBoundingClientRect().top);
+   }
+  }
+
+  const lib = this.list.library;
+  const all = this.plainChats();
+  const sidebarIds = this.list.plainSidebarIds || new Set();
+  const q = this.query.trim().toLowerCase();
+  const matches = chat => !q || (!lib.isLocked(chat.id) && (lib.titleOf(chat) || '').toLowerCase().includes(q));
+  const recent = (a, b) => (b.updated || 0) - (a.updated || 0);
+
+  let pool = all;
+  if (this.tab === 'older') pool = all.filter(c => !sidebarIds.has(c.id));
+  else if (this.tab === 'pinned') pool = all.filter(c => c.pinned);
+  pool = pool.filter(matches);
+
+  const frag = document.createDocumentFragment();
+  if (!pool.length) {
+   const msg = q
+    ? I18n.t('chats.nothing')
+    : this.tab === 'older'
+     ? I18n.t('chats.archive.emptyOlder')
+     : this.tab === 'pinned'
+      ? I18n.t('chats.archive.emptyPinned')
+      : I18n.t('chats.empty');
+   const empty = element('div', 'chats-archive-empty', msg);
+   frag.append(empty);
+   this.scroll.replaceChildren(frag);
+   if (canAnimate) {
+    empty.animate([
+     { opacity: 0, transform: 'translateY(6px)', filter: 'blur(3px)' },
+     { opacity: 1, transform: 'none', filter: 'blur(0)' },
+    ], { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' });
+   }
+   this.syncFades();
+   return;
+  }
+
+  const sections = [];
+  if (this.tab === 'pinned') {
+   sections.push({ key: 'pinned', label: I18n.t('chats.pinned'), chats: [...pool].sort(recent) });
+  } else {
+   const pinnedIn = this.tab === 'all' ? pool.filter(c => c.pinned).sort(recent) : [];
+   const rest = (this.tab === 'all' ? pool.filter(c => !c.pinned) : pool).sort(recent);
+   if (pinnedIn.length) sections.push({ key: 'pinned', label: I18n.t('chats.pinned'), chats: pinnedIn });
+   const bucketOrder = ['today', 'yesterday', 'week', 'month', 'earlier'];
+   const buckets = new Map();
+   const now = Date.now();
+   for (const chat of rest) {
+    const b = archiveBucket(chat.updated || chat.created || 0, now);
+    if (!buckets.has(b)) buckets.set(b, []);
+    buckets.get(b).push(chat);
+   }
+   for (const b of bucketOrder) {
+    const list = buckets.get(b);
+    if (list?.length) sections.push({ key: b, label: I18n.t(`chats.archive.${b}`), chats: list });
+   }
+  }
+
+  for (const sec of sections) {
+   const group = element('section', 'chats-archive-group');
+   group.dataset.group = sec.key;
+   const head = element('div', 'chats-archive-group-head');
+   head.append(element('span', 'chats-archive-group-title', sec.label), element('span', 'chats-all-count', String(sec.chats.length)));
+   group.append(head);
+   const listEl = element('div', 'chats-archive-rows');
+   for (const chat of sec.chats) listEl.append(this.buildRow(chat, sidebarIds));
+   group.append(listEl);
+   frag.append(group);
+  }
+
+  this.scroll.replaceChildren(frag);
+  this.syncFades();
+
+  if (canAnimate) {
+   const viewRect = this.scroll.getBoundingClientRect();
+   const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
+   for (const group of this.scroll.querySelectorAll('.chats-archive-group')) {
+    const head = group.querySelector('.chats-archive-group-head');
+    if (!head) continue;
+    const rect = head.getBoundingClientRect();
+    if (rect.bottom < viewRect.top - 40 || rect.top > viewRect.bottom + 40) continue;
+    const oldTop = beforeHeads.get(group.dataset.group);
+    if (oldTop !== undefined) {
+     const dy = oldTop - rect.top;
+     if (Math.abs(dy) > 1) {
+      head.animate([{ transform: `translateY(${dy.toFixed(1)}px)` }, { transform: 'none' }], { duration: 340, easing: ease });
+     }
+    } else {
+     head.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: ease, fill: 'backwards' });
+    }
+   }
+   let enterIdx = 0;
+   for (const row of this.scroll.querySelectorAll('.chats-archive-row')) {
+    const rect = row.getBoundingClientRect();
+    if (rect.bottom < viewRect.top - 40 || rect.top > viewRect.bottom + 40) continue;
+    const oldTop = beforeRows.get(row.dataset.id);
+    if (oldTop !== undefined) {
+     const dy = oldTop - rect.top;
+     if (Math.abs(dy) > 1) {
+      row.animate([{ transform: `translateY(${dy.toFixed(1)}px)` }, { transform: 'none' }], { duration: 360, easing: ease });
+     }
+    } else {
+     row.animate([
+      { opacity: 0, transform: 'translateY(8px) scale(0.985)', filter: 'blur(3px)' },
+      { opacity: 1, transform: 'none', filter: 'blur(0)' },
+     ], { duration: 280, delay: Math.min(enterIdx++, 10) * 20, easing: ease, fill: 'backwards' });
+    }
+   }
+  }
+ }
+
+ buildRow(chat, sidebarIds) {
+  const lib = this.list.library;
+  const active = chat.id === this.list.chat.activeId && !this.list.calendarOpen;
+  const guarded = !!chat.lock, locked = guarded && this.list.chat.isLocked(chat.id);
+  const titleText = locked ? veiled(chat.id) : (lib.titleOf(chat) || I18n.t('chat.new'));
+  const parent = chat.fork && lib.chat(chat.fork) ? lib.chat(chat.fork) : null;
+  const busy = this.list.chat.isBusy(chat.id);
+  const splitShown = !!this.list.chat.workspace?.viewOfId(chat.id);
+  const canSplit = !!this.list.onSplit && !active && !splitShown;
+  const seen = locked ? null : chat.preview;
+  const previewText = seen?.text ? `${seen.mine ? `${I18n.t('chat.you')} ` : ''}${seen.text}` : '';
+
+  const row = element('div', 'chats-archive-row');
+  row.setAttribute('role', 'listitem');
+  row.tabIndex = 0;
+  row.dataset.id = chat.id;
+  if (active) row.classList.add('is-active');
+  if (locked) row.classList.add('is-locked');
+  if (busy) row.classList.add('is-busy');
+  if (chat.pinned) row.classList.add('is-pinned');
+  if (this.confirmId === chat.id) row.classList.add('is-confirming');
+
+  const mark = element('span', 'chats-archive-mark');
+  if (guarded) mark.innerHTML = Glyphs.padlock;
+  else if (parent) mark.innerHTML = Glyphs.fork;
+  else mark.innerHTML = '<span class="chats-archive-dot"></span>';
+
+  const copy = element('div', 'chats-archive-copy');
+  const titleLine = element('div', 'chats-archive-title-line');
+  const title = element('span', 'chats-archive-title', titleText);
+  titleLine.append(title);
+  if (parent) {
+   const pTitle = lib.isLocked(parent.id) ? I18n.t('chat.locked') : (lib.titleOf(parent) || I18n.t('chat.new'));
+   const badge = element('span', 'chats-archive-fork-tag', I18n.t('fork.from', { name: pTitle }));
+   titleLine.append(badge);
+  }
+  copy.append(titleLine);
+  if (previewText) copy.append(element('div', 'chats-archive-preview', previewText));
+
+  const right = element('div', 'chats-archive-right');
+  if (seen?.photo) {
+   const img = element('img', 'chats-archive-photo');
+   img.src = seen.photo;
+   img.alt = '';
+   img.decoding = 'async';
+   img.draggable = false;
+   right.append(img);
+  }
+  const time = element('span', 'chats-archive-time', ago(chat.updated || chat.created || Date.now()));
+  const actions = element('div', 'chats-archive-actions');
+  if (canSplit) {
+   const splitBtn = action('chats-archive-act is-split', 'split', Glyphs.split);
+   splitBtn.disabled = !!(this.list.chat.workspace && !this.list.chat.workspace.canFit());
+   label(splitBtn, I18n.t('split.open'));
+   actions.append(splitBtn);
+  }
+  const pinBtn = action(`chats-archive-act is-pin${chat.pinned ? ' is-on' : ''}`, 'pin', Glyphs.pin);
+  label(pinBtn, I18n.t(chat.pinned ? 'chat.unpin' : 'chat.pin'));
+  const delBtn = action('chats-archive-act is-delete', 'delete', Glyphs.trash);
+  label(delBtn, I18n.t(this.confirmId === chat.id ? 'chat.deleteConfirm' : 'chat.delete'));
+  actions.append(pinBtn, delBtn);
+
+  right.append(time, actions);
+  row.append(mark, copy, right);
+  return row;
+ }
+
+ onListClick(event) {
+  const btn = event.target.closest('[data-action]');
+  const row = event.target.closest('.chats-archive-row');
+  if (!row) return;
+  const id = row.dataset.id;
+  if (btn) {
+   event.stopPropagation();
+   const act = btn.dataset.action;
+   if (act === 'pin') {
+    this.list.togglePin(id, btn);
+   } else if (act === 'split') {
+    this.close();
+    this.list.onSplit?.(id);
+   } else if (act === 'delete') {
+    if (this.confirmId === id) {
+     clearTimeout(this.confirmTimer);
+     this.confirmId = '';
+     this.list.chat.remove(id);
+     this.list.library.remove(id);
+    } else {
+     this.confirmId = id;
+     clearTimeout(this.confirmTimer);
+     this.confirmTimer = setTimeout(() => { this.confirmId = ''; this.renderList(); }, CONFIRM_TIME);
+     this.renderList();
+    }
+   }
+   return;
+  }
+  this.close();
+  this.list.chat.open(id);
+ }
+
+ onKey(event) {
+  if (event.key === 'Escape' && this.query) {
+   event.preventDefault();
+   this.query = '';
+   this.input.value = '';
+   this.clearBtn.hidden = true;
+   this.renderList({ animate: true });
+   return;
+  }
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+   const rows = [...this.scroll.querySelectorAll('.chats-archive-row')];
+   if (!rows.length) return;
+   event.preventDefault();
+   const cur = rows.indexOf(document.activeElement);
+   const next = cur < 0
+    ? (event.key === 'ArrowDown' ? 0 : rows.length - 1)
+    : (cur + (event.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length;
+   rows[next].focus();
+   rows[next].scrollIntoView({ block: 'nearest' });
+   return;
+  }
+  if (event.key === 'Enter' && document.activeElement?.classList.contains('chats-archive-row')) {
+   event.preventDefault();
+   const id = document.activeElement.dataset.id;
+   this.close();
+   if (id) this.list.chat.open(id);
+  }
+ }
+
+ syncFades() {
+  if (!this.scroll || !this.dialog) return;
+  this.dialog.classList.toggle('can-up', this.scroll.scrollTop > 4);
+  this.dialog.classList.toggle('can-down', this.scroll.scrollTop + this.scroll.clientHeight < this.scroll.scrollHeight - 4);
  }
 }
 
