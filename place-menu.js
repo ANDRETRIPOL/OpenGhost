@@ -2,8 +2,9 @@
 'use strict';
 
 // The menu of a file or a folder in a list the agent has drawn in the chat (diagram.js): a right press on the row
-// calls it by the pointer, and it offers to open the thing, show it in the file manager, copy its path or open a
-// terminal there. It is the chat's dots' menu (row-menu.js), the same glass, lines and motion; only where it stands differs.
+// calls it by the pointer, and it offers to save a file or open a folder, show it in the file manager, copy its path
+// or open a terminal there. It is the chat's dots' menu (row-menu.js), the same glass, lines and motion; only where
+// it stands differs.
 const EDGE = 8;
 // A press on the row whose menu is open puts it away; the click that follows must not call it back.
 const AGAIN = 350;
@@ -14,7 +15,8 @@ class PlaceMenu extends RowMenu {
    items: () => {
     const { folder } = this.current;
     return [
-     { name: 'open', label: I18n.t(folder ? 'place.folder' : 'place.file'), icon: folder ? Glyphs.folder : Glyphs.file },
+     folder ? { name: 'open', label: I18n.t('place.folder'), icon: Glyphs.folder }
+      : { name: 'save', label: I18n.t('place.save'), icon: Glyphs.download },
      { name: 'reveal', label: I18n.t('place.reveal'), icon: Glyphs.reveal },
      { name: 'copy', label: I18n.t('place.copy'), icon: Glyphs.copy },
      { name: 'terminal', label: I18n.t('place.terminal'), icon: Glyphs.terminal },
@@ -64,6 +66,7 @@ class PlaceMenu extends RowMenu {
  run(name) {
   const { place, gone } = this.current, api = window.openghost;
   if (name === 'open') api?.openPath?.(place).then(gone).catch(() => {});
+  else if (name === 'save') Promise.resolve(api?.saveFile?.(place, '')).then(gone).catch(() => {});
   else if (name === 'reveal') Promise.resolve(api?.revealPath?.(place)).then(gone).catch(() => {});
   else if (name === 'copy') (api?.copyPath ? api.copyPath(place) : navigator.clipboard?.writeText?.(place) || Promise.resolve()).catch(() => {});
   else if (name === 'terminal') api?.terminalAt?.(place).then(gone).catch(() => {});

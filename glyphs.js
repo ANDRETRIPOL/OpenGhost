@@ -53,6 +53,7 @@ window.Figures = { center: centerFigures };
 window.Glyphs = {
  folder: svg(`<path d="${FOLDER_BACK}"/><path class="folder-front" d="M38 53L82 53L82 72A4 4 0 0 1 78 76L42 76A4 4 0 0 1 38 72Z"/>`, 'glyph-folder'),
  reveal: svg('<path d="M38 70V46a4 4 0 0 1 4-4h10a4 4 0 0 1 3.2 1.6L58 47h20a4 4 0 0 1 4 4v19a4 4 0 0 1-4 4H42a4 4 0 0 1-4-4z"/><path d="M50 62h18M60 54l8 8-8 8"/>', 'glyph-reveal'),
+ download: svg('<path d="M60 38v30M47 56l13 13 13-13M40 77h40"/>', 'glyph-download'),
  folderAdd: svg('<path d="M66 76H42a4 4 0 0 1-4-4V46a4 4 0 0 1 4-4h10a4 4 0 0 1 3.2 1.6L58 47h20a4 4 0 0 1 4 4v8M38 53h44"/><path d="M78 65v14M71 72h14"/>', 'glyph-folder-add'),
  pin: svg('<path d="M52 39h16M55.5 39v12.5L49 59h22l-6.5-7.5V39M60 59v20"/>', 'glyph-pin'),
  // A pencil with a stroke of its own under the tip, so it can write a line when reached for.

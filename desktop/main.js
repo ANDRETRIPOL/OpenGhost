@@ -271,6 +271,38 @@ ipcMain.handle('file:bytes', async (event, target) => {
   return { error: 'missing' };
  }
 });
+// A file the viewer shows, saved where the user says: copied from its real place on disk, or written from the bytes
+// the page read for it. True once written, 'missing' when its source is gone, false on cancel or failure.
+ipcMain.handle('file:save', async (event, source, name, bytes) => {
+ if (!fromApp(event)) return false;
+ const place = typeof source === 'string' && source.trim() ? source.trim() : '';
+ if (place && !path.isAbsolute(place)) return false;
+ const data = bytes instanceof Uint8Array && bytes.length ? Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength) : null;
+ if (!place && !data) return false;
+ let found = null;
+ if (place) {
+  found = await Reveal.locate(place, knownFolders());
+  if (!found?.stat.isFile()) return 'missing';
+ }
+ const fallback = found ? path.basename(found.full) : 'file';
+ const stem = String(name || fallback).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160) || fallback;
+ let where = '';
+ try { where = app.getPath('downloads'); } catch {}
+ const ext = path.extname(stem).slice(1).toLowerCase();
+ const options = { defaultPath: path.join(where, stem) };
+ if (ext) options.filters = [{ name: ext.toUpperCase(), extensions: [ext] }];
+ const window = BrowserWindow.fromWebContents(event.sender);
+ const choice = await dialog.showSaveDialog(window, options);
+ if (choice.canceled || !choice.filePath) return false;
+ try {
+  if (found) {
+   const from = path.resolve(found.full), to = path.resolve(choice.filePath);
+   const same = from === to || (process.platform === 'win32' && from.toLowerCase() === to.toLowerCase());
+   if (!same) await fs.promises.copyFile(found.full, choice.filePath);
+  } else await fs.promises.writeFile(choice.filePath, data);
+  return true;
+ } catch { return false; }
+});
 // A drawing of the chat as a PNG, saved where the user picks, Downloads offered first.
 ipcMain.handle('image:save', async (event, name, bytes) => {
  if (!fromApp(event) || !(bytes instanceof Uint8Array) || !bytes.length) return false;

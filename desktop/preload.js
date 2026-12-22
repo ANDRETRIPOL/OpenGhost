@@ -57,6 +57,8 @@ contextBridge.exposeInMainWorld('openghost', {
  revealPath: (target, base) => ipcRenderer.invoke('path:reveal', target, base),
  // A sent file's bytes by its place on the disk, for the file viewer: { bytes, size } or { error: 'missing' | 'big' }.
  fileBytes: target => ipcRenderer.invoke('file:bytes', target),
+ // A file the viewer shows saved where the user says: true when written, 'missing' when its source is gone.
+ saveFile: (source, name, bytes) => ipcRenderer.invoke('file:save', source, name, bytes),
  // A drawing of the chat saved as a picture where the user says: true once it is written.
  saveImage: (name, bytes) => ipcRenderer.invoke('image:save', name, bytes),
  // Whether an agent is at work in this window: while one is, the window is not slowed down when it is out of sight.

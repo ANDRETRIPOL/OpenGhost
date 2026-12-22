@@ -166,6 +166,18 @@
   line-height: 1.7;
 }
 
+/* Wide tables keep to the reading column here instead of reaching for the chat's wider grid. */
+.file-viewer-page > .md-wide {
+  --wide: 100%;
+  width: 100%;
+  margin-left: 0;
+}
+
+.file-viewer-page .md-table {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--fg-rgb), 0.22) transparent;
+}
+
 .file-viewer-page > p {
   margin: 0;
 }
@@ -366,8 +378,8 @@
   line-height: 1.45;
 }
 
-/* Open in app: a plain lettered button with a fine line round it, beside the blue Close. */
-.file-viewer-open {
+/* Save as: a plain lettered button with a fine line round it, beside the blue Close. */
+.file-viewer-save {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -382,28 +394,33 @@
   font-size: 13px;
   font-weight: 550;
   cursor: pointer;
-  transition: background-color 0.18s ease, transform 0.18s var(--motion-easing, ease);
+  transition: background-color 0.18s ease, transform 0.18s var(--motion-easing, ease), color 0.18s ease;
 }
 
-.file-viewer-open[hidden] {
+.file-viewer-save[hidden] {
   display: none;
 }
 
-.file-viewer-open svg {
+.file-viewer-save svg {
   width: 14px;
   height: 14px;
   opacity: 0.8;
 }
 
-.file-viewer-open:hover {
+.file-viewer-save:hover {
   background: rgba(var(--fg-rgb), 0.07);
 }
 
-.file-viewer-open:active {
+.file-viewer-save:active {
   transform: scale(0.96);
 }
 
-.file-viewer-open:focus-visible {
+.file-viewer-save.is-done {
+  color: rgb(var(--success-rgb));
+  box-shadow: inset 0 0 0 1px rgba(var(--success-rgb), 0.45);
+}
+
+.file-viewer-save:focus-visible {
   outline: none;
   box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.16), 0 0 0 2px var(--focus-ring);
 }

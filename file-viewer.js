@@ -24,7 +24,7 @@ const MARKDOWN = new Set(['md', 'mdx', 'markdown']);
 // Formats whose bytes are not text even when they look like it, and which the app has no viewer for.
 const OPAQUE = new Set(['doc', 'xls', 'ppt', 'rtf', 'pages', 'numbers', 'key', 'epub', 'mobi', 'fb2', 'psd', 'ai', 'sketch', 'fig', 'xd']);
 const CHEVRON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg>';
-const OUT = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 8 8M12 9.5V12a1.5 1.5 0 0 1-1.5 1.5h-6A1.5 1.5 0 0 1 3 12V6a1.5 1.5 0 0 1 1.5-1.5H7"/></svg>';
+const SAVE = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.25v7.5M4.75 6.75 8 10l3.25-3.25M2.75 13.25h10.5"/></svg>';
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const escapeHtml = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -127,7 +127,7 @@ class FileViewer {
     <div class="file-viewer-body"></div>
     <div class="viewer-foot">
      <span class="viewer-leaf">${many ? `<button type="button" class="viewer-arrow is-prev" aria-label="${escapeHtml(t('media.prev'))}">${CHEVRON}</button>` : ''}<span class="viewer-count"></span>${many ? `<button type="button" class="viewer-arrow is-next" aria-label="${escapeHtml(t('media.next'))}">${CHEVRON}</button>` : ''}</span>
-     <span class="viewer-source"><button type="button" class="file-viewer-open">${OUT}<span>${escapeHtml(t('viewer.openApp'))}</span></button></span>
+     <span class="viewer-source"><button type="button" class="file-viewer-save">${SAVE}<span>${escapeHtml(t('viewer.save'))}</span></button></span>
      <button type="button" class="viewer-close">${escapeHtml(t('viewer.close'))}</button>
     </div>
    </div>`;
@@ -135,11 +135,11 @@ class FileViewer {
   this.body = dialog.querySelector('.file-viewer-body');
   this.prev = dialog.querySelector('.is-prev');
   this.next = dialog.querySelector('.is-next');
-  this.openApp = dialog.querySelector('.file-viewer-open');
+  this.save = dialog.querySelector('.file-viewer-save');
   dialog.querySelector('.viewer-close').addEventListener('click', () => this.close());
   this.prev?.addEventListener('click', () => this.go(this.index - 1));
   this.next?.addEventListener('click', () => this.go(this.index + 1));
-  this.openApp.addEventListener('click', () => this.openInApp());
+  this.save.addEventListener('click', () => this.saveAs());
   dialog.addEventListener('cancel', event => { event.preventDefault(); this.close(); });
   dialog.addEventListener('keydown', event => this.onKey(event));
   dialog.addEventListener('click', event => { if (event.target === dialog) this.close(); });
@@ -182,13 +182,28 @@ class FileViewer {
   this.dialog.querySelector('.viewer-count').textContent = many ? `${this.index + 1} / ${this.items.length}` : '';
   this.prev?.classList.toggle('is-hidden', this.index === 0);
   this.next?.classList.toggle('is-hidden', this.index === this.items.length - 1);
-  this.openApp.hidden = !(item.path || window.openghost?.pathOf?.(item.file));
+  this.save.hidden = !(item.path || window.openghost?.pathOf?.(item.file) || item.file || item.text !== undefined);
  }
 
- // The file's place on the disk, opened by the system with its own app (reveal.js: a program is only shown in its folder).
- openInApp() {
-  const place = this.item.path || window.openghost?.pathOf?.(this.item.file);
-  if (place) window.openghost?.openPath?.(place).catch(() => {});
+ // The file saved where the user says: a copy on disk, not the original moved or overwritten.
+ async saveAs() {
+  if (this.saving || !window.openghost?.saveFile) return;
+  const item = this.item, place = item.path || window.openghost?.pathOf?.(item.file) || '';
+  let bytes;
+  if (!place) {
+   try {
+    if (item.text !== undefined) bytes = new TextEncoder().encode(item.text);
+    else if (item.file) bytes = new Uint8Array(await item.file.arrayBuffer());
+   } catch { return; }
+   if (!bytes?.length) return;
+  }
+  this.saving = true;
+  try {
+   if (await window.openghost.saveFile(place, item.name || '', bytes) !== true) return;
+   this.save.classList.add('is-done');
+   clearTimeout(this.savedTimer);
+   this.savedTimer = setTimeout(() => this.save.classList.remove('is-done'), 1600);
+  } catch {} finally { this.saving = false; }
  }
 
  url(blob) {
@@ -385,7 +400,7 @@ class FileViewer {
   this.kind = 'note';
   this.body.className = 'file-viewer-body is-note';
   this.body.replaceChildren(card);
-  if (reason === 'missing') this.openApp.hidden = true;
+  if (reason === 'missing') this.save.hidden = true;
   const was = this.frame.getBoundingClientRect(), now = this.place();
   if (!reducedMotion() && this.flown && Math.abs(was.height - now.height) > 1) this.frame.animate([{ top: `${was.top}px`, height: `${was.height}px`, left: `${was.left}px`, width: `${was.width}px` }, { top: `${now.top}px`, height: `${now.height}px`, left: `${now.left}px`, width: `${now.width}px` }], LEAF);
  }
