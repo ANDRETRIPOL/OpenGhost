@@ -43,6 +43,11 @@ async function main(){
  const cancelled=fixture(),stop=new DOMException('Stopped','AbortError');c.Providers.complete=async()=>{throw stop};let aborted;try{await cancelled.chat.compact(cancelled.conv,cancelled.turn)}catch(e){aborted=e}
  check('End cancellation is not swallowed or converted into a paid fallback request',aborted===stop&&!cancelled.conv.messages.some(m=>m.role==='compact')&&cancelled.saved.length===0);
  const empty=fixture();c.Providers.complete=async()=>'';check('An empty summary still cannot replace the chat history',await empty.chat.compact(empty.conv,empty.turn)===false&&!empty.conv.messages.some(m=>m.role==='compact'));
+ const raised = fixture(); raised.chat.switchModel('new', 'high'); await raised.chat.pending;
+ check('Successful switch applies the chosen pinned effort after the summary', raised.conv.record.model === 'new' && raised.conv.record.effort === 'high');
+ const failedEffort = fixture(); c.Providers.complete = async () => { throw failure() }; failedEffort.chat.switchModel('new', 'high'); let effortError; try { await failedEffort.chat.pending } catch (e) { effortError = e }
+ await failedEffort.chat.end(failedEffort.conv, failedEffort.conv.turn, effortError, null);
+ check('Failed switch keeps the previous model and effort', failedEffort.conv.record.model === 'old' && failedEffort.conv.record.effort === 'low');
  console.log(`\n${count} checks passed`);
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

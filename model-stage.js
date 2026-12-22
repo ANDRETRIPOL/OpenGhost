@@ -1146,10 +1146,10 @@ class ModelStage {
 
  accept() {
   if (this.state !== 'confirm') return;
-  const id = this.choice.dataset.model;
+  const id = this.choice.dataset.model, effort = this.choice.dataset.effort || '';
   this.accepting = true;
   this.close();
-  this.chat.switchModel(id);
+  this.chat.switchModel(id, effort);
  }
 
  cancel() {

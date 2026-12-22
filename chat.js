@@ -1717,13 +1717,18 @@ class Chat {
  }
 
  // The chat moves to another model through a summary. On a failed summary it stays with the model it had.
- switchModel(id) {
+ switchModel(id, effort = '') {
   const conv = this.active;
   if (!conv?.record || conv.turn || id === this.modelOf(conv)) return;
-  if (!this.hasHistory(conv)) { this.setModel(id); return; }
+  if (!this.hasHistory(conv)) {
+   this.setModel(id);
+   if (effort) this.setEffort(effort);
+   return;
+  }
   const previous = this.modelOf(conv);
   const turn = this.begin(conv, this.settings.configFor(this.summarizerFor(id, conv), this.config(conv).effort));
   turn.switch = previous;
+  turn.switchEffort = effort;
   this.library.update(conv.id, { model: id });
   this.settings.setModel(id);
   this.summarize(conv, turn);
@@ -2974,6 +2979,10 @@ class Chat {
   if (turn.switch) {
    if (!(await this.compact(conv, turn, this.switchLabels(turn.switch, this.modelOf(conv))))) return null;
    turn.switch = '';
+   if (turn.switchEffort && this.settings.configFor(this.modelOf(conv), turn.switchEffort).effort === turn.switchEffort) {
+    this.library.update(conv.id, { effort: turn.switchEffort });
+   }
+   turn.switchEffort = '';
    turn.config = this.config(conv);
    if (!turn.queue.length) return null;
    turn.quiet = false;

@@ -67,6 +67,7 @@ function makeEl(tag = 'div') {
    if (sel === '.model-mark') return el._mark || (el._mark = makeEl('span'));
    if (sel === '.model-veil') return el._veil || (el._veil = makeEl('div'));
    if (sel === '.model-list') return el._list || (el._list = makeEl('div'));
+   if (sel === '.provider-list') return el._providerList || (el._providerList = makeEl('div'));
    if (sel === '.model-stage-dock') return el._dock || (el._dock = makeEl('div'));
    return null;
   },
@@ -215,6 +216,19 @@ stage.open();
 stage.pick(stage.rows[0]);
 check('Picking a pinned model with explicit effort applies both model and effort',
  JSON.stringify(calls) === JSON.stringify([['model', 'openai:gpt-5.4'], ['effort', 'medium']]), JSON.stringify(calls));
+
+// Confirming a switch to another pinned model forwards its stored effort through switchModel.
+const confirmCalls = [];
+const confirming = Object.create(ModelStage.prototype);
+Object.assign(confirming, {
+ state: 'confirm',
+ choice: { dataset: { model: 'openai:gpt-5.4', effort: 'high' } },
+ chat: { switchModel: (id, effort) => confirmCalls.push([id, effort]) },
+ close() { this.closed = true; },
+});
+confirming.accept();
+check('Confirming a switch to a pinned model forwards its effort to switchModel',
+ JSON.stringify(confirmCalls) === JSON.stringify([['openai:gpt-5.4', 'high']]) && confirming.accepting === true && confirming.closed === true);
 
 // Picking the already-active pinned model with an explicit effort still updates effort.
 calls.length = 0;
