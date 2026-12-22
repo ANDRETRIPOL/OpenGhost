@@ -332,6 +332,29 @@ app.whenReady().then(async () => {
  report.saves.push({ name: 'sent-png', options: lastSaveOptions });
  check('A restored sent PNG is saved as the same PNG bytes with Sent.png suggested', fs.readFileSync(savedSent).equals(pngBytes) && /Sent\.png$/.test(lastSaveOptions.defaultPath), JSON.stringify(lastSaveOptions));
 
+ // The hover pill over a sent photo appears on real pointer hover and runs the same photo actions.
+ await mouse('mouseMoved', 4, 4);
+ await wait(`getComputedStyle(document.querySelector('.message.is-user .media .photo-tools')).opacity === '0'`, 2000);
+ const pillBefore = await js(`(() => { const tools = document.querySelector('.message.is-user .media .photo-tools'); const st = tools && getComputedStyle(tools); return { exists: !!tools, names: tools ? [...tools.querySelectorAll('.photo-tool')].map(b => b.dataset.name) : [], opacity: st?.opacity, pointer: st?.pointerEvents }; })()`);
+ check('Sent photo has a hidden hover action pill with Save and Copy when no annotate callback exists', pillBefore.exists && pillBefore.names.join(',') === 'saveImage,copyImage' && pillBefore.opacity === '0' && pillBefore.pointer === 'none', JSON.stringify(pillBefore));
+ const pillPoint = await pointOf(`document.querySelector('.message.is-user .media .media-img')`);
+ await mouse('mouseMoved', pillPoint.x, pillPoint.y);
+ await wait(`getComputedStyle(document.querySelector('.message.is-user .media .photo-tools')).opacity === '1'`, 2000);
+ await pause(300);
+ const pillShown = await js(`(() => { const tools = document.querySelector('.message.is-user .media .photo-tools'); const st = tools && getComputedStyle(tools); return { opacity: st?.opacity, scale: st?.scale, pointer: st?.pointerEvents, labels: [...tools.querySelectorAll('.photo-tool')].map(b => b.getAttribute('aria-label')), expected: [I18n.t('photo.save'), I18n.t('photo.copy')], rect: tools.getBoundingClientRect().toJSON(), card: tools.closest('.media-card').getBoundingClientRect().toJSON() }; })()`);
+ check('Hovering the sent photo shows the glass pill in its top-right corner with its icon labels', pillShown.opacity === '1' && pillShown.scale === '1' && pillShown.pointer === 'auto' && pillShown.rect.right <= pillShown.card.right + 1 && pillShown.rect.top >= pillShown.card.top - 1 && pillShown.labels.join('|') === pillShown.expected.join('|'), JSON.stringify(pillShown));
+ memoryClipboard.image = nativeImage.createEmpty();
+ const pillCopy = await pointOf(`document.querySelector('.message.is-user .media .photo-tool.is-copyImage')`);
+ await mouse('mouseMoved', pillCopy.x, pillCopy.y);
+ await mouse('mousePressed', pillCopy.x, pillCopy.y, { button: 'left', buttons: 1, clickCount: 1 });
+ await mouse('mouseReleased', pillCopy.x, pillCopy.y, { button: 'left', buttons: 0, clickCount: 1 });
+ await wait(`!!document.querySelector('.message.is-user .media .photo-tool.is-copyImage.is-done')`, 2500);
+ copied = await (async () => { for (let n = 0; n < 50; n++) { const p = clipboardPixels(); if (p) return p; await pause(30); } return null; })();
+ check('The hover pill Copy image copies real pixels, marks done and opens no menu or viewer', !!copied && copied.size.width === 64 && copied.size.height === 48 && copied.tr[1] > 200 && copied.bl[2] > 200 && !(await js(`!!document.querySelector('.edit-menu')?.matches(':popover-open') || !!document.querySelector('dialog.viewer')`)), JSON.stringify(copied));
+ await mouse('mouseMoved', 4, 4);
+ await wait(`getComputedStyle(document.querySelector('.message.is-user .media .photo-tools')).opacity === '0'`, 2000);
+ check('Leaving the photo hides the hover pill again and keeps the photo untouched', await js(`getComputedStyle(document.querySelector('.message.is-user .media .photo-tools')).opacity === '0' && !!document.querySelector('.message.is-user .media .photo-tool.is-copyImage.is-done')`));
+
  // The photo viewer over the restored sent photo: menu inside the dialog, Escape layering, arrows stay in menu.
  await click(`document.querySelector('.message.is-user .media')`);
  await wait(`!!document.querySelector('dialog.viewer .viewer-img')?.naturalWidth`);

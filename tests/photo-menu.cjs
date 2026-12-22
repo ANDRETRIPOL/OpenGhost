@@ -53,8 +53,10 @@ const local = { kind: 'markdown', url: 'ogpic://chat/abc/0123456789abcdef0123.jp
 check('App-kept ogpic photo: Copy image and Save image as, no public address', names(Photo.lines(local, { copyAt: true })) + '' === 'copyImage,saveImage' && Photo.publicAddress(local) === '');
 check('ogpic Copy image is disabled with a reason without copy-at', (() => { const line = Photo.lines(local, { copyAt: false })[0]; return line.name === 'copyImage' && line.disabled && line.reasonKey === 'photo.copyUnavailable'; })());
 check('Local copy is disabled with a reason without the image copy bridge', (() => { const line = Photo.lines(draft, { copy: false })[0]; return line.name === 'copyImage' && line.disabled && line.reasonKey === 'photo.copyUnavailable'; })());
-check('A video frame has no photo menu', Photo.lines({ ...draft, video: true }).length === 0);
-check('An icon or unknown source has no photo menu', Photo.lines({ url: 'javascript:alert(1)' }).length === 0 && Photo.lines({ url: '' }).length === 0 && Photo.lines(null).length === 0);
+// Hover pill: same available actions, diagram tool order (annotate, save, copy address, copy image), disabled omitted
+check('Hover tools use diagram order and drop Annotate when no callback exists', names(Photo.toolLines(draft, { copy: true, save: true })) + '' === 'saveImage,copyImage' && names(Photo.toolLines({ ...draft, annotate }, { copy: true, save: true })) + '' === 'annotate,saveImage,copyImage', JSON.stringify([names(Photo.toolLines(draft, { copy: true, save: true })), names(Photo.toolLines({ ...draft, annotate }, { copy: true, save: true }))]));
+check('Hover tools keep Save PNG for an unsupported original and remote copy address before copy image', names(Photo.toolLines({ ...draft, file: { size: 10 }, originalFormat: 'image/gif' }, { copy: true, save: true })) + '' === 'savePng,copyImage' && names(Photo.toolLines(remote, { copyAt: true })) + '' === 'copyAddress,copyImage' && names(Photo.toolLines(remote, { copy: false, copyAt: false, save: false })) + '' === 'copyAddress' && Photo.toolLines(draft, { copy: false, copyAt: false, save: false }).length === 0 && Photo.toolLines({ ...draft, video: true }, { copy: true, save: true }).length === 0);
+check('A video or unknown source has no hover pill', Photo.lines({ ...draft, video: true }).length === 0 && Photo.lines({ url: 'javascript:alert(1)' }).length === 0 && Photo.lines({ url: '' }).length === 0 && Photo.lines(null).length === 0);
 check('Other sources never gain a remote address', ['data:image/png;base64,AAAA', 'blob:abc', 'ogpic://chat/a/b.jpg', 'file:///C:/x.png', 'javascript:alert(1)'].every(url => !Photo.publicAddress({ url })));
 check('Remote URL allowlist accepts only http and https', Photo.isRemoteUrl('http://x/y.png') && Photo.isRemoteUrl('https://x/y.png') && !Photo.isRemoteUrl('HTTP://') === false && !Photo.isRemoteUrl('ftp://x/y.png') && !Photo.isRemoteUrl('file:///C:/x.png') && !Photo.isRemoteUrl('data:image/png;base64,AA'));
 
@@ -119,7 +121,11 @@ check('EditMenu remains the only contextmenu owner and uses PhotoMenu', (edit.ma
 check('Preload exposes image copy and photo save while keeping saveImage', ['saveImage:', 'savePhoto:', 'copyImage:', 'copyImageAt:'].every(key => preload.includes(key)));
 check('Main process has the narrow image IPC handlers', ['image:copy', 'image:copyAt', 'photo:save', "image:save"].every(key => main.includes(`'${key}'`)) && main.includes("require('electron')") && main.includes('nativeImage'));
 check('App picture store can read its own kept bytes without the browser session', pictures.includes('async function read(') && /module\.exports\s*=\s*\{[^}]*\bread\b/.test(pictures));
+const slider = read('media-slider.js');
 check('Photo menu styles extend the existing row menu, not a new palette', css.includes('.edit-menu.is-photo') && css.includes('.row-menu-status') && css.includes('.viewer-img:focus-visible'));
+check('Chat photo stacks attach the hover pill beside the photo menu owner', slider.includes('PhotoMenu?.attachTools?.(card') && slider.includes('PhotoMenu?.attach(img'));
+check('Hover pill reuses the diagram tool glass, spring and reduced-motion rules', css.includes('.photo-tools') && css.includes('.photo-tool.is-done') && css.includes('.photo-tools-status') && css.includes('prefers-reduced-motion') && /prefers-reduced-motion[^@]*\.photo-tools/s.test(css));
+check('Photo clipboard works on Electron 44 ClipboardItem and legacy runtimes', main.includes('ClipboardItem') && main.includes('clipboard.write([new ClipboardItem') && main.includes('legacyClipboard') && main.includes('clipboard.writeImage') && main.includes('clipboard.read()'));
 check('npm test includes the photo menu unit check', /node tests\/photo-menu\.cjs/.test(pkg.scripts.test));
 check('The Electron UI test command is registered', pkg.scripts['test:photo-menu-ui'] === 'electron tests/photo-menu-ui.cjs');
 

@@ -15435,6 +15435,78 @@ button.attachment-text {
   pointer-events: none;
 }
 
+/* The hover pill over a photo in chat: the same glass and spring as the diagram's tools, in the card's top corner,
+   with the photo menu's available actions (annotate, save, copy address, copy image). */
+.photo-tools {
+  position: absolute;
+  z-index: 6;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 2px;
+  height: 36px;
+  padding: 3px;
+  opacity: 0;
+  scale: 0.9;
+  pointer-events: none;
+  transition: opacity 0.18s ease, scale 0.3s var(--motion-easing);
+}
+
+.media:not(.is-dragging):hover .media-card:not([inert]) > .photo-tools,
+.photo-tools:has(:focus-visible) {
+  opacity: 1;
+  scale: 1;
+  pointer-events: auto;
+  transition: opacity 0.22s ease, scale 0.45s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.photo-tools .photo-tool {
+  flex: none;
+}
+
+.photo-tool .photo-icon {
+  grid-area: 1 / 1;
+  width: 15px;
+  height: 15px;
+  transition: opacity 0.2s ease, transform 0.35s var(--motion-easing);
+}
+
+.photo-tool .photo-icon.is-check,
+.photo-tool.is-done .photo-icon.is-action {
+  opacity: 0;
+  transform: scale(0.5);
+}
+
+.photo-tool.is-done .photo-icon.is-check {
+  opacity: 1;
+  transform: none;
+  color: rgb(var(--success-rgb));
+}
+
+.photo-tools-status {
+  position: absolute;
+  z-index: 7;
+  left: 50%;
+  bottom: 10px;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  padding: 6px 11px;
+  border-radius: 12px;
+  transform: translateX(-50%);
+  color: var(--fg-primary);
+  font-size: 12.5px;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.photo-tools-status.is-shown {
+  opacity: 1;
+}
+
 /* Pictures and videos a reply shows. The pictures are the stack an attachment has, leafed through the same way;
    under it stand the caption and the source of the picture on top. */
 .md-media {
@@ -15856,6 +15928,15 @@ button.attachment-text {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .photo-tools {
+    transition: none;
+    scale: none;
+  }
+
+  .photo-tool .photo-icon {
+    transition: none;
+  }
+
   .md-gallery-wait {
     animation: none;
   }

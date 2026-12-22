@@ -73,8 +73,7 @@ class EditMenu {
  }
 
  photoCaps() {
-  const api = window.openghost;
-  return { copy: typeof api?.copyImage === 'function', copyAt: typeof api?.copyImageAt === 'function', save: typeof api?.savePhoto === 'function' };
+  return window.PhotoMenu?.caps?.() || { copy: false, copyAt: false, save: false };
  }
 
  // What was right-clicked: a field with words, words selected here, or a photo registered by its component. Nothing

@@ -13,6 +13,18 @@ const RESERVED = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
 const OWNED = new WeakMap();
 const RECT_TOLERANCE = 2;
 const LOAD_TIMEOUT = 5000;
+const TOOL_DONE_TIME = 1400;
+const TOOL_STATUS_TIME = 2800;
+const TOOL_NOTE = '<svg class="photo-icon is-action" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+const TOOL_ICONS = {
+ annotate: `${TOOL_NOTE}<path d="M10.2 3.3l2.5 2.5M3 13l.6-3 6.9-6.9a1.4 1.4 0 0 1 2 0l.4.4a1.4 1.4 0 0 1 0 2L6 12.4z"/></svg>`,
+ saveImage: `${TOOL_NOTE}<path d="M8 2.25v7.5M4.75 6.75L8 10l3.25-3.25M2.75 13.25h10.5"/></svg>`,
+ savePng: `${TOOL_NOTE}<path d="M8 2.25v7.5M4.75 6.75L8 10l3.25-3.25M2.75 13.25h10.5"/></svg>`,
+ copyAddress: `${TOOL_NOTE}<path d="M6.8 9.2a2.8 2.8 0 0 0 4 0l2.1-2.1a2.8 2.8 0 0 0-4-4L8.2 3.8"/><path d="M9.2 6.8a2.8 2.8 0 0 0-4 0L3.1 8.9a2.8 2.8 0 0 0 4 4l1.4-1.4"/></svg>`,
+ copyImage: `${TOOL_NOTE}<rect x="5.25" y="5.25" width="8.5" height="8.5" rx="2.25"/><path d="M10.75 3.25a2 2 0 0 0-2-2h-4.5a3 3 0 0 0-3 3v4.5a2 2 0 0 0 2 2"/></svg>`,
+};
+const TOOL_CHECK = '<svg class="photo-icon is-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
+const TOOL_ORDER = ['annotate', 'savePng', 'saveImage', 'copyAddress', 'copyImage'];
 
 const isArr = value => value && typeof value.length === 'number';
 const ascii = (bytes, at, length) => { let out = ''; for (let k = 0; k < length; k++) out += String.fromCharCode(bytes[at + k] ?? 0); return out; };
@@ -168,6 +180,12 @@ function annotateAvailable(photo) {
  try { return typeof annotate.available !== 'function' || !!annotate.available(); } catch { return false; }
 }
 
+// Which bridges this window really has; no line is shown for an action it cannot do.
+function caps() {
+ const api = typeof window !== 'undefined' ? window.openghost : null;
+ return { copy: typeof api?.copyImage === 'function', copyAt: typeof api?.copyImageAt === 'function', save: typeof api?.savePhoto === 'function' };
+}
+
 // Ordered lines for one photo. caps says which bridges this window really has; no line is shown for a video frame.
 function lines(photo, caps = {}) {
  if (!photo || photo.video) return [];
@@ -194,6 +212,67 @@ function lines(photo, caps = {}) {
  if (address) out.push({ name: 'copyAddress', labelKey: 'photo.copyAddress', icon: 'link' });
  if (annotateAvailable(photo)) out.push({ name: 'annotate', labelKey: 'photo.annotate', icon: 'annotate' });
  return out;
+}
+
+// The hover pill over a sent photo reuses the photo menu's available actions in the order the diagram tools use:
+// annotate (pencil), save (download), copy address, copy image last. Disabled lines are left out.
+function toolLines(photo, caps = {}) {
+ const available = lines(photo, caps);
+ return TOOL_ORDER.map(name => available.find(line => line.name === name && !line.disabled)).filter(Boolean);
+}
+
+// A glass pill of round photo actions over a message's photo, shown on hover or keyboard focus (media-slider.js).
+// Each button runs the same PhotoMenu.act as the right-click line; a success marks the button, a failure speaks a note.
+function attachTools(host, getPhoto) {
+ if (!host || typeof document === 'undefined') return null;
+ let current = null;
+ try { current = getPhoto(); } catch {}
+ const available = toolLines(current, caps());
+ if (!available.length) return null;
+ const tools = document.createElement('div');
+ tools.className = 'photo-tools glass-lens';
+ tools.setAttribute('role', 'toolbar');
+ const note = document.createElement('div');
+ note.className = 'photo-tools-status glass-lens';
+ note.setAttribute('role', 'status');
+ let noteTimer = 0;
+ const say = key => {
+  note.textContent = I18n.t(key);
+  note.classList.add('is-shown');
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => { note.classList.remove('is-shown'); note.textContent = ''; }, TOOL_STATUS_TIME);
+ };
+ for (const line of available) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = `dg-tool photo-tool is-${line.name}`;
+  button.dataset.name = line.name;
+  button.setAttribute('aria-label', I18n.t(line.labelKey));
+  button.innerHTML = `${TOOL_ICONS[line.name] || ''}${TOOL_CHECK}`;
+  tools.append(button);
+ }
+ tools.addEventListener('click', async event => {
+  const button = event.target.closest?.('.photo-tool');
+  if (!button || tools.busy) return;
+  event.stopPropagation();
+  let photo = null;
+  try { photo = getPhoto(); } catch {}
+  if (!photo) return;
+  const rect = visibleRect(photo.element);
+  const point = rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null;
+  const name = button.dataset.name;
+  tools.busy = true;
+  let result = null;
+  try { result = await act(name, photo, { openedRect: rect, point }); } catch { result = null; }
+  tools.busy = false;
+  if (!result || !result.ok) { say(result?.key || 'photo.actionFailed'); return; }
+  if (name === 'annotate' || result.canceled) return;
+  button.classList.add('is-done');
+  clearTimeout(button.doneTimer);
+  button.doneTimer = setTimeout(() => button.classList.remove('is-done'), TOOL_DONE_TIME);
+ });
+ host.append(tools, note);
+ return tools;
 }
 
 function attach(element, descriptor, options = {}) {
@@ -435,7 +514,7 @@ function changed() {
 const PhotoMenu = {
  LIMITS, attach, detach, photoFromTarget, selectionRelevant,
  urlKind, isRemoteUrl, publicAddress, formatOfMime, dataFormat, inspectBytes,
- safeStem, safeImageName, fileName, lines, act, visibleRect, sameRect, changed,
+ safeStem, safeImageName, fileName, caps, lines, toolLines, attachTools, act, visibleRect, sameRect, changed,
 };
 
 if (typeof window !== 'undefined') window.PhotoMenu = PhotoMenu;

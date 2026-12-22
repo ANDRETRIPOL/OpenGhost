@@ -83,7 +83,10 @@ class MediaSlider {
    this.cards.push(card);
    this.shades.push(shade);
    this.imgs.push(img);
-   if (!image.video) window.PhotoMenu?.attach(img, () => this.photoOf(k, img));
+   if (!image.video) {
+    window.PhotoMenu?.attach(img, () => this.photoOf(k, img));
+    window.PhotoMenu?.attachTools?.(card, () => this.photoOf(k, img));
+   }
   });
   // Keyboard Shift+F10/Menu on the focused stack opens the menu for the slide on top.
   window.PhotoMenu?.attach(el, () => this.photoOf(this.index, this.imgs[this.index]), { keyboardOnly: true });

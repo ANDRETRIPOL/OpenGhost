@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeImage, nativeTheme, shell } = require('electron');
+const { app, BrowserWindow, Menu, clipboard, ClipboardItem, dialog, ipcMain, nativeImage, nativeTheme, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const Tools = require('./tools');
@@ -302,6 +302,35 @@ ipcMain.handle('photo:save', async (event, request) => {
   fallback: 'image',
  });
 });
+// Electron 44 replaced clipboard.readImage/writeImage with the async clipboard.read/write and ClipboardItem API;
+// older runtimes keep the calls they have. Everything that touches a photo's clipboard pixels goes through here.
+const legacyClipboard = () => typeof clipboard.writeImage === 'function' && typeof clipboard.readImage === 'function';
+async function clipboardImage() {
+ if (legacyClipboard()) {
+  const image = clipboard.readImage();
+  return image.isEmpty() ? null : { type: 'image/png', bytes: image.toPNG() };
+ }
+ let items = [];
+ try { items = await clipboard.read(); } catch { return null; }
+ for (const type of ['image/png', 'image/jpeg']) {
+  const item = items.find(entry => entry.types?.includes(type));
+  if (!item) continue;
+  try {
+   const blob = await item.getType(type);
+   const bytes = new Uint8Array(await blob.arrayBuffer());
+   if (bytes.length) return { type, bytes };
+  } catch {}
+ }
+ return null;
+}
+async function clipboardWritePhoto(bytes, type = 'image/png') {
+ if (legacyClipboard()) {
+  const image = nativeImage.createFromBuffer(Buffer.from(bytes));
+  if (!image.isEmpty()) clipboard.writeImage(image);
+  return;
+ }
+ await clipboard.write([new ClipboardItem({ [type]: new Blob([bytes], { type }) })]);
+}
 ipcMain.handle('image:copy', async (event, bytes) => {
  if (!fromApp(event)) return false;
  const data = asBytes(bytes);
@@ -311,7 +340,10 @@ ipcMain.handle('image:copy', async (event, bytes) => {
  let image = null;
  try { image = nativeImage.createFromBuffer(data); } catch { image = null; }
  if (!image || image.isEmpty()) return false;
- clipboard.writeImage(image);
+ try {
+  if (legacyClipboard()) clipboard.writeImage(image);
+  else await clipboard.write([new ClipboardItem({ [info.mime]: new Blob([data], { type: info.mime }) })]);
+ } catch { return false; }
  return true;
 });
 ipcMain.handle('path:terminal', (event, target) => fromApp(event) ? Reveal.terminal(target, process.platform, knownFolders()) : 'missing');
@@ -520,17 +552,22 @@ if (process.argv.includes('--create-shortcut')) {
    if (!Number.isInteger(px) || !Number.isInteger(py)) return false;
    const [width, height] = win.getContentSize();
    if (px < 0 || py < 0 || px >= width || py >= height) return false;
-   const previous = clipboard.readImage(), text = previous.isEmpty() ? clipboard.readText() : '';
-   clipboard.clear();
+   const previous = { image: await clipboardImage(), text: '' };
+   if (!previous.image) {
+    try { previous.text = String(await clipboard.readText() || ''); } catch {}
+   }
+   try { await clipboard.clear(); } catch {}
    win.webContents.copyImageAt(px, py);
    let copied = false;
    for (let attempt = 0; attempt < 20; attempt++) {
     await new Promise(resolve => setTimeout(resolve, 8));
-    if (!clipboard.readImage().isEmpty()) { copied = true; break; }
+    if (await clipboardImage()) { copied = true; break; }
    }
    if (!copied) {
-    if (!previous.isEmpty()) clipboard.writeImage(previous);
-    else clipboard.writeText(text);
+    try {
+     if (previous.image) await clipboardWritePhoto(previous.image.bytes, previous.image.type);
+     else if (previous.text) await clipboard.writeText(previous.text);
+    } catch {}
    }
    return copied;
   });
