@@ -4675,7 +4675,7 @@ class Chat {
   try {
    if (shared) return await this.runShared(conv, turn, view, { name, args, id, cwd, apart, shared, stopped });
    if (!handed) {
-    const running = AgentTools.run(name, args, { id, cwd, apart, panel, config: turn.config || this.config(conv) });
+    const running = AgentTools.run(name, args, { id, cwd, apart, panel, config: turn.config || this.config?.(conv) || null });
     const done = await Promise.race([running, stopped]);
     if (done === TOOL_NOTES.cut && name === AgentTools.shell) return this.keepRunning(conv, { id, args, running });
     // A change made to a file is shown a moment under the ghost's line, then folds away (agent-line.js).
