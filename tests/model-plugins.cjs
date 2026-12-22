@@ -61,6 +61,7 @@ const check = (name, ok, detail = '') => {
   { name: 'global-cmd', description: 'Global command', from: 'plugin:global', pluginId: 'global', isCommand: true },
  ];
  const bodies = { ponytail: 'Ponytail skill body', 'pony-audit': 'Audit body', 'global-skill': 'Global body', 'global-cmd': 'Global cmd body' };
+ const mcpCalls = { readResource: [], getPrompt: [], call: [] };
  const sandbox = {
   console,
   setTimeout, clearTimeout,
@@ -70,6 +71,13 @@ const check = (name, ok, detail = '') => {
     onChange() {},
     list: async () => items,
     read: async name => ({ name, body: bodies[name] || `${name} body`, dir: '/skills', files: [], compatibility: '', license: '' }),
+   },
+   mcp: {
+    onChange() {},
+    list: async () => ({ servers: [] }),
+    readResource: async (_callId, serverId, uri) => { mcpCalls.readResource.push([serverId, uri]); return { text: `Resource ${uri}` }; },
+    getPrompt: async (_callId, serverId, name) => { mcpCalls.getPrompt.push([serverId, name]); return { text: `Prompt ${name}` }; },
+    call: async (_callId, serverId, toolName) => { mcpCalls.call.push([serverId, toolName]); return 'tool-output'; },
    },
   },
  };
@@ -132,7 +140,7 @@ const check = (name, ok, detail = '') => {
  MCP._applySnapshot({
   file: 'mcp.json',
   servers: [
-   { id: 's-pony', name: 'PonySrv', pluginId: 'pony', enabled: true, status: 'connected', tools: [{ name: 'lazy_tool', description: 'Lazy', inputSchema: { type: 'object' } }], resources: [{ uri: 'pony://1', name: 'PonyDoc' }], prompts: [] },
+   { id: 's-pony', name: 'PonySrv', pluginId: 'pony', enabled: true, status: 'connected', tools: [{ name: 'lazy_tool', description: 'Lazy', inputSchema: { type: 'object' } }], resources: [{ uri: 'pony://1', name: 'PonyDoc' }], prompts: [{ name: 'pony_prompt', description: 'Pony prompt' }] },
    { id: 's-global', name: 'GlobalSrv', pluginId: 'global', enabled: true, status: 'connected', tools: [{ name: 'global_tool', description: 'Global', inputSchema: { type: 'object' } }], resources: [], prompts: [] },
    { id: 's-user', name: 'UserSrv', enabled: true, status: 'connected', tools: [{ name: 'user_tool', description: 'User', inputSchema: { type: 'object' } }], resources: [], prompts: [] },
   ],
@@ -150,6 +158,30 @@ const check = (name, ok, detail = '') => {
  check('MCP.toolAllowed() blocks a disallowed model from calling a scoped plugin tool',
   MCP.toolAllowed('mcp__ponysrv__lazy_tool', flash) && !MCP.toolAllowed('mcp__ponysrv__lazy_tool', chatgpt) &&
   MCP.toolAllowed('mcp__globalsrv__global_tool', chatgpt) && !MCP.toolAllowed('mcp_resource', chatgpt));
+ check('MCP.schemas() gates aggregate prompt tool to models allowed to see its plugin',
+  fnNames(flash).includes('mcp_prompt') && !fnNames(chatgpt).includes('mcp_prompt'));
+ const resourceListFlash = await MCP.call('call-1', 'mcp_resource', { action: 'list' }, flash);
+ const resourceListGpt = await MCP.call('call-2', 'mcp_resource', { action: 'list' }, chatgpt);
+ check('MCP resource list returns only servers in the model scope',
+  resourceListFlash.includes('PonyDoc') && !resourceListGpt.includes('PonyDoc') && resourceListGpt === 'No MCP resources are available.');
+ check('MCP resource list and read reject a server outside the model scope',
+  (await MCP.call('call-3', 'mcp_resource', { action: 'list', server: 'PonySrv' }, chatgpt)).startsWith('Error:') &&
+  (await MCP.call('call-4', 'mcp_resource', { action: 'read', server: 'PonySrv', uri: 'pony://1' }, chatgpt)).startsWith('Error:') &&
+  mcpCalls.readResource.length === 0 &&
+  (await MCP.call('call-5', 'mcp_resource', { action: 'read', server: 'PonySrv', uri: 'pony://1' }, flash)) === 'Resource pony://1' &&
+  mcpCalls.readResource[0][0] === 's-pony');
+ check('MCP prompt get rejects a server outside the model scope',
+  (await MCP.call('call-6', 'mcp_prompt', { action: 'get', server: 'PonySrv', name: 'pony_prompt' }, chatgpt)).startsWith('Error:') &&
+  mcpCalls.getPrompt.length === 0 &&
+  (await MCP.call('call-7', 'mcp_prompt', { action: 'get', server: 'PonySrv', name: 'pony_prompt' }, flash)) === 'Prompt pony_prompt' &&
+  mcpCalls.getPrompt[0][0] === 's-pony');
+ check('MCP direct tool call enforces the model scope as well',
+  (await MCP.call('call-8', 'mcp__ponysrv__lazy_tool', {}, chatgpt)).startsWith('Error:') && mcpCalls.call.length === 0 &&
+  (await MCP.call('call-9', 'mcp__ponysrv__lazy_tool', {}, flash)) === 'tool-output' && mcpCalls.call[0][0] === 's-pony');
+ check('renderer passes the model config through the existing AgentTools.run path',
+  read('agent-tools.js').includes("MCP.call(id, name, args, config)") &&
+  read('chat.js').includes('AgentTools.run(name, args, { id, cwd, apart, panel, config: turn.config || this.config(conv) })') &&
+  read('helpers.js').includes('config: turn.config'));
 
  // --- 3. App-style popover picker structure, independence from PR #66, and i18n parity --------------------------------------
  const settingsMcpSrc = read('settings-mcp.js');

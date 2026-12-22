@@ -455,6 +455,9 @@ proto.helperTool = async function (parent, helper, call) {
   return `Error: the arguments are not valid JSON: ${String(call.function.arguments).slice(0, 300)}. Call the tool again with valid JSON.`;
  }
  if (KEPT.has(name)) return `Error: a helper cannot use ${name}. Say what you need in your report instead.`;
+ if (window.MCP?.isTool?.(name) && window.MCP.toolAllowed && !window.MCP.toolAllowed(name, turn.config)) {
+  return 'Error: that tool is not available for the selected model.';
+ }
  if (name === 'write_file' || name === 'edit_file') {
   const path = AgentTools.place(cwd, args.path), held = path && Desk.holder(conv, path);
   if (held) {
@@ -516,7 +519,7 @@ proto.helperTool = async function (parent, helper, call) {
  }
  try {
   if (shared) return await this.runShared(conv, turn, { el: document.createElement('div'), content: document.createElement('div'), status: null }, { name, args, id, cwd, apart: browser ? conv : null, shared, stopped });
-  const done = await Promise.race([AgentTools.run(name, args, { id, cwd, apart: browser ? conv : null, panel: browser }), stopped]);
+  const done = await Promise.race([AgentTools.run(name, args, { id, cwd, apart: browser ? conv : null, panel: browser, config: turn.config }), stopped]);
   return done;
  } catch (error) {
   return `Error: ${error.message}`;

@@ -1331,8 +1331,8 @@ window.AgentTools = {
  },
  ports: () => bridge?.ports ? bridge.ports().catch(() => []) : Promise.resolve([]),
  // `apart`: the agent works in a browser tab of its own (a mini chat's).
- async run(name, args, { id, cwd, apart = null, panel = null }) {
-  if (window.MCP?.isTool?.(name)) return window.MCP.call(id, name, args);
+ async run(name, args, { id, cwd, apart = null, panel = null, config = null }) {
+  if (window.MCP?.isTool?.(name)) return window.MCP.call(id, name, args, config);
   if (!bridge) return 'Error: tools are only available in the desktop app';
   if (name.startsWith('browser_')) return browser(name, args, id, cwd, apart, panel);
   if (name === 'web_search') return search(args.query, id, cwd);

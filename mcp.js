@@ -243,13 +243,15 @@ function lines(config = null) {
  }).join('\n');
 }
 
-async function call(callId, name, args = {}) {
+async function call(callId, name, args = {}, config = null) {
  if (!bridge) return 'Error: MCP extensions are only available in the desktop app';
+ const usable = s => s?.enabled && s.status === 'connected' && serverAllowed(s, config);
  if (name === 'mcp_resource') {
   const action = String(args.action || 'list');
   if (action === 'list') {
    const target = args.server ? findServer(args.server) : null;
-   const list = (target ? [target] : snapshot.servers).filter(s => s.enabled && s.status === 'connected');
+   if (args.server && !usable(target)) return `Error: MCP server "${args.server}" is not available for the selected model.`;
+   const list = (target ? [target] : snapshot.servers || []).filter(usable);
    const rows = [];
    for (const s of list) {
     for (const r of s.resources || []) {
@@ -259,8 +261,10 @@ async function call(callId, name, args = {}) {
    return rows.length ? rows.join('\n') : 'No MCP resources are available.';
   }
   if (action === 'read') {
-   const target = findServer(args.server) || (snapshot.servers || []).find(s => (s.resources || []).some(r => r.uri === args.uri));
-   if (!target) return `Error: MCP server not found for resource "${args.uri || ''}".`;
+   const target = args.server
+    ? findServer(args.server)
+    : (snapshot.servers || []).find(s => usable(s) && (s.resources || []).some(r => r.uri === args.uri));
+   if (!usable(target)) return `Error: MCP server not available for resource "${args.uri || ''}".`;
    if (!args.uri) return 'Error: uri is required.';
    const res = await bridge.readResource(callId, target.id, String(args.uri));
    return res?.images?.length ? { text: res.text, images: res.images } : (res?.text || '(empty resource)');
@@ -271,7 +275,8 @@ async function call(callId, name, args = {}) {
   const action = String(args.action || 'list');
   if (action === 'list') {
    const target = args.server ? findServer(args.server) : null;
-   const list = (target ? [target] : snapshot.servers).filter(s => s.enabled && s.status === 'connected');
+   if (args.server && !usable(target)) return `Error: MCP server "${args.server}" is not available for the selected model.`;
+   const list = (target ? [target] : snapshot.servers || []).filter(usable);
    const rows = [];
    for (const s of list) {
     for (const p of s.prompts || []) {
@@ -282,8 +287,10 @@ async function call(callId, name, args = {}) {
    return rows.length ? rows.join('\n') : 'No MCP prompts are available.';
   }
   if (action === 'get') {
-   const target = findServer(args.server) || (snapshot.servers || []).find(s => (s.prompts || []).some(p => p.name === args.name));
-   if (!target) return `Error: MCP server not found for prompt "${args.name || ''}".`;
+   const target = args.server
+    ? findServer(args.server)
+    : (snapshot.servers || []).find(s => usable(s) && (s.prompts || []).some(p => p.name === args.name));
+   if (!usable(target)) return `Error: MCP server not available for prompt "${args.name || ''}".`;
    if (!args.name) return 'Error: name is required.';
    const res = await bridge.getPrompt(callId, target.id, String(args.name), args.arguments || {});
    return res?.text || '(empty prompt)';
@@ -291,6 +298,7 @@ async function call(callId, name, args = {}) {
   return 'Error: action must be "list" or "get".';
  }
 
+ if (!toolAllowed(name, config)) return `Error: MCP tool "${name}" is not available for the selected model.`;
  const info = toolMap.get(name);
  if (!info) return `Error: MCP tool "${name}" is not currently connected.`;
  const res = await bridge.call(callId, info.serverId, info.toolName, args || {});
