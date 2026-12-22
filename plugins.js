@@ -86,6 +86,7 @@ const Plugins = {
  discard: token => bridge ? bridge.discard(token) : Promise.resolve(false),
  install: (source, opts) => bridge ? bridge.install(source, opts) : Promise.resolve({ error: 'Plugins are only available in the desktop app.' }),
  toggle: (id, enabled) => bridge ? bridge.toggle(id, enabled) : Promise.resolve({ ok: false }),
+ setHooks: (id, allow, revision) => bridge ? bridge.setHooks(id, allow, revision) : Promise.resolve({ ok: false }),
  remove: id => bridge ? bridge.remove(id) : Promise.resolve({ ok: false }),
  pickLocal: kind => bridge ? bridge.pickLocal(kind) : Promise.resolve(''),
  openFolder: id => bridge ? bridge.openFolder(id) : Promise.resolve(false),

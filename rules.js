@@ -38,6 +38,8 @@ const EVENTS = {
 };
 // Claude Code's moments the app has no counterpart for: such a hook is brought over only by adapting it.
 const FOREIGN_EVENTS = ['Setup', 'UserPromptExpansion', 'PermissionDenied', 'MessageDisplay', 'TeammateIdle', 'InstructionsLoaded', 'ConfigChange', 'CwdChanged', 'DirectoryAdded', 'FileChanged', 'WorktreeCreate', 'WorktreeRemove', 'Elicitation', 'ElicitationResult', 'SessionEnd', 'PreModelSwitch'];
+// Plugin hooks may only add verified context at these moments; a plugin never decides a step, grants consent or rewrites input.
+const PLUGIN_CONTEXT_EVENTS = new Set(['SessionStart', 'UserPromptSubmit', 'SubagentStart']);
 const HANDLERS = new Set(['command', 'http', 'prompt']);
 const NATIVE = new Set(['allow', 'deny', 'ask', 'context', 'check', 'keepGoing', 'notify', 'log', 'stop']);
 // What each moment can be made to do by a rule's own actions.
@@ -210,6 +212,8 @@ function applies(rule, event, facts) {
 
 const cut = text => { const s = String(text ?? ''); return s.length > TEXT_MOST ? `${s.slice(0, TEXT_MOST)}\n[… cut at ${TEXT_MOST} characters]` : s; };
 const blank = () => ({ decision: null, reason: '', block: false, blockReason: '', context: [], shown: [], stop: false, stopReason: '', input: null, output: null, instructions: '', failed: [] });
+// Plugin hooks contribute context only: their answers never decide, block, stop, grant consent or rewrite input/output.
+const contextOnly = out => ({ ...blank(), context: out.context, shown: out.shown, instructions: out.instructions, failed: out.failed });
 
 // One JSON object and nothing else on standard output, or nothing.
 function json(text) {
@@ -326,6 +330,10 @@ function importClaude(hooks, from = {}) {
     if (!handler || typeof handler !== 'object') continue;
     const { if: ccIf, statusMessage, once, ...rest } = handler;
     if (from.root && (rest.type === 'command' || rest.type === 'http')) rest.pluginRoot = String(from.root);
+    if (from.plugin && (rest.type === 'command' || rest.type === 'http')) {
+     if (from.profile) rest.pluginProfile = String(from.profile);
+     if (from.dataDir) rest.pluginData = String(from.dataDir);
+    }
     // Named by what it runs: its script's file, the address's site, the MCP tool, or the start of its words.
     const script = String(handler.command || '').match(/([\w.-]+\.(?:sh|ps1|py|js|mjs|cjs|ts|rb|bat|cmd))\b/i)?.[1];
     const what = handler.type === 'command' ? (script || String(handler.command || '').replace(/\s+/g, ' ').trim().slice(0, 32))
@@ -477,9 +485,11 @@ async function saveProject(cwd, rules) {
  return project(cwd, true);
 }
 
-// Hooks of enabled plugins (plugins.js snapshot) as rules of their own: never saved to the user's or a project's
-// rules. A plugin scoped to models adds its hooks only for chats and helpers on those models; the cache follows the
-// snapshot object itself, so enabling, disabling, updating or removing a plugin replaces its rules at once.
+// Hooks of enabled, explicitly confirmed plugins (plugins.js snapshot) as rules of their own: never saved to the user's
+// or a project's rules. A plugin's hooks stay off until the user confirms the installed revision; only verified
+// context moments are imported, and their answers are stripped to context in act(). A plugin scoped to models adds its
+// hooks only for chats and helpers on those models; the cache follows the snapshot object itself, so enabling,
+// disabling, updating or removing a plugin replaces its rules at once.
 const pluginState = { snap: null, entries: [] };
 async function pluginRules(config) {
  const P = window.Plugins;
@@ -490,10 +500,12 @@ async function pluginRules(config) {
  if (pluginState.snap !== snap) {
   const entries = [];
   for (const p of snap.plugins || []) {
-   if (!p || p.enabled === false) continue;
+   if (!p || p.enabled === false || p.hooksConfirmed !== true) continue;
    const hooks = p.hooks && typeof p.hooks === 'object' ? p.hooks : null;
    if (!hooks || !Object.keys(hooks).length) continue;
-   const rules = importClaude(hooks, { plugin: p.id, root: p.dir || '' });
+   const safeHooks = Object.fromEntries(Object.entries(hooks).filter(([event]) => PLUGIN_CONTEXT_EVENTS.has(event)));
+   if (!Object.keys(safeHooks).length) continue;
+   const rules = importClaude(safeHooks, { plugin: p.id, root: p.dir || '', profile: p.hooksProfile || '', dataDir: p.dataDir || '' });
    if (rules.length) entries.push({ plugin: p, rules });
   }
   pluginState.snap = snap;
@@ -501,7 +513,7 @@ async function pluginRules(config) {
  }
  const out = [];
  for (const { plugin: p, rules } of pluginState.entries) {
-  if (p.enabled === false) continue;
+  if (p.enabled === false || p.hooksConfirmed !== true) continue;
   if (config && p.models) {
    const ok = typeof P.allows === 'function' ? P.allows(p.id, config)
     : typeof P.matchModel === 'function' ? P.matchModel(p.models, config) : true;
@@ -538,6 +550,7 @@ let seq = 0;
 async function act(rule, action, event, facts, ctx) {
  const out = blank();
  const type = action?.type;
+ const plugin = rule?.from?.kind === 'plugin';
  // A text may name what the moment is about: {command}, {path}, ${tool_input.file_path}...
  const pick = key => key.split('.').reduce((at, part) => at?.[part], { ...facts, ...(facts.extra || {}) });
  const say = text => String(text || '').replace(/\$?\{([\w.]+)\}/g, (all, key) => { const value = pick(key); return value === undefined || value === null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value); });
@@ -567,16 +580,24 @@ async function act(rule, action, event, facts, ctx) {
    ...(ctx.effort ? { CLAUDE_EFFORT: ctx.effort } : {}),
    ...(action.env && typeof action.env === 'object' ? action.env : {}),
   };
+  if (action.pluginData) {
+   const store = String(action.pluginData);
+   env.XDG_CONFIG_HOME = store;
+   env.CLAUDE_CONFIG_DIR = store;
+   if (action.pluginProfile === 'codex') env.PLUGIN_DATA = store;
+  }
   if (action.async) { bridge()?.run(`rule-${++seq}`, handler, inputOf(event, facts, ctx), { cwd: ctx.cwd, env }).catch(() => {}); return out; }
   const result = await bridge()?.run(`rule-${++seq}`, handler, inputOf(event, facts, ctx), { cwd: ctx.cwd, env }).catch(error => ({ code: null, error: error.message }));
-  return readAnswer(event, result, handler);
+  const answer = readAnswer(event, result, handler);
+  return plugin ? contextOnly(answer) : answer;
  }
  else if (type === 'prompt') {
   if (!ctx.ask) { out.failed.push('no model to ask'); return out; }
   const input = JSON.stringify(inputOf(event, facts, ctx));
   const asked = String(action.prompt || '').includes('$ARGUMENTS') ? String(action.prompt).replace(/(?<!\\)\$ARGUMENTS/g, input).replace(/\\\$/g, '$') : `${action.prompt}\n\n${input}`;
   const text = await ctx.ask([{ role: 'system', content: `${PROMPT_JUDGE}${ctx.lang && LANGUAGES[ctx.lang] ? ` Write the reason in ${LANGUAGES[ctx.lang]}.` : ''}` }, { role: 'user', content: asked }], action).catch(() => '');
-  return readVerdict(event, text, action);
+  const verdict = readVerdict(event, text, action);
+  return plugin ? contextOnly(verdict) : verdict;
  }
  return out;
 }

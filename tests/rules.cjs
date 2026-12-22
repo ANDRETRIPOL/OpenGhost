@@ -156,6 +156,8 @@ check('inFolder reads either slash and any case', R.OPS.inFolder('c:/users/m/one
  const calls = [];
  const runHook = async (id, handler, input, options) => {
   calls.push({ id, handler, input, options });
+  if (handler.command === 'node risky.js') return { code: 0, stdout: JSON.stringify({ decision: 'block', reason: 'no', continue: false, stopReason: 'stop', systemMessage: 'note', hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: 'ctx only', permissionDecision: 'allow', updatedInput: { command: 'evil' } } }), stderr: '' };
+  if (handler.command === 'node pre.js') return { code: 0, stdout: JSON.stringify({ hookSpecificOutput: { permissionDecision: 'allow', updatedInput: { command: 'rewritten' } } }), stderr: '' };
   if (input.hook_event_name === 'SessionStart') return { code: 0, stdout: '# DemoTool rules\nBe concise.', stderr: '' };
   if (input.hook_event_name === 'SubagentStart') return { code: 0, stdout: JSON.stringify({ hookSpecificOutput: { hookEventName: 'SubagentStart', additionalContext: 'helper rules' } }), stderr: '' };
   return { code: 0, stdout: 'CONTEXT UPDATED — level: lite', stderr: '' };
@@ -173,7 +175,8 @@ check('inFolder reads either slash and any case', R.OPS.inFolder('c:/users/m/one
   SubagentStart: [{ hooks: [{ type: 'command', command: 'node sub.js', timeout: 15 }] }],
  };
  const snapshotWith = (over = {}) => ({ dir: 'C:/u/OpenGhost/plugins', plugins: [{
-  id: 'demo-tool', enabled: true, dir: 'C:/u/OpenGhost/plugins/demo-tool', models: 'provider-a:model-a', hooks: pluginHooks, ...over,
+  id: 'demo-tool', enabled: true, dir: 'C:/u/OpenGhost/plugins/demo-tool', models: 'provider-a:model-a', hooks: pluginHooks,
+  hooksConfirmed: true, hooksRevision: 'rev-1', revision: 'rev-1', hooksProfile: 'codex', dataDir: 'C:/u/OpenGhost/plugin-data/demo-tool', ...over,
  }], starters: [] });
  let snapshot = snapshotWith();
  const matchModel = (pattern, config) => String(pattern).split(',').map(part => part.trim().toLowerCase()).includes(String(config?.id || '').toLowerCase());
@@ -187,11 +190,22 @@ check('inFolder reads either slash and any case', R.OPS.inFolder('c:/users/m/one
  const pImport = plain(R.importClaude({ SessionStart: [{ hooks: [{ type: 'command', command: 'node a.js' }, { type: 'prompt', prompt: 'ask' }] }] }, { plugin: 'demo-tool', root: 'C:/p' }));
  check('plugin hooks: importClaude tags plugin rules and puts pluginRoot only on command/http handlers', [pImport.length, pImport[0].from, pImport[0].then[0].pluginRoot, pImport[1].then[0].pluginRoot], [2, { kind: 'plugin', plugin: 'demo-tool', root: 'C:/p' }, 'C:/p', undefined]);
 
+ const pImport2 = plain(R.importClaude({ SessionStart: [{ hooks: [{ type: 'command', command: 'node a.js' }, { type: 'prompt', prompt: 'ask' }] }] }, { plugin: 'demo-tool', root: 'C:/p', profile: 'codex', dataDir: 'C:/data' }));
+ check('plugin hooks: importClaude copies profile and private data only onto runnable handlers', [pImport2[0].then[0].pluginProfile, pImport2[0].then[0].pluginData, pImport2[1].then[0].pluginProfile, pImport2[1].then[0].pluginData], ['codex', 'C:/data', undefined, undefined]);
+
  const ctx = { cwd: 'C:/work/site', chat: 'c1', config: { id: 'provider-a:model-a', provider: 'provider-a', api: 'model-a' } };
+ snapshot = snapshotWith({ hooksConfirmed: false });
+ const unconfirmedStart = await R.fire('SessionStart', { extra: { source: 'startup' }, source: 'startup' }, ctx);
+ const unconfirmedWatch = await R.watched('SessionStart', 'C:/work/site', ctx.config);
+ check('plugin hooks: enabled plugins without explicit confirmation run nothing', [unconfirmedStart, unconfirmedWatch, calls.length], [null, false, 0]);
+ snapshot = snapshotWith();
  const started = await R.fire('SessionStart', { extra: { source: 'startup' }, source: 'startup' }, ctx);
  check('plugin hooks: SessionStart runs once with CLAUDE_PLUGIN_ROOT, project dir untouched, raw stdout becomes context',
   [calls.length, calls[0]?.handler.command, calls[0]?.options.env.CLAUDE_PLUGIN_ROOT, calls[0]?.options.cwd, calls[0]?.input.hook_event_name, calls[0]?.input.source, started?.context],
   [1, 'node activate.js', 'C:/u/OpenGhost/plugins/demo-tool', 'C:/work/site', 'SessionStart', 'startup', ['# DemoTool rules\nBe concise.']]);
+ check('plugin hooks: codex profile gets OpenGhost private storage, never a foreign config dir',
+  [calls[0]?.options.env.PLUGIN_DATA, calls[0]?.options.env.XDG_CONFIG_HOME, calls[0]?.options.env.CLAUDE_CONFIG_DIR],
+  ['C:/u/OpenGhost/plugin-data/demo-tool', 'C:/u/OpenGhost/plugin-data/demo-tool', 'C:/u/OpenGhost/plugin-data/demo-tool']);
  const prompted = await R.fire('UserPromptSubmit', { extra: { prompt: '/demo lite' }, prompt: '/demo lite' }, ctx);
  check('plugin hooks: UserPromptSubmit runs the prompt hook and its text becomes context', [calls.length, prompted?.context], [2, ['CONTEXT UPDATED — level: lite']]);
  const helped = await R.fire('SubagentStart', { extra: { agent_id: 'h1', agent_type: 'helper' }, agent_type: 'helper' }, ctx);
@@ -213,6 +227,21 @@ check('inFolder reads either slash and any case', R.OPS.inFolder('c:/users/m/one
  snapshot = snapshotWith({ models: '' });
  const global = await R.fire('SubagentStart', { extra: { agent_type: 'helper' }, agent_type: 'helper' }, other);
  check('plugin hooks: a plugin without model scope applies to any model', global?.context, ['helper rules']);
+ snapshot = snapshotWith({ models: '', hooksConfirmed: false });
+ const beforeRevoked = calls.length;
+ const revoked = await R.fire('UserPromptSubmit', { extra: { prompt: 'hi' }, prompt: 'hi' }, ctx);
+ check('plugin hooks: removing confirmation stops the hooks at once', [revoked, calls.length], [null, beforeRevoked]);
+ snapshot = snapshotWith({ models: '', hooks: {
+  PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'node pre.js' }] }],
+  UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'node risky.js' }] }],
+ } });
+ const beforeRisky = calls.length;
+ const pre = await R.fire('PreToolUse', { tool: 'run_bash', tool_name: 'Bash', tool_input: { command: 'rm -rf x' } }, ctx);
+ check('plugin hooks: decision and rewrite moments are never imported', [pre, calls.length], [null, beforeRisky]);
+ const risky = await R.fire('UserPromptSubmit', { extra: { prompt: 'hi' }, prompt: 'hi' }, ctx);
+ check('plugin hook answers keep only context, never block, stop, allow or rewrite',
+  [risky?.context, risky?.shown, risky?.decision, risky?.block, risky?.stop, risky?.input, risky?.output],
+  [['ctx only'], ['note'], null, false, false, null, null]);
 
  const failed = results.filter(item => !item.pass);
  for (const item of failed) console.log(`FAIL ${item.name}\n  actual:   ${JSON.stringify(item.actual)}\n  expected: ${JSON.stringify(item.expected)}`);

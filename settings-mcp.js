@@ -1476,6 +1476,7 @@ class McpSettings {
    ...(p.mcpServers || []).map(m => `<div class="ext-plg-item"><span class="ext-plg-kind">MCP · ${esc(m.name)}</span><span class="ext-plg-desc">${esc(m.url || m.command)}</span></div>`),
    ...(p.rules || []).map(r => `<div class="ext-plg-item"><span class="ext-plg-kind">${esc(t('ext.plugin.part.rules'))} · ${esc(r.name)}</span><span class="ext-plg-desc">${esc(r.description)}</span></div>`),
    ...Object.keys(p.hooks || {}).map(event => `<div class="ext-plg-item"><span class="ext-plg-kind">${esc(t('ext.plugin.part.hooks'))} · ${esc(event)}</span><span class="ext-plg-desc"></span></div>`),
+   ...(Object.keys(p.hooks || {}).length ? [`<div class="ext-plg-item ext-plg-hooks"><span class="ext-plg-kind">${esc(t('ext.plugin.hooks.title'))}</span><span class="ext-plg-desc">${esc(t(p.hooksConfirmed ? 'ext.plugin.hooks.on' : 'ext.plugin.hooks.off'))}</span><button type="button" class="settings-button ext-plugin-hooks-btn" data-pact="hooks">${esc(t(p.hooksConfirmed ? 'ext.plugin.hooks.revoke' : 'ext.plugin.hooks.allow'))}</button></div>`] : []),
   ];
 
   const mark = (starterMeta?.icon && STARTER_MARKS[starterMeta.icon]) || Plugins.glyph;
@@ -1527,6 +1528,14 @@ class McpSettings {
      if (this.pluginExpanded.has(id)) this.pluginExpanded.delete(id);
      else this.pluginExpanded.add(id);
      this.renderPlugins();
+    } else if (act === 'hooks') {
+     const p = Plugins.find(id);
+     if (!p) return;
+     const res = await Plugins.setHooks(id, !p.hooksConfirmed, p.revision);
+     await Plugins.refresh();
+     this.renderPlugins();
+     if (!res?.ok) this.setPluginStatus(res?.error || 'Error', 'error');
+     else this.setPluginStatus(t(res.plugin?.hooksConfirmed ? 'ext.plugin.hooks.allowed' : 'ext.plugin.hooks.revoked', { name: res.plugin?.displayName || id }));
     } else if (act === 'folder') {
      Plugins.openFolder(id);
     } else if (act === 'remove') {

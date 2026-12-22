@@ -580,6 +580,23 @@ async function testPluginHooks() {
   check('plugin hooks: installed snapshot exposes hooks and skills still load from the plugin',
    res.ok && snap?.hooks?.SessionStart?.length === 1 && snap.hookEvents.includes('UserPromptSubmit')
    && mgr.enabledSkillEntries().some(e => e.name === 'hooked-skill' && e.isCommand === false));
+  check('plugin hooks: are off by default, with a revision and private data path, until explicitly confirmed',
+   snap?.hooksConfirmed === false && snap?.hooksRevision === '' && !!snap?.revision && snap?.dataDir === mgr.dataDirOf('hooked-plugin') && !fs.existsSync(mgr.dataDirOf('hooked-plugin')));
+  check('plugin hooks: confirmation rejects a missing or stale revision', (await mgr.setHooks('hooked-plugin', true, 'stale-revision')).ok === false && (await mgr.setHooks('hooked-plugin', true, '')).ok === false);
+  const approved = await mgr.setHooks('hooked-plugin', true, snap.revision);
+  const afterApprove = mgr.snapshot().plugins.find(p => p.id === 'hooked-plugin');
+  check('plugin hooks: confirmation is bound to the exact installed revision and creates the OpenGhost plugin data folder',
+   approved.ok && afterApprove.hooksConfirmed === true && afterApprove.hooksRevision === snap.revision && fs.existsSync(mgr.dataDirOf('hooked-plugin')));
+  fs.appendFileSync(path.join(mgr.dirOf('hooked-plugin'), 'skills', 'hooked-skill', 'SKILL.md'), '\nchanged');
+  const changed = mgr.snapshot().plugins.find(p => p.id === 'hooked-plugin');
+  check('plugin hooks: changing the package revokes confirmation until reviewed again', changed.revision !== snap.revision && changed.hooksConfirmed === false);
+  const revoked = await mgr.setHooks('hooked-plugin', false);
+  check('plugin hooks: turning hooks off clears consent', revoked.ok === true && revoked.plugin.hooksConfirmed === false && revoked.plugin.hooksRevision === '');
+  const drules = read('desktop/rules.js'), preload = read('desktop/preload.js');
+  check('plugin hooks: main strips inherited config dirs and gives confirmed hooks only OpenGhost private storage',
+   drules.includes('CLAUDE_CONFIG_DIR') && drules.includes('XDG_CONFIG_HOME') && drules.includes('PLUGIN_DATA: store') && drules.includes('pluginEnv(handler)') && preload.includes('setHooks:'));
+  check('plugin settings expose an explicit hooks confirmation control with all locale keys',
+   read('settings-mcp.js').includes('data-pact="hooks"') && read('plugins.js').includes('setHooks:') && read('i18n.js').includes("'ext.plugin.hooks.allow'"));
  } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
  }

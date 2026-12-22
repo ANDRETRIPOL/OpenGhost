@@ -29,10 +29,22 @@ const LOG_MOST = 2 * 1024 * 1024;
 const jobs = new Map();
 let watcher = null, gitBash;
 
-// Markers other agents leave in an inherited environment (Cursor, Codex, Copilot, Qoder, CodeBuddy, a plugin root of
-// theirs): dropped so a hook process sees OpenGhost as Claude Code-like rather than as the terminal app it started from.
-const FOREIGN_ENV = /^(?:COPILOT_PLUGIN_DATA|PLUGIN_DATA|PLUGIN_ROOT|CLAUDE_PLUGIN_ROOT|QODER_SESSION_ID|QODER_CONFIG_DIR|CODEBUDDY_PLUGIN_ROOT|CODEBUDDY_CONFIG_DIR|CURSOR_VERSION|CURSOR_PROJECT_DIR|CURSOR_PLUGIN_ROOT)$/i;
+// Markers other agents leave in an inherited environment (Cursor, Codex, Copilot, Qoder, CodeBuddy, a plugin root or
+// config dir of theirs): dropped so a hook process sees OpenGhost as Claude Code-like rather than as the terminal app it
+// started from. Plugin storage is supplied only from the plugin's own OpenGhost data folder below.
+const FOREIGN_ENV = /^(?:COPILOT_PLUGIN_DATA|PLUGIN_DATA|PLUGIN_ROOT|CLAUDE_PLUGIN_ROOT|CLAUDE_CONFIG_DIR|XDG_CONFIG_HOME|QODER_SESSION_ID|QODER_CONFIG_DIR|CODEBUDDY_PLUGIN_ROOT|CODEBUDDY_CONFIG_DIR|CURSOR_VERSION|CURSOR_PROJECT_DIR|CURSOR_PLUGIN_ROOT)$/i;
 const ENV = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(ELECTRON_|npm_)/i.test(name) && !FOREIGN_ENV.test(name)));
+
+// A confirmed plugin's hook runs against OpenGhost's own plugin data folder, never another client's config or state.
+function pluginEnv(handler) {
+ const store = handler?.pluginData;
+ if (typeof store !== 'string' || !path.isAbsolute(store)) return {};
+ return {
+  XDG_CONFIG_HOME: store,
+  CLAUDE_CONFIG_DIR: store,
+  ...(handler.pluginProfile === 'codex' ? { PLUGIN_DATA: store } : {}),
+ };
+}
 
 function readJson(file) {
  try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch (error) { return error.code === 'ENOENT' ? null : { error: error.message }; }
@@ -147,7 +159,7 @@ const fill = (text, env) => String(text).replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}
 // One handler, with the moment's JSON. → { code, stdout, stderr, timedOut, error, ms }
 function runCommand(id, handler, input, { cwd, env: extra = {} }) {
  return new Promise(resolve => {
-  const env = { ...ENV, CLAUDE_PROJECT_DIR: cwd || os.homedir(), OPENGHOST_PROJECT_DIR: cwd || os.homedir(), ...extra };
+  const env = { ...ENV, CLAUDE_PROJECT_DIR: cwd || os.homedir(), OPENGHOST_PROJECT_DIR: cwd || os.homedir(), ...extra, ...pluginEnv(handler) };
   const how = launcher({ ...handler, command: Array.isArray(handler.args) ? handler.command : fill(handler.command, env) });
   const started = Date.now();
   let child, stdout = '', stderr = '', done = false, timedOut = false;

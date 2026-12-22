@@ -149,6 +149,7 @@ contextBridge.exposeInMainWorld('openghost', {
   discard: token => ipcRenderer.invoke('plugins:discard', token),
   install: (source, opts) => ipcRenderer.invoke('plugins:install', source, opts),
   toggle: (id, enabled) => ipcRenderer.invoke('plugins:toggle', id, enabled),
+  setHooks: (id, allow, revision) => ipcRenderer.invoke('plugins:set-hooks', id, allow, revision),
   remove: id => ipcRenderer.invoke('plugins:remove', id),
   pickLocal: kind => ipcRenderer.invoke('plugins:pick-local', kind),
   openFolder: id => ipcRenderer.invoke('plugins:open-folder', id),
