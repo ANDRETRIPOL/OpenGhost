@@ -71,6 +71,12 @@ function toolbarGlass(element, buttons = 3) {
  }
  element.style.setProperty('--glass-lens', lens);
 }
+// Keep translate in the transform list, not in left/right or the individual translate property:
+// the independent scale then animates the offset from the same chat-column origin.
+function placeToolbar(element, x, y) {
+ element.style.transform = `translate(${f(x)}px, ${f(y)}px)`;
+}
+
 const COPIED_TIME = 1600;
 // A drawing saved as a picture: the margin round it, how many pixels it has per pixel of the chat at least, and what of
 // each part's look is carried over from the page.
@@ -7488,7 +7494,7 @@ class DiagramView {
   this.view = v;
   setAttrs(this.svg, { width: f(v.w), height: f(v.h), viewBox: `0 0 ${f(v.w)} ${f(v.h)}` });
   this.canvas.setAttribute('transform', `translate(${f(v.ox)} ${f(v.top)}) scale(${v.s.toFixed(4)})`);
-  if (this.tools) this.tools.style.transform = `translate(${f(this.stageLeft + v.tx)}px, ${f(this.stageTop + v.ty)}px)`;
+  if (this.tools) placeToolbar(this.tools, this.stageLeft + v.tx, this.stageTop + v.ty);
  }
 
  resize(width) {
@@ -7858,5 +7864,5 @@ function addKind(test, build, place = 'column', name = '') {
 }
 const OWN_TITLED = [];
 
-window.Diagram = { view, prewarm, compile: safeCompile, renameNode, editorFor, withHeader, edit, kit, addKind, toolbarGlass };
+window.Diagram = { view, prewarm, compile: safeCompile, renameNode, editorFor, withHeader, edit, kit, addKind, toolbarGlass, placeToolbar };
 })();

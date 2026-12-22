@@ -15465,10 +15465,12 @@ button.attachment-text {
 }
 
 .photo-tools {
-  top: calc(4px - var(--photo-tools-band));
-  right: min(18px, max(0px, 100% - 132px));
-  left: auto;
+  top: calc(-1 * var(--photo-tools-band));
   width: max-content;
+}
+
+.photo-tools:not(.is-positioned) {
+  visibility: hidden;
 }
 
 .photo-tools .photo-tool {

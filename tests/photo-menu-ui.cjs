@@ -172,7 +172,8 @@ app.whenReady().then(async () => {
  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
  const port = server.address().port, remoteUrl = `http://127.0.0.1:${port}/remote.png`;
 
- // Chats: A draft, B restored sent photo + text + markdown stack, C chat switch/lock target.
+ // Chats: A draft, B restored sent photo, a real assistant files block and a Markdown image stack, C switch/lock.
+ const filesFixture = ['```mermaid', 'files', '  title DevKit', '  AGENTS.md | 1 KB', '  STATE.md | 2 KB', '```'].join('\n');
  const setup = await js(`(async () => {
   const make = async (name, messages) => {
    const record = library.create({ folder: null, text: name, attachments: [] });
@@ -186,6 +187,7 @@ app.whenReady().then(async () => {
    { role: 'user', text: '', content: [{ type: 'image_url', image_url: { url: pngUrl } }], attachments: [{ name: 'Sent.png', size: ${pngBytes.length}, image: true, width: 64, height: 48 }], at: 1766400000000 },
    { role: 'assistant', content: 'Текст для выделения в сообщении.', at: 1766400001000 },
    { role: 'assistant', content: '![Удалённое](${remoteUrl}) ![Сохранившееся](__OG__)', at: 1766400002000 },
+   { role: 'assistant', content: ${JSON.stringify(filesFixture)}, at: 1766400003000 },
   ]);
   const idC = await make('Фото: переключение', []);
   await library.persist();
@@ -332,28 +334,17 @@ app.whenReady().then(async () => {
  report.saves.push({ name: 'sent-png', options: lastSaveOptions });
  check('A restored sent PNG is saved as the same PNG bytes with Sent.png suggested', fs.readFileSync(savedSent).equals(pngBytes) && /Sent\.png$/.test(lastSaveOptions.defaultPath), JSON.stringify(lastSaveOptions));
 
- // The existing files block is the reference, not a second hand-written animation.
- const filesSource = ['files', '  title DevKit', '  AGENTS.md | 1 KB', '  STATE.md | 2 KB'].join('\n');
- await js(`(() => {
-  const block = document.createElement('div');
-  block.className = 'md-diagram';
-  block.dataset.kind = 'mermaid';
-  block.id = 'photo-test-files';
-  const picture = document.querySelector('.message.is-user .media');
-  picture.parentElement.insertBefore(block, picture.nextSibling);
-  const diagram = Diagram.view(block, null, { instant: true });
-  diagram.update(${JSON.stringify(filesSource)}, false);
- })()`);
- await wait(`!!document.querySelector('#photo-test-files .dg-tools')`);
+ // The real Markdown message renders the files diagram through StreamView, not an externally mounted toolbar.
+ await wait(`!!document.querySelector('.message.is-assistant .md-diagram .dg-tools')`);
  const commonToolbar = await js(`(() => {
-  const file = document.querySelector('#photo-test-files .dg-tools'), photo = document.querySelector('.message.is-user .media .photo-tools');
+  const file = document.querySelector('.message.is-assistant .md-diagram .dg-tools'), photo = document.querySelector('.message.is-user .media .photo-tools');
   return { file: file.classList.contains('dg-tools'), photo: photo.classList.contains('dg-tools'),
    fileLens: file.style.getPropertyValue('--glass-lens'), photoLens: photo.style.getPropertyValue('--glass-lens') };
  })()`);
  check('Photo and the live files diagram use the same toolbar and real lens', commonToolbar.file && commonToolbar.photo && /^url/.test(commonToolbar.fileLens) && /^url/.test(commonToolbar.photoLens), JSON.stringify(commonToolbar));
 
  const mediaSelector = '.message.is-user .media', photoToolSelector = mediaSelector + ' .photo-tools';
- const fileSelector = '#photo-test-files .dg-fv-card', fileToolSelector = '#photo-test-files .dg-tools';
+ const fileSelector = '.message.is-assistant .md-diagram .dg-fv-card', fileToolSelector = '.message.is-assistant .md-diagram .dg-tools';
  const readToolbar = `(el => { const s = getComputedStyle(el); return { duration: s.transitionDuration, curve: s.transitionTimingFunction, props: s.transitionProperty,
   blur: s.getPropertyValue('--glass-backdrop'), fill: s.getPropertyValue('--glass-fill'), color: getComputedStyle(el.firstElementChild).color,
   opacity: s.opacity, scale: s.scale, live: s.pointerEvents === 'auto' }; })`;
@@ -363,12 +354,19 @@ app.whenReady().then(async () => {
    const el = ${toolbar}, list = el.getAnimations().filter(a => ['opacity', 'scale'].includes(a.transitionProperty));
    const state = ${readToolbar}(el);
    for (const a of list) a.pause();
+   const center = node => { const r = node.getBoundingClientRect(); return r.left + r.width / 2; };
+   const centers = () => [...el.querySelectorAll('button > svg:first-child')].map(center);
+   const shift = new DOMMatrixReadOnly(getComputedStyle(el).transform).m41;
+   const movement = [];
    const samples = [0, 60, 120, 160].map(t => {
     for (const a of list) a.currentTime = t;
-    const s = getComputedStyle(el); return [Number(Number(s.opacity).toFixed(5)), Number(Number(s.scale).toFixed(5))];
+    const s = getComputedStyle(el);
+    movement.push({ pill: center(el), icons: centers() });
+    return [Number(Number(s.opacity).toFixed(5)), Number(Number(s.scale).toFixed(5))];
    });
    for (const a of list) a.finish();
-   return { state, tracks: list.map(a => a.transitionProperty).sort(), samples };
+   const rest = ${reveal} ? center(el) : movement[0].pill;
+   return { state, tracks: list.map(a => a.transitionProperty).sort(), samples, shift, rest, movement };
   })()`);
   const { state } = measurement;
   delete state.opacity; delete state.scale;
@@ -397,10 +395,16 @@ app.whenReady().then(async () => {
    phases[which] = { shown, hidden, align };
   }
   report['toolbar_' + theme] = phases;
+  const timing = ({ state, tracks, samples }) => ({ state, tracks, samples });
   check('Files and photo share actual reveal and hide animation tracks in ' + theme,
-   JSON.stringify(phases.files.shown) === JSON.stringify(phases.photo.shown) && JSON.stringify(phases.files.hidden) === JSON.stringify(phases.photo.hidden) &&
+   JSON.stringify(timing(phases.files.shown)) === JSON.stringify(timing(phases.photo.shown)) && JSON.stringify(timing(phases.files.hidden)) === JSON.stringify(timing(phases.photo.hidden)) &&
    phases.photo.shown.tracks.join(',') === 'opacity,scale' && phases.photo.hidden.tracks.join(',') === 'opacity,scale', JSON.stringify(phases));
   const { files, photo } = phases;
+  const normalized = ({ shown }) => shown.movement.map(({ pill, icons }) => [(pill - shown.rest) / shown.shift,
+   (icons.reduce((sum, x) => sum + x, 0) / icons.length - shown.rest) / shown.shift]);
+  const exact = normalized(files);
+  check('Files and photo have the same side travel and icon center progression in ' + theme,
+   files.shown.shift > 40 && photo.shown.shift > 40 && Math.abs(exact[0][0]) > 0.08 && normalized(photo).every((p, i) => p.every((v, k) => Math.abs(v - exact[i][k]) < 0.003)), JSON.stringify(phases));
   check('Photo and files put the toolbar in the same position relative to the painted card',
    ['gap', 'inset', 'height'].every(n => Math.abs(files.align[n] - photo.align[n]) <= 1.5), JSON.stringify({ files: files.align, photo: photo.align }));
  }
@@ -418,7 +422,7 @@ app.whenReady().then(async () => {
   return { viewport: innerWidth, left: r.left, right: r.right, height: r.height, live: getComputedStyle(t).pointerEvents }; })()`);
  check('Hover tools fit a narrow app window without touching camera/image clipping', narrowPill.left >= 0 && narrowPill.right <= narrowPill.viewport && Math.abs(narrowPill.height - 36) < 0.1 && narrowPill.live === 'auto', JSON.stringify(narrowPill));
  win.setContentSize(1240, 840); await settle();
- await js(`document.querySelector('#photo-test-files').remove(); void 0`);
+ await js(`document.querySelector('.message.is-assistant .md-diagram').remove(); void 0`);
 
  // The hover pill over a sent photo appears on real pointer hover and runs the same photo actions.
  await mouse('mouseMoved', 4, 4);

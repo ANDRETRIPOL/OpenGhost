@@ -43,7 +43,12 @@ class MediaSlider {
    this.setRatio(RATIO.fallback);
    this.imgs[0].addEventListener('load', () => this.setRatio(this.imgs[0].naturalWidth / this.imgs[0].naturalHeight), { once: true });
   }
-  new ResizeObserver(entries => { this.width = entries[0].contentRect.width; this.render(); }).observe(this.el);
+  this.resizeObserver = new ResizeObserver(entries => {
+   const size = entries.find(entry => entry.target === this.el);
+   if (size) { this.width = size.contentRect.width; this.render(); }
+   this.placeTools();
+  });
+  this.resizeObserver.observe(this.el);
  }
 
  build() {
@@ -138,10 +143,29 @@ class MediaSlider {
  // so it can never be clipped by the card's rounded overflow. It follows the actions of the slide on top.
  refreshTools() {
   for (const node of this.el.querySelectorAll(':scope > .photo-tools, :scope > .photo-tools-status')) node.remove();
+  this.tools = null;
   if (!this.el.classList.contains('has-photo-tools')) return;
   const photo = this.photoOf(this.index, this.imgs[this.index]);
   if (!photo) return;
-  window.PhotoMenu?.attachTools?.(this.el, () => this.photoOf(this.index, this.imgs[this.index]));
+  this.tools = window.PhotoMenu?.attachTools?.(this.el, () => this.photoOf(this.index, this.imgs[this.index]));
+  this.placeTools();
+ }
+
+ placeTools() {
+  const stage = this.tools && this.el.isConnected ? this.el.closest('.message') : null;
+  if (stage !== this.toolStage) {
+   if (this.toolStage) this.resizeObserver?.unobserve(this.toolStage);
+   if (stage) this.resizeObserver?.observe(stage);
+   this.toolStage = stage;
+  }
+  if (!this.tools || !this.el.isConnected) return;
+  // A sent photo is right-aligned; the diagram begins at the left of the message column. Translate from that
+  // same origin so the whole pill and its icons travel together rather than expanding around a fixed center.
+  const lead = stage ? Math.max(0, Math.round(this.el.getBoundingClientRect().left - stage.getBoundingClientRect().left)) : 0;
+  const width = this.el.clientWidth, inset = Math.min(18, Math.max(0, width - 132));
+  this.tools.style.left = `${-lead}px`;
+  window.Diagram?.placeToolbar(this.tools, lead + width - inset - this.tools.offsetWidth, 4);
+  this.tools.classList.add('is-positioned');
  }
 
  // The photo of one slide, for the right-click menu: source and original bytes come from whoever made the stack.
