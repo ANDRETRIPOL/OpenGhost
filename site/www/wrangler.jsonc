@@ -1,0 +1,8 @@
+// npx wrangler deploy -c site/www/wrangler.jsonc
+{
+  "name": "openghost-www",
+  "main": "worker.mjs",
+  "workers_dev": false,
+  "routes": [{ "pattern": "www.openghost.tech", "custom_domain": true }],
+  "compatibility_date": "2026-12-22"
+}

@@ -3,6 +3,8 @@
   "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
   "name": "openghost-site",
   "main": "worker.mjs",
+  "workers_dev": false,
+  "routes": [{ "pattern": "openghost.tech", "custom_domain": true }],
   "compatibility_date": "2026-12-22",
   "assets": {
     "directory": "../_site",
