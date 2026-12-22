@@ -11,7 +11,7 @@
   "ratelimits": [{ "name": "LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
   "triggers": { "crons": ["17 3 * * *"] },
   // START: the first day that counts.
-  "vars": { "START": "2026-12-23" },
+  "vars": { "START": "2026-12-22" },
   // One log line for each request would hold the sender's address: only what the code itself says is logged.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false }, "traces": { "enabled": false } },
   "env": {
