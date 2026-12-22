@@ -332,6 +332,94 @@ app.whenReady().then(async () => {
  report.saves.push({ name: 'sent-png', options: lastSaveOptions });
  check('A restored sent PNG is saved as the same PNG bytes with Sent.png suggested', fs.readFileSync(savedSent).equals(pngBytes) && /Sent\.png$/.test(lastSaveOptions.defaultPath), JSON.stringify(lastSaveOptions));
 
+ // The existing files block is the reference, not a second hand-written animation.
+ const filesSource = ['files', '  title DevKit', '  AGENTS.md | 1 KB', '  STATE.md | 2 KB'].join('\n');
+ await js(`(() => {
+  const block = document.createElement('div');
+  block.className = 'md-diagram';
+  block.dataset.kind = 'mermaid';
+  block.id = 'photo-test-files';
+  const picture = document.querySelector('.message.is-user .media');
+  picture.parentElement.insertBefore(block, picture.nextSibling);
+  const diagram = Diagram.view(block, null, { instant: true });
+  diagram.update(${JSON.stringify(filesSource)}, false);
+ })()`);
+ await wait(`!!document.querySelector('#photo-test-files .dg-tools')`);
+ const commonToolbar = await js(`(() => {
+  const file = document.querySelector('#photo-test-files .dg-tools'), photo = document.querySelector('.message.is-user .media .photo-tools');
+  return { file: file.classList.contains('dg-tools'), photo: photo.classList.contains('dg-tools'),
+   fileLens: file.style.getPropertyValue('--glass-lens'), photoLens: photo.style.getPropertyValue('--glass-lens') };
+ })()`);
+ check('Photo and the live files diagram use the same toolbar and real lens', commonToolbar.file && commonToolbar.photo && /^url/.test(commonToolbar.fileLens) && /^url/.test(commonToolbar.photoLens), JSON.stringify(commonToolbar));
+
+ const mediaSelector = '.message.is-user .media', photoToolSelector = mediaSelector + ' .photo-tools';
+ const fileSelector = '#photo-test-files .dg-fv-card', fileToolSelector = '#photo-test-files .dg-tools';
+ const readToolbar = `(el => { const s = getComputedStyle(el); return { duration: s.transitionDuration, curve: s.transitionTimingFunction, props: s.transitionProperty,
+  blur: s.getPropertyValue('--glass-backdrop'), fill: s.getPropertyValue('--glass-fill'), color: getComputedStyle(el.firstElementChild).color,
+  opacity: s.opacity, scale: s.scale, live: s.pointerEvents === 'auto' }; })`;
+ const frames = async (target, reveal) => {
+  const toolbar = 'document.querySelector(' + JSON.stringify(target) + ')';
+  const measurement = await js(`(() => {
+   const el = ${toolbar}, list = el.getAnimations().filter(a => ['opacity', 'scale'].includes(a.transitionProperty));
+   const state = ${readToolbar}(el);
+   for (const a of list) a.pause();
+   const samples = [0, 60, 120, 160].map(t => {
+    for (const a of list) a.currentTime = t;
+    const s = getComputedStyle(el); return [Number(Number(s.opacity).toFixed(5)), Number(Number(s.scale).toFixed(5))];
+   });
+   for (const a of list) a.finish();
+   return { state, tracks: list.map(a => a.transitionProperty).sort(), samples };
+  })()`);
+  const { state } = measurement;
+  delete state.opacity; delete state.scale;
+  check('Pointer targeting ' + target + ': ' + (reveal ? 'show' : 'hide'), state.live === reveal, JSON.stringify(state));
+  return measurement;
+ };
+ const reach = async selector => {
+  const p = await pointOf('document.querySelector(' + JSON.stringify(selector) + ')');
+  await mouse('mouseMoved', p.x, p.y);
+  return p;
+ };
+ for (const theme of ['dark', 'light']) {
+  await js(`Theme.set(${JSON.stringify(theme)}); void 0`);
+  await settle();
+  const phases = {};
+  for (const [which, target, tool] of [['files', fileSelector, fileToolSelector], ['photo', mediaSelector, photoToolSelector]]) {
+   await mouse('mouseMoved', 4, 4); await pause(310);
+   await reach(target);
+   const shown = await frames(tool, true);
+   await pause(460);
+   const align = await js(`(() => { const a = document.querySelector(${JSON.stringify(tool)}).getBoundingClientRect();
+    const b = document.querySelector(${JSON.stringify(target)}).getBoundingClientRect();
+    return { gap: b.top - a.bottom, inset: b.right - a.right, height: a.height }; })()`);
+   await mouse('mouseMoved', 4, 4);
+   const hidden = await frames(tool, false);
+   phases[which] = { shown, hidden, align };
+  }
+  report['toolbar_' + theme] = phases;
+  check('Files and photo share actual reveal and hide animation tracks in ' + theme,
+   JSON.stringify(phases.files.shown) === JSON.stringify(phases.photo.shown) && JSON.stringify(phases.files.hidden) === JSON.stringify(phases.photo.hidden) &&
+   phases.photo.shown.tracks.join(',') === 'opacity,scale' && phases.photo.hidden.tracks.join(',') === 'opacity,scale', JSON.stringify(phases));
+  const { files, photo } = phases;
+  check('Photo and files put the toolbar in the same position relative to the painted card',
+   ['gap', 'inset', 'height'].every(n => Math.abs(files.align[n] - photo.align[n]) <= 1.5), JSON.stringify({ files: files.align, photo: photo.align }));
+ }
+ await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+ for (const [target, tool] of [[fileSelector, fileToolSelector], [mediaSelector, photoToolSelector]]) {
+  await mouse('mouseMoved', 4, 4); await reach(target);
+  const on = await js(readToolbar + '(document.querySelector(' + JSON.stringify(tool) + '))');
+  await mouse('mouseMoved', 4, 4);
+  const off = await js(readToolbar + '(document.querySelector(' + JSON.stringify(tool) + '))');
+  check('Reduced motion: no scale or timing for ' + target, on.duration === '0s' && off.duration === '0s' && on.opacity === '1' && off.opacity === '0' && on.scale === '1' && off.scale === '1');
+ }
+ await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [] });
+ win.setContentSize(540, 720); await settle(); await reach(mediaSelector); await pause(460);
+ const narrowPill = await js(`(() => { const t = document.querySelector('${photoToolSelector}'), r = t.getBoundingClientRect();
+  return { viewport: innerWidth, left: r.left, right: r.right, height: r.height, live: getComputedStyle(t).pointerEvents }; })()`);
+ check('Hover tools fit a narrow app window without touching camera/image clipping', narrowPill.left >= 0 && narrowPill.right <= narrowPill.viewport && Math.abs(narrowPill.height - 36) < 0.1 && narrowPill.live === 'auto', JSON.stringify(narrowPill));
+ win.setContentSize(1240, 840); await settle();
+ await js(`document.querySelector('#photo-test-files').remove(); void 0`);
+
  // The hover pill over a sent photo appears on real pointer hover and runs the same photo actions.
  await mouse('mouseMoved', 4, 4);
  await wait(`getComputedStyle(document.querySelector('.message.is-user .media .photo-tools')).opacity === '0'`, 2000);
@@ -342,9 +430,12 @@ app.whenReady().then(async () => {
  await wait(`getComputedStyle(document.querySelector('.message.is-user .media .photo-tools')).opacity === '1'`, 2000);
  await pause(300);
  const pillShown = await js(`(() => { const tools = document.querySelector('.message.is-user .media .photo-tools'); const media = tools.closest('.media'); const st = tools && getComputedStyle(tools); return { opacity: st?.opacity, scale: st?.scale, pointer: st?.pointerEvents, labels: [...tools.querySelectorAll('.photo-tool')].map(b => b.getAttribute('aria-label')), expected: [I18n.t('photo.save'), I18n.t('photo.copy')], rect: tools.getBoundingClientRect().toJSON(), media: media.getBoundingClientRect().toJSON(), marginTop: parseFloat(getComputedStyle(media).marginTop), direct: tools.parentElement === media }; })()`);
- check('Hovering the sent photo shows the glass pill above its top-right corner with its icon labels', pillShown.opacity === '1' && pillShown.scale === '1' && pillShown.pointer === 'auto' && pillShown.direct && pillShown.marginTop === 46 && pillShown.rect.bottom <= pillShown.media.top - 2 && Math.abs(pillShown.rect.right - (pillShown.media.right - 8)) <= 2 && pillShown.labels.join('|') === pillShown.expected.join('|'), JSON.stringify(pillShown));
+ check('Hovering the sent photo shows the glass pill above its top-right corner with its icon labels', pillShown.opacity === '1' && pillShown.scale === '1' && pillShown.pointer === 'auto' && pillShown.direct && pillShown.marginTop === 42 && Math.abs(pillShown.media.top - pillShown.rect.bottom - 2) <= 1 && Math.abs(pillShown.media.right - pillShown.rect.right - 18) <= 1 && pillShown.labels.join('|') === pillShown.expected.join('|'), JSON.stringify(pillShown));
  memoryClipboard.image = nativeImage.createEmpty();
  const pillCopy = await js(`(() => { const b = document.querySelector('.message.is-user .media .photo-tool.is-copyImage'); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+ await mouse('mouseMoved', pillCopy.x, (pillShown.rect.bottom + pillShown.media.top) / 2);
+ await pause(240);
+ check('Moving naturally through the gap above the photo keeps the toolbar visible and clickable', await js(readToolbar + '(document.querySelector(' + JSON.stringify(photoToolSelector) + ')).live'));
  await mouse('mouseMoved', pillCopy.x, pillCopy.y);
  await mouse('mousePressed', pillCopy.x, pillCopy.y, { button: 'left', buttons: 1, clickCount: 1 });
  await mouse('mouseReleased', pillCopy.x, pillCopy.y, { button: 'left', buttons: 0, clickCount: 1 });

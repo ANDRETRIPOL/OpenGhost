@@ -230,7 +230,7 @@ function attachTools(host, getPhoto) {
  const available = toolLines(current, caps());
  if (!available.length) return null;
  const tools = document.createElement('div');
- tools.className = 'photo-tools glass-lens';
+ tools.className = 'dg-tools photo-tools glass-lens';
  tools.setAttribute('role', 'toolbar');
  const note = document.createElement('div');
  note.className = 'photo-tools-status glass-lens';
@@ -272,6 +272,7 @@ function attachTools(host, getPhoto) {
   button.doneTimer = setTimeout(() => button.classList.remove('is-done'), TOOL_DONE_TIME);
  });
  host.append(tools, note);
+ window.Diagram?.toolbarGlass(tools, available.length);
  return tools;
 }
 

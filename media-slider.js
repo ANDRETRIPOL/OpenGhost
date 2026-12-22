@@ -85,13 +85,19 @@ class MediaSlider {
    this.imgs.push(img);
    if (!image.video) window.PhotoMenu?.attach(img, () => this.photoOf(k, img));
   });
-  if (this.images.some(image => !image.video)) el.classList.add('has-photo-tools');
+  if (this.images.some(image => !image.video)) {
+   el.classList.add('has-photo-tools');
+   const band = document.createElement('span');
+   band.className = 'media-tools-band';
+   band.setAttribute('aria-hidden', 'true');
+   el.append(band);
+  }
   this.refreshTools();
   // Keyboard Shift+F10/Menu on the focused stack opens the menu for the slide on top.
   window.PhotoMenu?.attach(el, () => this.photoOf(this.index, this.imgs[this.index]), { keyboardOnly: true });
   // A click that did not drag the stack opens the photo on top, when whoever shows the stack lets it (see openable).
   el.addEventListener('click', e => {
-   if (this.onOpen && !this.dragged && !e.target.closest('button')) this.onOpen(this.index);
+   if (this.onOpen && !this.dragged && !e.target.closest('button, .media-tools-band')) this.onOpen(this.index);
   });
   el.addEventListener('keydown', e => this.onKey(e));
   if (this.count < 2) return;
@@ -227,7 +233,7 @@ class MediaSlider {
 
  onDown(e) {
   this.dragged = false;
-  if (e.button !== 0 || e.target.closest('button') || !this.width) return;
+  if (e.button !== 0 || e.target.closest('button, .media-tools-band') || !this.width) return;
   this.drag = { id: e.pointerId, x: e.clientX, from: this.pos, start: this.index, moved: false, samples: [[e.timeStamp, e.clientX]] };
  }
 

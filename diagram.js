@@ -57,6 +57,20 @@ const CELLS = { max: 720, min: 34, wide: 120, height: 32, gap: 3 };
 const BRACKET = { card: 50, gap: 14, min: 124, max: 200 };
 const DAY = 86400000;
 const TOOLS = { width: 100, height: 36, gap: 10, reach: 24 };
+const toolbarLenses = new Map();
+
+// The file and photo toolbars use the same lens. One real filter per button count also survives photo slide changes.
+function toolbarGlass(element, buttons = 3) {
+ if (!window.LiquidGlass) return;
+ const width = TOOLS.width + (buttons - 3) * 32; // 30px button and 2px gap
+ let lens = toolbarLenses.get(width);
+ if (!lens) {
+  new LiquidGlass(element, { ...TOOLS, width });
+  lens = element.style.getPropertyValue('--glass-lens');
+  toolbarLenses.set(width, lens);
+ }
+ element.style.setProperty('--glass-lens', lens);
+}
 const COPIED_TIME = 1600;
 // A drawing saved as a picture: the margin round it, how many pixels it has per pixel of the chat at least, and what of
 // each part's look is carried over from the page.
@@ -7631,7 +7645,7 @@ class DiagramView {
   tools.innerHTML = `<button type="button" class="dg-tool" data-action="edit" aria-label="${I18n.t('diagram.edit')}">${ICONS.edit}</button>`
    + `<button type="button" class="dg-tool" data-action="save" aria-label="${I18n.t('diagram.save')}">${ICONS.save}</button>`
    + `<button type="button" class="dg-tool" data-action="copy" aria-label="${I18n.t(this.result.tsv ? 'diagram.copyTable' : 'diagram.copy')}">${ICONS.copy}</button>`;
-  if (window.LiquidGlass) new LiquidGlass(tools, TOOLS);
+  toolbarGlass(tools);
   tools.addEventListener('click', event => {
    const button = event.target.closest('.dg-tool');
    if (!button) return;
@@ -7844,5 +7858,5 @@ function addKind(test, build, place = 'column', name = '') {
 }
 const OWN_TITLED = [];
 
-window.Diagram = { view, prewarm, compile: safeCompile, renameNode, editorFor, withHeader, edit, kit, addKind };
+window.Diagram = { view, prewarm, compile: safeCompile, renameNode, editorFor, withHeader, edit, kit, addKind, toolbarGlass };
 })();
