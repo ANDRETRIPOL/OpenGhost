@@ -57,6 +57,11 @@ contextBridge.exposeInMainWorld('openghost', {
  fileBytes: target => ipcRenderer.invoke('file:bytes', target),
  // A drawing of the chat saved as a picture where the user says: true once it is written.
  saveImage: (name, bytes) => ipcRenderer.invoke('image:save', name, bytes),
+ // A right-clicked photo: saved as PNG/JPEG/WebP (by its verified bytes, or app-kept ogpic bytes), copied as pixels
+ // (bytes or the main window's visible point at the photo), never a path or web address crossing the bridge.
+ savePhoto: request => ipcRenderer.invoke('photo:save', request),
+ copyImage: bytes => ipcRenderer.invoke('image:copy', bytes),
+ copyImageAt: (x, y) => ipcRenderer.invoke('image:copyAt', x, y),
  // Whether an agent is at work in this window: while one is, the window is not slowed down when it is out of sight.
  working: working => ipcRenderer.send('app:working', !!working),
  // A finished reply that came while the user was not looking (notify.js), and what has been seen since; the choice of

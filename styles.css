@@ -15492,9 +15492,14 @@ button.attachment-text {
   display: block;
   border-radius: 12px;
   box-shadow: var(--viewer-lift);
+  outline: none;
   object-fit: contain;
   user-select: none;
   will-change: transform;
+}
+
+.viewer-img:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring), var(--viewer-lift);
 }
 
 .viewer-close,
@@ -18100,6 +18105,44 @@ html:not([data-theme="light"]) :is(.notepad, .routines).glass-lens {
 .row-menu-line.is-confirming,
 .row-menu-line.is-confirming .glyph {
   color: rgb(var(--danger-rgb));
+}
+
+/* The photo menu is the same glass and lines: long Russian labels wrap in a narrow or zoomed window, a tall menu
+   scrolls inside the window, and a failed action leaves one quiet status line under the lines. */
+.edit-menu.is-photo {
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.edit-menu.is-photo .row-menu-line {
+  height: auto;
+  min-height: 36px;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  white-space: normal;
+}
+
+.edit-menu.is-photo .row-menu-word {
+  min-width: 0;
+  line-height: 1.28;
+  overflow-wrap: anywhere;
+}
+
+.edit-menu.is-photo .row-menu-line:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.row-menu-status {
+  padding: 7px 12px 5px;
+  color: rgba(var(--fg-rgb), 0.78);
+  font-size: 12.5px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* What comes up over selected words (Ask OpenGhost, Mini chat) is the glass of the chat's buttons. */

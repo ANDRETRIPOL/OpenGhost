@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeTheme, shell } = require('electron');
+const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, nativeImage, nativeTheme, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const Tools = require('./tools');
@@ -20,6 +20,7 @@ const Calendar = require('./calendar');
 const Skills = require('./skills');
 const Update = require('./update');
 const Pictures = require('./pictures');
+const PhotoBytes = require('./photo-bytes');
 const GenMedia = require('./gen-media');
 const Rules = require('./rules');
 const MCP = require('./mcp');
@@ -270,16 +271,47 @@ ipcMain.handle('file:bytes', async (event, target) => {
   return { error: 'missing' };
  }
 });
-// A drawing of the chat as a PNG, saved where the user picks, Downloads offered first.
-ipcMain.handle('image:save', async (event, name, bytes) => {
- if (!fromApp(event) || !(bytes instanceof Uint8Array) || !bytes.length) return false;
- const stem = String(name || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'drawing';
+// A drawing of the chat as a PNG, or a photo as PNG/JPEG/WebP, saved where the user picks, Downloads offered first.
+// The extension and filter follow the verified bytes; the page only sends a suggested name (existing drawings keep
+// saveImage(name, bytes) and still save PNG).
+const asBytes = value => value instanceof Uint8Array && value.length ? Buffer.from(value.buffer, value.byteOffset, value.byteLength) : null;
+async function saveImageFile(event, { name, bytes, ogpic, fallback }) {
+ let data = null;
+ if (typeof ogpic === 'string' && ogpic) data = await Pictures.read(ogpic);
+ else data = asBytes(bytes);
+ if (!data) return { saved: false, reason: 'unavailable' };
+ const info = PhotoBytes.inspect(data);
+ if (info.error) return { saved: false, reason: info.error };
  let where = '';
  try { where = app.getPath('downloads'); } catch {}
  const window = BrowserWindow.fromWebContents(event.sender);
- const choice = await dialog.showSaveDialog(window, { defaultPath: path.join(where, `${stem}.png`), filters: [{ name: 'PNG', extensions: ['png'] }] });
- if (choice.canceled || !choice.filePath) return false;
- await fs.promises.writeFile(choice.filePath, Buffer.from(bytes));
+ const choice = await dialog.showSaveDialog(window, { defaultPath: path.join(where, PhotoBytes.fileName(name, info.format, fallback)), filters: [{ name: info.label, extensions: [info.ext] }] });
+ if (choice.canceled || !choice.filePath) return { saved: false, reason: 'canceled' };
+ try { await fs.promises.writeFile(choice.filePath, data); return { saved: true, path: choice.filePath }; } catch { return { saved: false, reason: 'failed' }; }
+}
+ipcMain.handle('image:save', async (event, name, bytes) => {
+ if (!fromApp(event)) return false;
+ return (await saveImageFile(event, { name, bytes, fallback: 'drawing' })).saved;
+});
+ipcMain.handle('photo:save', async (event, request) => {
+ if (!fromApp(event) || !request || typeof request !== 'object') return { saved: false, reason: 'unavailable' };
+ return saveImageFile(event, {
+  name: typeof request.name === 'string' ? request.name : '',
+  bytes: request.bytes,
+  ogpic: typeof request.ogpic === 'string' ? request.ogpic : '',
+  fallback: 'image',
+ });
+});
+ipcMain.handle('image:copy', async (event, bytes) => {
+ if (!fromApp(event)) return false;
+ const data = asBytes(bytes);
+ if (!data) return false;
+ const info = PhotoBytes.inspect(data);
+ if (info.error) return false;
+ let image = null;
+ try { image = nativeImage.createFromBuffer(data); } catch { image = null; }
+ if (!image || image.isEmpty()) return false;
+ clipboard.writeImage(image);
  return true;
 });
 ipcMain.handle('path:terminal', (event, target) => fromApp(event) ? Reveal.terminal(target, process.platform, knownFolders()) : 'missing');
@@ -479,6 +511,29 @@ if (process.argv.includes('--create-shortcut')) {
  // The button on the page shown after a sign-in in the browser (chatgpt.js).
  app.on('openghost:show', () => showMain());
  app.whenReady().then(() => {
+  // Copy the visible pixels at a point of the main window's own page (a remote photo, or ogpic kept by the app): only
+  // two whole CSS pixels cross the bridge, never a path or URL. The window must be the main one and visible; success
+  // is confirmed by reading the clipboard, and a failure puts the previous text or image back.
+  ipcMain.handle('image:copyAt', async (event, x, y) => {
+   if (!fromApp(event) || !win || event.sender !== win.webContents || win.isDestroyed() || !win.isVisible() || win.isMinimized()) return false;
+   const px = Number(x), py = Number(y);
+   if (!Number.isInteger(px) || !Number.isInteger(py)) return false;
+   const [width, height] = win.getContentSize();
+   if (px < 0 || py < 0 || px >= width || py >= height) return false;
+   const previous = clipboard.readImage(), text = previous.isEmpty() ? clipboard.readText() : '';
+   clipboard.clear();
+   win.webContents.copyImageAt(px, py);
+   let copied = false;
+   for (let attempt = 0; attempt < 20; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 8));
+    if (!clipboard.readImage().isEmpty()) { copied = true; break; }
+   }
+   if (!copied) {
+    if (!previous.isEmpty()) clipboard.writeImage(previous);
+    else clipboard.writeText(text);
+   }
+   return copied;
+  });
   if (SOURCE) {
    shell.writeShortcutLink(path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${SOURCE.name}.lnk`), 'create', {
     target: process.execPath, cwd: path.dirname(process.execPath), args: `"${ROOT}"`, icon: ICON, iconIndex: 0,

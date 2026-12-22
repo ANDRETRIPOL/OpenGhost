@@ -75,6 +75,22 @@ function serve() {
  });
 }
 
+// The bytes of one picture the app itself keeps, by its ogpic address only. A sealed chat's picture is read only while
+// its key is held; nothing outside the app's own picture folder can be addressed.
+async function read(address) {
+ let url;
+ try { url = new URL(String(address || '')); } catch { return null; }
+ if (url.protocol !== `${SCHEME}:` || url.host !== 'chat' || url.search || url.hash) return null;
+ const [, chat, name] = url.pathname.split('/');
+ if (!CHAT.test(chat || '') || !NAME.test(name || '')) return null;
+ const data = await fs.promises.readFile(path.join(folder(chat), name)).catch(() => null);
+ if (!data) return null;
+ if (!isSealed(data)) return data;
+ const key = keys.get(chat);
+ if (!key) return null;
+ try { return open(key, data); } catch { return null; }
+}
+
 // The key for the pictures of a chat with a password, handed over while the chat is open, and forgotten once it is
 // locked again.
 function unlock(chat, raw) {
@@ -195,4 +211,4 @@ function forget(chat) {
  return Promise.resolve();
 }
 
-module.exports = { SCHEME, register, serve, keep, decode, fromWeb, fromFile, forget, unlock, lock, reseal, copy };
+module.exports = { SCHEME, register, serve, keep, decode, fromWeb, fromFile, forget, unlock, lock, reseal, copy, read };

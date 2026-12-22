@@ -83,7 +83,10 @@ class MediaSlider {
    this.cards.push(card);
    this.shades.push(shade);
    this.imgs.push(img);
+   if (!image.video) window.PhotoMenu?.attach(img, () => this.photoOf(k, img));
   });
+  // Keyboard Shift+F10/Menu on the focused stack opens the menu for the slide on top.
+  window.PhotoMenu?.attach(el, () => this.photoOf(this.index, this.imgs[this.index]), { keyboardOnly: true });
   // A click that did not drag the stack opens the photo on top, when whoever shows the stack lets it (see openable).
   el.addEventListener('click', e => {
    if (this.onOpen && !this.dragged && !e.target.closest('button')) this.onOpen(this.index);
@@ -121,6 +124,17 @@ class MediaSlider {
   el.addEventListener('lostpointercapture', e => this.onUp(e));
   el.addEventListener('wheel', e => this.onWheel(e), { passive: false });
   this.sync();
+ }
+
+ // The photo of one slide, for the right-click menu: source and original bytes come from whoever made the stack.
+ photoOf(k, element) {
+  const image = this.images[k];
+  if (!image || image.video) return null;
+  return {
+   kind: image.kind || 'stack', url: image.url, name: image.name || '', file: image.file || null,
+   originalFormat: image.originalFormat || '', annotate: image.annotate || null, video: false,
+   element: element || this.imgs[k] || null, anchor: this.el,
+  };
  }
 
  // The photos open large on a click or on Enter (photo-viewer.js).
@@ -165,9 +179,11 @@ class MediaSlider {
  }
 
  go(i) {
+  const was = this.index;
   this.index = clamp(i, 0, this.count - 1);
   this.sync();
   this.wake();
+  if (this.index !== was) window.PhotoMenu?.changed?.();
   // Whoever shows the stack may want to say which picture is on top now.
   this.onChange?.(this.index);
  }

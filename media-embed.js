@@ -160,7 +160,7 @@ function gallery(images, changed) {
   const loaded = shown.filter(image => sizes.get(image.src)), lost = shown.filter(image => !sizes.get(image.src));
   root.replaceChildren();
   if (loaded.length) {
-   const slider = new MediaSlider(loaded.map(image => ({ url: image.src, name: image.alt, ...sizes.get(image.src) })));
+   const slider = new MediaSlider(loaded.map(image => ({ url: image.src, name: image.alt || '', kind: 'markdown', ...sizes.get(image.src) })));
    const caption = make('div', 'md-gallery-caption'), text = make('span', 'md-gallery-text'), source = make('span', 'md-gallery-source');
    const say = k => {
     const image = loaded[k] || loaded[0];
@@ -171,7 +171,7 @@ function gallery(images, changed) {
    slider.onChange = say;
    say(0);
    // A click opens the picture large; the page it comes from is the chip under the stack, and under the picture there.
-   const items = loaded.map(image => ({ url: image.src, name: image.alt, href: image.href, ...sizes.get(image.src) }));
+   const items = loaded.map(image => ({ url: image.src, name: image.alt || '', href: image.href, kind: 'markdown', ...sizes.get(image.src) }));
    slider.openable(k => window.PhotoViewer?.open({ items, index: k, slider }));
    caption.append(text, source);
    root.append(appear(slider.el), caption);
