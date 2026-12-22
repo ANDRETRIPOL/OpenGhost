@@ -12,6 +12,9 @@ const copy = (from, to) => fs.cpSync(path.join(root, from), path.join(out, to), 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(app, 'desktop'), { recursive: true });
 copy('site/index.html', 'index.html');
+// The site's icon at the addresses it is looked for: OpenRouter and others show it as the app's logo.
+copy('desktop/icon.ico', 'favicon.ico');
+copy('desktop/icon.png', 'apple-touch-icon.png');
 // The app itself, as it is in this commit: all stylesheets, scripts, icons, sounds, provider marks.
 for (const name of fs.readdirSync(root)) if (name === 'index.html' || /\.(css|js)$/.test(name)) copy(name, `app/${name}`);
 for (const name of ['icon.png', 'cursor.png']) copy(`desktop/${name}`, `app/desktop/${name}`);
