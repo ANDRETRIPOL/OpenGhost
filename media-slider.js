@@ -83,11 +83,10 @@ class MediaSlider {
    this.cards.push(card);
    this.shades.push(shade);
    this.imgs.push(img);
-   if (!image.video) {
-    window.PhotoMenu?.attach(img, () => this.photoOf(k, img));
-    window.PhotoMenu?.attachTools?.(card, () => this.photoOf(k, img));
-   }
+   if (!image.video) window.PhotoMenu?.attach(img, () => this.photoOf(k, img));
   });
+  if (this.images.some(image => !image.video)) el.classList.add('has-photo-tools');
+  this.refreshTools();
   // Keyboard Shift+F10/Menu on the focused stack opens the menu for the slide on top.
   window.PhotoMenu?.attach(el, () => this.photoOf(this.index, this.imgs[this.index]), { keyboardOnly: true });
   // A click that did not drag the stack opens the photo on top, when whoever shows the stack lets it (see openable).
@@ -127,6 +126,16 @@ class MediaSlider {
   el.addEventListener('lostpointercapture', e => this.onUp(e));
   el.addEventListener('wheel', e => this.onWheel(e), { passive: false });
   this.sync();
+ }
+
+ // The hover pill belongs to the stack, not a card: it stands in the band above the photo like the diagram tools,
+ // so it can never be clipped by the card's rounded overflow. It follows the actions of the slide on top.
+ refreshTools() {
+  for (const node of this.el.querySelectorAll(':scope > .photo-tools, :scope > .photo-tools-status')) node.remove();
+  if (!this.el.classList.contains('has-photo-tools')) return;
+  const photo = this.photoOf(this.index, this.imgs[this.index]);
+  if (!photo) return;
+  window.PhotoMenu?.attachTools?.(this.el, () => this.photoOf(this.index, this.imgs[this.index]));
  }
 
  // The photo of one slide, for the right-click menu: source and original bytes come from whoever made the stack.
@@ -186,7 +195,10 @@ class MediaSlider {
   this.index = clamp(i, 0, this.count - 1);
   this.sync();
   this.wake();
-  if (this.index !== was) window.PhotoMenu?.changed?.();
+  if (this.index !== was) {
+   this.refreshTools();
+   window.PhotoMenu?.changed?.();
+  }
   // Whoever shows the stack may want to say which picture is on top now.
   this.onChange?.(this.index);
  }

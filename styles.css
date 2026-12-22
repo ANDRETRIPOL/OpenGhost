@@ -15435,12 +15435,16 @@ button.attachment-text {
   pointer-events: none;
 }
 
-/* The hover pill over a photo in chat: the same glass and spring as the diagram's tools, in the card's top corner,
-   with the photo menu's available actions (annotate, save, copy address, copy image). */
+/* The hover pill over a photo in chat: the same glass and spring as the diagram's tools and, like the file block's
+   band, it stands above the photo in the space the stack keeps for it (never inside the clipped card). */
+.media.has-photo-tools {
+  margin-top: 46px;
+}
+
 .photo-tools {
   position: absolute;
   z-index: 6;
-  top: 8px;
+  top: -42px;
   right: 8px;
   display: flex;
   gap: 2px;
@@ -15452,8 +15456,8 @@ button.attachment-text {
   transition: opacity 0.18s ease, scale 0.3s var(--motion-easing);
 }
 
-.media:not(.is-dragging):hover .media-card:not([inert]) > .photo-tools,
-.photo-tools:has(:focus-visible) {
+.media:not(.is-dragging):hover > .photo-tools,
+.media > .photo-tools:has(:focus-visible) {
   opacity: 1;
   scale: 1;
   pointer-events: auto;

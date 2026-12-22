@@ -123,8 +123,9 @@ check('Main process has the narrow image IPC handlers', ['image:copy', 'image:co
 check('App picture store can read its own kept bytes without the browser session', pictures.includes('async function read(') && /module\.exports\s*=\s*\{[^}]*\bread\b/.test(pictures));
 const slider = read('media-slider.js');
 check('Photo menu styles extend the existing row menu, not a new palette', css.includes('.edit-menu.is-photo') && css.includes('.row-menu-status') && css.includes('.viewer-img:focus-visible'));
-check('Chat photo stacks attach the hover pill beside the photo menu owner', slider.includes('PhotoMenu?.attachTools?.(card') && slider.includes('PhotoMenu?.attach(img'));
+check('Chat photo stacks attach the hover pill beside the photo menu owner', slider.includes('PhotoMenu?.attachTools?.(this.el') && slider.includes('refreshTools') && slider.includes('PhotoMenu?.attach(img'));
 check('Hover pill reuses the diagram tool glass, spring and reduced-motion rules', css.includes('.photo-tools') && css.includes('.photo-tool.is-done') && css.includes('.photo-tools-status') && css.includes('prefers-reduced-motion') && /prefers-reduced-motion[^@]*\.photo-tools/s.test(css));
+check('Hover pill sits in the reserved band above the photo, matching the diagram tools', css.includes('.media.has-photo-tools') && css.includes('margin-top: 46px') && css.includes('top: -42px') && css.includes('.media:not(.is-dragging):hover > .photo-tools'));
 check('Photo clipboard works on Electron 44 ClipboardItem and legacy runtimes', main.includes('ClipboardItem') && main.includes('clipboard.write([new ClipboardItem') && main.includes('legacyClipboard') && main.includes('clipboard.writeImage') && main.includes('clipboard.read()'));
 check('npm test includes the photo menu unit check', /node tests\/photo-menu\.cjs/.test(pkg.scripts.test));
 check('The Electron UI test command is registered', pkg.scripts['test:photo-menu-ui'] === 'electron tests/photo-menu-ui.cjs');
