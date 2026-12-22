@@ -118,8 +118,8 @@ c.Providers = Providers;
 // --- 1. Settings persistence & effort validation --------------------------------------------------------------------
 const models = [
  { id: 'openai:gpt-5.4', api: 'gpt-5.4', name: 'GPT-5.4', provider: 'openai', context: 400000, efforts: ['none', 'low', 'medium', 'high'] },
- { id: 'deepseek:deepseek-chat', api: 'deepseek-chat', name: 'DeepSeek', provider: 'deepseek', context: 128000, efforts: ['none', 'low', 'high', 'max'] },
- { id: 'anthropic:claude-sonnet', api: 'claude-sonnet', name: 'Claude Sonnet', provider: 'anthropic', context: 200000, efforts: ['none', 'low', 'high'] },
+ { id: 'deepseek:deepseek-chat', api: 'deepseek-chat', name: 'DeepSeek', provider: 'openai', context: 128000, efforts: ['none', 'low', 'high', 'max'] },
+ { id: 'anthropic:claude-sonnet', api: 'claude-sonnet', name: 'Claude Sonnet', provider: 'openai', context: 200000, efforts: ['none', 'low', 'high'] },
 ];
 
 const s = Object.create(Settings.prototype);
