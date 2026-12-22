@@ -126,6 +126,12 @@ const s = Object.create(Settings.prototype);
 Object.assign(s, {
  models,
  pinnedModels: [],
+ customProviders: [],
+ providerOrder: [],
+ keys: { openai: 'fixture', deepseek: 'fixture', anthropic: 'fixture' },
+ hand: {},
+ accepted: new Set(),
+ catalog: {},
  find: id => models.find(m => m.id === id) || null,
  configFor: id => {
   const m = models.find(x => x.id === id);
