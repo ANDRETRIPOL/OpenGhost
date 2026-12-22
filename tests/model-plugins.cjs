@@ -180,8 +180,8 @@ const check = (name, ok, detail = '') => {
   (await MCP.call('call-9', 'mcp__ponysrv__lazy_tool', {}, flash)) === 'tool-output' && mcpCalls.call[0][0] === 's-pony');
  check('renderer passes the model config through the existing AgentTools.run path',
   read('agent-tools.js').includes("MCP.call(id, name, args, config)") &&
-  read('chat.js').includes('config: turn.config || this.config?.(conv) || null') &&
-  read('helpers.js').includes('config: turn.config'));
+  read('chat.js').includes("config: window.MCP?.isTool?.(name) ? (turn.config || this.config?.(conv) || null) : null") &&
+  read('helpers.js').includes("config: window.MCP?.isTool?.(name) ? (turn.config || null) : null"));
 
  // --- 3. App-style popover picker structure, independence from PR #66, and i18n parity --------------------------------------
  const settingsMcpSrc = read('settings-mcp.js');

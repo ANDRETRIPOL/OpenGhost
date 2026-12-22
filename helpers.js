@@ -519,7 +519,7 @@ proto.helperTool = async function (parent, helper, call) {
  }
  try {
   if (shared) return await this.runShared(conv, turn, { el: document.createElement('div'), content: document.createElement('div'), status: null }, { name, args, id, cwd, apart: browser ? conv : null, shared, stopped });
-  const done = await Promise.race([AgentTools.run(name, args, { id, cwd, apart: browser ? conv : null, panel: browser, config: turn.config }), stopped]);
+  const done = await Promise.race([AgentTools.run(name, args, { id, cwd, apart: browser ? conv : null, panel: browser, config: window.MCP?.isTool?.(name) ? (turn.config || null) : null }), stopped]);
   return done;
  } catch (error) {
   return `Error: ${error.message}`;
