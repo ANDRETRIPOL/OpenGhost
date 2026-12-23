@@ -43,6 +43,17 @@ function fit(svg, box, size) {
  rect.style.strokeDasharray = `${step * DASH.share} ${step * (1 - DASH.share)}`;
 }
 
+// Sent now, by its button or by Ctrl+Enter: the button has done its work and steps back.
+function spent(button) {
+ if (!button) return;
+ button.inert = true;
+ button.classList.add('is-spent');
+}
+
+function spend(message) {
+ spent(rings.get(message)?.tools?.querySelector('.queued-tool.is-now'));
+}
+
 function tools(message, actions) {
  const row = element('queued-tools');
  for (const [name, label, icon] of TOOLS) {
@@ -56,7 +67,7 @@ function tools(message, actions) {
   else button.title = I18n.t(label);
   button.addEventListener('click', () => {
    // Sent now, the message is on its way: the button has done its work and steps back.
-   if (name === 'now') { button.inert = true; button.classList.add('is-spent'); }
+   if (name === 'now') spent(button);
    actions[name]?.();
   });
   row.append(button);
@@ -157,5 +168,5 @@ function pull(message, back = false) {
  });
 }
 
-window.QueuedRing = { put, lift, pull };
+window.QueuedRing = { put, lift, pull, spend };
 })();

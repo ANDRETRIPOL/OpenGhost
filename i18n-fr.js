@@ -1195,7 +1195,7 @@
  'message.expand': 'Développer',
  'message.collapse': 'Réduire',
  'work.fold': 'Processus de travail',
- 'queued.now': 'Envoyer maintenant : l’agent le lit tout de suite',
+ 'queued.now': 'Envoyer maintenant : l’agent le lit tout de suite (Ctrl+Enter)',
  'queued.nowLabel': 'Envoyer maintenant',
  'queued.remove': 'Annuler : le texte revient dans le champ',
  'routine.title': 'Routines',

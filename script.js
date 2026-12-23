@@ -553,10 +553,11 @@ MiniChat.onSignal = () => {
 };
 miniToggle.addEventListener('click', () => { if (chat.active?.record) MiniChat.open({ settings, source: chat, library }); });
 
-function send() {
+// `now`: Ctrl+Enter, the message is read by the agent at once (Chat.sendNow); plain Enter only sends it.
+function send(now = false) {
   if (typeof composerImprove !== 'undefined' && composerImprove?.busy) return;
   const text = composerText.text().trim();
-  if ((!text && !attachments.count) || !chat.send(text, attachments.items)) return;
+  if ((!text && !attachments.count) || !chat.send(text, attachments.items, { now })) return;
   attachments.take();
   composerInput.value = '';
   composerText.refresh();
@@ -591,10 +592,12 @@ composerInput.addEventListener('keydown', (event) => {
   syncComposer();
 });
 
+// Enter sends the message. Ctrl+Enter (Cmd+Enter on a Mac) sends it now: while the agent works, the message is read at
+// once as an edit of the request under way, as the "Send now" button under a waiting message does.
 composerInput.addEventListener('keydown', (event) => {
-  if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+  if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.isComposing) return;
   event.preventDefault();
-  send();
+  send(event.ctrlKey || event.metaKey);
 });
 
 // Escape stops the agent from anywhere in the window, not only from the message field. An open menu or dialog, and

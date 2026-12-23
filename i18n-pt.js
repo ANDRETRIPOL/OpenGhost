@@ -1198,7 +1198,7 @@ window.I18nMore.pt = {
  'message.expand': 'Expandir',
  'message.collapse': 'Recolher',
  'work.fold': 'Processo de trabalho',
- 'queued.now': 'Enviar agora: o agente lê imediatamente',
+ 'queued.now': 'Enviar agora: o agente lê imediatamente (Ctrl+Enter)',
  'queued.nowLabel': 'Enviar agora',
  'queued.remove': 'Cancelar: o texto volta para o campo',
  'routine.title': 'Rotinas',

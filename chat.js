@@ -2505,7 +2505,9 @@ class Chat {
   this.followMoving = false;
  }
 
- send(text, attachments = []) {
+ // `now`: Ctrl+Enter, the message is not left waiting for the agent's step to end but read at once, as the button
+ // under a waiting message does (sendNow).
+ send(text, attachments = [], { now = false } = {}) {
   const conv = this.active, slots = this.slotsOf(conv), multi = slots.length >= 2;
   const config = this.config(conv), saving = this.economyOf(conv), ghost = this.ghostOf(conv);
   if (conv.locked) return false;
@@ -2547,7 +2549,8 @@ class Chat {
   this.userScrollUntil = 0;
   this.userScrollHold = false;
   if (conv.turn) {
-   this.interject(conv, prompt);
+   const bubble = this.interject(conv, prompt);
+   if (now) this.sendNow(conv, bubble);
   } else {
    const bubble = this.userMessage(prompt);
    conv.list.append(bubble);
@@ -2913,7 +2916,7 @@ class Chat {
    MessageFold.settle(bubble);
    turn.queue.push({ prompt, bubble });
    QueuedRing.put(bubble, { now: () => this.sendNow(conv, bubble), remove: () => this.withdraw(conv, bubble, true) });
-   return;
+   return bubble;
   }
   if (turn.next) {
    turn.next.el.before(bubble);
@@ -2936,6 +2939,7 @@ class Chat {
   turn.pluginCard?.settle('message');
   conv.ask?.settle(ASK.message);
   turn.release?.('message');
+  return bubble;
  }
 
  // A message still waiting has not been read by the agent, so the user can take it away, or take it back into the field
@@ -2961,6 +2965,8 @@ class Chat {
  sendNow(conv, bubble) {
   const turn = conv.turn;
   if (!turn || turn.controller.signal.aborted || !turn.queue.some(item => item.bubble === bubble)) return;
+  // The message is on its way: the button under it has done its work, whether pressed or Ctrl+Enter sent it.
+  window.QueuedRing?.spend?.(bubble);
   if (turn.multi) {
    turn.urgent = true;
    turn.sendQueuedAfter = true;
@@ -7493,17 +7499,17 @@ class SideChat extends Chat {
   this.pin();
  }
 
- send(text, attachments = []) {
+ send(text, attachments = [], options = {}) {
   const conv = this.active;
   if (!conv?.record) return false;
-  if (conv.turn) return super.send(text, attachments);
+  if (conv.turn) return super.send(text, attachments, options);
   const mark = this.behind ? { role: 'moved' } : null, seen = this.state.seen;
   if (mark) {
    conv.messages.push(mark);
    if (!this.waiting) conv.list.append(this.waiting = movedNotice());
   }
   this.state.seen = this.origin.record?.updated || 0;
-  if (!super.send(text, attachments)) {
+  if (!super.send(text, attachments, options)) {
    if (mark) drop(conv.messages, mark);
    this.state.seen = seen;
    return false;

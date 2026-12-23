@@ -1195,7 +1195,7 @@
  'message.expand': 'Espandi',
  'message.collapse': 'Riduci',
  'work.fold': 'Processo di lavoro',
- 'queued.now': 'Invia ora: l’agente lo legge subito',
+ 'queued.now': 'Invia ora: l’agente lo legge subito (Ctrl+Enter)',
  'queued.nowLabel': 'Invia ora',
  'queued.remove': 'Annulla: il testo torna nel campo',
  'routine.title': 'Routine',

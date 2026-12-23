@@ -1198,7 +1198,7 @@ const STRINGS = {
   'message.expand': 'Expand',
   'message.collapse': 'Collapse',
   'work.fold': 'Work process',
-  'queued.now': 'Send now: the agent reads it at once',
+  'queued.now': 'Send now: the agent reads it at once (Ctrl+Enter)',
   'queued.nowLabel': 'Send now',
   'queued.remove': 'Cancel: the words go back to the field',
   'routine.title': 'Routines',

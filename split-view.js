@@ -119,10 +119,13 @@ class SplitPane {
   window.WorkspaceMode?.watchComposer?.(this.composer);
   this.input.addEventListener('input', () => { this.sync(); clearTimeout(this.timer); this.timer = setTimeout(() => this.keep(), 300); });
   this.input.addEventListener('keydown', event => {
-   if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-   if ((event.key === 'Tab' || event.key === 'ArrowRight') && !this.input.value && this.chat.prediction) {
+   if (event.isComposing || event.altKey || event.shiftKey) return;
+   if (event.key === 'Enter') {
+    // Ctrl+Enter (Cmd+Enter on a Mac) sends now, to be read by the agent at once; Enter only sends.
+    event.preventDefault(); this.send(event.ctrlKey || event.metaKey);
+   } else if (!event.ctrlKey && !event.metaKey && (event.key === 'Tab' || event.key === 'ArrowRight') && !this.input.value && this.chat.prediction) {
     event.preventDefault(); this.text.place(this.chat.takePrediction()); this.sync();
-   } else if (event.key === 'Enter') { event.preventDefault(); this.send(); }
+   }
   });
   this.sendButton.addEventListener('composer-send', () => this.send());
   this.sendButton.addEventListener('composer-stop', () => { this.chat.stop(); this.sync(); });
@@ -228,10 +231,10 @@ class SplitPane {
   this.miniButton.title = I18n.t(`mini.${state}`);
  }
 
- send() {
+ send(now = false) {
   if (this.improve?.busy) return;
   const text = this.text.text().trim();
-  if ((!text && !this.attachments.count) || !this.chat.send(text, this.attachments.items)) return;
+  if ((!text && !this.attachments.count) || !this.chat.send(text, this.attachments.items, { now })) return;
   this.attachments.take(); this.input.value = ''; this.text.refresh(); this.improve?.reset(); this.inputBar.update(); this.sync(); this.keep();
  }
 }

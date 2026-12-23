@@ -1197,7 +1197,7 @@
  'message.expand': '展开',
  'message.collapse': '收起',
  'work.fold': '工作过程',
- 'queued.now': '立即发送：智能体会马上读取',
+ 'queued.now': '立即发送：智能体会马上读取 (Ctrl+Enter)',
  'queued.nowLabel': '立即发送',
  'queued.remove': '取消：内容将退回输入框',
  'routine.title': '例行任务',
