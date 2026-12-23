@@ -619,6 +619,8 @@
  'look.scene.dusk': '暮色',
  'look.scene.silk': '丝绸',
  'look.scene.aurora': '极光',
+ 'look.scene.picture': '取自聊天图片',
+ 'look.scene.picture.need': '请先选择聊天背景图片',
  'settings.look.dark': '深色主题下',
  'settings.look.light': '浅色主题下',
  'settings.look.texture': '对话纹理',

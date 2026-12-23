@@ -310,24 +310,36 @@ class SceneSettings {
   this.row.addEventListener('click', event => { const tile = event.target.closest('.picture-tile'); if (tile) SidebarScene.pick(tile.dataset.id); });
   this.row.addEventListener('keydown', event => this.onKey(event));
   SidebarScene.onChange(() => this.render());
+  window.Backdrops?.onChange(() => this.render());
+  window.Theme?.onChange(() => this.render());
   const seen = new IntersectionObserver(entries => {
    if (!entries.some(entry => entry.isIntersecting)) return;
    seen.disconnect();
-   const stills = SidebarScene.thumbs();
+   const stills = this.stills = SidebarScene.thumbs();
    // Without a graphics card for it there is nothing to pick.
    if (!stills.size) { this.row.hidden = true; return; }
-   for (const tile of this.tiles) if (tile.dataset.id) tile.style.backgroundImage = `url("${stills.get(tile.dataset.id)}")`;
+   this.render();
   });
   seen.observe(this.row);
   this.render();
  }
 
  render() {
+  const ready = !!window.Backdrops?.get();
+  const stills = this.stills ? (this.stills = SidebarScene.thumbs()) : null;
   for (const tile of this.tiles) {
-   const on = tile.dataset.id === SidebarScene.picked;
+   const id = tile.dataset.id, on = id === SidebarScene.picked;
+   const label = I18n.t(id ? `look.scene.${id}` : 'look.scene.none');
+   // The picture scene takes its colours from a chat picture, so it waits until one is picked.
+   if (id === 'picture') tile.disabled = !ready;
+   const name = id === 'picture' && !ready ? I18n.t('look.scene.picture.need') : label;
+   tile.setAttribute('aria-label', name);
+   tile.title = name;
    tile.setAttribute('aria-checked', String(on));
    tile.tabIndex = on ? 0 : -1;
-   if (on) this.row.querySelector('.look-name').textContent = tile.title;
+   if (on) this.row.querySelector('.look-name').textContent = label;
+   const still = id && stills ? stills.get(id) : '';
+   if (still) tile.style.backgroundImage = `url("${still}")`;
   }
  }
 
@@ -335,7 +347,9 @@ class SceneSettings {
   const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
   if (!step || !event.target.closest('.picture-tile')) return;
   event.preventDefault();
-  const at = this.tiles.findIndex(tile => tile.dataset.id === SidebarScene.picked), next = this.tiles[(at + step + this.tiles.length) % this.tiles.length];
+  const usable = this.tiles.filter(tile => !tile.disabled);
+  const at = usable.findIndex(tile => tile.dataset.id === SidebarScene.picked), next = usable[(at + step + usable.length) % usable.length];
+  if (!next) return;
   SidebarScene.pick(next.dataset.id);
   next.focus();
  }

@@ -616,6 +616,8 @@
  'look.scene.dusk': 'Crepuscolo',
  'look.scene.silk': 'Seta',
  'look.scene.aurora': 'Aurora',
+ 'look.scene.picture': 'Dall’immagine',
+ 'look.scene.picture.need': 'Scegli prima un’immagine di sfondo',
  'settings.look.dark': 'Con il tema scuro',
  'settings.look.light': 'Con il tema chiaro',
  'settings.look.texture': 'Trama della chat',

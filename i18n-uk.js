@@ -619,6 +619,8 @@
  'look.scene.dusk': 'Сутінки',
  'look.scene.silk': 'Шовк',
  'look.scene.aurora': 'Аврора',
+ 'look.scene.picture': 'З картинки',
+ 'look.scene.picture.need': 'Спершу виберіть картинку тла',
  'settings.look.dark': 'У темній темі',
  'settings.look.light': 'У світлій темі',
  'settings.look.texture': 'Текстура чату',

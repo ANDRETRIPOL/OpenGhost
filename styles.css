@@ -15569,6 +15569,17 @@ h6.md-h {
   transform: scale(0.94);
 }
 
+/* A wallpaper that takes its colours from a chat picture waits, dimmed, until one is picked. */
+.picture-tile:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.picture-tile:disabled:hover,
+.picture-tile:disabled:active {
+  transform: none;
+}
+
 .picture-tile[aria-checked="true"] {
   box-shadow: inset 0 0 0 0.5px rgba(var(--fg-rgb), 0.16), 0 0 0 2px var(--chat-bg), 0 0 0 4px rgb(var(--composer-accent-rgb));
 }

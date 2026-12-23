@@ -620,6 +620,8 @@ window.I18nMore.pt = {
  'look.scene.dusk': 'Crepúsculo',
  'look.scene.silk': 'Seda',
  'look.scene.aurora': 'Aurora',
+ 'look.scene.picture': 'Da imagem',
+ 'look.scene.picture.need': 'Escolha primeiro uma imagem de fundo',
  'settings.look.dark': 'No tema escuro',
  'settings.look.light': 'No tema claro',
  'settings.look.texture': 'Textura do chat',

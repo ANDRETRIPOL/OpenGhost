@@ -104,7 +104,37 @@ void main() {
 }`;
 
 const rgb = hex => [0, 2, 4].map(at => parseInt(hex.slice(at, at + 2), 16) / 255);
-const plain = id => { const scene = SCENES[id]; return { ...scene, ...Object.fromEntries(COLORS.map(name => [name, rgb(scene[name])])) }; };
+// A scene drawn from the colours of the chat's own picture (backdrops.js): the calm folds of silk with the picture's
+// hue family, held at the same brightness as the hand-made scenes (the corridor is measured in tests/scene-from-picture.cjs).
+const PICTURE = 'picture';
+const BANDS = { deep: 0.022, base: 0.13, light: 0.25, fog: 0.004 };
+const channel = (n, h, a, l) => l - a * Math.max(-1, Math.min(((n + h / 30) % 12) - 3, 9 - ((n + h / 30) % 12), 1));
+const fromHsl = (h, s, l) => { s /= 100; l /= 100; const a = s * Math.min(l, 1 - l); return [channel(0, h, a, l), channel(8, h, a, l), channel(4, h, a, l)]; };
+const glow = c => { const f = v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; const [r, g, b] = c.map(f); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+// Lightness solved so a colour of any hue is as bright as the hand-made scene's tone of the same name.
+function toned(h, s, want) {
+ let lo = 0, hi = 100;
+ for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (glow(fromHsl(h, s, mid)) < want) lo = mid; else hi = mid; }
+ return fromHsl(h, s, (lo + hi) / 2);
+}
+// The picture's hue family and full colour; grey pictures get cloth grey, near colourless ones silk itself.
+function paletteOf(hue, chroma) {
+ if (chroma < 4) return Object.fromEntries(COLORS.map(name => [name, rgb(SCENES.silk[name])]));
+ const full = chroma < 12 ? 10 : Math.min(68, Math.max(34, chroma * 0.95));
+ const shadow = (hue + 340) % 360, glint = (hue + 5) % 360;
+ return {
+  deep: toned(shadow, Math.min(75, full * 1.15), BANDS.deep),
+  base: toned(hue, full, BANDS.base),
+  light: toned(glint, Math.max(5, full * 0.58), BANDS.light),
+  fog: toned(shadow, 20, BANDS.fog),
+ };
+}
+// The picture's colours once read; silk's until then.
+let own = null, ownId = '';
+const plain = id => {
+ if (id === PICTURE) { const cloth = plain('silk'); return own ? { ...cloth, ...own } : cloth; }
+ const scene = SCENES[id]; return { ...scene, ...Object.fromEntries(COLORS.map(name => [name, rgb(scene[name])])) };
+};
 const blend = (a, b, k) => typeof a === 'number' ? a + (b - a) * k : a.map((value, i) => value + (b[i] - value) * k);
 const mixed = (a, b, k) => Object.fromEntries(Object.keys(b).map(key => [key, blend(a[key], b[key], k)]));
 const ease = k => k * k * (3 - 2 * k);
@@ -174,7 +204,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const listeners = new Set();
 let picked = '';
 try { picked = localStorage.getItem(KEY) || ''; } catch {}
-if (!SCENES[picked]) picked = '';
+if (!SCENES[picked] && picked !== PICTURE) picked = '';
 
 let canvas = null, paint = null, scene = null, was = null, goal = null, turned = 0, time = 40, pace = 1, before = 0, frame = 0, leaving = 0, seen = '', level = 0, late = [0, 0], last = 0;
 
@@ -243,6 +273,7 @@ function wake() {
 function show() {
  if (root.classList.contains('is-quick') || !document.body) return;
  clearTimeout(leaving);
+ if (picked === PICTURE && ownId !== (window.Backdrops?.get() || '')) { own = null; ownId = ''; }
  if (!canvas) {
   canvas = document.createElement('canvas');
   canvas.className = 'side-scene';
@@ -268,6 +299,27 @@ function show() {
  window.Theme?.titleBar();
  requestAnimationFrame(() => canvas?.classList.add('is-on'));
  wake();
+ if (picked === PICTURE) follow();
+}
+
+// The picture's colours, once read, come in over silk; another picture (or the other theme's picture) blends into its own.
+let following = 0;
+async function follow() {
+ if (picked !== PICTURE) return;
+ const id = window.Backdrops?.get() || '';
+ // The picture was removed: silk, what the settings then show as picked too.
+ if (!id) { own = null; ownId = ''; window.SidebarScene.pick('silk'); return; }
+ if (id === ownId && own) return;
+ const mine = ++following;
+ const got = await window.Backdrops.summary(id).catch(() => null);
+ if (mine !== following || picked !== PICTURE || (window.Backdrops?.get() || '') !== id) return;
+ ownId = id;
+ own = got ? paletteOf(got.hue, got.chroma) : null;
+ thumbs.delete(PICTURE);
+ if (!canvas) return;
+ if (calm.matches) { was = null; scene = plain(PICTURE); draw(performance.now()); }
+ else { was = scene; goal = plain(PICTURE); turned = performance.now(); wake(); }
+ for (const listener of listeners) listener(picked);
 }
 
 function clear() {
@@ -297,10 +349,13 @@ calm.addEventListener('change', wake);
 
 const thumbs = new Map();
 window.SidebarScene = {
- names: Object.keys(SCENES),
+ names: [...Object.keys(SCENES), PICTURE],
+ palette: paletteOf,
  get picked() { return picked; },
  pick(id) {
-  const next = SCENES[id] ? id : '';
+  const next = SCENES[id] || id === PICTURE ? id : '';
+  // The picture's colours need a chat picture to take them from.
+  if (next === PICTURE && !window.Backdrops?.get()) return;
   if (next === picked) return;
   picked = next;
   try { localStorage.setItem(KEY, next); } catch {}
@@ -308,16 +363,19 @@ window.SidebarScene = {
   for (const listener of listeners) listener(next);
  },
  onChange(listener) { listeners.add(listener); return () => listeners.delete(listener); },
- // Small pictures of all of them for the settings, drawn once.
+ // Small pictures of all of them for the settings, drawn once (a new picture's colours redraw its own).
  thumbs() {
-  if (thumbs.size) return thumbs;
+  const all = [...Object.keys(SCENES), PICTURE];
+  if (all.every(id => thumbs.has(id))) return thumbs;
   const small = Object.assign(document.createElement('canvas'), { width: THUMB, height: THUMB }), hand = painter(small, true);
   if (!hand) return thumbs;
-  for (const id of Object.keys(SCENES)) { hand.draw(plain(id), 40, THUMB / 2); thumbs.set(id, small.toDataURL('image/webp', 0.9)); }
+  for (const id of all) if (!thumbs.has(id)) { hand.draw(plain(id), 40, THUMB / 2); thumbs.set(id, small.toDataURL('image/webp', 0.9)); }
   hand.drop();
   return thumbs;
  },
  painter, plain,
 };
+window.Backdrops?.onChange?.(() => { if (picked === PICTURE) follow(); });
+window.Theme?.onChange?.(() => { if (picked === PICTURE) follow(); });
 if (picked) show();
 })();

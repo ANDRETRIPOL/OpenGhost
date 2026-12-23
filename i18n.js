@@ -619,6 +619,8 @@ const STRINGS = {
   'look.scene.dusk': 'Dusk',
   'look.scene.silk': 'Silk',
   'look.scene.aurora': 'Aurora',
+  'look.scene.picture': 'From picture',
+  'look.scene.picture.need': 'Pick a chat picture first',
   'settings.look.dark': 'On the dark theme',
   'settings.look.light': 'On the light theme',
   'settings.look.texture': 'Chat texture',

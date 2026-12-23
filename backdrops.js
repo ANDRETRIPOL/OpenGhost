@@ -18,6 +18,59 @@ const listeners = new Set();
 let items = [];
 let ready = null;
 const urls = new Map();
+const summaries = new Map();
+const SAMPLE = 32;
+
+// The colour family of a picture (hue 0–359, chroma 0–100 of the full colours), from RGBA pixels: what the living
+// wallpaper takes its tones from (sidebar-scene.js). Neutral pictures keep the quiet hue of silk.
+function colorsOf(data, count) {
+ let x = 0, y = 0, weight = 0, full = 0;
+ for (let k = 0; k + 3 < count; k += 4) {
+  if (data[k + 3] < 8) continue;
+  const r = data[k] / 255, g = data[k + 1] / 255, b = data[k + 2] / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  if (d < 0.02) continue;
+  const l = (max + min) / 2, s = d / (1 - Math.abs(2 * l - 1));
+  const h = (max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * Math.PI / 3;
+  x += Math.cos(h) * d;
+  y += Math.sin(h) * d;
+  weight += d;
+  full += s * d;
+ }
+ if (!weight) return { hue: 220, chroma: 0 };
+ return { hue: Math.round((Math.atan2(y, x) * 180 / Math.PI + 360) % 360), chroma: Math.round(100 * full / weight) };
+}
+
+// The pixels of a picture scaled to the small sample, over black so a see-through picture does not read as colourless.
+function colorsIn(bitmap) {
+ const sample = Object.assign(document.createElement('canvas'), { width: SAMPLE, height: SAMPLE });
+ const brush = sample.getContext('2d', { willReadFrequently: true });
+ brush.fillStyle = '#000';
+ brush.fillRect(0, 0, SAMPLE, SAMPLE);
+ brush.drawImage(bitmap, 0, 0, SAMPLE, SAMPLE);
+ return colorsOf(brush.getImageData(0, 0, SAMPLE, SAMPLE).data, SAMPLE * SAMPLE * 4);
+}
+
+async function summary(id) {
+ const item = items.find(entry => entry.id === id);
+ if (!item) return null;
+ if (item.hue !== undefined) return { hue: item.hue, chroma: item.chroma };
+ if (summaries.has(id)) return summaries.get(id);
+ const data = await store()?.read(`backdrops/${id}`).catch(() => null);
+ if (!data?.data) return null;
+ const bitmap = await new Promise((resolve, reject) => {
+  const img = new Image();
+  img.onload = () => resolve(img);
+  img.onerror = reject;
+  img.src = data.data;
+ });
+ const got = colorsIn(bitmap);
+ item.hue = got.hue;
+ item.chroma = got.chroma;
+ summaries.set(id, got);
+ try { save()?.catch?.(() => {}); } catch {}
+ return got;
+}
 
 function readPicks() {
  let saved = null;
@@ -91,7 +144,8 @@ async function fit(file) {
   big.getContext('2d').drawImage(bitmap, 0, 0, width, height);
   const side = Math.min(bitmap.width, bitmap.height), small = Object.assign(document.createElement('canvas'), { width: LIMIT.thumb, height: LIMIT.thumb });
   small.getContext('2d').drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, LIMIT.thumb, LIMIT.thumb);
-  return { data: big.toDataURL('image/webp', LIMIT.quality), thumb: small.toDataURL('image/webp', LIMIT.thumbQuality), width, height };
+  const family = colorsIn(bitmap);
+  return { data: big.toDataURL('image/webp', LIMIT.quality), thumb: small.toDataURL('image/webp', LIMIT.thumbQuality), width, height, hue: family.hue, chroma: family.chroma };
  } finally {
   bitmap.close?.();
  }
@@ -105,6 +159,8 @@ window.Backdrops = {
  get items() { return items.map(item => ({ ...item })); },
  get theme() { return theme(); },
  get: (name = theme()) => picked(name),
+ colorsOf,
+ summary,
  // Adds the pictures among `files`, as many as there is room for; tells how many were added and how many could not be read.
  async add(files) {
   await ready;
@@ -115,7 +171,8 @@ window.Backdrops = {
    try {
     const made = await fit(file), key = id();
     await store().write(`backdrops/${key}`, { version: 1, data: made.data });
-    items.push({ id: key, thumb: made.thumb, width: made.width, height: made.height, at: Date.now() });
+    items.push({ id: key, thumb: made.thumb, width: made.width, height: made.height, at: Date.now(), hue: made.hue, chroma: made.chroma });
+    summaries.set(key, { hue: made.hue, chroma: made.chroma });
     fresh = key;
     added++;
    } catch {
@@ -132,6 +189,7 @@ window.Backdrops = {
   await ready;
   if (!items.some(item => item.id === key)) return;
   items = items.filter(item => item.id !== key);
+  summaries.delete(key);
   let changed = false;
   for (const name of ['dark', 'light']) if (picks[name] === key) { picks[name] = ''; changed = true; }
   if (changed) { try { localStorage.setItem(KEY, JSON.stringify(picks)); } catch {} }
