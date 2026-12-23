@@ -618,6 +618,7 @@
  'look.scene.aurora': 'Aurora',
  'look.scene.picture': 'Dall’immagine',
  'look.scene.picture.need': 'Scegli prima un’immagine di sfondo',
+ 'look.scene.picture.bad': 'Impossibile leggere i colori dell’immagine — scegline un’altra',
  'settings.look.dark': 'Con il tema scuro',
  'settings.look.light': 'Con il tema chiaro',
  'settings.look.texture': 'Trama della chat',

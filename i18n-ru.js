@@ -621,6 +621,7 @@
  'look.scene.aurora': 'Аврора',
  'look.scene.picture': 'Из картинки',
  'look.scene.picture.need': 'Сначала выберите картинку фона',
+ 'look.scene.picture.bad': 'Не удалось прочитать цвета картинки — выберите другую',
  'settings.look.dark': 'В тёмной теме',
  'settings.look.light': 'В светлой теме',
  'settings.look.texture': 'Текстура чата',

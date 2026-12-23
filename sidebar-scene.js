@@ -117,10 +117,12 @@ function toned(h, s, want) {
  for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (glow(fromHsl(h, s, mid)) < want) lo = mid; else hi = mid; }
  return fromHsl(h, s, (lo + hi) / 2);
 }
+const silkPalette = () => Object.fromEntries(COLORS.map(name => [name, rgb(SCENES.silk[name])]));
 // The picture's hue family and full colour; grey pictures get cloth grey, near colourless ones silk itself. The cloth
 // keeps the picture's own strength (quiet pictures stay muted), and the shade turns only a little, so reds stay red.
 function paletteOf(hue, chroma) {
- if (chroma < 4) return Object.fromEntries(COLORS.map(name => [name, rgb(SCENES.silk[name])]));
+ if (!Number.isFinite(hue) || !Number.isFinite(chroma) || chroma < 4) return silkPalette();
+ hue = ((hue % 360) + 360) % 360;
  const full = Math.max(10, Math.min(68, chroma * 0.95));
  const shadow = (hue + 352) % 360, glint = (hue + 5) % 360;
  return {
@@ -131,7 +133,7 @@ function paletteOf(hue, chroma) {
  };
 }
 // The picture's colours once read; silk's until then.
-let own = null, ownId = '';
+let own = null, ownId = '', ownFailed = '';
 const plain = id => {
  if (id === PICTURE) { const cloth = plain('silk'); return own ? { ...cloth, ...own } : cloth; }
  const scene = SCENES[id]; return { ...scene, ...Object.fromEntries(COLORS.map(name => [name, rgb(scene[name])])) };
@@ -274,7 +276,7 @@ function wake() {
 function show() {
  if (root.classList.contains('is-quick') || !document.body) return;
  clearTimeout(leaving);
- if (picked === PICTURE && ownId !== (window.Backdrops?.get() || '')) { own = null; ownId = ''; }
+ if (picked === PICTURE && ownId !== (window.Backdrops?.get() || '')) { own = null; ownId = ''; ownFailed = ''; }
  if (!canvas) {
   canvas = document.createElement('canvas');
   canvas.className = 'side-scene';
@@ -300,29 +302,57 @@ function show() {
  window.Theme?.titleBar();
  requestAnimationFrame(() => canvas?.classList.add('is-on'));
  wake();
- if (picked === PICTURE) follow();
 }
 
 // The picture's colours, once read, come in over silk; another picture (or the other theme's picture) blends into its own.
-let following = 0;
-async function follow() {
- if (picked !== PICTURE) return;
- const mine = ++following;
- // Until the pictures are read, none is picked yet: do not mistake that for the picture being gone.
- await window.Backdrops?.ready?.();
- if (mine !== following || picked !== PICTURE) return;
- const id = window.Backdrops?.get() || '';
- // The picture was removed: silk, what the settings then show as picked too.
- if (!id) { own = null; ownId = ''; window.SidebarScene.pick('silk'); return; }
- if (id === ownId && own) return;
- const got = await window.Backdrops.summary(id).catch(() => null);
- if (mine !== following || picked !== PICTURE || (window.Backdrops?.get() || '') !== id) return;
- ownId = id;
- own = got ? paletteOf(got.hue, got.chroma) : null;
- thumbs.delete(PICTURE);
- if (!canvas) return;
+function paintOwn() {
+ if (picked !== PICTURE || !canvas) return;
  if (calm.matches) { was = null; scene = plain(PICTURE); draw(performance.now()); }
  else { was = scene; goal = plain(PICTURE); turned = performance.now(); wake(); }
+}
+function clearOwn() {
+ if (!own && !ownId && !ownFailed) return false;
+ own = null;
+ ownId = '';
+ ownFailed = '';
+ thumbs.delete(PICTURE);
+ return true;
+}
+let syncing = 0;
+// Keeps the picture palette in step with the picked backdrop for the theme, whether or not the scene is shown, so the
+// settings tile previews it before the scene is picked. A read that is no longer current is ignored.
+async function sync(reason = '') {
+ if (root.classList.contains('is-quick')) return;
+ const mine = ++syncing;
+ // Until the pictures are read, none is picked yet: do not mistake that for the picture being gone.
+ await window.Backdrops?.ready?.();
+ if (mine !== syncing) return;
+ const back = window.Backdrops;
+ // The catalog could not be read: keep the chosen scene and show neutral cloth until it can be read again.
+ if (back && back.known === false) {
+  if (clearOwn()) { paintOwn(); for (const listener of listeners) listener(picked); }
+  return;
+ }
+ const id = back?.get() || '';
+ if (!id) {
+  // The selected picture was removed, or a saved pick no longer exists: silk, as the settings then show.
+  if (picked === PICTURE && (reason === 'removed' || !!(back?.chosen || ''))) {
+   clearOwn();
+   window.SidebarScene.pick('silk');
+   return;
+  }
+  // A theme without its own picture keeps the picked scene; switching back brings its colours again.
+  if (clearOwn()) { paintOwn(); for (const listener of listeners) listener(picked); }
+  return;
+ }
+ if (ownId === id && own) return;
+ const got = await back.summary(id).catch(() => null);
+ if (mine !== syncing) return;
+ if (back.known === false || (back.get() || '') !== id) return;
+ if (got) { ownId = id; own = paletteOf(got.hue, got.chroma); ownFailed = ''; }
+ else { ownId = id; own = null; ownFailed = id; }
+ thumbs.delete(PICTURE);
+ paintOwn();
  for (const listener of listeners) listener(picked);
 }
 
@@ -356,15 +386,23 @@ window.SidebarScene = {
  names: [...Object.keys(SCENES), PICTURE],
  palette: paletteOf,
  get picked() { return picked; },
+ // True when the picked backdrop's colours could not be read; the settings row says so.
+ get unreadable() { return !!ownFailed; },
  pick(id) {
+  if (root.classList.contains('is-quick')) return;
   const next = SCENES[id] || id === PICTURE ? id : '';
   // The picture's colours need a chat picture to take them from.
   if (next === PICTURE && !window.Backdrops?.get()) return;
-  if (next === picked) return;
+  if (next === picked) {
+   // Picking it again retries colours that could not be read.
+   if (next === PICTURE && !own) sync();
+   return;
+  }
   picked = next;
   try { localStorage.setItem(KEY, next); } catch {}
   if (next) show(); else hide();
   for (const listener of listeners) listener(next);
+  if (next === PICTURE) sync();
  },
  onChange(listener) { listeners.add(listener); return () => listeners.delete(listener); },
  // Small pictures of all of them for the settings, drawn once (a new picture's colours redraw its own).
@@ -379,7 +417,10 @@ window.SidebarScene = {
  },
  painter, plain,
 };
-window.Backdrops?.onChange?.(() => { if (picked === PICTURE) follow(); });
-window.Theme?.onChange?.(() => { if (picked === PICTURE) follow(); });
-if (picked) show();
+if (!root.classList.contains('is-quick')) {
+ window.Backdrops?.onChange?.(reason => { sync(reason); });
+ window.Theme?.onChange?.(() => { sync(); });
+ if (picked) show();
+ sync();
+}
 })();

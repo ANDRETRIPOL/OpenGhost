@@ -622,6 +622,7 @@ window.I18nMore.pt = {
  'look.scene.aurora': 'Aurora',
  'look.scene.picture': 'Da imagem',
  'look.scene.picture.need': 'Escolha primeiro uma imagem de fundo',
+ 'look.scene.picture.bad': 'Não foi possível ler as cores da imagem — escolha outra',
  'settings.look.dark': 'No tema escuro',
  'settings.look.light': 'No tema claro',
  'settings.look.texture': 'Textura do chat',

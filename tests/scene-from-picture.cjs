@@ -26,7 +26,7 @@ function backdropsModule() {
  return c.window.Backdrops;
 }
 
-function page({ saved = '', picture = '', summaries = {}, calm = false, late = false } = {}) {
+function page({ saved = '', picture = '', summaries = {}, slow = {}, calm = false, late = false, failed = false, quick = false } = {}) {
  const kept = new Map(saved ? [['openghost.scene', saved]] : []), queue = [], heard = {}, timers = [];
  const state = { now: 1000, draws: [], colors: {}, focus: true, hidden: false, dropped: 0, box: { left: 240, top: 36, right: 1192, bottom: 852 } };
  const gl = new Proxy({}, { get: (_, key) => ({
@@ -42,14 +42,17 @@ function page({ saved = '', picture = '', summaries = {}, calm = false, late = f
   documentElement: root, body: { prepend: el => { state.canvas = el; } }, createElement: element, addEventListener: on, get hidden() { return state.hidden; }, hasFocus: () => state.focus,
   querySelector: what => what === '.main' ? main : side, querySelectorAll: () => [main],
  };
- let current = picture, loaded = !late, release = () => {};
+ let current = picture, raw = picture, loaded = !late && !failed, failedLoad = failed, release = () => {};
  const gate = late ? new Promise(done => { release = done; }) : Promise.resolve();
  const back = {
-  get: () => loaded ? current : '',
+  get: () => loaded && !failedLoad ? current : '',
+  get known() { return loaded && !failedLoad; },
+  get chosen() { return loaded && !failedLoad ? raw : ''; },
   ready: () => gate,
-  summary: async id => summaries[id] ? { ...summaries[id] } : null,
+  summary: async id => { if (slow[id]) await slow[id]; return loaded && !failedLoad && summaries[id] ? { ...summaries[id] } : null; },
   onChange: fn => (heard.backdrops ||= []).push(fn),
  };
+ if (quick) root.classList.add('is-quick');
  const c = {
   document, Float32Array, Uint16Array, console, devicePixelRatio: 1, innerWidth: 1200, innerHeight: 860, performance: { now: () => state.now },
   localStorage: { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) }, matchMedia: () => ({ matches: calm, addEventListener() {} }),
@@ -61,9 +64,10 @@ function page({ saved = '', picture = '', summaries = {}, calm = false, late = f
  const run = (ms, every = 16.7) => { let drawn = 0; for (const end = state.now + ms; state.now < end;) { state.now += every; for (const fn of queue.splice(0)) { const n = state.draws.length; fn?.(state.now); if (state.draws.length > n) drawn++; } } return drawn; };
  return {
   state, root, kept, run, scene: c.SidebarScene,
-  setPicture(id) { current = id; loaded = true; for (const fn of heard.backdrops || []) fn(); },
+  setPicture(id, reason = '', chosen = id) { current = id; raw = chosen; loaded = true; for (const fn of heard.backdrops || []) fn(reason); },
   setTheme() { for (const fn of heard.theme || []) fn('light'); },
   release() { loaded = true; release(); },
+  recover(after = 'reload') { failedLoad = false; loaded = true; for (const fn of heard.backdrops || []) fn(after); },
  };
 }
 
@@ -82,6 +86,18 @@ const reds = [[210, 30, 50], [230, 40, 60], [190, 25, 45]];
 const onBlack = bd.colorsOf(rgba([...darkTints, ...reds]), (darkTints.length + reds.length) * 4);
 check('A dark background does not drag a red picture to magenta', onBlack.hue >= 345 || onBlack.hue <= 5);
 check('A red picture on black still reads as full colour', onBlack.chroma > 70);
+check('A near-black monochrome frame gives no bright cloth', bd.colorsOf(rgba([[6, 0, 0], [6, 0, 0]]), 8), { hue: 220, chroma: 0 });
+check('A near-white monochrome frame gives no bright cloth', bd.colorsOf(rgba([[255, 249, 249], [255, 249, 249]]), 8), { hue: 220, chroma: 0 });
+const quietBlue = bd.colorsOf(rgba([[38, 47, 57]]), 4);
+check('A muted blue photo keeps a real but quiet strength', quietBlue.chroma > 10 && quietBlue.chroma < 35);
+const rounded = bd.colorsOf(rgba([[255, 0, 2, 255]]), 4);
+check('Hue stays in 0..359 after rounding', rounded.hue === 0 && Number.isInteger(rounded.hue));
+const equal = bd.colorsOf(rgba([...Array(8).fill([255, 0, 0]), ...Array(8).fill([0, 255, 255])]), 64);
+check('Equal opposite colours cancel into neutral cloth, not a third hue', equal, { hue: 220, chroma: 0 });
+const majority = bd.colorsOf(rgba([...Array(6).fill([255, 0, 0]), ...Array(2).fill([0, 255, 255])]), 32);
+check('A clear majority keeps its hue at a calmer strength', [majority.hue, majority.chroma > 15 && majority.chroma < 55], [0, true]);
+const accent = bd.colorsOf(rgba([...Array(20).fill([128, 128, 128]), [255, 0, 0]]), 84);
+check('One vivid accent on grey still picks the accent', [accent.hue, accent.chroma > 70], [0, true]);
 
 // ---- The palette stays in the corridor the five hand-made scenes keep to
 const lum = c => { const f = v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; const [r, g, b] = c.map(f); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -117,6 +133,9 @@ near('Grey picture: cloth grey around ten percent', hsl(grey.base)[1], 10, 0.5);
 const silk = probe.scene.plain('silk');
 const colourless = probe.scene.palette(40, 3);
 check('Nearly colourless picture: silk itself', [colourless.deep, colourless.base, colourless.light, colourless.fog], [silk.deep, silk.base, silk.light, silk.fog]);
+const damaged = probe.scene.palette(NaN, 50), noChroma = probe.scene.palette(150, undefined);
+const silkLike = p => ['deep', 'base', 'light', 'fog'].every(name => JSON.stringify(p[name]) === JSON.stringify(silk[name]));
+check('A damaged colour record falls back to silk', silkLike(damaged) && silkLike(noChroma));
 check('Two pictures give two different cloths', JSON.stringify(probe.scene.palette(10, 70)) !== JSON.stringify(probe.scene.palette(200, 70)));
 
 // ---- The picture scene follows the picture
@@ -139,14 +158,14 @@ check('Two pictures give two different cloths', JSON.stringify(probe.scene.palet
  p.setPicture('b'); await tick(); await tick(); p.run(1200);
  check('Another picture: another palette, blended in', close(p, p.scene.palette(205, 65)));
 
- p.setPicture(''); await tick(); await tick();
+ p.setPicture('', 'removed', ''); await tick(); await tick();
  check('Picture removed: silk takes over and is kept as the pick', [p.scene.picked, p.kept.get('openghost.scene'), p.root.dataset.scene], ['silk', 'silk', 'silk']);
 
  p = page({ saved: 'picture', picture: 'a', summaries });
  check('A saved picture scene comes up', [p.scene.picked, p.root.dataset.scene], ['picture', 'picture']);
  await tick(); p.run(1200);
  check('...and finds its colours', close(p, p.scene.palette(355, 70)));
- p.setPicture(''); await tick(); await tick();
+ p.setPicture('', 'removed', ''); await tick(); await tick();
  check('After removal silk stays until chosen again', [p.scene.picked, p.root.dataset.scene], ['silk', 'silk']);
  p.setPicture('b'); await tick(); await tick();
  check('A new picture alone does not switch the scene back', p.scene.picked, 'silk');
@@ -164,8 +183,72 @@ check('Two pictures give two different cloths', JSON.stringify(probe.scene.palet
  p.release(); await tick(); await tick(); p.run(1200);
  check('...and gets the picture\'s colours once they are read', close(p, p.scene.palette(355, 70)));
 
+ const sameColour = (a, b) => ['deep', 'base', 'light', 'fog'].every(name => a[name].every((v, i) => Math.abs(v - b[name][i]) < 0.002));
+
+ // A. A Quick Chat window does not manage the scene choice of the main one.
+ p = page({ saved: 'picture', picture: 'a', summaries, quick: true });
+ p.kept.set('openghost.scene', 'dune');
+ p.setPicture('', 'removed', ''); await tick(); await tick();
+ check('Quick Chat does not overwrite the scene picked in the main window', p.kept.get('openghost.scene'), 'dune');
+ check('Quick Chat draws no wallpaper canvas', p.state.canvas ?? null, null);
+ p.scene.pick('silk');
+ check('Quick Chat cannot pick a scene either', [p.kept.get('openghost.scene'), p.scene.picked], ['dune', 'picture']);
+
+ // C. A failed catalog read keeps the saved scene instead of turning it into silk.
+ p = page({ saved: 'picture', picture: 'a', summaries, failed: true });
+ p.run(100); await tick(); await tick();
+ check('A failed catalog read keeps the saved scene pick', [p.scene.picked, p.kept.get('openghost.scene')], ['picture', 'picture']);
+ check('...and shows neutral cloth meanwhile', close(p, p.scene.plain('silk')));
+ p.recover('reload'); await tick(); await tick(); p.run(1200);
+ check('A later successful read brings the picture colours back', close(p, p.scene.palette(355, 70)));
+
+ // D. The settings swatch has the picked picture's colours before the scene is chosen, and follows A -> B.
+ p = page({ picture: 'a', summaries });
+ await tick(); await tick(); await tick();
+ check('Preview swatch gets the picture colours before the scene is picked', [p.scene.picked, sameColour(p.scene.plain('picture'), p.scene.palette(355, 70))], ['', true]);
+ p.scene.pick('ocean'); await tick();
+ const drewBeforePreview = p.state.draws.length;
+ p.setPicture('b'); await tick(); await tick(); await tick();
+ check('Changing the picture updates the swatch while another scene is shown', [p.scene.picked, sameColour(p.scene.plain('picture'), p.scene.palette(205, 65))], ['ocean', true]);
+ check('The preview update does not redraw the main wallpaper', p.state.draws.length, drewBeforePreview);
+
+ let releaseOld;
+ const oldRead = new Promise(done => { releaseOld = done; });
+ p = page({ picture: 'a', slow: { a: oldRead }, summaries });
+ await tick();
+ p.setPicture('b'); await tick(); await tick(); await tick();
+ releaseOld(); await tick(); await tick(); await tick();
+ check('A late reading of the old picture is ignored', [p.scene.picked, sameColour(p.scene.plain('picture'), p.scene.palette(205, 65))], ['', true]);
+
+ // G. A selected picture whose colours cannot be read keeps the scene and says so; picking it again retries.
+ const later = {};
+ p = page({ saved: 'picture', picture: 'a', summaries: later });
+ await tick(); await tick(); p.run(1200);
+ check('An unreadable picture keeps the scene pick and reports it', [p.scene.picked, p.kept.get('openghost.scene'), p.scene.unreadable], ['picture', 'picture', true]);
+ check('...while the cloth stays neutral until it is read', close(p, p.scene.plain('silk')));
+ later.a = { hue: 355, chroma: 70 };
+ p.scene.pick('picture'); await tick(); await tick(); p.run(1200);
+ check('Picking the tile again retries the unreadable picture', [p.scene.unreadable, close(p, p.scene.palette(355, 70))], [false, true]);
+ p.setPicture('', 'removed', ''); await tick(); await tick();
+ check('Removing the broken picture still falls back to silk', [p.scene.picked, p.kept.get('openghost.scene')], ['silk', 'silk']);
+
+ // A theme without its own picture keeps the chosen scene and restores it on return.
+ p = page({ saved: 'picture', picture: 'a', summaries });
+ await tick(); await tick(); p.run(1200);
+ p.setPicture('', 'theme', ''); await tick(); await tick(); p.run(1200);
+ check('A theme without its own picture keeps the picture scene', [p.scene.picked, p.kept.get('openghost.scene')], ['picture', 'picture']);
+ check('...and shows neutral cloth until another theme has a picture', close(p, p.scene.plain('silk')));
+ p.setPicture('a'); await tick(); await tick(); p.run(1200);
+ check('Switching back to a theme with its picture restores the colours', close(p, p.scene.palette(355, 70)));
+
+ p = page({ picture: 'a', summaries });
+ await tick(); await tick(); await tick();
+ p.scene.pick('ocean'); await tick();
+ p.setPicture('', 'removed', ''); await tick(); await tick();
+ check('Removing the picture while another scene is shown keeps that scene and clears the swatch', [p.scene.picked, sameColour(p.scene.plain('picture'), p.scene.plain('silk'))], ['ocean', true]);
+
  // The words of the scene name every language, and so does its hint.
- const words = ['look.scene.picture', 'look.scene.picture.need'];
+ const words = ['look.scene.picture', 'look.scene.picture.need', 'look.scene.picture.bad'];
  check('Every language names the picture scene and its hint', ['', '-ru', '-uk', '-fr', '-it', '-pt', '-zh'].map(lang => words.filter(word => !read(`i18n${lang}.js`).includes(`'${word}'`)).length), [0, 0, 0, 0, 0, 0, 0]);
  console.log(`scene-from-picture: ${passed} checks passed`);
 })().catch(error => { console.error(error); process.exit(1); });

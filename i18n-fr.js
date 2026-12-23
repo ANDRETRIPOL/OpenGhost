@@ -618,6 +618,7 @@
  'look.scene.aurora': 'Aurore',
  'look.scene.picture': 'Depuis l’image',
  'look.scene.picture.need': 'Choisissez d’abord une image de fond',
+ 'look.scene.picture.bad': 'Couleurs de l’image illisibles — choisissez-en une autre',
  'settings.look.dark': 'Avec le thème sombre',
  'settings.look.light': 'Avec le thème clair',
  'settings.look.texture': 'Texture du chat',

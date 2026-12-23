@@ -304,14 +304,18 @@ class SceneSettings {
      <span class="look-note"><span class="look-name"></span></span>
     </div>
     <div class="picture-tiles" role="radiogroup" aria-labelledby="look-scene">${['', ...SidebarScene.names].map(tile).join('')}</div>
+    <p class="settings-hint picture-said scene-said" aria-live="polite"></p>
    </div>`);
   this.row = root.querySelector('.scene-row');
   this.tiles = [...this.row.querySelectorAll('.picture-tile')];
+  this.said = this.row.querySelector('.scene-said');
   this.row.addEventListener('click', event => { const tile = event.target.closest('.picture-tile'); if (tile) SidebarScene.pick(tile.dataset.id); });
   this.row.addEventListener('keydown', event => this.onKey(event));
   SidebarScene.onChange(() => this.render());
   window.Backdrops?.onChange(() => this.render());
   window.Theme?.onChange(() => this.render());
+  const loaded = window.Backdrops?.ready?.();
+  if (loaded?.then) loaded.then(() => this.render(), () => this.render());
   const seen = new IntersectionObserver(entries => {
    if (!entries.some(entry => entry.isIntersecting)) return;
    seen.disconnect();
@@ -341,6 +345,9 @@ class SceneSettings {
    const still = id && stills ? stills.get(id) : '';
    if (still) tile.style.backgroundImage = `url("${still}")`;
   }
+  const trouble = !!SidebarScene.unreadable;
+  this.said.textContent = trouble ? I18n.t('look.scene.picture.bad') : '';
+  this.said.classList.toggle('is-on', trouble);
  }
 
  onKey(event) {

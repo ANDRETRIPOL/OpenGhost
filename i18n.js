@@ -621,6 +621,7 @@ const STRINGS = {
   'look.scene.aurora': 'Aurora',
   'look.scene.picture': 'From picture',
   'look.scene.picture.need': 'Pick a chat picture first',
+  'look.scene.picture.bad': 'Picture colours could not be read — pick another',
   'settings.look.dark': 'On the dark theme',
   'settings.look.light': 'On the light theme',
   'settings.look.texture': 'Chat texture',
