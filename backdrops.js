@@ -19,10 +19,13 @@ let items = [];
 let ready = null;
 const urls = new Map();
 const summaries = new Map();
-const SAMPLE = 32;
+const SAMPLE = 64;
+// Version of the colour reading: pictures saved by an older one are read again.
+const FAMILY = 2;
 
 // The colour family of a picture (hue 0–359, chroma 0–100 of the full colours), from RGBA pixels: what the living
-// wallpaper takes its tones from (sidebar-scene.js). Neutral pictures keep the quiet hue of silk.
+// wallpaper takes its tones from (sidebar-scene.js). Neutral pictures keep the quiet hue of silk. Each pixel counts by
+// chroma × lightness, so near-black tints (dark background, noise) cannot drag the hue away from the lit colours.
 function colorsOf(data, count) {
  let x = 0, y = 0, weight = 0, full = 0;
  for (let k = 0; k + 3 < count; k += 4) {
@@ -32,10 +35,11 @@ function colorsOf(data, count) {
   if (d < 0.02) continue;
   const l = (max + min) / 2, s = d / (1 - Math.abs(2 * l - 1));
   const h = (max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * Math.PI / 3;
-  x += Math.cos(h) * d;
-  y += Math.sin(h) * d;
-  weight += d;
-  full += s * d;
+  const w = d * l;
+  x += Math.cos(h) * w;
+  y += Math.sin(h) * w;
+  weight += w;
+  full += s * w;
  }
  if (!weight) return { hue: 220, chroma: 0 };
  return { hue: Math.round((Math.atan2(y, x) * 180 / Math.PI + 360) % 360), chroma: Math.round(100 * full / weight) };
@@ -54,7 +58,7 @@ function colorsIn(bitmap) {
 async function summary(id) {
  const item = items.find(entry => entry.id === id);
  if (!item) return null;
- if (item.hue !== undefined) return { hue: item.hue, chroma: item.chroma };
+ if (item.hue !== undefined && item.family === FAMILY) return { hue: item.hue, chroma: item.chroma };
  if (summaries.has(id)) return summaries.get(id);
  const data = await store()?.read(`backdrops/${id}`).catch(() => null);
  if (!data?.data) return null;
@@ -67,6 +71,7 @@ async function summary(id) {
  const got = colorsIn(bitmap);
  item.hue = got.hue;
  item.chroma = got.chroma;
+ item.family = FAMILY;
  summaries.set(id, got);
  try { save()?.catch?.(() => {}); } catch {}
  return got;
@@ -145,7 +150,7 @@ async function fit(file) {
   const side = Math.min(bitmap.width, bitmap.height), small = Object.assign(document.createElement('canvas'), { width: LIMIT.thumb, height: LIMIT.thumb });
   small.getContext('2d').drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, LIMIT.thumb, LIMIT.thumb);
   const family = colorsIn(bitmap);
-  return { data: big.toDataURL('image/webp', LIMIT.quality), thumb: small.toDataURL('image/webp', LIMIT.thumbQuality), width, height, hue: family.hue, chroma: family.chroma };
+  return { data: big.toDataURL('image/webp', LIMIT.quality), thumb: small.toDataURL('image/webp', LIMIT.thumbQuality), width, height, hue: family.hue, chroma: family.chroma, family: FAMILY };
  } finally {
   bitmap.close?.();
  }
@@ -171,7 +176,7 @@ window.Backdrops = {
    try {
     const made = await fit(file), key = id();
     await store().write(`backdrops/${key}`, { version: 1, data: made.data });
-    items.push({ id: key, thumb: made.thumb, width: made.width, height: made.height, at: Date.now(), hue: made.hue, chroma: made.chroma });
+    items.push({ id: key, thumb: made.thumb, width: made.width, height: made.height, at: Date.now(), hue: made.hue, chroma: made.chroma, family: made.family });
     summaries.set(key, { hue: made.hue, chroma: made.chroma });
     fresh = key;
     added++;

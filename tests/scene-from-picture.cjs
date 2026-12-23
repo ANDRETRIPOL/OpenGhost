@@ -26,7 +26,7 @@ function backdropsModule() {
  return c.window.Backdrops;
 }
 
-function page({ saved = '', picture = '', summaries = {}, calm = false } = {}) {
+function page({ saved = '', picture = '', summaries = {}, calm = false, late = false } = {}) {
  const kept = new Map(saved ? [['openghost.scene', saved]] : []), queue = [], heard = {}, timers = [];
  const state = { now: 1000, draws: [], colors: {}, focus: true, hidden: false, dropped: 0, box: { left: 240, top: 36, right: 1192, bottom: 852 } };
  const gl = new Proxy({}, { get: (_, key) => ({
@@ -42,9 +42,11 @@ function page({ saved = '', picture = '', summaries = {}, calm = false } = {}) {
   documentElement: root, body: { prepend: el => { state.canvas = el; } }, createElement: element, addEventListener: on, get hidden() { return state.hidden; }, hasFocus: () => state.focus,
   querySelector: what => what === '.main' ? main : side, querySelectorAll: () => [main],
  };
- let current = picture;
+ let current = picture, loaded = !late, release = () => {};
+ const gate = late ? new Promise(done => { release = done; }) : Promise.resolve();
  const back = {
-  get: () => current,
+  get: () => loaded ? current : '',
+  ready: () => gate,
   summary: async id => summaries[id] ? { ...summaries[id] } : null,
   onChange: fn => (heard.backdrops ||= []).push(fn),
  };
@@ -59,8 +61,9 @@ function page({ saved = '', picture = '', summaries = {}, calm = false } = {}) {
  const run = (ms, every = 16.7) => { let drawn = 0; for (const end = state.now + ms; state.now < end;) { state.now += every; for (const fn of queue.splice(0)) { const n = state.draws.length; fn?.(state.now); if (state.draws.length > n) drawn++; } } return drawn; };
  return {
   state, root, kept, run, scene: c.SidebarScene,
-  setPicture(id) { current = id; for (const fn of heard.backdrops || []) fn(); },
+  setPicture(id) { current = id; loaded = true; for (const fn of heard.backdrops || []) fn(); },
   setTheme() { for (const fn of heard.theme || []) fn('light'); },
+  release() { loaded = true; release(); },
  };
 }
 
@@ -74,6 +77,11 @@ const blue = bd.colorsOf(rgba([[30, 50, 210]]), 4);
 near('Blue picture: hue in the blue range', blue.hue, 233, 3);
 check('Grey picture: no colour to take', bd.colorsOf(rgba([[120, 120, 120], [180, 180, 180]]), 8), { hue: 220, chroma: 0 });
 check('See-through pixels count for nothing', bd.colorsOf(rgba([[255, 0, 0, 0]]), 4), { hue: 220, chroma: 0 });
+const darkTints = Array.from({ length: 60 }, (_, i) => [8 + (i % 3), 6, 16 + (i % 5)]);
+const reds = [[210, 30, 50], [230, 40, 60], [190, 25, 45]];
+const onBlack = bd.colorsOf(rgba([...darkTints, ...reds]), (darkTints.length + reds.length) * 4);
+check('A dark background does not drag a red picture to magenta', onBlack.hue >= 345 || onBlack.hue <= 5);
+check('A red picture on black still reads as full colour', onBlack.chroma > 70);
 
 // ---- The palette stays in the corridor the five hand-made scenes keep to
 const lum = c => { const f = v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; const [r, g, b] = c.map(f); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -89,15 +97,21 @@ for (const hue of [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]) {
   near(`light is as bright as the scenes' creases (hue ${hue}/${chroma})`, contrast([1, 1, 1], p.light), 3.5, 0.05);
   near(`fog is as dark as the scenes' fog (hue ${hue}/${chroma})`, contrast([1, 1, 1], p.fog), 19.4, 0.1);
   check(`the tones rise deep < base < light (hue ${hue}/${chroma})`, lum(p.deep) < lum(p.base) && lum(p.base) < lum(p.light));
-  check(`the saturation stays inside the cloth range (hue ${hue}/${chroma})`, hsl(p.base)[1] >= 33.9 && hsl(p.base)[1] <= 68.1 && hsl(p.deep)[1] <= 75.1);
+  const strength = Math.max(10, Math.min(68, chroma * 0.95));
+  near(`the cloth keeps the picture's own strength (hue ${hue}/${chroma})`, hsl(p.base)[1], strength, 0.5);
+  check(`the shade stays under the cloth's ceiling (hue ${hue}/${chroma})`, hsl(p.deep)[1] <= 75.1);
  }
 }
 for (const hue of [0, 90, 180, 270]) {
  const p = probe.scene.palette(hue, 70);
  near(`base keeps the picture's hue ${hue}`, turn(hsl(p.base)[0], hue), 0, 0.5);
- near(`deep turns the same way every scene does, from ${hue}`, turn(hsl(p.deep)[0], (hue + 340) % 360), 0, 0.5);
+ near(`deep turns the same way every scene does, from ${hue}`, turn(hsl(p.deep)[0], (hue + 352) % 360), 0, 0.5);
  near(`light warms a touch, from ${hue}`, turn(hsl(p.light)[0], (hue + 5) % 360), 0, 0.5);
 }
+const muted = probe.scene.palette(212, 20);
+near('A quiet picture gives a quiet cloth', hsl(muted.base)[1], 19, 0.5);
+const redCloth = probe.scene.palette(348, 75);
+near('A red picture keeps a red shade, never magenta', turn(hsl(redCloth.deep)[0], 340), 0, 0.5);
 const grey = probe.scene.palette(120, 8);
 near('Grey picture: cloth grey around ten percent', hsl(grey.base)[1], 10, 0.5);
 const silk = probe.scene.plain('silk');
@@ -142,6 +156,13 @@ check('Two pictures give two different cloths', JSON.stringify(probe.scene.palet
  p = page({ saved: 'picture', picture: 'b', summaries, calm: true });
  await tick();
  check('Who wants less motion gets the colours without a blend', close(p, p.scene.palette(205, 65)));
+
+ // At startup the pictures are still being read from disk: the saved pick must not fall back to silk meanwhile.
+ p = page({ saved: 'picture', picture: 'a', summaries, late: true });
+ p.run(100); await tick();
+ check('While pictures load the saved pick is kept', [p.scene.picked, p.kept.get('openghost.scene')], ['picture', 'picture']);
+ p.release(); await tick(); await tick(); p.run(1200);
+ check('...and gets the picture\'s colours once they are read', close(p, p.scene.palette(355, 70)));
 
  // The words of the scene name every language, and so does its hint.
  const words = ['look.scene.picture', 'look.scene.picture.need'];

@@ -117,11 +117,12 @@ function toned(h, s, want) {
  for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (glow(fromHsl(h, s, mid)) < want) lo = mid; else hi = mid; }
  return fromHsl(h, s, (lo + hi) / 2);
 }
-// The picture's hue family and full colour; grey pictures get cloth grey, near colourless ones silk itself.
+// The picture's hue family and full colour; grey pictures get cloth grey, near colourless ones silk itself. The cloth
+// keeps the picture's own strength (quiet pictures stay muted), and the shade turns only a little, so reds stay red.
 function paletteOf(hue, chroma) {
  if (chroma < 4) return Object.fromEntries(COLORS.map(name => [name, rgb(SCENES.silk[name])]));
- const full = chroma < 12 ? 10 : Math.min(68, Math.max(34, chroma * 0.95));
- const shadow = (hue + 340) % 360, glint = (hue + 5) % 360;
+ const full = Math.max(10, Math.min(68, chroma * 0.95));
+ const shadow = (hue + 352) % 360, glint = (hue + 5) % 360;
  return {
   deep: toned(shadow, Math.min(75, full * 1.15), BANDS.deep),
   base: toned(hue, full, BANDS.base),
@@ -306,11 +307,14 @@ function show() {
 let following = 0;
 async function follow() {
  if (picked !== PICTURE) return;
+ const mine = ++following;
+ // Until the pictures are read, none is picked yet: do not mistake that for the picture being gone.
+ await window.Backdrops?.ready?.();
+ if (mine !== following || picked !== PICTURE) return;
  const id = window.Backdrops?.get() || '';
  // The picture was removed: silk, what the settings then show as picked too.
  if (!id) { own = null; ownId = ''; window.SidebarScene.pick('silk'); return; }
  if (id === ownId && own) return;
- const mine = ++following;
  const got = await window.Backdrops.summary(id).catch(() => null);
  if (mine !== following || picked !== PICTURE || (window.Backdrops?.get() || '') !== id) return;
  ownId = id;
