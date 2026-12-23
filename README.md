@@ -48,7 +48,7 @@ The app stands on two things only: Electron, which gives it a window, and Anthro
 
 ## It shows what it explains
 
-Ask how something works, and the answer comes with drawings: the whole as a scheme, the curves the topic is known for as charts, the key numbers as tiles. The engine knows more than forty kinds of drawings, from a day of meals and the route of a trip to the charts of physics and other sciences. In the picture at the top, a training process is explained as a sequence and a cycle.
+Ask how something works, and the answer comes with drawings: the whole as a scheme, the curves the topic is known for as charts, the key numbers as tiles. The engine knows more than forty kinds of drawings, from a day of meals and the route of a trip to the charts of physics and other sciences. In the picture at the top, the way a query takes through an index is drawn as a scheme, and what it saves as a chart.
 
 ## A scheme with the detail in it
 
