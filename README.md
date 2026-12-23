@@ -1,6 +1,6 @@
 **Visualize, explore and learn in a new way, with OpenGhost.**
 
-![OpenGhost explaining AI training with diagrams in the chat](images/readme-visualization.png)
+![OpenGhost explaining how a database index works, with a scheme and a chart in the chat](images/readme-hero.webp)
 
 # OpenGhost
 
@@ -74,7 +74,7 @@ Give the agent a goal with several parts and it makes a plan on its own. The ste
 
 Before a step closes, OpenGhost checks the work it can see: tests, builds or linters after code changes; documents read back and checked against the request; pages at phone and desktop sizes; and sources and quotations in research. If a check fails, the step stays open. When a step can only be accepted on the agent's word, a hollow tick makes that clear. These checks make it harder to claim work was done without evidence, though they cannot guarantee every result is right.
 
-![The agent's plan, with completed, current and remaining steps](images/readme-plan.png)
+![The agent's plan, with completed, current and remaining steps](images/readme-plan.webp)
 
 ## A browser with its own cursor
 
@@ -84,7 +84,7 @@ OpenGhost has a built-in browser and drives it itself. It opens a page, moves it
 
 The browser panel is signed in where you are, so the agent works inside your own accounts and not only on open pages. A custom MCP server of ours gives it the control it needs over the sites it drives. One request can cover a whole round: open my Reddit account, tell me the view counts of my three most recent posts, then go through the comments and pull out the ones that matter, both the suggestions and the bugs people ran into.
 
-![The agent reviewing Reddit comments in its browser while a daily routine is shown in the chat](images/readme-browser.png)
+![The agent checking a website in its own browser beside the chat](images/readme-browser.webp)
 
 ## Routines, without having to name them
 
@@ -104,13 +104,13 @@ As a chat grows, OpenGhost compacts the conversation into a rolling summary whil
 
 OpenGhost understands the open Agent Skills format. Send a link to a skill and add it after reviewing the card; the agent can then choose it when the work calls for it, or you can pick it yourself with /name. Skills are available from the sidebar and can be used across chats.
 
-![A skill installation card, with its source, contents and an Add skill button](images/readme-skills.png)
+![A skill installation card, with its source, contents and an Add skill button](images/readme-skill.webp)
 
 ## Find or fork a chat
 
 The magnifier, or Ctrl+K, opens a search in the middle of the chat. Type, and the chats it finds come out under it, each under its folder.
 
-![Chat search showing recent conversations grouped by folder](images/readme-search.png)
+![Chat search showing recent conversations grouped by folder](images/readme-search.webp)
 
 To explore another direction, fork a conversation from any message or from its menu. The new chat continues from that point without changing the original; its notes, mini chat, folder and password come along.
 
@@ -118,13 +118,13 @@ To explore another direction, fork a conversation from any message or from its m
 
 Press Alt+Space, or the combination you set in Settings, and a small chat comes up over whatever is on screen: first its message field, then the rest. It is a full agent, called from anywhere: ask, read the answer, press Esc. It picks its own model and effort, searches the web, and keeps its chats in the list with a bolt; the arrows in its head open the chat in the app. Give its agent a task and close it, and the agent goes on with the app out of the way: the chat is marked when the answer is there, and you never had to open OpenGhost. With nothing to do, a closed quick chat sleeps.
 
-![Quick chat over the desktop](images/quick.jpg)
+![The quick chat's window](images/readme-quick.webp)
 
 ## Mini chat, with an agent of its own
 
 Open Mini chat over the conversation and ask the second question you have in mind. It floats: drag it by its head, pull the arc in its corner to resize it, and keep writing in the chat behind it. The agent inside is a full agent that sees the history of the main chat, and it works in parallel with the agent of the chat, in its own browser tab: the two coordinate and never get in each other's way, they only add to each other. Close a mini chat at work and its agent goes on by itself and finishes the task.
 
-![Mini chat over a conversation, the browser beside it](images/mini.jpg)
+![Mini chat over a conversation](images/readme-mini.webp)
 
 ## What a chat costs
 
@@ -140,19 +140,19 @@ The app itself speaks English, Chinese, French, Italian, Portuguese, Russian and
 
 The memory is the other side of the same page: everything OpenGhost has remembered about you is there to read and to change, to add to or to remove, or to switch off.
 
-![General settings with the language menu, instructions and files for every chat](images/readme-general.png)
+![General settings with the language, instructions and files for every chat](images/readme-general.webp)
 
 ## A composer that helps you write
 
 If you turn on next-message prediction, OpenGhost suggests a follow-up after a reply. Press Tab or the right arrow to put it in the message field, where you can change it before sending. Nothing is sent by itself. You can turn the feature off in Settings.
 
-![Composer settings for predicting the next message](images/readme-composer.png)
+![Composer settings for predicting the next message](images/readme-composer.webp)
 
 ## Make it yours
 
 Light, dark, or the system's theme; the size of the interface; the colour of your own messages, the ground of the chat and a texture over it, or a picture of yours, each theme keeping its own; and a living wallpaper under the sidebar. Nothing is picked for you: until you choose, the themes look as they always did.
 
-![Appearance settings with light, dark and system themes, message colours and chat backgrounds](images/readme-appearance.png)
+![Appearance settings with the themes, message colours, chat backgrounds and textures](images/readme-appearance.webp)
 
 ## Three ways to let it act
 
@@ -162,7 +162,7 @@ Ask waits for approval before commands, file changes, and the web. Auto works in
 
 Choose from the models available through your connected providers. You can also connect a local model server such as Ollama, LM Studio or llama.cpp, or an OpenAI-compatible API. The models shown depend on what your provider or server offers.
 
-![The model picker, showing the selected model and alternatives](images/readme-models.png)
+![The model picker, showing the selected model and alternatives](images/readme-models.webp)
 
 ## The key stays on this computer
 
