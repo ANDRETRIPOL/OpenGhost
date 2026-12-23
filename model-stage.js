@@ -40,6 +40,8 @@ const FALLBACK_GLYPHS = {
 
 const ARROW_RIGHT = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10h12M11 5.2 15.8 10 11 14.8"/></svg>';
 const CHEVRON = '<svg class="model-chevron" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg>';
+const STAR = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.1l1.78 3.6 3.97.58-2.88 2.8.68 3.95L8 11.17l-3.55 1.86.68-3.95-2.88-2.8 3.97-.58L8 2.1z"/></svg>';
+const FAVORITES = 'favorites';
 
 const COMPANY = { from: 16, settle: 360 };
 const TYPING = 850;
@@ -95,6 +97,7 @@ function nameLenScale(name) {
 }
 
 function providerMarkHtml(provider) {
+ if (provider === FAVORITES) return `<span class="model-prov-ico" aria-hidden="true">${STAR}</span>`;
  const marks = window.ProviderMarks || {};
  const key = provider === 'chatgpt' ? 'openai' : provider === 'opencode-go' ? 'opencode' : provider;
  const isCust = provider === 'custom' || String(provider || '').startsWith('custom:');
@@ -128,6 +131,7 @@ class ModelStage {
   this.pickMode = 'single'; // 'single' | 'add' | 'replace' | 'second'
   this.targetSlot = '';
   this.anchorEl = null;
+  this.showAll = false;
 
   root.innerHTML = `
    <div class="model-veil"></div>
@@ -186,11 +190,31 @@ class ModelStage {
    this.focus(row);
   });
   this.list.addEventListener('click', event => {
+   const effortBtn = event.target.closest('.model-row-effort');
+   if (effortBtn && this.state === 'open') {
+    event.stopPropagation();
+    const row = effortBtn.closest('.model-row');
+    if (row?.dataset.model) this.cyclePinEffort(row);
+    return;
+   }
+   const pin = event.target.closest('.model-row-pin');
+   if (pin && this.state === 'open') {
+    event.stopPropagation();
+    const row = pin.closest('.model-row');
+    if (row?.dataset.model) this.togglePin(row);
+    return;
+   }
    const add = event.target.closest('.model-row-add');
    if (add && this.state === 'open') {
     event.stopPropagation();
     const row = add.closest('.model-row');
     if (row?.dataset.model) this.toggleMulti(row);
+    return;
+   }
+   const more = event.target.closest('.model-row.is-more');
+   if (more && this.state === 'open') {
+    event.stopPropagation();
+    this.expandAll();
     return;
    }
    const row = event.target.closest('.model-row');
@@ -210,6 +234,7 @@ class ModelStage {
  }
 
  providerLabel(provider) {
+  if (provider === FAVORITES) return I18n.t('model.favorites');
   return this.settings.providerName?.(provider)
    || GROUPS[provider]
    || (window.Providers?.isCustom?.(provider) ? GROUPS.custom : provider);
@@ -252,7 +277,7 @@ class ModelStage {
   if (locked && (this.state === 'open' || this.state === 'confirm')) this.cancel();
  }
 
- modelRow(model, company = null) {
+ modelRow(model, company = null, { pinnedSection = false, pinnedEffort = '' } = {}) {
   const name = model.name || model.id, info = meta(model);
   const row = document.createElement('button');
   row.type = 'button';
@@ -261,6 +286,8 @@ class ModelStage {
   row.dataset.provider = model.provider;
   row.dataset.find = name.toLowerCase();
   if (company) row.dataset.of = company.key;
+  if (pinnedSection) row.dataset.group = 'pinned';
+  if (pinnedEffort) row.dataset.effort = pinnedEffort;
   row.style.setProperty('--name-scale', String(nameLenScale(name)));
   row.title = name;
   const multi = !model.media && this.canMulti() && this.pickMode !== 'replace' && this.pickMode !== 'second';
@@ -271,12 +298,34 @@ class ModelStage {
   row.classList.toggle('is-multi-picked', inMulti && (this.pickMode === 'add' || (this.chat.slotsOf?.().length || 0) >= 2));
   row.classList.toggle('is-selected', isSelected);
   row.setAttribute('role', 'option');
-  row.setAttribute('aria-label', `${name}, ${info}`);
+  row.setAttribute('aria-label', `${name}, ${info}${pinnedEffort ? `, ${pinnedEffort}` : ''}`);
   row.setAttribute('aria-selected', String(selected));
+  const pinned = !!this.settings.isPinned?.(model.id);
+  const pinLabel = I18n.t(pinned ? 'model.unpin' : 'model.pin');
+  const pinBtn = `<span class="model-row-pin${pinned ? ' is-pinned' : ''}" role="button" tabindex="-1" title="${escapeHtml(pinLabel)}" aria-label="${escapeHtml(pinLabel)}" aria-pressed="${pinned}">${STAR}</span>`;
+  const efforts = pinnedSection && !model.media ? (this.settings.configFor?.(model.id)?.efforts || []) : [];
+  const effortName = pinnedEffort ? (I18n.has?.(`effort.${pinnedEffort}`) ? I18n.t(`effort.${pinnedEffort}`) : pinnedEffort) : '';
+  const effortBtn = efforts.length > 1
+   ? `<span class="model-row-effort${pinnedEffort ? ' is-set' : ''}" role="button" tabindex="-1" title="${escapeHtml(I18n.t('model.effort.cycle'))}" aria-label="${escapeHtml(I18n.t('model.effort.cycle'))}">${escapeHtml(effortName || I18n.t('model.effort.default'))}</span>`
+   : '';
   const toggleBtn = multi
    ? `<span class="model-row-add${inMulti ? ' is-picked' : ''}" role="button" tabindex="-1" title="${escapeHtml(I18n.t(inMulti ? 'multi.remove' : 'multi.add.row'))}" aria-label="${escapeHtml(I18n.t(inMulti ? 'multi.remove' : 'multi.add.row'))}">${inMulti ? window.MultiChat.ICONS.check : window.MultiChat.ICONS.plus}</span>`
    : '';
-  row.innerHTML = `<span class="model-text"><span class="model-head"><span class="model-name" aria-hidden="true">${escapeHtml(name)}</span>${toggleBtn}<span class="model-mark" aria-hidden="true"></span></span><span class="model-meta" aria-hidden="true">${escapeHtml(info)}</span></span>`;
+  row.innerHTML = `<span class="model-text"><span class="model-head"><span class="model-name" aria-hidden="true">${escapeHtml(name)}</span>${effortBtn}${pinBtn}${toggleBtn}<span class="model-mark" aria-hidden="true"></span></span><span class="model-meta" aria-hidden="true">${escapeHtml(info)}</span></span>`;
+  return row;
+ }
+
+ moreRow(total, provider = '') {
+  const title = I18n.t('model.all'), count = counted(total);
+  const row = document.createElement('button');
+  row.type = 'button';
+  row.className = 'model-row is-more';
+  row.dataset.more = 'all';
+  if (provider) row.dataset.provider = provider;
+  row.setAttribute('role', 'button');
+  row.setAttribute('aria-expanded', 'false');
+  row.setAttribute('aria-label', `${title}, ${count}`);
+  row.innerHTML = `<span class="model-text"><span class="model-head"><span class="model-name" aria-hidden="true">${escapeHtml(title)}</span></span><span class="model-meta" aria-hidden="true">${escapeHtml(count)}${CHEVRON}</span></span><span class="model-mark" aria-hidden="true"></span>`;
   return row;
  }
 
@@ -311,20 +360,27 @@ class ModelStage {
   return row;
  }
 
- build() {
+ build({ preferredProvider = '' } = {}) {
   this.list.setAttribute('aria-label', I18n.t('model'));
   this.provWheel.setAttribute('aria-label', I18n.t('settings.providers'));
   const allowMedia = !!this.chat.isPlainChat?.() && this.pickMode === 'single';
   const models = this.settings.models.filter(model => allowMedia || !model.media);
-  this.providerList = [...new Set(models.map(model => model.provider))];
+  const pinned = this.settings.pinnedOf?.(models) || [];
+  const providers = [...new Set(models.map(model => model.provider))];
+  this.providerList = pinned.length ? [FAVORITES, ...providers] : providers;
   this.providerModels = new Map();
-  for (const provider of this.providerList) {
+  for (const provider of providers) {
    this.providerModels.set(provider, models.filter(m => m.provider === provider));
   }
+  if (pinned.length) this.providerModels.set(FAVORITES, pinned.map(item => item.model));
   const chosen = this.settings.find(this.activeModelId());
-  this.activeProvider = (chosen && this.providerModels.has(chosen.provider))
-   ? chosen.provider
-   : (this.providerList[0] || '');
+  this.activeProvider = this.providerModels.has(preferredProvider)
+   ? preferredProvider
+   : this.providerModels.has(FAVORITES)
+    ? FAVORITES
+    : (chosen && this.providerModels.has(chosen.provider))
+     ? chosen.provider
+     : (providers[0] || this.providerList[0] || '');
 
   this.providerRows = this.providerList.map(provider => this.providerRow(provider, this.providerModels.get(provider).length));
   this.provWheel.replaceChildren(this.provArrow, ...this.providerRows);
@@ -332,7 +388,7 @@ class ModelStage {
   this.syncDock();
  }
 
- renderModelsFor(provider, { animate = false } = {}) {
+ renderModelsFor(provider, { animate = false, openKey = '' } = {}) {
   const own = this.providerModels.get(provider) || [];
   const chosen = this.settings.find(this.activeModelId());
   const slots = [];
@@ -340,8 +396,24 @@ class ModelStage {
   this.groups = [];
   this.companies = new Map();
   const add = row => { this.rows.push(row); slots.push(slot(row)); };
+  const favorites = provider === FAVORITES;
+  const pinned = this.settings.pinnedOf?.(own) || [];
+  const shortlist = pinned.length > 0 && (favorites || !this.showAll);
 
-  if (!grouped(own)) {
+  if (pinned.length) {
+   if (!favorites) {
+    const label = document.createElement('div');
+    label.className = 'model-group';
+    label.dataset.group = 'pinned';
+    label.textContent = I18n.t('model.favorites');
+    this.groups.push(label);
+    slots.push(slot(label));
+   }
+   for (const { model, effort } of pinned) add(this.modelRow(model, null, { pinnedSection: true, pinnedEffort: effort }));
+  }
+  if (shortlist) {
+   if (!favorites && own.length > pinned.length) add(this.moreRow(own.length, provider));
+  } else if (!grouped(own)) {
    for (const model of own) add(this.modelRow(model));
   } else {
    for (const name of [...new Set(own.map(model => model.group))].sort(byName)) {
@@ -349,7 +421,15 @@ class ModelStage {
     company.row = this.companyRow(company);
     this.companies.set(company.key, company);
     add(company.row);
-    if (chosen?.provider !== provider || chosen.group !== name) continue;
+    if (chosen?.provider !== provider || chosen.group !== name) {
+     if (company.key === openKey) {
+      company.open = true;
+      company.row.setAttribute('aria-expanded', 'true');
+      company.rows = company.models.map(model => this.modelRow(model, company));
+      for (const row of company.rows) add(row);
+     }
+     continue;
+    }
     company.open = true;
     company.row.setAttribute('aria-expanded', 'true');
     company.rows = company.models.map(model => this.modelRow(model, company));
@@ -396,7 +476,7 @@ class ModelStage {
   }
  }
 
- selectProvider(provider, { animate = true } = {}) {
+ selectProvider(provider, { animate = true, openKey = '' } = {}) {
   if (!provider || !this.providerModels.has(provider)) return;
   const changed = this.activeProvider !== provider;
   this.activeProvider = provider;
@@ -409,7 +489,7 @@ class ModelStage {
   }
   this.positionProviderArrow(activeRow, animate);
   if (activeRow) this.scrollProviderIntoView(activeRow, animate);
-  if (changed) this.renderModelsFor(provider, { animate });
+  if (changed) this.renderModelsFor(provider, { animate, openKey });
  }
 
  positionProviderArrow(row, animate = true) {
@@ -585,6 +665,31 @@ class ModelStage {
   return { rect, style: st };
  }
 
+ togglePin(row) {
+  const id = row?.dataset.model;
+  if (!id || !this.settings.togglePinned) return;
+  const keep = this.activeProvider;
+  this.settings.togglePinned(id);
+  this.build({ preferredProvider: keep });
+  const activeProvRow = this.providerRows.find(r => r.dataset.provider === this.activeProvider);
+  if (activeProvRow) this.positionProviderArrow(activeProvRow, false);
+ }
+
+ cyclePinEffort(row) {
+  const id = row?.dataset.model;
+  if (!id || !this.settings.cyclePinnedEffort) return;
+  this.settings.cyclePinnedEffort(id);
+  this.renderModelsFor(this.activeProvider, { animate: false });
+ }
+
+ expandAll() {
+  if (this.showAll) return;
+  this.showAll = true;
+  this.renderModelsFor(this.activeProvider, { animate: false });
+  const firstRest = this.rows.find(row => row.dataset.group !== 'pinned');
+  if (firstRest) this.scrollIntoMiddle(this.list, firstRest, !reducedMotion());
+ }
+
  syncMultiRows() {
   const slots = this.chat.slotsOf?.() || [];
   const multi = slots.length >= 2;
@@ -638,7 +743,7 @@ class ModelStage {
  toggleMulti(row) {
   const id = row?.dataset.model;
   if (!id || !this.canMulti()) return;
-  const changed = this.chat.toggleModelInMulti?.(id);
+  const changed = this.chat.toggleModelInMulti?.(id, row.dataset.effort || '');
   if (!changed) return;
   if (this.pickMode === 'single' && (this.chat.slotsOf?.().length || 0) >= 2) this.pickMode = 'add';
   this.syncMultiRows();
@@ -755,6 +860,7 @@ class ModelStage {
   if (!this.settings.models.length) { this.settings.open(I18n.t('settings.key.needed')); return; }
   this.settings.freshen();
   this.state = 'open';
+  this.showAll = false;
   this.activeColumn = 'models';
   this.root.style.pointerEvents = '';
   this.shell.classList.remove('is-confirming');
@@ -850,15 +956,17 @@ class ModelStage {
  }
 
  pick(row) {
+  if (row.dataset.more === 'all') { this.expandAll(); return; }
   if (row.dataset.company) { this.toggle(row); return; }
   const id = row.dataset.model;
+  const effort = row.dataset.effort || '';
   if (!id) return;
   if (this.pickMode === 'add') {
    this.toggleMulti(row);
    return;
   }
   if (this.pickMode === 'replace' && this.targetSlot) {
-   this.chat.replaceModelSlot?.(this.targetSlot, id);
+   this.chat.replaceModelSlot?.(this.targetSlot, id, effort);
    this.close();
    return;
   }
@@ -866,10 +974,14 @@ class ModelStage {
    const done = this.secondPick;
    this.secondPick = null;
    this.close();
-   done?.(id);
+   done?.(id, effort);
    return;
   }
-  if (id === this.chat.model) { this.close(row); return; }
+  if (id === this.chat.model) {
+   if (effort) this.chat.setEffort?.(effort);
+   this.close(row);
+   return;
+  }
   if (this.chat.hasHistory()) { this.confirm(row); return; }
 
   // Highlight the newly chosen model, slide the arrow to it, then gracefully fly its name home to the composer!
@@ -881,6 +993,7 @@ class ModelStage {
   this.mark(row);
   this.positionModelArrow(row, true);
   this.chat.setModel(id);
+  if (effort) this.chat.setEffort?.(effort);
 
   if (reducedMotion()) {
    this.close(row);
@@ -937,10 +1050,10 @@ class ModelStage {
 
  accept() {
   if (this.state !== 'confirm') return;
-  const id = this.choice.dataset.model;
+  const id = this.choice.dataset.model, effort = this.choice.dataset.effort || '';
   this.accepting = true;
   this.close(this.choice);
-  this.chat.switchModel(id);
+  this.chat.switchModel(id, effort);
  }
 
  cancel() {
@@ -1114,10 +1227,30 @@ class ModelStage {
    localHit.focus({ preventScroll: true });
    return true;
   }
+  if (!this.showAll && this.rows.some(item => item.dataset.more === 'all')) {
+   const allowMedia = !!this.chat.isPlainChat?.() && this.pickMode === 'single';
+   const pool = this.settings.models.filter(model => allowMedia || !model.media);
+   if (pool.some(model => (model.name || model.id).toLowerCase().startsWith(text) || (model.group || '').toLowerCase().startsWith(text))) {
+    this.showAll = true;
+    this.renderModelsFor(this.activeProvider, { animate: false });
+    const hit = this.rows.find(item => item.dataset.find?.startsWith(text));
+    if (hit) {
+     this.activeColumn = 'models';
+     this.focus(hit);
+     this.scrollIntoMiddle(this.list, hit, !reducedMotion());
+     hit.focus({ preventScroll: true });
+     return true;
+    }
+   }
+  }
   for (const [provider, models] of this.providerModels.entries()) {
+   if (provider === FAVORITES) continue;
    const hit = models.find(m => (m.name || m.id).toLowerCase().includes(text));
    if (!hit) continue;
-   this.selectProvider(provider, { animate: true });
+   const openKey = `${provider}/${hit.group}`;
+   this.showAll = true;
+   if (this.activeProvider !== provider) this.selectProvider(provider, { animate: true, openKey });
+   else this.renderModelsFor(provider, { animate: false, openKey });
    const row = this.rows.find(r => r.dataset.model === hit.id);
    if (row) {
     this.activeColumn = 'models';

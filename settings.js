@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 
-const STORAGE = { effort: 'deepseek.effort', mode: 'openghost.mode', model: 'openghost.model', catalog: 'openghost.catalog', copilot: 'copilot.enabled', customProviders: 'openghost.customProviders' };
+const STORAGE = { effort: 'deepseek.effort', mode: 'openghost.mode', model: 'openghost.model', catalog: 'openghost.catalog', copilot: 'copilot.enabled', customProviders: 'openghost.customProviders', pinned: 'openghost.models.pinned' };
 const KEYS = {
  openai: 'openai.apiKey', anthropic: 'anthropic.apiKey', deepseek: 'deepseek.apiKey', openrouter: 'openrouter.apiKey',
  'opencode-go': 'opencode-go.apiKey', opencode: 'opencode.apiKey', copilot: 'copilot.token', local: 'local.address',
@@ -327,6 +327,7 @@ class Settings {
   this.copilotEnabled = localStorage.getItem(STORAGE.copilot) === '1';
   this.copilot = { connected: this.copilotEnabled && !!window.openghost?.copilot, login: '' };
   this.catalog = this.readCatalog();
+  this.pinnedModels = this.readPinned();
   this.models = [];
   this.efforts = EFFORTS.slice();
   localStorage.removeItem('deepseek.model');
@@ -593,6 +594,85 @@ class Settings {
 
  find(id) {
   return this.models.find(item => item.id === id) || null;
+ }
+
+ readPinned() {
+  try {
+   const saved = JSON.parse(localStorage.getItem(STORAGE.pinned) || '[]');
+   if (!Array.isArray(saved)) return [];
+   const seen = new Set(), out = [];
+   for (const item of saved) {
+    const id = typeof item === 'string' ? item.trim() : typeof item?.id === 'string' ? item.id.trim() : '';
+    const effort = typeof item === 'object' && typeof item?.effort === 'string' ? item.effort.trim() : '';
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(effort ? { id, effort } : { id });
+   }
+   return out;
+  } catch { return []; }
+ }
+
+ writePinned() {
+  try { localStorage.setItem(STORAGE.pinned, JSON.stringify(this.pinnedModels)); } catch {}
+ }
+
+ isPinned(id) {
+  return typeof id === 'string' && this.pinnedModels.some(item => item.id === id);
+ }
+
+ pinnedEffort(id) {
+  if (typeof id !== 'string') return '';
+  const entry = this.pinnedModels.find(item => item.id === id);
+  if (!entry?.effort) return '';
+  const efforts = this.configFor(id)?.efforts || [];
+  return efforts.includes(entry.effort) ? entry.effort : '';
+ }
+
+ setPinnedEffort(id, effort = '') {
+  if (typeof id !== 'string' || !id.trim()) return '';
+  const entry = this.pinnedModels.find(item => item.id === id);
+  if (!entry) return '';
+  const efforts = this.configFor(id)?.efforts || [];
+  const next = typeof effort === 'string' && efforts.includes(effort) ? effort : '';
+  if (next) entry.effort = next;
+  else delete entry.effort;
+  this.writePinned();
+  return next;
+ }
+
+ cyclePinnedEffort(id) {
+  const entry = this.pinnedModels.find(item => item.id === id);
+  if (!entry) return '';
+  const efforts = this.configFor(id)?.efforts || [];
+  if (efforts.length <= 1) return '';
+  const steps = ['', ...efforts];
+  const current = this.pinnedEffort(id);
+  const next = steps[(steps.indexOf(current) + 1) % steps.length];
+  return this.setPinnedEffort(id, next);
+ }
+
+ togglePinned(id, effort = '') {
+  if (typeof id !== 'string' || !id.trim()) return false;
+  const at = this.pinnedModels.findIndex(item => item.id === id);
+  if (at >= 0) {
+   this.pinnedModels.splice(at, 1);
+   this.writePinned();
+   return false;
+  }
+  const efforts = this.configFor(id)?.efforts || [];
+  const valid = typeof effort === 'string' && efforts.includes(effort) ? effort : '';
+  this.pinnedModels.push(valid ? { id, effort: valid } : { id });
+  this.writePinned();
+  return true;
+ }
+
+ pinnedOf(models = this.models) {
+  if (!this.pinnedModels.length || !Array.isArray(models) || !models.length) return [];
+  const byId = new Map(models.map(item => [item.id, item]));
+  return this.pinnedModels.map(entry => {
+   const model = byId.get(entry.id);
+   return model ? { model, effort: this.pinnedEffort(entry.id) } : null;
+  }).filter(Boolean);
  }
 
  // A chat keeps its own model; one that is no longer offered falls back to the model new chats get.

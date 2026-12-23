@@ -577,6 +577,9 @@ const VISUAL_CHECK = [
  'Draw it in this reply without being asked, and keep the words around it short.',
 ].join('\n');
 
+const pinnedEffortOf = (settings, id) => {
+ try { return settings?.pinnedEffort?.(id) || ''; } catch { return ''; }
+};
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 // The sheets of the mark a summary leaves in the chat (compactNotice), the narrowest on top.
 const STACK = '<span class="thread-compact-stack" aria-hidden="true"><i></i><i></i><i></i></span>';
@@ -1415,7 +1418,7 @@ class Chat {
   return true;
  }
 
- addModel(id) {
+ addModel(id, effort = '') {
   const conv = this.active;
   if (!conv || conv.turn || conv.locked || !this.isPlainChat(conv) || window.openghost?.quick || !window.MultiChat) return false;
   const resolved = this.settings.resolve(id);
@@ -1430,13 +1433,13 @@ class Chat {
    }
   }
   if (slots.length >= MultiChat.MAX_MODELS) return false;
-  const cfg = this.settings.configFor(resolved, '');
+  const cfg = this.settings.configFor(resolved, effort || pinnedEffortOf(this.settings, resolved));
   const slotId = MultiChat.makeSlotId(slots);
   slots.push({ id: slotId, model: cfg.id, effort: cfg.effort, speed: 'standard' });
   return this.saveSlots(conv, slots);
  }
 
- toggleModelInMulti(id) {
+ toggleModelInMulti(id, effort = '') {
   const conv = this.active;
   if (!conv || conv.turn || conv.locked || !this.isPlainChat(conv) || window.openghost?.quick || !window.MultiChat) return false;
   const resolved = this.settings.resolve(id);
@@ -1445,10 +1448,10 @@ class Chat {
   if (slots.length >= 2) {
    const hit = slots.findIndex(s => s.model === resolved);
    if (hit >= 0) return this.removeModelSlot(slots[hit].id);
-   return this.addModel(resolved);
+   return this.addModel(resolved, effort);
   }
   if (resolved === this.modelOf(conv)) return false;
-  return this.addModel(resolved);
+  return this.addModel(resolved, effort);
  }
 
  removeModelSlot(slotId) {
@@ -1471,18 +1474,22 @@ class Chat {
   return this.saveSlots(conv, next);
  }
 
- replaceModelSlot(slotId, id) {
+ replaceModelSlot(slotId, id, effort = '') {
   const conv = this.active;
   if (!conv || conv.turn || conv.locked || !this.isPlainChat(conv)) return false;
   const slots = this.slotsOf(conv);
   const idx = slots.findIndex(s => s.id === slotId);
   if (idx < 0) return false;
   const resolved = this.settings.resolve(id);
-  if (!resolved || slots[idx].model === resolved) return true;
-  const cfg = this.settings.configFor(resolved, slots[idx].effort);
-  slots[idx] = { id: slotId, model: cfg.id, effort: cfg.effort, speed: cfg.fast && slots[idx].speed === 'fast' ? 'fast' : 'standard' };
+  if (!resolved) return false;
+  const preferred = effort || pinnedEffortOf(this.settings, resolved) || slots[idx].effort;
+  const cfg = this.settings.configFor(resolved, preferred);
+  const same = slots[idx].model === resolved;
+  const speed = cfg.fast && slots[idx].speed === 'fast' ? 'fast' : 'standard';
+  if (same && slots[idx].effort === cfg.effort && slots[idx].speed === speed) return true;
+  slots[idx] = { id: slotId, model: cfg.id, effort: cfg.effort, speed };
   // Model changed in this slot: invalidate prompt cache seam & re-estimate token count for the new model's window.
-  conv.slotState?.delete(slotId);
+  if (!same) conv.slotState?.delete(slotId);
   return this.saveSlots(conv, slots);
  }
 
@@ -1540,17 +1547,17 @@ class Chat {
   if (!target || !target.parts.includes(button.closest('.message')?.__entry)) return;
   MultiChat.dealSign(button);
   const from = target.parts.findLast(part => part.model)?.model || this.modelOf(conv);
-  this.onSecondOpinion?.(button, id => this.secondOpinion(conv, id), from);
+  this.onSecondOpinion?.(button, (id, effort) => this.secondOpinion(conv, id, effort), from);
  }
 
  // The reply becomes the first card of a turn of two; the model picked writes the second beside it, to the same
  // message. Choose keeps one of them, as after any comparison.
- secondOpinion(conv, modelId) {
+ secondOpinion(conv, modelId, effort = '') {
   const target = this.secondTarget(conv);
   if (!target || this.active !== conv || !modelId) return false;
   const { user: userEntry, parts } = target;
   const own = this.config(conv);
-  const slotB = { model: this.settings.resolve(modelId), effort: own.effort, speed: own.speed };
+  const slotB = { model: this.settings.resolve(modelId), effort: effort || own.effort, speed: own.speed };
   const cfgB = this.slotConfig(conv, slotB);
   if (!cfgB.ready) { this.settings.open(I18n.t('settings.key.needed'), cfgB.provider); return false; }
   const els = [...conv.list.children].filter(el => parts.includes(el.__entry));
@@ -1840,13 +1847,18 @@ class Chat {
  }
 
  // The chat moves to another model through a summary. On a failed summary it stays with the model it had.
- switchModel(id) {
+ switchModel(id, effort = '') {
   const conv = this.active;
   if (!conv?.record || conv.turn || id === this.modelOf(conv)) return;
-  if (!this.hasHistory(conv)) { this.setModel(id); return; }
+  if (!this.hasHistory(conv)) {
+   this.setModel(id);
+   if (effort) this.setEffort(effort);
+   return;
+  }
   const previous = this.modelOf(conv);
   const turn = this.begin(conv, this.settings.configFor(this.summarizerFor(id, conv), this.config(conv).effort));
   turn.switch = previous;
+  turn.switchEffort = effort;
   this.library.update(conv.id, { model: id });
   this.settings.setModel(id);
   this.summarize(conv, turn);
@@ -3221,6 +3233,10 @@ class Chat {
   if (turn.switch) {
    if (!(await this.compact(conv, turn, this.switchLabels(turn.switch, this.modelOf(conv))))) return null;
    turn.switch = '';
+   if (turn.switchEffort && this.settings.configFor(this.modelOf(conv), turn.switchEffort).effort === turn.switchEffort) {
+    this.library.update(conv.id, { effort: turn.switchEffort });
+   }
+   turn.switchEffort = '';
    turn.config = this.config(conv);
    if (!turn.queue.length) return null;
    turn.quiet = false;
