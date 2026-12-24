@@ -2160,6 +2160,11 @@ function has(key) {
  return key in STRINGS[lang] || key in STRINGS.en;
 }
 
+// Whether this language says it itself, with no help from English.
+function own(key) {
+ return Object.hasOwn(STRINGS[lang], key);
+}
+
 // Keeps another language for the next time the page is read; the words on screen are this page's until then.
 function set(next) {
  if (!Object.hasOwn(STRINGS, next) || next === lang) return false;
@@ -2178,5 +2183,5 @@ function apply(root = document) {
  document.documentElement.lang = lang;
 }
 
-window.I18n = { t, has, apply, set, lang, languages: Object.keys(NAMES).filter(code => Object.hasOwn(STRINGS, code)).map(code => ({ code, name: NAMES[code] })) };
+window.I18n = { t, has, own, apply, set, lang, languages: Object.keys(NAMES).filter(code => Object.hasOwn(STRINGS, code)).map(code => ({ code, name: NAMES[code] })) };
 })();

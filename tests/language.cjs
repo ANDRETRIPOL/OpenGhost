@@ -58,6 +58,25 @@ check('Outside the app the browser\'s languages are asked', start({ desktop: fal
  check('Ukrainian words have no Russian-only letters', Object.keys(uk).filter(key => /[ыэъё]/i.test(uk[key])), []);
 }
 
+// A count in the calendar is said in the language of the page: where that has no form for the number, its one wording
+// for any number stands, and not the English form. The calendar's own t, out of its source.
+{
+ const source = read('calendar.js').match(/^const t = \(key, params\) => \{\n[\s\S]*?^\};/m)[0];
+ const counts = lang => {
+  const context = { window: { openghost: { languages: [lang] } }, localStorage: { length: 0, getItem: () => null, setItem() {} }, navigator: { languages: [] }, document: { querySelectorAll: () => [], documentElement: {} } };
+  vm.createContext(context);
+  for (const file of ['i18n-it.js', 'i18n-fr.js', 'i18n-pt.js', 'i18n-ru.js', 'i18n-uk.js', 'i18n-zh.js', 'i18n.js']) vm.runInContext(read(file), context);
+  return vm.runInContext(`(() => { ${source}\nreturn t; })()`, context);
+ };
+ const say = (lang, key, numbers) => numbers.map(n => counts(lang)(key, { n }));
+ check('Russian counts the entries of a calendar in Russian', say('ru', 'cal.feeds.read', [1, 2, 21]), ['Записей: 1', 'Записей: 2', 'Записей: 21']);
+ check('Ukrainian counts the entries copied in Ukrainian', say('uk', 'cal.feeds.copied', [1, 21]), ['Скопійовано записів: 1', 'Скопійовано записів: 21']);
+ check('French counts the entries of a calendar in French', say('fr', 'cal.feeds.read', [1, 5]), ['Entrées : 1', 'Entrées : 5']);
+ check('Italian counts the tasks of a day in Italian', say('it', 'cal.brief.tasks', [1, 5]), ['1 attività', '5 attività']);
+ check('A language with forms of its own still takes them', say('ru', 'cal.brief.events', [1, 2, 5]), ['1 событие', '2 события', '5 событий']);
+ check('English still takes its own', say('en', 'cal.feeds.read', [1, 2]), ['1 entry', '2 entries']);
+}
+
 const failed = results.filter(item => !item.pass);
 for (const item of results) console.log(`${item.pass ? 'ok  ' : 'FAIL'} ${item.name}${item.pass ? '' : `\n     got      ${JSON.stringify(item.actual)}\n     expected ${JSON.stringify(item.expected)}`}`);
 console.log(`\n${results.length - failed.length} of ${results.length} passed`);
