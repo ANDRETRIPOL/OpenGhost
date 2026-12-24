@@ -1153,12 +1153,14 @@ class Chat {
   this.pinUntil = 0;
   const resized = () => {
    if (this.follow && this.busy) this.followBottom();
-   else if (this.follow && performance.now() < this.pinUntil) this.pin();
+   // An empty chat has no end to hold in view, and asking where it is costs a frame while the field changes shape.
+   else if (this.follow && performance.now() < this.pinUntil && !main.classList.contains('is-empty')) this.pin();
    this.syncBottom();
   };
   this.resize = new ResizeObserver(resized);
-  // While a reply of the chat on screen is being written out, the chat glides after it to its end by itself.
-  window.ThreadWindow?.follow(thread, () => this.follow && !!this.active?.list?.querySelector(':scope > .is-streaming'));
+  // While a reply of the chat on screen is being written out, the chat glides after it to its end by itself; what came
+  // with its last words is glided to as well, though the reply is done by then.
+  window.ThreadWindow?.follow(thread, () => this.follow && (this.followMoving || !!this.active?.list?.querySelector(':scope > .is-streaming, :scope > .multi-turn .multi-card.is-streaming')));
   // The room under the list is the composer's (composer-space.js): it grows and shrinks without the list changing size.
   main.addEventListener('composer-space', resized);
   const markUserScroll = (ms = USER_SCROLL_TIME) => {
@@ -2505,7 +2507,9 @@ class Chat {
   this.followMoving = false;
  }
 
- send(text, attachments = []) {
+ // `now`: Ctrl+Enter, the message is not left waiting for the agent's step to end but read at once, as the button
+ // under a waiting message does (sendNow).
+ send(text, attachments = [], { now = false } = {}) {
   const conv = this.active, slots = this.slotsOf(conv), multi = slots.length >= 2;
   const config = this.config(conv), saving = this.economyOf(conv), ghost = this.ghostOf(conv);
   if (conv.locked) return false;
@@ -2547,7 +2551,8 @@ class Chat {
   this.userScrollUntil = 0;
   this.userScrollHold = false;
   if (conv.turn) {
-   this.interject(conv, prompt);
+   const bubble = this.interject(conv, prompt);
+   if (now) this.sendNow(conv, bubble);
   } else {
    const bubble = this.userMessage(prompt);
    conv.list.append(bubble);
@@ -2687,10 +2692,9 @@ class Chat {
 
  followBottom() {
   if (!this.follow || this.followFrame || this.jumpFrame) return;
-  if (!this.followMoving) {
-   this.followPos = this.thread.scrollTop;
-   this.followVel = 0;
-  }
+  // Where the chat stands is asked in the frame itself: asked here, right after a line was written, it would have the page
+  // laid out once more for the answer.
+  if (!this.followMoving) this.followFresh = true;
   this.followLast = performance.now();
   this.followFrame = requestAnimationFrame(this.followStep);
  }
@@ -2698,6 +2702,7 @@ class Chat {
  followStep(now) {
   this.followFrame = 0;
   const thread = this.thread, max = thread.scrollHeight - thread.clientHeight;
+  if (this.followFresh) { this.followFresh = false; this.followPos = thread.scrollTop; this.followVel = 0; }
   if (!this.follow || reducedMotion()) {
    if (this.follow) { thread.scrollTop = max; this.lastTop = thread.scrollTop; }
    this.followMoving = false;
@@ -2913,7 +2918,7 @@ class Chat {
    MessageFold.settle(bubble);
    turn.queue.push({ prompt, bubble });
    QueuedRing.put(bubble, { now: () => this.sendNow(conv, bubble), remove: () => this.withdraw(conv, bubble, true) });
-   return;
+   return bubble;
   }
   if (turn.next) {
    turn.next.el.before(bubble);
@@ -2936,6 +2941,7 @@ class Chat {
   turn.pluginCard?.settle('message');
   conv.ask?.settle(ASK.message);
   turn.release?.('message');
+  return bubble;
  }
 
  // A message still waiting has not been read by the agent, so the user can take it away, or take it back into the field
@@ -2961,6 +2967,8 @@ class Chat {
  sendNow(conv, bubble) {
   const turn = conv.turn;
   if (!turn || turn.controller.signal.aborted || !turn.queue.some(item => item.bubble === bubble)) return;
+  // The message is on its way: the button under it has done its work, whether pressed or Ctrl+Enter sent it.
+  window.QueuedRing?.spend?.(bubble);
   if (turn.multi) {
    turn.urgent = true;
    turn.sendQueuedAfter = true;
@@ -4328,11 +4336,23 @@ class Chat {
   // saved record), and nothing in it rising in again.
   const tones = multiView?.tonesOf?.(slotId);
   if (tones) Object.defineProperty(canonical, '__tones', { value: tones, configurable: true });
-  const nextEl = this.restoredMessage(canonical, true, false);
+  // One made of all the others was written where it stays (multi-chat.js): its words themselves go over into the reply.
+  const written = slotId === MultiChat.FUSE && oldEl?.isConnected ? multiView?.cards?.get(slotId)?.content : null;
+  const nextEl = this.restoredMessage(canonical, true, false, !!written);
   nextEl.classList.add('is-handed');
   setTimeout(() => nextEl.classList.remove('is-handed'), 1500);
   this.nodes.set(canonical, nextEl);
-  if (oldEl?.isConnected) {
+  if (written) {
+   const stood = written.getBoundingClientRect().top, content = nextEl.querySelector('.message-content'), tall = oldEl.offsetHeight;
+   oldEl.before(nextEl);
+   for (const node of [...written.childNodes]) content.moveBefore ? content.moveBefore(node, null) : content.append(node);
+   multiView.dispose?.();
+   oldEl.remove();
+   const moved = stood - content.getBoundingClientRect().top;
+   // Fewer words than the room they were given: it closes softly.
+   if (tall - nextEl.offsetHeight > 2 && !reducedMotion()) nextEl.animate([{ minHeight: `${tall}px` }, { minHeight: `${nextEl.offsetHeight}px` }], { duration: 460, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+   if (Math.abs(moved) > 0.5 && !reducedMotion()) nextEl.animate([{ transform: `translateY(${moved.toFixed(1)}px)` }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  } else if (oldEl?.isConnected) {
    multiView?.dispose?.();
    oldEl.replaceWith(nextEl);
    if (fromRect && !reducedMotion()) {
@@ -5578,7 +5598,7 @@ class Chat {
  save(conv) {
   if (!this.library.chat(conv.id)) return;
   this.library.saveMessages(conv.id, conv.messages, conv.tokens);
-  this.library.update(conv.id, { updated: Date.now(), preview: this.preview(conv) });
+  this.library.update(conv.id, { updated: Date.now(), preview: this.preview(conv) }, !!conv.turn);
  }
 
  // What the chat's row in the sidebar shows of it (chat-preview.js): its last message's words and its latest picture.
@@ -6624,20 +6644,26 @@ class Chat {
   entry.finalAt = at;
   if (at > 0) {
    // What was said on the way keeps its own block above the answer, so the answer can stand alone with the work shut.
-   const view = part.view, before = document.createElement('div');
+   // The blocks already drawn are only parted: drawn anew, the answer would blink as it is finished.
+   const view = part.view, before = document.createElement('div'), drawn = [...view.content.children];
+   const said = entry.content.slice(0, at).trimEnd(), answer = entry.content.slice(at).trim(), count = text => Markdown.blocks(text, { live: false, tones: entry.__tones || Markdown.TONES, cache: new Map() }).length;
+   const first = count(said);
    before.className = 'message-work markdown';
-   StreamView.render(before, entry.content.slice(0, at).trimEnd(), entry.__tones || null);
    view.content.before(before);
-   StreamView.render(view.content, entry.content.slice(at).trim(), entry.__tones || null);
+   if (first + count(answer) === drawn.length) before.append(...drawn.slice(0, first));
+   else {
+    StreamView.render(before, said, entry.__tones || null);
+    StreamView.render(view.content, answer, entry.__tones || null);
+   }
   }
-  this.applyWorkFold(conv, part.view.el, work);
+  this.applyWorkFold(conv, part.view.el, work, true);
   this.save(conv);
  }
 
  // Puts the button that opens the work above the answer and hides the work under it: the elements of the turn before
  // the answer and the answer's own block of what was said on the way (when the reply has both). `finalEl` is the
- // answer's message.
- applyWorkFold(conv, finalEl, work) {
+ // answer's message. `live`: the answer has only just been finished, and the work closes up before the reader's eyes.
+ applyWorkFold(conv, finalEl, work, live = false) {
   const list = conv.list, order = new Map([...list.children].map((el, k) => [el, k]));
   const items = [...new Set(work.filter(el => el?.isConnected && order.has(el)))].sort((a, b) => order.get(a) - order.get(b));
   const inner = finalEl.querySelector(':scope > .message-work');
@@ -6651,12 +6677,20 @@ class Chat {
   button.querySelector('span').textContent = I18n.t('work.fold');
   button.__workHidden = hidden;
   finalEl.__workFold = button;
-  for (const el of hidden) el.classList.add('is-work-hidden');
   (items[0] || finalEl).before(button);
+  let closing = null;
+  const close = fresh => {
+   const view = this.viewOf(conv);
+   for (const el of hidden) el.classList.add('is-work-hidden');
+   closing = view && WorkFold.away(hidden, { thread: view.thread, keep: finalEl.querySelector(':scope > .message-content') || finalEl, button: fresh ? button : null });
+  };
+  if (live) close(true); else for (const el of hidden) el.classList.add('is-work-hidden');
   button.addEventListener('click', () => {
    const open = button.getAttribute('aria-expanded') !== 'true';
+   closing?.();
+   closing = null;
    button.setAttribute('aria-expanded', String(open));
-   for (const el of hidden) el.classList.toggle('is-work-hidden', !open);
+   if (open) for (const el of hidden) el.classList.remove('is-work-hidden'); else close(false);
    window.MessageDates?.sync(conv.list);
    if (!open) button.scrollIntoView({ block: 'nearest' });
    this.viewOf(conv)?.followBottom();
@@ -6906,7 +6940,8 @@ class Chat {
   return { text: entry.text || '', attachments, at: entry.at };
  }
 
- restoredMessage(entry, last = true, later = false) {
+ // `bare`: without its words, which whoever asks for it brings along.
+ restoredMessage(entry, last = true, later = false, bare = false) {
   const el = document.createElement('div');
   el.className = `message is-assistant${entry.chosen ? ' is-chosen-reply' : ''}`;
   const badge = entry.chosen && window.MultiChat?.MultiTurnView?.modelBadge?.(entry, this.settings);
@@ -6936,7 +6971,7 @@ class Chat {
     el.classList.remove('is-undrawn');
     settle(el);
    };
-  } else StreamView.render(content, shown, entry.__tones);
+  } else if (!bare) StreamView.render(content, shown, entry.__tones);
   el.__entry = entry;
   window.MessageDates?.mark(el, entry.at);
   el.append(this.toolbar(true, entry.at, true));
@@ -7493,17 +7528,17 @@ class SideChat extends Chat {
   this.pin();
  }
 
- send(text, attachments = []) {
+ send(text, attachments = [], options = {}) {
   const conv = this.active;
   if (!conv?.record) return false;
-  if (conv.turn) return super.send(text, attachments);
+  if (conv.turn) return super.send(text, attachments, options);
   const mark = this.behind ? { role: 'moved' } : null, seen = this.state.seen;
   if (mark) {
    conv.messages.push(mark);
    if (!this.waiting) conv.list.append(this.waiting = movedNotice());
   }
   this.state.seen = this.origin.record?.updated || 0;
-  if (!super.send(text, attachments)) {
+  if (!super.send(text, attachments, options)) {
    if (mark) drop(conv.messages, mark);
    this.state.seen = seen;
    return false;

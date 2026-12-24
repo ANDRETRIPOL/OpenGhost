@@ -1,0 +1,8 @@
+What the demo shows as made by a model really was made by one, and is free to use. Both from Wikimedia Commons, public
+domain, taken on 2026-12-24:
+- song.mp3: "Chasing Dawn", made with Udio from the prompt "riding the rails", put there by the person who made it.
+  https://commons.wikimedia.org/wiki/File:Chasing_Dawn.mp3 (here at a lower bit rate).
+- tokyo.mp4: ten seconds of a walk through Tokyo, made with OpenAI's Sora.
+  https://commons.wikimedia.org/wiki/File:OpenAI_Sora_in_Action-_Tokyo_Walk.webm (here smaller, without sound).
+The pictures are our own: ../photos/attention-2017.jpg, a scheme of attention after "Attention Is All You Need" (2017), and
+../photos/sketch.jpg, a page drawn by hand.

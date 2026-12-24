@@ -11,6 +11,8 @@ const PILL_SPRING = [440, 30];
 const FOLLOW_DISTANCE = 48;
 const USER_SCROLL_TIME = 700;
 const FOLLOW_SPRING = [130, 23];
+// How a card grows with what is written in it: after it, and not by jumps of a line or of a whole drawing.
+const GROW_SPRING = [120, 22];
 const BOTTOM_SHOW = 84;
 const JUMP = { base: 360, perPixel: 0.05, max: 780 };
 const EASE = {
@@ -100,6 +102,19 @@ function providerMark(provider) {
  if (provider === 'local') return ICONS.local;
  return ICONS.custom;
 }
+
+// Whose model it is, as the service that offers it says: the company it stands under in a list of many companies, the
+// author in an id of the form author/model, else the service itself. No model is known here by its name.
+const COMPANY = { chatgpt: 'openai' };
+const plainKey = text => String(text || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+function makerOf(model) {
+ if (model?.group) return plainKey(model.group);
+ const api = String(model?.api || ''), at = api.indexOf('/');
+ return at > 0 ? plainKey(api.slice(0, at)) : COMPANY[model?.provider] || String(model?.provider || '');
+}
+// The company's mark where the app has one, else the mark of the service.
+const MARK_OF = { google: 'gemini' };
+const modelMark = model => window.ProviderMarks?.[MARK_OF[makerOf(model)] || makerOf(model)] || providerMark(model?.provider);
 
 function shortTokens(n) {
  const num = Math.max(0, Math.round(Number(n) || 0));
@@ -227,7 +242,7 @@ class MultiRoster {
   const trigger = this.trigger = document.createElement('button');
   trigger.type = 'button';
   trigger.className = 'composer-multi-add';
-  trigger.innerHTML = compareSign();
+  trigger.innerHTML = `${compareSign()}<span class="composer-multi-word">${esc(t('multi.add.short'))}</span>`;
   trigger.setAttribute('aria-label', t('multi.add'));
   trigger.title = t('multi.add.hint');
   if (actions && modelBtn) actions.insertBefore(trigger, modelBtn);
@@ -394,6 +409,14 @@ class MultiRoster {
 
  render(slots, locked) {
   const conv = this.chat.active;
+  // The same models in the same order, as free or as busy as they were: only what is said on them may have changed. The
+  // row is asked for at every step of a turn, and taking it apart and measuring it each time cost a frame or two.
+  const key = `${locked} ${slots.map(slot => `${slot.id} ${slot.model}`).join()}`;
+  if (key === this.rowKey && this.visible && slots.every(slot => this.chips.get(slot.id)?.el.isConnected)) {
+   for (const slot of slots) this.updateChip(this.chips.get(slot.id), slot, conv, locked);
+   return;
+  }
+  this.rowKey = key;
   const want = new Set(slots.map(s => s.id));
   const before = new Map();
   if (!reducedMotion() && this.visible && !this.root.hidden) {
@@ -537,15 +560,17 @@ class MultiRoster {
   const info = this.chat.slotContextInfo?.(conv, slot) || { used: 0, limit: 0, window: 0, fill: 0, compacting: false };
   const lane = conv?.turn?.lanes?.get?.(slot.id) || null;
 
-  if (item.lastProvider !== cfg.provider) {
-   item.lastProvider = cfg.provider;
-   item.mark.innerHTML = providerMark(cfg.provider);
+  const model = this.settings.find?.(cfg.id) || cfg, maker = `${cfg.provider} ${makerOf(model)}`;
+  if (item.lastProvider !== maker) {
+   item.lastProvider = maker;
+   item.mark.innerHTML = modelMark(model);
   }
   const displayName = cfg.name || slot.model;
   // The mark already says whose model it is: over the composer the company's word in front of the name is left off
   // (DeepSeek-V4.1-Flash reads V4.1-Flash beside the whale), so four models fit one line. The full name is the tip.
   const brand = String(cfg.provider || '').replace(/[^a-z]/gi, '');
-  const short = brand ? displayName.replace(new RegExp(`^${brand}[\\s_-]+(?=\\S)`, 'i'), '') : displayName;
+  // «Google: Gemini 3.5 Pro», as OpenRouter has it, says the maker in the same way.
+  const short = (brand ? displayName.replace(new RegExp(`^${brand}[\\s_-]+(?=\\S)`, 'i'), '') : displayName).replace(/^[\w .&-]{2,20}: (?=\S)/, '');
   if (item.name.textContent !== short) item.name.textContent = short;
   item.el.dataset.provider = cfg.provider;
 
@@ -691,8 +716,7 @@ class MultiTurnView {
    for (const item of entries) {
     const view = item.target.__cardView;
     if (!view) continue;
-    this.queueScrollSync(view);
-    if (view.follow && view.el.classList.contains('is-streaming')) this.followCardBottom(view);
+    this.touch();
    }
   });
   for (const resp of entry.responses) this.mountCard(resp, live && resp.slot !== FUSE);
@@ -739,7 +763,8 @@ class MultiTurnView {
   const fused = resp.slot === FUSE;
   card.className = `multi-card${live ? ' is-streaming' : ''}${fused ? ' is-fuse' : ''}`;
   // Cards keep the same dark Liquid Glass surface in both themes, matching live og-block widgets.
-  card.dataset.theme = 'dark';
+  // The one made of them is no card at all: it is written straight into the chat, where it is to stay.
+  if (!fused) card.dataset.theme = 'dark';
   card.dataset.slot = resp.slot;
   card.dataset.provider = provider;
   card.__response = resp;
@@ -804,9 +829,7 @@ class MultiTurnView {
   let view = null;
   const onChange = () => {
    this.chat.viewOf(this.conv)?.followBottom();
-   if (!view) return;
-   this.queueScrollSync(view);
-   if (view.follow && view.el.classList.contains('is-streaming')) this.followCardBottom(view);
+   this.touch();
   };
   const stream = live ? new StreamView(content, { onChange }) : null;
 
@@ -926,6 +949,10 @@ class MultiTurnView {
    this.scrollRo?.observe?.(body);
   }
   this.cards.set(resp.slot, view);
+  if (fused) {
+   const badge = MultiTurnView.modelBadge({ ...resp, modelName: resp.name, chosen: true, fused: true }, this.chat.settings);
+   if (badge) { view.badge = badge; scroll.prepend(badge); }
+  }
   this.grid.append(card);
 
   // Wire card actions
@@ -1003,60 +1030,7 @@ class MultiTurnView {
  }
 
  followCardBottom(view) {
-  const sc = view?.scroll;
-  if (!sc || !view.follow || view.followFrame || view.jumpFrame) return;
-  if (!sc.clientHeight || sc.scrollHeight - sc.clientHeight <= 1) return;
-  if (!view.followMoving) {
-   view.followPos = sc.scrollTop;
-   view.followVel = 0;
-  }
-  view.followLast = performance.now();
-  view.followFrame = requestAnimationFrame(now => this.stepCardFollow(view, now));
- }
-
- stepCardFollow(view, now) {
-  view.followFrame = 0;
-  const sc = view?.scroll;
-  if (!sc || !sc.isConnected) { view.followMoving = false; return; }
-  const max = Math.max(0, sc.scrollHeight - sc.clientHeight);
-  if (!view.follow || reducedMotion()) {
-   if (view.follow) {
-    sc.scrollTop = max;
-    view.lastTop = sc.scrollTop;
-    view.followPos = sc.scrollTop;
-    this.syncCardScroll(view);
-   }
-   view.followMoving = false;
-   return;
-  }
-  if (Math.abs(sc.scrollTop - view.followPos) > 1.5) {
-   view.followPos = sc.scrollTop;
-   view.followVel = 0;
-  }
-  const dt = Math.min(Math.max((now - view.followLast) / 1000, 0), 0.05), [k, c] = FOLLOW_SPRING;
-  view.followLast = now;
-  const steps = Math.max(1, Math.ceil(dt / 0.004)), h = dt / steps;
-  for (let i = 0; i < steps; i++) {
-   view.followVel += ((max - view.followPos) * k - view.followVel * c) * h;
-   view.followPos += view.followVel * h;
-  }
-  if (view.followPos >= max) {
-   view.followPos = max;
-   view.followVel = Math.min(0, view.followVel);
-  }
-  if (max - view.followPos < 0.5 && Math.abs(view.followVel) < 4) {
-   sc.scrollTop = max;
-   view.followPos = sc.scrollTop;
-   view.lastTop = sc.scrollTop;
-   view.followMoving = false;
-   this.syncCardScroll(view);
-   return;
-  }
-  sc.scrollTop = view.followPos;
-  view.lastTop = sc.scrollTop;
-  view.followMoving = true;
-  this.syncCardScroll(view);
-  view.followFrame = requestAnimationFrame(next => this.stepCardFollow(view, next));
+  if (view?.scroll && view.follow && !view.jumpFrame) this.touch();
  }
 
  scrollCardToBottom(view) {
@@ -1094,34 +1068,115 @@ class MultiTurnView {
  syncCardScroll(view) {
   const sc = view?.scroll;
   if (!sc) return;
-  const distance = sc.scrollHeight - sc.clientHeight - sc.scrollTop;
-  const overflow = sc.scrollHeight - sc.clientHeight > 2;
-  const top = overflow && sc.scrollTop > 4;
-  const bottom = overflow && distance > 4;
-  sc.classList.toggle('is-scrollable', overflow);
-  sc.classList.toggle('fade-top', top);
-  sc.classList.toggle('fade-bottom', bottom);
-  if (view.bottomBtn) {
-   const show = view.el.classList.contains('is-streaming') && !view.follow && distance > BOTTOM_SHOW;
-   view.bottomBtn.classList.toggle('is-shown', show);
-  }
+  const more = sc.scrollHeight - sc.clientHeight;
+  this.markScroll(view, more, more - sc.scrollTop, sc.scrollTop);
  }
 
- queueScrollSync(view) {
-  if (!view?.scroll || view.scrollRaf) return;
-  view.scrollRaf = requestAnimationFrame(() => {
-   view.scrollRaf = 0;
-   this.syncCardScroll(view);
-  });
+ // The soft edges of a card that holds more than it shows, and the way back to its end.
+ markScroll(view, more, distance, top) {
+  const sc = view.scroll, overflow = more > 2;
+  sc.classList.toggle('is-scrollable', overflow);
+  sc.classList.toggle('fade-top', overflow && top > 4);
+  sc.classList.toggle('fade-bottom', overflow && distance > 4);
+  view.bottomBtn?.classList.toggle('is-shown', view.el.classList.contains('is-streaming') && !view.follow && distance > BOTTOM_SHOW);
+ }
+
+ queueScrollSync() {
+  this.touch();
+ }
+
+ // ---- One pass a frame. It is the first thing in the frame, so the cards are measured as they stand from the frame before,
+ // which costs nothing, and only then is anything set. Measured after every line written, the page laid itself out a dozen
+ // times a frame, and with two models writing it kept to a third of its frames.
+ //
+ // In it the cards grow softly: while a turn is written, each row of them has a height of its own that goes after the
+ // tallest of what is in it; without that every new line, and every drawing whole at once, threw the cards and the chat
+ // about. Once all is written and still, the cards are left to themselves again. And in it each card goes after the end
+ // of its own words.
+
+ touch() {
+  this.passing ||= requestAnimationFrame(now => this.pass(now));
+ }
+
+ rows() {
+  const list = [...this.cards.values()].filter(view => view.slot !== FUSE), wide = list.length === 3 ? 3 : 2;
+  if (this.isDeckMode()) return [list.filter(view => view.slot === this.focusedSlot)];
+  const rows = [];
+  for (let k = 0; k < list.length; k += wide) rows.push(list.slice(k, k + wide));
+  return rows;
+ }
+
+ // How a card stands: `inner`, the height of what is in it; `tall`, the height it would have by itself.
+ measure(view) {
+  const { el, scroll } = view, card = el.offsetHeight;
+  if (!card || !scroll) return null;
+  const key = `${window.innerHeight} ${this.el.className}`;
+  if (view.lookKey !== key) { view.lookKey = key; view.most = parseFloat(getComputedStyle(el).maxHeight) || Infinity; view.under = parseFloat(getComputedStyle(scroll).paddingBottom) || 0; }
+  let inner = 0;
+  for (const part of scroll.children) if (part.offsetHeight) inner = Math.max(inner, part.offsetTop + part.offsetHeight);
+  inner += view.under;
+  return { card, inner, room: scroll.clientHeight, top: scroll.scrollTop, tall: Math.min(view.most, card - scroll.offsetHeight + inner) };
+ }
+
+ pass(now) {
+  this.passing = 0;
+  if (!this.el.isConnected) { this.passedAt = 0; return; }
+  const still = reducedMotion(), dt = Math.min(0.034, Math.max(0.001, (now - (this.passedAt || now - 16)) / 1000)), steps = Math.max(1, Math.ceil(dt / 0.006)), h = dt / steps;
+  this.passedAt = now;
+  const spring = (state, goal, [k, c]) => { for (let i = 0; i < steps; i++) { state.v += ((goal - state.p) * k - state.v * c) * h; state.p += state.v * h; } };
+  const writing = [...this.cards.values()].some(view => view.slot !== FUSE && view.el.classList.contains('is-streaming'));
+  const growing = !still && (writing || this.heights) && !this.el.matches('.is-fusing, .is-folding, .is-resolving');
+  const seen = new Map();
+  for (const view of this.cards.values()) if (view.slot !== FUSE) { const size = this.measure(view); if (size) seen.set(view, size); }
+  let moving = false, settled = true;
+  if (growing) {
+   this.heights ||= [];
+   this.rows().forEach((row, n) => {
+    row = row.filter(view => seen.has(view));
+    if (!row.length) return;
+    const goal = Math.max(...row.map(view => seen.get(view).tall)), state = this.heights[n] ||= { p: Math.min(goal, Math.max(...row.map(view => seen.get(view).card))), v: 0 };
+    spring(state, goal, GROW_SPRING);
+    if (Math.abs(goal - state.p) < 0.4 && Math.abs(state.v) < 6) { state.p = goal; state.v = 0; } else { moving = true; settled = false; }
+    for (const view of row) { const size = seen.get(view); size.height = state.p; size.last = size.room + goal - size.card; }
+   });
+  }
+  for (const [view, size] of seen) {
+   const { scroll } = view, last = size.last ?? size.room, max = Math.max(0, size.inner - last), live = view.el.classList.contains('is-streaming');
+   let top = size.top;
+   if (view.follow && !view.jumpFrame && (live || view.followMoving) && !this.cardUserScrolling(view)) {
+    if (still) top = max;
+    else {
+     if (!view.followMoving || Math.abs(size.top - view.followPos) > 1.5) { view.followPos = size.top; view.followVel = 0; }
+     const state = { p: view.followPos, v: view.followVel };
+     spring(state, max, FOLLOW_SPRING);
+     if (state.p >= max) { state.p = max; state.v = Math.min(0, state.v); }
+     view.followMoving = !(max - state.p < 0.5 && Math.abs(state.v) < 4);
+     if (!view.followMoving) { state.p = max; state.v = 0; }
+     moving ||= view.followMoving;
+     view.followPos = top = state.p; view.followVel = state.v;
+    }
+   }
+   if (size.height && Math.abs(size.height - size.card) > 0.01) view.el.style.height = `${size.height.toFixed(2)}px`;
+   if (Math.abs(top - size.top) > 0.05) { scroll.scrollTop = top; view.lastTop = view.followPos = scroll.scrollTop; }
+   this.markScroll(view, size.inner - last, max - top, top);
+  }
+  if (growing) this.chat.viewOf(this.conv)?.followBottom();
+  if (moving) this.touch();
+  else { this.passedAt = 0; if (growing && !writing && settled) this.ungrow(); }
+ }
+
+ ungrow() {
+  this.heights = null;
+  for (const view of this.cards.values()) if (view.slot !== FUSE) view.el.style.height = '';
  }
 
  animateEnter() {
   const list = [...this.cards.values()];
   list.forEach((view, i) => {
    view.el.animate([
-    { opacity: 0, transform: 'translateY(16px) scale(0.975)', filter: 'blur(4px)' },
-    { opacity: 1, transform: 'none', filter: 'blur(0px)' },
-   ], { duration: 420, delay: i * 55, easing: EASE.out, fill: 'backwards' });
+    { opacity: 0, transform: 'translateY(16px) scale(0.975)' },
+    { opacity: 1, transform: 'none' },
+   ], { duration: 520, delay: i * 70, easing: EASE.out, fill: 'backwards' });
   });
  }
 
@@ -1202,6 +1257,7 @@ class MultiTurnView {
  dismissCardGhost(slotId) {
   const view = this.cards.get(slotId);
   if (!view) return;
+  if (slotId === FUSE) { this.speakFused(view); return; }
   const status = view.status;
   if (!status || status.hidden || status.classList.contains('is-gone')) return;
   status.classList.add('is-gone');
@@ -1212,12 +1268,10 @@ class MultiTurnView {
   status.animate([
    { height: `${h}px`, opacity: 1 },
    { height: '0px', opacity: 0, marginBottom: '0px' },
-  ], { duration: 220, easing: EASE.motion }).finished.then(() => {
+  ], { duration: 220, easing: EASE.motion }).finished.catch(() => {}).then(() => {
    status.hidden = true;
    status.style.overflow = '';
-  }, () => {
-   status.hidden = true;
-   status.style.overflow = '';
+   this.touch();
   });
  }
 
@@ -1280,6 +1334,7 @@ class MultiTurnView {
   view.pickBtn.hidden = !hasText;
   view.pickBtn.disabled = !hasText;
   this.syncFuse();
+  this.touch();
   this.queueScrollSync(view);
   if (view.follow) this.followCardBottom(view);
  }
@@ -1296,6 +1351,8 @@ class MultiTurnView {
   }
   this.clearKept();
   if (reducedMotion() || !this.el.isConnected || !chosen) { this.fuseEl.hidden = true; return Promise.resolve(null); }
+  // The one made of all the others is already where it is to stay.
+  if (chosenSlotId === FUSE) return Promise.resolve(null);
   this.el.classList.add('is-resolving');
   const anims = [];
   if (!this.fuseEl.hidden) {
@@ -1442,64 +1499,64 @@ class MultiTurnView {
   }).join('')}</span>`;
  }
 
- // While the answers are made into one they fold away whole, and each one's mark flies into the head of the card being
- // written; a fuse that comes to nothing opens them again where they stood.
+ // While the answers are made into one, their words come loose and draw together (gather.js) where the one answer is to
+ // stand, and the cards they leave fold away; a fuse that comes to nothing opens them again where they stood.
  setFusing(on) {
   clearTimeout(this.foldTimer);
+  const view = this.cards.get(FUSE);
+  if (on && view) {
+   const thread = this.el.closest('.thread'), from = [...this.cards.values()].filter(v => v.slot !== FUSE && v.el.offsetHeight);
+   this.fitFused();
+   if (thread && window.Gather?.able()) {
+    const marks = from.map(v => v.el.querySelector('.multi-card-mark')).filter(Boolean).map(mark => ({ html: mark.innerHTML, rect: mark.getBoundingClientRect() }));
+    this.gather = new Gather({ thread, stage: view.status, cards: from.map(v => v.content), marks, front: () => this.frontOf(view) });
+   }
+   // From the height they grew to, the cards close in one motion with everything else.
+   for (const v of from) v.el.style.height = `${v.el.offsetHeight}px`;
+   void this.el.offsetHeight;
+  }
   this.el.classList.add('is-folding');
   if (on) {
-   const view = this.cards.get(FUSE);
-   const from = !reducedMotion() && !this.isDeckMode()
-    ? [...this.cards.values()].filter(v => v.slot !== FUSE).map(v => ({ slot: v.slot, mark: v.el.querySelector('.multi-card-mark'), rect: v.el.querySelector('.multi-card-mark')?.getBoundingClientRect() })).filter(f => f.rect?.width)
-    : [];
    this.el.classList.add('is-fusing');
-   if (this.isDeckMode()) this.selectTab(FUSE, true);
-   if (view && !reducedMotion()) {
-    view.el.animate([
-     { transform: 'translateY(10px) scale(0.985)' },
-     { transform: 'none' },
-    ], { duration: 520, delay: 40, easing: EASE.motion, fill: 'backwards' });
-    for (const part of [view.el.querySelector('.multi-card-body'), view.el.querySelector('.multi-card-status'), view.el.querySelector('.multi-card-head-actions')]) {
-     part?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: 260, easing: 'ease-out', fill: 'backwards' });
-    }
-    for (const part of view.el.querySelectorAll('.multi-card-name, .multi-card-effort')) {
-     part.animate([{ opacity: 0, transform: 'translateX(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 380, easing: EASE.out, fill: 'backwards' });
-    }
-    this.flyMarks(view, from);
-   }
+   if (this.isDeckMode()) this.selectTab(FUSE, false);
+   for (const v of this.cards.values()) v.el.style.height = '';
+   if (view) { view.el.classList.add('is-gathering'); view.el.classList.toggle('is-bare', !this.gather); }
   } else {
+   this.gather?.scatter();
+   this.gather = null;
    this.el.classList.remove('is-fusing');
    if (this.focusedSlot === FUSE) this.focusedSlot = this.entry.responses[0]?.slot || '';
   }
+  this.heights = null;
   this.foldTimer = setTimeout(() => this.el.classList.remove('is-folding'), 900);
   this.syncFuse();
  }
 
- // Each answer's mark glides from its card into its place in the fused head, following that place as the cards close.
- flyMarks(view, from) {
-  const layer = document.body;
-  for (const [i, f] of from.entries()) {
-   const target = view.el.querySelector(`.multi-card-from [data-from="${CSS.escape(f.slot)}"]`);
-   if (!target) continue;
-   const ghost = f.mark.cloneNode(true);
-   ghost.classList.add('multi-mark-flight');
-   Object.assign(ghost.style, { left: `${f.rect.left}px`, top: `${f.rect.top}px`, width: `${f.rect.width}px`, height: `${f.rect.height}px` });
-   layer.append(ghost);
-   target.style.visibility = 'hidden';
-   const delay = 60 + i * 70, dur = 620, t0 = performance.now() + delay;
-   const ease = x => 1 - Math.pow(1 - x, 3.2);
-   const step = now => {
-    if (!ghost.isConnected) return;
-    const k = Math.min(1, Math.max(0, (now - t0) / dur)), e = ease(k), to = target.getBoundingClientRect();
-    const x = f.rect.left + (to.left - f.rect.left) * e, y = f.rect.top + (to.top - f.rect.top) * e;
-    const lift = Math.sin(Math.PI * k) * -18;
-    ghost.style.transform = `translate(${(x - f.rect.left).toFixed(2)}px, ${(y - f.rect.top + lift).toFixed(2)}px) scale(${1 + Math.sin(Math.PI * k) * 0.08})`;
-    if (k < 1 && to.width) requestAnimationFrame(step);
-    else { target.style.visibility = ''; ghost.remove(); }
-   };
-   requestAnimationFrame(step);
-   setTimeout(() => { if (ghost.isConnected) { target.style.visibility = ''; ghost.remove(); } }, delay + dur + 400);
-  }
+ // As wide as a reply in this chat, whatever the cards took.
+ fitFused() {
+  const view = this.cards.get(FUSE), list = this.conv?.list;
+  if (!view || !list?.clientWidth) return;
+  const look = getComputedStyle(list);
+  view.el.style.width = `${list.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight)}px`;
+ }
+
+ // Its first words: the ghost goes into them, and the room it had closes as they fill it.
+ speakFused(view) {
+  if (!view.el.classList.contains('is-gathering')) return;
+  view.el.classList.remove('is-gathering');
+  view.el.classList.add('is-speaking');
+  view.status.classList.add('is-gone');
+  this.gather?.speak();
+ }
+
+ // Where the words of the one answer are being written now.
+ frontOf(view) {
+  const last = view.stream?.alive.at(-1)?.el;
+  if (last?.isConnected) { const box = last.getBoundingClientRect(); return { x: box.right, y: box.top + box.height / 2 }; }
+  const block = view.content.lastElementChild;
+  if (!block) return null;
+  const box = block.getBoundingClientRect();
+  return { x: box.left + Math.min(box.width, 40), y: box.bottom - 10 };
  }
 
  // A fuse that came to nothing: the answers unfold and the button says so, once.
@@ -1536,7 +1593,16 @@ class MultiTurnView {
   this.fuseClear.hidden = !count;
   if (!failed) this.fuseBtn.title = t(count ? 'multi.fuse.kept.hint' : 'multi.fuse.hint');
   this.fuseEl.classList.toggle('has-kept', !!count);
-  if (show === !this.fuseEl.hidden) return;
+  if (show === !this.fuseEl.hidden || (!show && this.fuseGoing)) return;
+  // Pressed, the button goes with the cards over it, its room closing as theirs does.
+  if (!show && this.el.classList.contains('is-fusing') && !reducedMotion()) {
+   const gap = parseFloat(getComputedStyle(this.el).rowGap) || 0;
+   this.fuseEl.style.overflow = 'hidden';
+   this.fuseGoing = this.fuseEl.animate([{ height: `${this.fuseEl.offsetHeight}px`, opacity: 1 }, { opacity: 0, offset: 0.4 }, { height: '0px', marginTop: `${-gap}px`, paddingTop: '0px', paddingBottom: '0px', opacity: 0 }], { duration: 520, easing: EASE.motion });
+   this.fuseGoing.finished.catch(() => {}).then(() => { this.fuseGoing = null; this.fuseEl.style.overflow = ''; if (!this.canFuse()) this.fuseEl.hidden = true; });
+   return;
+  }
+  this.fuseGoing?.cancel();
   this.fuseEl.hidden = !show;
   if (show && this.el.isConnected && !reducedMotion()) {
    this.fuseEl.animate([
@@ -1649,6 +1715,8 @@ class MultiTurnView {
   const changed = nextNarrow !== this.narrow;
   this.narrow = nextNarrow;
   const deck = this.isDeckMode();
+  if (changed) this.heights = null;
+  this.fitFused();
   this.el.classList.toggle('is-deck', deck);
   this.el.classList.toggle('is-narrow', this.narrow);
   this.gridBtn.hidden = this.narrow || !this.userFocused;
@@ -1774,6 +1842,11 @@ class MultiTurnView {
 
  dispose() {
   clearTimeout(this.failTimer);
+  cancelAnimationFrame(this.passing);
+  this.passing = 0;
+  this.heights = null;
+  this.gather?.done();
+  this.gather = null;
   this.clearKept();
   this.ro?.disconnect?.();
   this.scrollRo?.disconnect?.();
@@ -1795,6 +1868,8 @@ window.MultiChat = {
  dealSign,
  makeSlotId,
  providerMark,
+ makerOf,
+ modelMark,
  shortTokens,
  formatElapsed,
  effortName,

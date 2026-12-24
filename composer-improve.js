@@ -641,6 +641,13 @@ class ComposerImprove {
     lift = Math.ceil(roster.offsetHeight + 8);
    }
   }
+  // The offer to ask several models (compare-invite.js) goes while the button is a word; in a narrow window even the
+  // round button has no room beside it and stands over it.
+  const invite = this.composer.querySelector(':scope > .compare-invite:not([inert])');
+  if (invite?.offsetWidth) {
+   const size = this.go?.offsetHeight || 30, round = this.undoStack.length ? size * 2 + 6 : size;
+   if (invite.offsetLeft - invite.offsetWidth / 2 < 8 + shift + round + 10) lift = Math.max(lift, invite.offsetHeight);
+  }
   const approvalPill = this.composer.querySelector('.approval-pill:not(.is-leaving)');
   if (approvalPill && !approvalPill.hidden && approvalPill.offsetHeight > 0) {
    const pillLift = Math.ceil(approvalPill.offsetHeight + 10) + (rosterVisible ? Math.ceil(roster.offsetHeight + 10) : 0);

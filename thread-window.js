@@ -46,8 +46,12 @@ function watch(thread) {
  const depth = el => el.getBoundingClientRect().top - thread.getBoundingClientRect().top + thread.scrollTop;
  let held = null;
  const note = () => {
-  const list = now(), el = list && !list.classList.contains('is-settling') ? first(list) : null;
-  held = el && { el, list, depth: depth(el), end: thread.scrollHeight - thread.scrollTop - thread.clientHeight < 2 };
+  const list = now();
+  if (!list || list.classList.contains('is-settling')) { held = null; return; }
+  // At its end, or on its way there after a reply being written, the chat is held by its end: no block is looked for.
+  if (followers.get(thread)?.() || thread.scrollHeight - thread.scrollTop - thread.clientHeight < 2) { held = list.childElementCount ? { el: list, list, depth: 0, end: true } : null; return; }
+  const el = first(list);
+  held = el && { el, list, depth: depth(el), end: false };
  };
  const hold = () => {
   const was = held;

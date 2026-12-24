@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- The answers that pass by on the website (site.js): the app's own widgets and drawings, alive, on a ground one can see
+     through. build.cjs puts in the app's styles and the scripts that draw. ?lang=en|ru|uk -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<title>OpenGhost</title>
+<script>
+// The app's scripts read their settings from here; the demo's own, kept at the same address, stay as they are.
+(() => {
+ const lang = /^(ru|uk)$/.exec(new URLSearchParams(location.search).get('lang') || '')?.[0] || 'en', kept = new Map([['openghost.lang', lang], ['openghost.theme', 'brand']]);
+ const store = { get length() { return kept.size; }, key: k => [...kept.keys()][k] ?? null, getItem: key => kept.get(String(key)) ?? null, setItem: (key, value) => { kept.set(String(key), String(value)); }, removeItem: key => { kept.delete(String(key)); }, clear: () => kept.clear() };
+ Object.defineProperty(window, 'localStorage', { configurable: true, get: () => store });
+ document.documentElement.lang = lang;
+})();
+</script>
+<!-- styles -->
+<style>
+ html, body { height: 100%; margin: 0; overflow: hidden; background: transparent !important; }
+ body::before, body::after { display: none !important; }
+ :root { --strip-card: rgb(237, 227, 211); }
+ @media (prefers-color-scheme: dark) { :root { --strip-card: rgb(49, 50, 56); } }
+ .card { position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 24px; background: var(--strip-card); will-change: transform; }
+ .answer { position: absolute; left: 50%; top: 50%; width: 560px; }
+ .answer .diagram, .answer og-block { margin: 0 !important; }
+ .answer .dg-tools { display: none !important; }
+</style>
+</head>
+<body>
+<div id="row"></div>
+<!-- scripts -->
+<script src="strip.js"></script>
+</body>
+</html>

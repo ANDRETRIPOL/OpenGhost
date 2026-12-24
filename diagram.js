@@ -3511,10 +3511,12 @@ function fvPlaces(page, rows) {
  // Which of them are folders: the menu of a row says what it opens.
  places.folders = new Set(['fv:head']);
  places.set('fv:head', base);
+ places.files = [];
  rows.forEach(({ entry, depth }, i) => {
   trail.length = depth;
   trail.push(entry.name);
   places.set(`fv:row:${i}:${entry.name}`, [root, ...trail].join(sep));
+  if (!entry.folder) places.files.push({ key: `fv:row:${i}:${entry.name}`, name: entry.name });
   if (entry.folder) places.folders.add(`fv:row:${i}:${entry.name}`);
  });
  return places;
@@ -7370,14 +7372,17 @@ class DiagramView {
   this.observer.observe(this.stage);
   this.stage.addEventListener('dblclick', event => this.rename(event));
   this.stage.addEventListener('click', event => this.openPlace(event));
+  this.stage.addEventListener('contextmenu', event => this.openPlace(event));
   this.stage.addEventListener('pointerover', event => this.focusPie(event));
   this.stage.addEventListener('pointerleave', () => this.focusPie(null));
   this.frame.addEventListener('pointermove', event => this.pointer(event));
   this.frame.addEventListener('pointerleave', () => this.pointer(null));
  }
 
- // A press on a file or a folder of a list calls a small menu by the pointer (place-menu.js): open it, copy its path,
- // open a terminal there. One that is no longer there shakes its head.
+ // A press on a file of a list opens it in the app (file-viewer.js), the other files of the list a leaf away; a page
+ // opens in the browser and a folder in the file manager. The right button, or a file the viewer has nothing to show of,
+ // calls a small menu by the pointer (place-menu.js): open it in its own program, copy its path, open a terminal there.
+ // One that is no longer there shakes its head.
  openPlace(event) {
   const el = event.target.closest?.('[data-key]'), place = el && this.result?.places?.get(el.dataset.key);
   if (!place || String(getSelection()) || el.classList.contains('is-gone')) return;
@@ -7386,8 +7391,22 @@ class DiagramView {
    el.classList.add('is-gone');
    setTimeout(() => el.classList.remove('is-gone'), 450);
   };
-  if (!window.PlaceMenu) { window.openghost.openPath(place).then(gone).catch(() => {}); return; }
-  PlaceMenu.show({ place, row: el, x: event.clientX, y: event.clientY, folder: !!this.result.places.folders?.has(el.dataset.key), gone });
+  const { places } = this.result, key = el.dataset.key, folder = !!places.folders?.has(key), name = places.files?.find(file => file.key === key)?.name || '';
+  const open = () => window.openghost?.openPath?.(place).then(gone).catch(() => {});
+  const right = event.type === 'contextmenu', page = /\.html?$/i.test(name), shown = !folder && !!window.FileViewer?.shows(name);
+  if (right) event.preventDefault();
+  if (!window.PlaceMenu || (!right && (folder || page))) { open(); return; }
+  if (right || !shown) { PlaceMenu.show({ place, row: el, x: event.clientX, y: event.clientY, folder, gone }); return; }
+  const files = places.files.filter(file => FileViewer.shows(file.name));
+  Promise.resolve(window.openghost?.pathKind?.(place)).then(kind => {
+   if (kind === 'missing') { gone(kind); return; }
+   // A folder the agent wrote down as a file.
+   if (kind === 'folder') { open(); return; }
+   FileViewer.open({
+    items: files.map(file => ({ name: file.name, path: places.get(file.key), info: FileKinds.describe(file.name) })),
+    index: files.findIndex(file => file.key === key), opener: el,
+   });
+  }).catch(() => {});
  }
 
  // A stage that is not on the page yet has no width to tell: it is asked again until it has one.

@@ -160,21 +160,30 @@ function kindOf(v) {
 }
 const show = v => typeof v === 'boolean' ? (v ? 'True' : 'False') : String(v);
 
-// ── Flights: a value goes along a soft arc, by transform (it glides between pixels), eased in and out as one motion.
+// Where the words of a node stand: the node itself may be as wide as its row, and its middle is then nowhere near them.
+function spot(node) {
+ const range = document.createRange();
+ range.selectNodeContents(node);
+ const text = range.getBoundingClientRect();
+ return text.width ? text : node.getBoundingClientRect();
+}
+
+// ── Flights: a value goes along a soft arc, by transform (it glides between pixels), eased in and out as one motion. The
+// place it goes to is looked at again on every frame: the widget grows and its rows move while the value is on its way.
 function fly(card, from, to, text, tone, ms = 680) {
  if (!from || !to || reduced()) return Promise.resolve();
- const c = card.getBoundingClientRect(), a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+ const c = card.getBoundingClientRect(), a = spot(from), b = spot(to);
  if (!a.width || !b.width) return Promise.resolve();
  const g = el('div', `cd-ghost tone-${tone}`, esc(text));
  card.append(g);
  const w = g.offsetWidth, h = g.offsetHeight;
  const x0 = a.left - c.left + a.width / 2 - w / 2, y0 = a.top - c.top + a.height / 2 - h / 2;
- const x1 = b.left - c.left + b.width / 2 - w / 2, y1 = b.top - c.top + b.height / 2 - h / 2;
- const cx = (x0 + x1) / 2, cy = Math.min(y0, y1) - Math.min(70, 24 + Math.hypot(x1 - x0, y1 - y0) * 0.18);
+ const end = () => { const c = card.getBoundingClientRect(), b = spot(to); return [b.left - c.left + b.width / 2 - w / 2, b.top - c.top + b.height / 2 - h / 2]; };
  return new Promise(res => {
   const t0 = performance.now();
   const frame = () => {
-   const k = Math.min(1, (performance.now() - t0) / (ms * SLOW())), e = ease(k), u = 1 - e;
+   const k = Math.min(1, (performance.now() - t0) / (ms * SLOW())), e = ease(k), u = 1 - e, [x1, y1] = end();
+   const cx = (x0 + x1) / 2, cy = Math.min(y0, y1) - Math.min(70, 24 + Math.hypot(x1 - x0, y1 - y0) * 0.18);
    const x = u * u * x0 + 2 * u * e * cx + e * e * x1, y = u * u * y0 + 2 * u * e * cy + e * e * y1;
    g.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${1 + 0.08 * Math.sin(Math.PI * e)})`;
    g.style.opacity = k > 0.88 ? String(1 - (k - 0.88) / 0.12) : '1';
@@ -191,7 +200,7 @@ function dropOld(card, node) {
  if (!r.width) return;
  const g = el('div', 'cd-old', esc(old));
  const cs = getComputedStyle(node);
- g.style.cssText = `left:${r.left - c.left}px;top:${r.top - c.top}px;font:${cs.font};letter-spacing:${cs.letterSpacing}`;
+ g.style.cssText = `left:${r.left - c.left}px;top:${r.top - c.top}px;font:${cs.fontWeight} ${cs.fontSize} / ${cs.lineHeight} ${cs.fontFamily};letter-spacing:${cs.letterSpacing}`;
  card.append(g);
  g.animate([{ transform: 'translate3d(0,0,0)', opacity: 1 }, { transform: 'translate3d(0,18px,0)', opacity: 0 }], { duration: 520 * SLOW(), easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' }).finished.then(() => g.remove(), () => g.remove());
 }
@@ -346,8 +355,12 @@ function stage(root, spec) {
      let vv = body.querySelector('.cd-vv');
      if (!vv) { body.innerHTML = '<span class="cd-vv"></span>'; vv = body.querySelector('.cd-vv'); }
      n.classList.remove('is-empty');
+     const bare = !vv.textContent;
+     // With nothing in it yet, the new value already stands there unseen, so that there is a place to fly to.
+     if (bare) { vv.textContent = show(v); vv.style.visibility = 'hidden'; }
      if (changedName && motion.result && !motion.used) { motion.used = true; await fly(motion.card, motion.result, vv, motion.result.textContent, tone(name)); }
-     if (vv.textContent) dropOld(motion.card, vv);
+     vv.style.visibility = '';
+     if (!bare) dropOld(motion.card, vv);
      vv.textContent = show(v);
      flash(n);
     } else {
@@ -356,7 +369,14 @@ function stage(root, spec) {
      body.innerHTML = valueHtml(v, name);
      n.classList.toggle('is-empty', k === 'empty');
      const target = body.firstElementChild || n;
-     if (anim && changedName && motion.result && !motion.used && k !== 'empty') { motion.used = true; target.style.visibility = 'hidden'; await fly(motion.card, motion.result, target, motion.result.textContent, tone(name)); target.style.visibility = ''; }
+     if (anim && changedName && motion.result && !motion.used && k !== 'empty') { 
+      motion.used = true;
+      // Of a list, the result is one item: it goes to that one, and the others wait for it.
+      const said = motion.result.textContent.trim(), items = [...target.querySelectorAll('.cd-iv')], goal = items.find(item => item.textContent.trim() === said) || items[0] || target;
+      target.style.visibility = 'hidden';
+      await fly(motion.card, motion.result, goal, motion.result.textContent, tone(name));
+      target.style.visibility = '';
+     }
      if (anim && !born) flash(n);
      if (k === 'ptr' || k === 'ref') freshWires.add(`${fi}:${name}`);
     }

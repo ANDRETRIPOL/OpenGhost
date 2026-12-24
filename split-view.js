@@ -119,10 +119,14 @@ class SplitPane {
   window.WorkspaceMode?.watchComposer?.(this.composer);
   this.input.addEventListener('input', () => { this.sync(); clearTimeout(this.timer); this.timer = setTimeout(() => this.keep(), 300); });
   this.input.addEventListener('keydown', event => {
-   if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-   if ((event.key === 'Tab' || event.key === 'ArrowRight') && !this.input.value && this.chat.prediction) {
+   if (event.isComposing || event.altKey || event.shiftKey) return;
+   const enter = QueuedRing.enter(event);
+   if (enter) {
+    // Ctrl+Enter (Cmd+Enter on a Mac) sends now, to be read by the agent at once; Enter only sends.
+    event.preventDefault(); this.send(enter === 'now');
+   } else if (!event.ctrlKey && !event.metaKey && (event.key === 'Tab' || event.key === 'ArrowRight') && !this.input.value && this.chat.prediction) {
     event.preventDefault(); this.text.place(this.chat.takePrediction()); this.sync();
-   } else if (event.key === 'Enter') { event.preventDefault(); this.send(); }
+   }
   });
   this.sendButton.addEventListener('composer-send', () => this.send());
   this.sendButton.addEventListener('composer-stop', () => { this.chat.stop(); this.sync(); });
@@ -228,10 +232,10 @@ class SplitPane {
   this.miniButton.title = I18n.t(`mini.${state}`);
  }
 
- send() {
+ send(now = false) {
   if (this.improve?.busy) return;
   const text = this.text.text().trim();
-  if ((!text && !this.attachments.count) || !this.chat.send(text, this.attachments.items)) return;
+  if ((!text && !this.attachments.count) || !this.chat.send(text, this.attachments.items, { now })) return;
   this.attachments.take(); this.input.value = ''; this.text.refresh(); this.improve?.reset(); this.inputBar.update(); this.sync(); this.keep();
  }
 }
@@ -379,11 +383,22 @@ class SplitView {
   if (this.opened && [this.chat.activeId, this.pane?.chat.activeId].includes(id)) this.close();
   else { this.pairs.remove(id); this.changed(); }
  }
+ // The window's width, asked of the page once and again only after it has changed: this is needed at every step of a turn,
+ // and each asking had the page laid out anew.
+ get wide() {
+  if (!this.widths && window.ResizeObserver) {
+   const forget = () => { this.wideNow = 0; };
+   this.widths = new ResizeObserver(forget);
+   this.widths.observe(this.app);
+   window.addEventListener('resize', forget, { capture: true });
+  }
+  return this.wideNow ||= this.app.clientWidth;
+ }
  canFit() {
   const canGrow = typeof window.openghost?.size?.setSplit === 'function';
   const width = canGrow && !this.opened
-   ? Math.max(this.app.clientWidth, window.screen?.availWidth || 0)
-   : this.app.clientWidth;
+   ? Math.max(this.wide, window.screen?.availWidth || 0)
+   : this.wide;
   return !!SplitSizing.fit(width - 2 * this.sidePanels.gap());
  }
  syncToggle() {

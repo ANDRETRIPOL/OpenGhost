@@ -255,17 +255,18 @@ async function hydrateRealPeaks(url, barEls) {
    const n = barEls.length;
    const step = Math.max(1, Math.floor(data.length / n));
    const peaks = [];
-   let maxPeak = 0.001;
    for (let i = 0; i < n; i++) {
+    // How loud each part is as a whole: a finished song touches its loudest in every part, and by its peaks it was a
+    // row of bars of one height.
     let sum = 0;
     const from = i * step, to = Math.min(data.length, from + step);
-    for (let j = from; j < to; j++) { const v = Math.abs(data[j]); if (v > sum) sum = v; }
-    peaks.push(sum);
-    if (sum > maxPeak) maxPeak = sum;
+    for (let j = from; j < to; j++) sum += data[j] * data[j];
+    peaks.push(Math.sqrt(sum / Math.max(1, to - from)));
    }
+   const loud = Math.max(0.0005, ...peaks), quiet = Math.min(...peaks.filter(peak => peak > loud * 0.06), loud) * 0.7;
    for (let i = 0; i < n; i++) {
-    const norm = peaks[i] / maxPeak;
-    const pct = norm < 0.06 ? 11 : Math.round(16 + Math.pow(norm, 0.78) * 80);
+    const norm = Math.max(0, (peaks[i] - quiet) / (loud - quiet || 1));
+    const pct = peaks[i] < loud * 0.06 ? 11 : Math.round(16 + Math.pow(norm, 0.9) * 80);
     barEls[i].style.setProperty('--h', `${Math.max(11, Math.min(96, pct))}%`);
    }
   } finally {

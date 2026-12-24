@@ -9,9 +9,10 @@
 const Core = window.CalendarCore;
 const Store = window.CalendarStore;
 // A word with a count takes the form for that count where the language has one («1 событие», «2 события», «5 событий»).
+// Where it has none, its one wording for any number stands, not the English form.
 const t = (key, params) => {
  const I = window.I18n;
- if (typeof params?.n === 'number') { const form = `${key}.${new Intl.PluralRules(I.lang || 'en').select(params.n)}`; if (I.has(form)) return I.t(form, params); }
+ if (typeof params?.n === 'number') { const form = `${key}.${new Intl.PluralRules(I.lang || 'en').select(params.n)}`; if (I.own(form)) return I.t(form, params); }
  return I.t(key, params);
 };
 const lang = () => window.I18n?.lang || 'en';

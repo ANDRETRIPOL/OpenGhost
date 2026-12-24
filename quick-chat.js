@@ -545,20 +545,22 @@ class QuickChat {
   if (working !== this.working) quick.working(this.working = working);
  }
 
- submit() {
+ submit(now = false) {
   const text = this.text.text().trim();
   if (!text && !this.attachments.count) return;
-  if (!this.chat.send(text, this.attachments.items)) return;
+  if (!this.chat.send(text, this.attachments.items, { now })) return;
   this.attachments.take();
   this.input.value = '';
   this.text.refresh();
   this.sync();
  }
 
+ // Enter sends; Ctrl+Enter (Cmd+Enter on a Mac) sends now, to be read by the agent at once.
  onKey(event) {
-  if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+  const enter = QueuedRing.enter(event);
+  if (!enter) return;
   event.preventDefault();
-  this.submit();
+  this.submit(enter === 'now');
  }
 
  // A new, empty chat. The one that was here stays in the list; an agent at work in it goes on.

@@ -3,12 +3,26 @@
 
 // What a new version brings, shown once on the first start after the app has updated itself: a small window as the
 // settings are, with the new features each as a picture and a few words beside it, and the smaller changes under them
-// as a line each with its sign (change-icons.js). Someone who has just installed the app is shown the welcome cards
-// instead (welcome-tour.js), and this version counts as seen.
+// as a line each with its sign (change-icons.js). To someone who has just installed the app nothing is new: this version
+// counts as seen.
 //
 // A version's entry: `features` with a picture of each (whats-new/<version>/<picture>-<theme>.png), `changes` with the
 // sign of each. Their words are in the languages' files, as news.<version>.<key>.title and .text.
 const RELEASES = {
+ '1.6.4': {
+  features: [
+   { key: 'ghost', picture: 'ghost' },
+   { key: 'begin', picture: 'begin' },
+   { key: 'gather', picture: 'gather' },
+  ],
+  changes: [
+   { key: 'files', icon: 'files' },
+   { key: 'atonce', icon: 'agent' },
+   { key: 'calm', icon: 'speed' },
+   { key: 'local', icon: 'local' },
+   { key: 'fixes', icon: 'fix' },
+  ],
+ },
  '1.6.3': {
   features: [
    { key: 'look', picture: 'look' },
@@ -133,8 +147,7 @@ class WhatsNew {
  // version as seen.
  static async start({ library, onDone } = {}) {
   try {
-   // Whether the welcome cards were ever seen is read first, before they could count themselves seen on this very start
-   // (welcome-tour.js writes that once the opening has played): read later, a first start looked like an update.
+   // Up to 1.6.3 a first start showed welcome cards and kept that under `tour`: someone who has seen them is no newcomer.
    const [info, seen, tour] = await Promise.all([window.openghost?.about?.(), ChatStore.read(KEY), ChatStore.read('tour')]);
    const version = info?.version;
    if (!version) return;

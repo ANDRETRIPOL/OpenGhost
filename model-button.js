@@ -64,7 +64,9 @@ class ModelButton extends IconButton {
  naturalWidth(){const most=parseFloat(getComputedStyle(this).maxWidth)||Infinity,pad=parseFloat(getComputedStyle(this.button).paddingLeft)+parseFloat(getComputedStyle(this.button).paddingRight);return Math.min(most,Math.ceil(this.label.getBoundingClientRect().width+pad))}
  // `rest`: the colour it comes to, not the one it is passing through (the button takes its colour back with a little
  // fade as the menu closes): the colour change is let go of, which the name, away while the menu is open, does not show.
- labelStyle(rest=false){if(rest){const button=this.button;button.style.transitionProperty='background-color';void getComputedStyle(this.label).color;button.style.transitionProperty=''}const style=getComputedStyle(this.label),size=parseFloat(style.fontSize);return {size,color:style.color,weight:parseFloat(style.fontWeight),spacing:(parseFloat(style.letterSpacing)||0)/size}}
+ labelStyle(rest=false){if(rest){const button=this.button;button.style.transitionProperty='background-color';void getComputedStyle(this.label).color;button.style.transitionProperty=''}const style=getComputedStyle(this.label),size=parseFloat(style.fontSize);return {size,color:style.color,weight:parseFloat(style.fontWeight),spacing:(parseFloat(style.letterSpacing)||0)/size,room:this.room}}
+ // How much of a name too long for the button is seen, its "…" with it; 0 for one that fits.
+ get room(){const seen=this.glyph.getBoundingClientRect().width;return this.label.getBoundingClientRect().width>seen+.5?seen:0}
  away(hidden){this.label.getAnimations().forEach(a=>a.cancel());this.label.classList.toggle('is-away',hidden)}
  // The name fades out or back in while the menu's flying copy of it crosses it, so the two hand over without a gap.
  fadeName(shown,duration,delay=0){

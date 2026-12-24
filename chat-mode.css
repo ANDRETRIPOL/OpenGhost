@@ -222,6 +222,19 @@ html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking) .composer-a
   gap: 2px;
 }
 
+/* What a model that draws is told (media-bar.js) stands under the row, the whole width of it. With no place of its own it
+   was pressed into the column of the plus, and held the field's words off to the right after the model was gone. */
+html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking) > .media-bar {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  margin-bottom: 0;
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking) > .media-bar .media-bar-inner {
+  padding: 8px 2px 1px;
+  border-bottom: 0;
+}
+
 /* Mini chat has no model/effort/economy pair in its composer, so use a crisp 3-column pill track. */
 html[data-workspace="chat"]:not(.is-quick) .mini .composer:not(.is-asking) {
   grid-template-columns: auto minmax(0, 1fr) auto;

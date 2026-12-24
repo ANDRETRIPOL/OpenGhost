@@ -1,8 +1,8 @@
 (() => {
 'use strict';
 
-// The menu of a file or a folder in a list the agent has drawn in the chat (diagram.js): a press on the row calls it by
-// the pointer, and it offers to open the thing, copy its path or open a terminal there. It is the chat's dots' menu
+// The menu of a file or a folder in a list the agent has drawn in the chat (diagram.js): the right button on the
+// row, or a press on a file the app has no viewer for, calls it by the pointer, and it offers to open the thing, copy its path or open a terminal there. It is the chat's dots' menu
 // (row-menu.js), the same glass, lines and motion; only where it stands differs.
 const EDGE = 8;
 // A press on the row whose menu is open puts it away; the click that follows must not call it back.

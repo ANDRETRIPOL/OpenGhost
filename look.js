@@ -3,7 +3,8 @@
 
 // The looks picked in Settings → Appearance: the colour of the user's own messages, the chat's ground and the texture of
 // that ground (chat-texture.js). Each theme
-// keeps its own pick, and until something is picked a theme looks as it always did. Like the theme, the pick lands on
+// keeps its own pick, and until something is picked a theme looks as it always did; the Ghost theme (theme.js, `brand`) is made
+// of BRAND and never changes. Like the theme, the pick lands on
 // <html> before the first paint, and every window of the app takes it as soon as another one changes it.
 const KEY = 'openghost.look';
 const STOCK = 'stock';
@@ -89,7 +90,7 @@ const SUITS = {
  },
  light: {
   cloud: ['graphite', 'storm', 'cobalt', 'sky'],
-  cream: ['mocha', 'ember', 'honey', 'emerald'],
+  cream: ['storm', 'mocha', 'ember', 'honey', 'emerald'],
   sand: ['mocha', 'graphite', 'lagoon', 'honey'],
   apricot: ['ember', 'raspberry', 'apricot', 'mocha'],
   petal: ['raspberry', 'orchid', 'petal', 'graphite'],
@@ -99,11 +100,26 @@ const SUITS = {
  },
 };
 const PARTS = { bubble: () => BUBBLES, ground: theme => GROUNDS[theme], texture: () => TEXTURES };
+const BRAND = {
+ dark: { bubble: 'cobalt', ground: 'graphite', texture: 'grain' },
+ light: { bubble: 'storm', ground: 'cream', texture: 'grain' },
+};
+// Its message field is of the chat's own ground, whichever that is: a step lighter, with a trace of the cloth under the
+// sidebar in it (dune at night, stone by day). Seen beside the ground, not before it.
+const FIELD = { dark: { lift: 8, to: [160, 74, 31], trace: 0.022, border: 8 }, light: { white: 0.5, to: [207, 204, 196], trace: 0.05, border: -13 } };
+function fieldOf(ground, name) {
+ const { lift = 0, white = 0, to, trace } = FIELD[name];
+ return ground.map((value, k) => { const own = value + lift + (255 - value - lift) * white; return Math.round(own + (to[k] - own) * trace); });
+}
 // What follows the ground: on the dark theme the message field, its edge and the fine line inside a card's rim are a
 // touch lighter than the chat, by this much.
 const LIFT = { composer: 7, border: 14, contour: 10 };
+const STOCK_GROUND = { dark: [25, 25, 25], light: [255, 255, 255] };
 const VEIL = { dark: 0.86, light: 0.84 };
-const VARS = ['--user-bubble', '--user-bubble-fg', '--chat-texture', '--chat-bg', '--drop-veil-bg', '--composer-bg', '--composer-border', '--contour-inner'];
+const VARS = ['--user-bubble', '--user-bubble-fg', '--chat-texture', '--chat-bg', '--drop-veil-bg', '--composer-bg', '--composer-border', '--contour-inner', '--tint-bg', '--tint-border'];
+
+// The opening's ground (splash.js), there only while it plays.
+const OPENING = ['--opening-bg', '--opening-texture'];
 
 const root = document.documentElement;
 const listeners = new Set();
@@ -117,27 +133,47 @@ function read() {
  for (const theme of ['dark', 'light']) {
   look[theme] = {};
   for (const part of Object.keys(PARTS)) {
-   const was = saved?.[theme]?.[part], id = (part === 'ground' ? MOVED.ground[theme] : MOVED[part])[was] || was;
+   const was = saved?.[theme]?.[part], id = (part === 'ground' ? MOVED.ground[theme] : MOVED[part])?.[was] || was;
    look[theme][part] = PARTS[part](theme).some(item => item.id === id) ? id : STOCK;
   }
+  // Come over from Ghost, the message field stays of the ground's own colour.
+  if (saved?.[theme]?.field) look[theme].field = true;
  }
  return look;
 }
 
 let look = read();
 const theme = () => root.dataset.theme === 'light' ? 'light' : 'dark';
-const picked = (name, part) => PARTS[part](name).find(item => item.id === look[name][part]);
+const ghost = name => window.Theme?.slot?.(name) === `brand-${name}`;
+const mine = (name = theme()) => ghost(name) ? { ...BRAND[name], field: true } : look[name];
+const picked = (name, part) => PARTS[part](name).find(item => item.id === mine(name)[part]);
+
+// The opening is always on the Ghost theme's ground, light or dark with the theme, whatever a person has made of their own.
+function opening(name) {
+ for (const key of OPENING) root.style.removeProperty(key);
+ if (!root.classList.contains('is-splash')) return;
+ const { ground, texture } = BRAND[name], tile = window.ChatTexture?.tile(texture, name);
+ root.style.setProperty('--opening-bg', `rgb(${list(GROUNDS[name].find(item => item.id === ground).bg)})`);
+ if (tile) root.style.setProperty('--opening-texture', tile);
+}
 
 function paint() {
+ opening(theme());
  const name = theme(), bubble = picked(name, 'bubble'), ground = picked(name, 'ground');
  for (const key of VARS) root.style.removeProperty(key);
  if (bubble?.bg) {
   root.style.setProperty('--user-bubble', `rgb(${list(bubble.bg)})`);
   root.style.setProperty('--user-bubble-fg', list(bubble.fg));
  }
- const texture = window.ChatTexture?.tile(look[name].texture, name);
- if (texture) { root.style.setProperty('--chat-texture', texture); root.dataset.texture = look[name].texture; }
+ const texture = window.ChatTexture?.tile(mine(name).texture, name);
+ if (texture) { root.style.setProperty('--chat-texture', texture); root.dataset.texture = mine(name).texture; }
  else delete root.dataset.texture;
+ if (mine(name).field) {
+  const field = fieldOf(ground?.bg || STOCK_GROUND[name], name);
+  root.style.setProperty('--tint-bg', `rgb(${list(field)})`);
+  root.style.setProperty('--tint-border', lifted(field, FIELD[name].border));
+  root.dataset.field = 'own';
+ } else delete root.dataset.field;
  if (!ground?.bg) return;
  root.style.setProperty('--chat-bg', `rgb(${list(ground.bg)})`);
  root.style.setProperty('--drop-veil-bg', `rgba(${list(ground.bg)}, ${VEIL[name]})`);
@@ -152,8 +188,16 @@ function tell() {
  for (const listener of listeners) listener();
 }
 
+function keep() {
+ try { localStorage.setItem(KEY, JSON.stringify(look)); } catch {}
+ paint();
+ tell();
+}
+
 paint();
 window.Theme?.onChange(() => { paint(); tell(); });
+window.addEventListener('splashend', () => opening(theme()), { once: true });
+window.Theme?.onSettle?.(name => { look[name] = { ...mine(name) }; keep(); });
 // Another window of the app picked a colour.
 window.addEventListener('storage', event => {
  if (event.key !== KEY) return;
@@ -166,20 +210,24 @@ window.Look = {
  STOCK,
  get theme() { return theme(); },
  options: (part, name = theme()) => PARTS[part](name),
- get: (part, name = theme()) => look[name][part],
+ get: (part, name = theme()) => mine(name)[part],
+ // The colour of its message field on the ground it comes with, for the small picture of it in the settings.
+ field: name => fieldOf(GROUNDS[name].find(item => item.id === BRAND[name].ground).bg, name),
+ // What the Ghost theme is made of.
+ brand: name => ({ ...BRAND[name] }),
  // The colours of `part` that go with what is picked for the other part, the best first; none while that is Default.
  suited(part, name = theme()) {
   if (part === 'texture') return [];
   const pairs = SUITS[name];
-  if (part === 'bubble') return [...(pairs[look[name].ground] || [])];
-  return GROUNDS[name].filter(item => pairs[item.id]?.includes(look[name].bubble)).map(item => item.id);
+  if (part === 'bubble') return [...(pairs[mine(name).ground] || [])];
+  return GROUNDS[name].filter(item => pairs[item.id]?.includes(mine(name).bubble)).map(item => item.id);
  },
  set(part, id, name = theme()) {
-  if (!PARTS[part]?.(name).some(item => item.id === id) || look[name][part] === id) return;
+  if (!PARTS[part]?.(name).some(item => item.id === id) || mine(name)[part] === id) return;
+  window.Theme?.settle?.();
   look[name][part] = id;
-  try { localStorage.setItem(KEY, JSON.stringify(look)); } catch {}
-  paint();
-  tell();
+  if (part === 'ground' && id === STOCK) delete look[name].field;
+  keep();
  },
  onChange(listener) {
   listeners.add(listener);

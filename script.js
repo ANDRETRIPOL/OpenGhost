@@ -18,7 +18,7 @@ const composerPlaceholder = document.querySelector('.composer-placeholder');
 
 let chatList = null;
 let folderPill = null;
-let modelStage = null, connectCard = null;
+let modelStage = null, connectCard = null, scenarios = null, compareInvite = null;
 let effortSlider = null;
 let economyArc = null;
 let multiRoster = null;
@@ -52,7 +52,6 @@ LinkChip.watch(thread);
 const settings = new Settings(document.querySelector('.settings'));
 new GeneralSettings({ root: document.querySelector('#settings-general'), context: UserContext });
 new MemorySettings({ root: document.querySelector('#settings-memory'), memory: Memory });
-new ComposerSettings({ root: document.querySelector('#settings-composer'), predictions: Predictions });
 new NotifySettings({ root: document.querySelector('#settings-notifications') });
 // A pill in the chat that says what the agent remembered opens the memory itself.
 MemoryPill.onOpen = () => {
@@ -119,8 +118,6 @@ if (MAIN_WINDOW && window.openghost?.update) updatePill = new UpdatePill({ main,
 const lockScreen = new LockScreen({ main, chat, composer, onOpen: () => composerInput.focus({ preventScroll: true }) });
 const lockCard = new LockCard({ chat, library, scroller: document.querySelector('.chats-scroll'), screen: lockScreen });
 new WelcomeGhost({ main, root: document.querySelector('.welcome'), input: composerInput });
-// Someone who has just installed the app is shown what it does, once, after the opening (welcome-tour.js).
-if (MAIN_WINDOW) WelcomeTour.start({ library, onDone: () => composerInput.focus({ preventScroll: true }) });
 // After an update, what the new version brings, once (whats-new.js).
 if (MAIN_WINDOW) WhatsNew.start({ library, onDone: () => composerInput.focus({ preventScroll: true }) });
 folderPill = new FolderPill({ button: document.querySelector('.composer-folder'), library, chat });
@@ -257,6 +254,39 @@ modelStage = new ModelStage({
 chat.onPickModel = () => modelStage.open();
 // With no model to write to, the composer leads to where one is connected.
 connectCard = new ConnectCard({ composer, settings, input: composerInput, busy: () => chat.working });
+// What an empty chat can begin with, once there is a model that writes (scenarios.js).
+if (MAIN_WINDOW) {
+  scenarios = window.scenarios = new Scenarios({
+    main,
+    composer,
+    field: composerField,
+    mode: () => chat.workspaceMode === 'chat' ? 'chat' : 'ghost',
+    ready: () => settings.settled && !!settings.models.length && !connectCard?.shown && !settings.find(chat.model)?.media,
+    empty: () => !composerInput.value && !attachments.count,
+    own: new OwnScenarios({
+      store: ChatStore,
+      memory: Memory,
+      lang: () => I18n.lang,
+      guarded: () => !!library.guarded?.(),
+      // The chat's own model, then one of each other service; a model on this computer last, it would take it up.
+      models: () => {
+        const free = settings.models.filter((model) => !model.media && settings.configFor(model.id).ready), first = settings.find(chat.model);
+        const others = free.filter((model, k) => model.provider !== first?.provider && free.findIndex((one) => one.provider === model.provider) === k);
+        return [...(free.includes(first) ? [first] : []), ...others.sort((a, b) => (a.provider === 'local') - (b.provider === 'local'))].map((model) => settings.configFor(model.id));
+      },
+      complete: (config, options) => Providers.complete(config, options),
+    }),
+    place: (text, from, to) => {
+      composerInput.focus({ preventScroll: true });
+      composerInput.setSelectionRange(0, composerInput.value.length);
+      composerText.place(text);
+      composerInput.setSelectionRange(from, to);
+      syncComposer();
+    },
+  });
+  settings.watch(() => scenarios.sync());
+}
+new ComposerSettings({ root: document.querySelector('#settings-composer'), predictions: Predictions, scenarios });
 effortSlider = new EffortSlider({
   button: document.querySelector('.composer-effort'),
   panel: document.querySelector('.effort-panel'),
@@ -269,6 +299,11 @@ economyArc = new EconomyArc({ button: document.querySelector('.main .composer-ec
 if (MAIN_WINDOW && window.MultiChat?.MultiRoster) {
   multiRoster = new MultiChat.MultiRoster({ composer, chat, settings, modelStage, effortSlider });
   chat.onNeedPick = () => multiRoster?.nudgePick();
+// An empty Chat offers to ask several models at once (compare-invite.js).
+if (MAIN_WINDOW) {
+  compareInvite = window.compareInvite = new CompareInvite({ main, composer, chat, settings, modelStage });
+  settings.watch(() => compareInvite.sync());
+}
   // Compare with… under the last reply: the model list opens where it always does, over the composer.
   chat.onSecondOpinion = (button, done, from) => modelStage?.openSecond(null, done, from);
 }
@@ -428,20 +463,28 @@ function syncComposer() {
   composerActions.classList.toggle('is-suggesting', suggesting);
   // The likely next message waits in the empty field as grey words (predictions.js). Words in the field hide it, and it
   // is back once they are wiped out; it goes for good when a message is sent (Chat.send).
-  const predicted = empty ? chat.prediction : '', idleText = I18n.t(chat.isPlainChat?.() ? 'composer.chat.placeholder' : 'composer.placeholder');
+  const predicted = empty ? chat.prediction : '', asked = chat.slotsOf?.().length || 0;
+  const idleText = asked >= 2 ? I18n.t('composer.multi.placeholder', { count: asked }) : I18n.t(chat.isPlainChat?.() ? 'composer.chat.placeholder' : 'composer.placeholder');
   if (predicted !== composerField.dataset.predicted || (!predicted && composerPlaceholder.textContent !== idleText)) {
     composerField.dataset.predicted = predicted;
     composerField.classList.toggle('is-predicted', !!predicted);
     if (predicted) {
       composerPlaceholder.innerHTML = '<span class="composer-guess"></span><kbd class="composer-key">Tab</kbd>';
       composerPlaceholder.firstChild.textContent = predicted;
-    } else composerPlaceholder.textContent = idleText;
+    } else {
+      // Chat asks, Ghost is given work to do: the words turn with the space.
+      const turned = !!composerPlaceholder.textContent && !composerPlaceholder.firstElementChild && !composerInput.value;
+      composerPlaceholder.textContent = idleText;
+      if (turned && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) composerPlaceholder.animate([{ opacity: 0, filter: 'blur(6px)', transform: 'translateY(6px)' }, { opacity: 1, filter: 'blur(0px)', transform: 'none' }], { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    }
     composerInput.setAttribute('aria-placeholder', predicted || idleText);
   }
   composerField.classList.toggle('has-value', composerInput.value !== '');
   window.mediaBar?.sync();
   if (typeof composerImprove !== 'undefined') composerImprove?.sync();
   connectCard?.sync();
+  scenarios?.sync();
+  compareInvite?.sync();
 }
 
 // Each chat keeps what was being written in it. When a chat leaves the screen, or locks, the words and files in the field
@@ -553,10 +596,11 @@ MiniChat.onSignal = () => {
 };
 miniToggle.addEventListener('click', () => { if (chat.active?.record) MiniChat.open({ settings, source: chat, library }); });
 
-function send() {
+// `now`: Ctrl+Enter, the message is read by the agent at once (Chat.sendNow); plain Enter only sends it.
+function send(now = false) {
   if (typeof composerImprove !== 'undefined' && composerImprove?.busy) return;
   const text = composerText.text().trim();
-  if ((!text && !attachments.count) || !chat.send(text, attachments.items)) return;
+  if ((!text && !attachments.count) || !chat.send(text, attachments.items, { now })) return;
   attachments.take();
   composerInput.value = '';
   composerText.refresh();
@@ -591,10 +635,13 @@ composerInput.addEventListener('keydown', (event) => {
   syncComposer();
 });
 
+// Enter sends the message. Ctrl+Enter (Cmd+Enter on a Mac) sends it now: while the agent works, the message is read at
+// once as an edit of the request under way, as the "Send now" button under a waiting message does.
 composerInput.addEventListener('keydown', (event) => {
-  if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+  const enter = QueuedRing.enter(event);
+  if (!enter) return;
   event.preventDefault();
-  send();
+  send(enter === 'now');
 });
 
 // Escape stops the agent from anywhere in the window, not only from the message field. An open menu or dialog, and

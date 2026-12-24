@@ -70,11 +70,13 @@ function readTheme() {
   const { choice } = JSON.parse(fs.readFileSync(themeFile(), 'utf8'));
   if (THEMES.choices.includes(choice)) return choice;
  } catch {}
- return 'dark';
+ // Nothing kept: the first start follows the computer (theme.js); someone who used the app before had the dark theme.
+ return fs.existsSync(path.join(app.getPath('userData'), 'store')) ? 'dark' : 'system';
 }
 
 // 'system' lets the page and the sites in the built-in browser follow the computer; light and dark hold them to one look.
 nativeTheme.themeSource = readTheme();
+let themeKept = fs.existsSync(themeFile());
 const look = () => THEMES[nativeTheme.shouldUseDarkColors ? 'dark' : 'light'];
 // The computer's own languages, most preferred first, for a page that has no language picked yet (i18n.js).
 const languages = () => {
@@ -258,16 +260,21 @@ const fromApp = event => event.sender.getType() === 'window' && event.senderFram
 // The user's own folders where the system really keeps them, for paths the agent wrote by their usual names.
 const knownFolders = () => Object.fromEntries([['Desktop', 'desktop'], ['Documents', 'documents'], ['Downloads', 'downloads'], ['Pictures', 'pictures'], ['Music', 'music'], ['Videos', 'videos']].map(([name, key]) => { try { return [name, app.getPath(key)]; } catch { return [name, '']; } }));
 ipcMain.handle('path:open', (event, target) => fromApp(event) ? Reveal.open(target, shell, process.platform, knownFolders()) : 'missing');
-// A file the user sent in a chat, read again for the file viewer (file-viewer.js) once its chat was opened anew: its
+// What stands at a place named in such a list: 'folder', 'file' or 'missing'.
+ipcMain.handle('path:kind', async (event, target) => {
+ const found = fromApp(event) ? await Reveal.locate(target, knownFolders()) : null;
+ return !found ? 'missing' : found.stat.isDirectory() ? 'folder' : 'file';
+});
+// A file the agent named in a list, or one the user sent in a chat, read again for the file viewer (file-viewer.js) once its chat was opened anew: its
 // bytes, or what keeps them from coming ('missing' when it is no longer there, 'big' past what the viewer holds).
 const VIEWED = 200 * 1024 * 1024;
 ipcMain.handle('file:bytes', async (event, target) => {
- if (!fromApp(event) || typeof target !== 'string' || !path.isAbsolute(target)) return { error: 'missing' };
+ if (!fromApp(event)) return { error: 'missing' };
  try {
-  const stat = await fs.promises.stat(target);
-  if (!stat.isFile()) return { error: 'missing' };
+  const { full, stat } = await Reveal.locate(target, knownFolders()) || {};
+  if (!stat?.isFile()) return { error: 'missing' };
   if (stat.size > VIEWED) return { error: 'big', size: stat.size };
-  return { bytes: await fs.promises.readFile(target), size: stat.size };
+  return { bytes: await fs.promises.readFile(full), size: stat.size };
  } catch {
   return { error: 'missing' };
  }
@@ -338,8 +345,9 @@ ipcMain.handle('app:about', event => fromApp(event) ? {
 
 // Answers whether the app ends up dark: for 'system' only this side knows what the computer uses right now.
 ipcMain.handle('theme:set', (event, choice) => {
- if (fromApp(event) && THEMES.choices.includes(choice) && nativeTheme.themeSource !== choice) {
+ if (fromApp(event) && THEMES.choices.includes(choice) && (nativeTheme.themeSource !== choice || !themeKept)) {
   nativeTheme.themeSource = choice;
+  themeKept = true;
   fs.promises.writeFile(themeFile(), JSON.stringify({ choice })).catch(() => {});
  }
  return nativeTheme.shouldUseDarkColors;

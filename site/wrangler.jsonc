@@ -9,6 +9,6 @@
   "assets": {
     "directory": "../_site",
     "binding": "ASSETS",
-    "run_worker_first": ["/release.json"]
+    "run_worker_first": ["/release.json", "/stars.json"]
   }
 }

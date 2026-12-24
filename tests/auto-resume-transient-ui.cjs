@@ -102,9 +102,7 @@ app.whenReady().then(async () => {
  };
  const shot = async name => { await pause(430); const file = path.join(output, name + '.png'); fs.writeFileSync(file, (await win.webContents.capturePage()).toPNG()); report.screenshots.push(file); };
  const ready = async () => {
-  await wait(`typeof chat!=='undefined'&&!!chatList&&!!library.home`); await js(`library.ready.then(()=>null)`); await wait(`!document.documentElement.classList.contains('is-splash')`);
-  await js(`(()=>{const tour=document.querySelector('.tour');[...tour?.querySelectorAll('button')||[]].find(b=>/skip|пропуст|ignorer|salta/i.test(b.textContent))?.click()})()`);
-  await wait(`!document.querySelector('.tour')`);
+  await wait(`typeof chat!=='undefined'&&!!chatList&&!!library.home`); await js(`library.ready.then(()=>null)`); await wait(`!document.documentElement.classList.contains('is-splash')`);await js("window.workspaceMode?.apply('ghost',{animate:false});0");
   await js(`(()=>{localStorage.setItem('openghost.lang','ru');settings.models=[{id:'recovery-ui',api:'recovery-ui',provider:'custom',name:'Локальная проверка',context:128000,efforts:['low','high'],defaultEffort:'high',thinking:'levels',tools:true,vision:true}];settings.model='recovery-ui';settings.shown='';settings.keys.custom='fixture-only';settings.hand.custom.address=${JSON.stringify(report.address)};Providers.complete=async()=>'';Providers.predict=async()=>'';modePicker.set('full');composerSend.addEventListener('composer-send',()=>{window.checkedTurn=chat.active.turn;window.checkedTurnId=checkedTurn?.id||''});syncAll()})()`);
  };
  await ready(); check('The test controls the main window, not hidden Quick', await js(`!window.openghost.quick`)); await js(`Theme.set('light')`);

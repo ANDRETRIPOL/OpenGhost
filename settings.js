@@ -509,8 +509,8 @@ class Settings {
   const custom = isCustom(provider), hand = this.hand[provider] || { names: [], context: 0 }, listed = new Set(models.map(model => model.api));
   // A model named by hand is one nobody told anything about: a service's is offered the effort the OpenAI API takes,
   // "none" among it, as desktop/local.js offers it for a listed one; a local server's is left to think as it does.
-  const think = custom ? { efforts: ['none', 'auto', 'low', 'medium', 'high'], defaultEffort: 'auto', thinking: 'levels' } : { efforts: ['auto'], defaultEffort: 'auto', thinking: 'none' };
-  const own = hand.names.filter(name => !listed.has(name)).map(name => ({ id: `${provider}:${name}`, provider, api: name, name, context: 0, output: 0, vision: custom, tools: true, ...think }));
+  const think = custom ? { efforts: ['none', 'low', 'medium', 'high'], defaultEffort: 'medium', thinking: 'levels' } : { efforts: ['auto'], defaultEffort: 'auto', thinking: 'none' };
+  const own = hand.names.filter(name => !listed.has(name)).map(name => ({ id: `${provider}:${name}`, provider, api: name, name, context: 0, output: 0, vision: true, tools: true, ...think }));
   // A window written by hand is held to the largest the model can take, where the server tells that.
   const fallback = custom ? CUSTOM_WINDOW : LOCAL.window;
   const sized = model => hand.context ? (model.limit ? Math.min(hand.context, model.limit) : hand.context) : model.context || (model.limit ? Math.min(model.limit, fallback) : fallback);

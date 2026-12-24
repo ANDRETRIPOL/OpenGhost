@@ -1,15 +1,15 @@
 (() => {
 'use strict';
 
-// Settings → Composer: what the message field does by itself. One switch for now, the predictions (predictions.js),
-// and under it a small picture of them at work: the end of an answer, and the message field where the predicted words
-// come in grey, the Tab key is pressed and they turn into words written. It plays over and over while the page is
-// open; switched off, the field stands empty.
+// Settings → Composer: what the message field does by itself. The predictions (predictions.js), and under their switch a
+// small picture of them at work: the end of an answer, and the message field where the predicted words come in grey, the
+// Tab key is pressed and they turn into words written. It plays over and over while the page is open; switched off, the
+// field stands empty. And whether an empty chat offers something to begin with (scenarios.js).
 const escapeHtml = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const ARROW = '<svg viewBox="30 30 60 60" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M60 82V39"/><path d="M43 56 60 39 77 56"/></svg>';
 
 class ComposerSettings {
- constructor({ root, predictions }) {
+ constructor({ root, predictions, scenarios = null }) {
   const t = key => escapeHtml(I18n.t(key));
   root.innerHTML = `
    <p class="settings-lead">${t('settings.composer.lead')}</p>
@@ -32,7 +32,13 @@ class ComposerSettings {
      </div>
     </div>
     <p class="settings-hint">${t('settings.composer.predictions.hint')}</p>
-    <p class="settings-hint">${t('settings.composer.predictions.cost')}</p>
+   </section>
+   <section class="general-block" data-part="scenarios">
+    <div class="general-head memory-head">
+     <span class="settings-label" id="settings-scenarios-label">${t('settings.composer.scenarios')}</span>
+     <button type="button" class="memory-switch" role="switch" aria-labelledby="settings-scenarios-label"><span class="memory-switch-knob"></span></button>
+    </div>
+    <p class="settings-hint">${t('settings.composer.scenarios.hint')}</p>
    </section>`;
   const toggle = root.querySelector('.memory-switch'), demo = root.querySelector('.predict-demo');
   const sync = on => {
@@ -42,6 +48,13 @@ class ComposerSettings {
   toggle.addEventListener('click', () => predictions.setOn(!predictions.on));
   predictions.onChange(sync);
   sync(predictions.on);
+  const block = root.querySelector('[data-part="scenarios"]'), offer = block.querySelector('.memory-switch');
+  block.hidden = !scenarios;
+  if (!scenarios) return;
+  const show = on => offer.setAttribute('aria-checked', String(on));
+  offer.addEventListener('click', () => scenarios.setOn(!scenarios.on));
+  scenarios.onChange(show);
+  show(scenarios.on);
  }
 }
 

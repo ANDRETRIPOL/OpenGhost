@@ -157,6 +157,9 @@ const ORDER = ['none', 'auto', 'on', 'minimal', 'low', 'medium', 'high', 'xhigh'
 const sorted = levels => [...new Set(levels)].sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
 const NO_THINKING = { efforts: ['none'], defaultEffort: 'none', thinking: 'none' };
 const ALWAYS = { efforts: ['on'], defaultEffort: 'on', thinking: 'fixed' };
+// A service with the OpenAI API: its levels, and no 'auto' among them, for there is no such thing there. Told nothing, a
+// model thinks as long as it likes: SubQ, measured on 2026-12-24, spent 14,565 tokens on what `low` did in 4,115.
+const SERVICE = { efforts: ['none', 'low', 'medium', 'high'], defaultEffort: 'medium', thinking: 'levels' };
 const UNTOLD = { efforts: ['auto'], defaultEffort: 'auto', thinking: 'none' };
 // A server's own names for off and on, in the effort control's.
 const named = value => value === false || value === 'off' ? 'none' : value === true ? 'on' : typeof value === 'string' ? value : '';
@@ -263,14 +266,15 @@ const described = (provider, at, { id, name = id, context = 0, limit = 0, vision
   // The largest window the model can take, where the server tells it: a number written by hand is held to it.
   limit,
   output: 0,
-  // A local server says whether a model sees pictures. A service does not: its model is sent them, and is known not to
-  // see them once it has turned one down.
-  vision: (custom ? vision !== false : vision === true) && !refusedPictures.has(`${at} ${id}`),
+  // A server may say that a model sees no pictures. Where nothing is said, by a service or by a server on this computer
+  // (vLLM, KoboldCpp, llama.cpp with several models, one too busy to answer), the model is sent them, and is known not
+  // to see them once it has turned one down.
+  vision: vision !== false && !refusedPictures.has(`${at} ${id}`),
   tools: tools !== false && !refusedTools.has(`${at} ${id}`),
   // A service does not say how its model thinks: the effort the OpenAI API takes is offered, "none" (an answer with no
   // thinking) among it, and a model that turns it down is left to itself from then on. A local server that says
   // nothing leaves the model to itself too.
-  ...offered(`${at} ${id}`, think || (custom ? { efforts: ['none', 'auto', 'low', 'medium', 'high'], defaultEffort: 'auto', thinking: 'levels' } : UNTOLD)),
+  ...offered(`${at} ${id}`, think || (custom ? SERVICE : UNTOLD)),
  };
 };
 
@@ -422,16 +426,22 @@ function finished(result, calls, stale) {
 async function asking(request, at, send, thinking = false) {
  const model = `${at} ${request.model}`, quiet = thinking === 'none';
  const pictured = request.vision === true && request.messages.some(message => Array.isArray(message.content) && message.content.some(part => part.type === 'image_url'));
- const asked = { tools: !refusedTools.has(model) && !!request.tools?.length, pictures: pictured && !refusedPictures.has(model), thinking: !!thinking && !refusedThinking.has(model) && !(quiet && refusedQuiet.has(model)) };
+ const loud = !!thinking && !refusedThinking.has(model);
+ // `least`: "none" is not taken, so the least thinking is asked for in its place; silence would leave it to think at will.
+ const asked = { tools: !refusedTools.has(model) && !!request.tools?.length, pictures: pictured && !refusedPictures.has(model), thinking: loud && !(quiet && refusedQuiet.has(model)), least: loud && quiet && refusedQuiet.has(model) };
  let stale = false;
  for (;;) {
   const response = await send(asked);
   if (response.ok) return { response, stale };
   const problem = await failure(response);
-  const turned = problem.status !== 400 ? '' : asked.tools && /tool|function/i.test(problem.message) ? 'tools' : asked.pictures && /image|vision|multimodal|multi-modal/i.test(problem.message) ? 'pictures' : asked.thinking && /think|reason|effort/i.test(problem.message) ? 'thinking' : '';
+  // llama.cpp turns a picture down with 500, others with 415 or 422: the words tell it from a server that failed.
+  const blind = asked.pictures && /(image|vision|multimodal|multi-modal|mmproj).*(support|provide|accept|allow|capab)|(support|accept|allow).*(image|vision|multimodal|multi-modal)/is.test(problem.message);
+  const turned = blind ? 'pictures' : problem.status !== 400 ? '' : asked.tools && /tool|function/i.test(problem.message) ? 'tools' : asked.pictures && /image|vision|multimodal|multi-modal/i.test(problem.message) ? 'pictures' : (asked.thinking || asked.least) && /think|reason|effort/i.test(problem.message) ? 'thinking' : '';
   if (!turned) throw problem;
-  ({ tools: refusedTools, pictures: refusedPictures, thinking: quiet ? refusedQuiet : refusedThinking })[turned].add(model);
+  const only = turned === 'thinking' && quiet && !asked.least;
+  ({ tools: refusedTools, pictures: refusedPictures, thinking: only ? refusedQuiet : refusedThinking })[turned].add(model);
   asked[turned] = false;
+  if (turned === 'thinking') asked.least = only;
   stale = true;
  }
 }
@@ -530,7 +540,7 @@ async function stream(request, { signal, onEvent = () => {} } = {}) {
  const level = request.thinking !== 'levels' || !request.effort || request.effort === 'auto' ? '' : kind === 'lmstudio' && request.effort === 'none' ? 'off' : request.effort;
  const { response, stale } = await asking(request, where.id, async asked => {
   try {
-   return await reach(where, '/chat/completions', { method: 'POST', signal, headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' }, body: JSON.stringify(build({ ...request, vision: asked.pictures }, { tools: asked.tools, effort: asked.thinking ? level : '' })) }, patient);
+   return await reach(where, '/chat/completions', { method: 'POST', signal, headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' }, body: JSON.stringify(build({ ...request, vision: asked.pictures }, { tools: asked.tools, effort: asked.thinking ? level : asked.least ? 'low' : '' })) }, patient);
   } catch (cause) {
    if (cause.name === 'AbortError') throw cause;
    throw error('network', 0, 'network');

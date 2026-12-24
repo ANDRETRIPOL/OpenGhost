@@ -1,0 +1,237 @@
+/* What an empty chat can begin with (scenarios.js): plain lines under the message field, in its own type, each from
+   where the field's words begin. The field and the ghost over it stand a little higher for them. */
+.main {
+  --scenario-lift: 0px;
+}
+
+.main.has-scenarios {
+  --scenario-lift: 58px;
+}
+
+.main.is-empty.has-scenarios .composer {
+  margin-bottom: calc(var(--scenario-lift) * 2);
+}
+
+.main.has-scenarios .welcome {
+  margin-top: calc(var(--scenario-lift) * -1);
+}
+
+.scenario-list {
+  position: absolute;
+  top: calc(100% + 22px);
+  left: 10px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  /* The room beside the lines is not theirs: a pointer resting there chooses nothing. */
+  pointer-events: none;
+}
+
+.scenario-list.is-chat {
+  left: 42px;
+}
+
+.scenario-line {
+  max-width: 100%;
+  margin: 0;
+  padding: 5px 10px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  outline: none;
+  background: none;
+  color: var(--fg-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.scenario-list.is-leaving .scenario-line {
+  pointer-events: none;
+}
+
+.scenario-line:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.scenario-words {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 24px;
+  white-space: pre;
+  transition: opacity 0.24s ease, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.scenario-lead {
+  color: rgba(var(--fg-rgb), 0.54);
+  transition: color 0.24s ease;
+}
+
+.scenario-blank {
+  position: relative;
+  color: rgba(var(--fg-rgb), 0.86);
+}
+
+/* A block only while it turns: one too long for the line is cut short as words are, not taken out whole. */
+.scenario-example.is-turning {
+  display: inline-block;
+}
+
+.scenario-example.is-old {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* The one under the pointer comes forward, the others step back. */
+.scenario-list:hover .scenario-line:not(:hover) .scenario-words {
+  opacity: 0.42;
+}
+
+.scenario-line:hover .scenario-words,
+.scenario-line:focus-visible .scenario-words {
+  transform: translateX(4px);
+}
+
+.scenario-line:hover .scenario-lead,
+.scenario-line:focus-visible .scenario-lead {
+  color: rgba(var(--fg-rgb), 0.9);
+}
+
+/* The line on its way into the field. */
+.scenario-flight {
+  --ink: 0;
+  position: fixed;
+  z-index: 20;
+  top: 0;
+  left: 0;
+  color: var(--fg-primary);
+  white-space: pre;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.scenario-flight .scenario-lead {
+  color: rgba(var(--fg-rgb), calc(0.9 + 0.1 * var(--ink)));
+}
+
+.composer-field .composer-mirror,
+.composer-field .composer-input {
+  transition: opacity 0.11s linear;
+}
+
+.composer-field.is-landing :is(.composer-mirror, .composer-input, .composer-placeholder) {
+  opacity: 0;
+  transition: none;
+}
+
+/* The example in the field, there to be replaced (scenarios.js, Blank): a soft tab under it and a run of matt colours
+   through its letters. The field's own copy of the word and the wash of the selection are out of sight meanwhile. */
+@property --pick-flow {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --tab {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@keyframes pick-flow {
+  to {
+    --pick-flow: 360px;
+  }
+}
+
+.scenario-pick {
+  --pick: #4d7299, #7a5f92, #9c5468, #a5713a, #4d7299;
+  --pick-tab: 0.13;
+  position: absolute;
+  z-index: 0;
+  white-space: pre;
+  pointer-events: none;
+  animation: pick-flow 7s linear infinite;
+}
+
+html[data-theme="dark"] .scenario-pick {
+  --pick: #a3bedb, #c3a9d4, #dba5b0, #dcb98f, #a3bedb;
+  --pick-tab: 0.17;
+}
+
+.scenario-pick::before {
+  content: "";
+  position: absolute;
+  inset: 0 -4px 0 -3px;
+  border-radius: 7px;
+  background: linear-gradient(90deg, var(--pick)) var(--pick-flow) 0 / 360px 100%;
+  opacity: var(--pick-tab);
+  transform: scaleX(var(--tab));
+}
+
+.scenario-pick-word {
+  position: relative;
+  color: transparent;
+  background: linear-gradient(90deg, var(--pick)) var(--pick-flow) 0 / 360px 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.scenario-pick.is-replaced .scenario-pick-word {
+  visibility: hidden;
+}
+
+::highlight(scenario-blank) {
+  color: transparent;
+}
+
+.composer-field.has-pick > .composer-input::selection {
+  background: transparent;
+}
+
+/* A low window has room for fewer of them, a very low one for none. */
+@media (max-height: 760px) {
+  .main.has-scenarios {
+    --scenario-lift: 42px;
+  }
+
+  .scenario-line:nth-child(n + 4) {
+    display: none;
+  }
+}
+
+@media (max-height: 660px) {
+  .main.has-scenarios {
+    --scenario-lift: 26px;
+  }
+
+  .scenario-line:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+@media (max-height: 580px) {
+  .main.has-scenarios {
+    --scenario-lift: 0px;
+  }
+
+  .scenario-list {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scenario-pick {
+    animation: none;
+  }
+
+  .scenario-words,
+  .scenario-lead,
+  .composer-field :is(.composer-mirror, .composer-input) {
+    transition: none;
+  }
+}

@@ -17,12 +17,12 @@ app.whenReady().then(async()=>{
  win.setContentSize(1200,860);win.show();win.focus();const wc=win.webContents,js=code=>wc.executeJavaScript(code);
  const check=(name,value,want=true)=>{report.checks.push(name);if(JSON.stringify(value)!==JSON.stringify(want))report.failed.push(name+' '+JSON.stringify(value))};
  for(let k=0;k<300&&!await js("typeof settings!=='undefined'&&!document.documentElement.classList.contains('is-splash')").catch(()=>false);k++)await wait(50);
- for(let k=0;k<150&&!await js("!!document.querySelector('.tour')");k++)await wait(50);
- await wait(300);for(let k=0;k<80&&await js("!!document.querySelector('.tour')");k++){await js("document.querySelector('.tour-skip')?.click()");await wait(100)}
+ for(let k=0;k<150&&!await js("typeof chat!=='undefined'&&!document.documentElement.classList.contains('is-splash')").catch(()=>false);k++)await wait(50);await js("window.workspaceMode?.apply('ghost',{animate:false});0");
+ await wait(300);
  await wait(500);
  const lum=p=>p[0]*.11+p[1]*.59+p[2]*.3,base=await js('devicePixelRatio')/wc.getZoomFactor();report.worst=0;
  for(const button of ['.notes-toggle','.routines-pill'])for(const theme of ['dark','light'])for(const scale of [1,1.25,1.5,2]){
-  await js(`Theme.set('${theme}');0`);wc.setZoomFactor(scale/base);await wait(450);
+  await js(`Theme.set('${theme}').then(()=>0)`);for(let k=0;k<60&&await js('Theme.moving');k++)await wait(50);wc.setZoomFactor(scale/base);await wait(600);
   for(const n of ['1','4','6','8','27']){
    const r=await js(`(()=>{const b=document.querySelector('.main ${button}');b.hidden=false;b.classList.add('has-count');b.classList.remove('is-away');for(const o of document.querySelectorAll('.main :is(.notes-toggle,.routines-pill)'))if(o!==b)o.hidden=true;const c=b.querySelector('[class$=-count]');c.hidden=false;c.textContent='${n}';Figures.center(c);const r=c.getBoundingClientRect();return [r.x,r.y,r.width,r.height,devicePixelRatio]})()`);await wait(70);
    const im=await wc.capturePage(),d=r[4],W=im.getSize().width,bm=im.toBitmap(),px=(x,y)=>{const i=(y*W+x)*4;return lum([bm[i],bm[i+1],bm[i+2]])},[x0,y0]=[r[0]*d,r[1]*d],[x1,y1]=[x0+r[2]*d,y0+r[3]*d],bg=px(Math.round((x0+x1)/2),Math.round(y0+3*d)),cols={},rows={};

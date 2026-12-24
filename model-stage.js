@@ -528,7 +528,11 @@ class ModelStage {
   this.syncScrollFades();
  }
 
- // Smooth flight of the model name between the composer button and its row in the menu.
+ // Smooth flight of the model name between the composer button and its row in the menu. On its way the name turns from
+ // the type of the one into that of the other, weight, spacing, colour and all: it used to land in the row's bold, an
+ // eighth narrower than the button's own name, which then jumped into its place. Allo draws its letters anew for every
+ // size (its axis `opsz`), a scaled one not: so the size each end is seen at is told to it. A name the button has no room for is
+ // cut short on the way as the button cuts it.
  flyName(text, fromRect, fromStyle, toRect, toStyle, { duration, hideEl = null, onDone = null } = {}) {
   this.dropCarrier();
   if (!fromRect || !toRect || !fromRect.width || !toRect.width || reducedMotion()) {
@@ -540,8 +544,6 @@ class ModelStage {
   carrier.textContent = text;
   const bigSize = Math.max(fromStyle.size, toStyle.size);
   carrier.style.fontSize = `${bigSize}px`;
-  carrier.style.fontWeight = String(Math.round(Math.max(fromStyle.weight, toStyle.weight)));
-  carrier.style.color = toStyle.color;
   this.root.append(carrier);
   if (hideEl) {
    this.carried = hideEl;
@@ -553,11 +555,16 @@ class ModelStage {
   const x1 = toRect.left, y1 = toRect.top + toRect.height / 2;
   const midX = (x0 + x1) / 2 - (y1 - y0) * 0.14;
   const midY = (y0 + y1) / 2;
-  const h = carrier.offsetHeight || bigSize;
+  const h = carrier.getBoundingClientRect().height || bigSize;
+  const cut = fromStyle.room || toStyle.room;
+  const type = (style, rect, scale) => ({
+   fontWeight: String(style.weight), fontVariationSettings: `"opsz" ${(style.drawn || style.size).toFixed(2)}`, letterSpacing: `${((style.spacing || 0) * bigSize).toFixed(3)}px`, color: style.color,
+   ...(cut ? { width: `${(style.room ? style.room / scale : rect.width / scale + 0.4).toFixed(2)}px` } : {}),
+  });
   const frames = [
-   { transform: `translate(${x0.toFixed(1)}px, ${(y0 - h / 2).toFixed(1)}px) scale(${s0.toFixed(4)})`, opacity: 0.92, offset: 0 },
-   { transform: `translate(${midX.toFixed(1)}px, ${(midY - h / 2).toFixed(1)}px) scale(${((s0 + s1) * 0.52).toFixed(4)})`, opacity: 1, offset: 0.48 },
-   { transform: `translate(${x1.toFixed(1)}px, ${(y1 - h / 2).toFixed(1)}px) scale(${s1.toFixed(4)})`, opacity: 1, offset: 1 },
+   { transform: `translate(${x0.toFixed(2)}px, ${(y0 - h / 2).toFixed(2)}px) scale(${s0.toFixed(5)})`, ...type(fromStyle, fromRect, s0), offset: 0 },
+   { transform: `translate(${midX.toFixed(2)}px, ${(midY - h / 2).toFixed(2)}px) scale(${((s0 + s1) * 0.52).toFixed(5)})`, offset: 0.48 },
+   { transform: `translate(${x1.toFixed(2)}px, ${(y1 - h / 2).toFixed(2)}px) scale(${s1.toFixed(5)})`, ...type(toStyle, toRect, s1), offset: 1 },
   ];
   const anim = carrier.animate(frames, { duration, easing: EASE.motion, fill: 'both' });
   return anim.finished.then(() => {
@@ -565,8 +572,9 @@ class ModelStage {
    if (hideEl) hideEl.style.visibility = '';
    this.carried = null;
    onDone?.();
-   const melt = carrier.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 70, easing: 'ease', fill: 'forwards' });
-   return melt.finished.then(() => { carrier.remove(); if (this.carrier === carrier) this.carrier = null; }, () => {});
+   // The two are the same by now, so one takes the other's place in a single frame.
+   carrier.remove();
+   this.carrier = null;
   }, () => {});
  }
 
@@ -575,7 +583,8 @@ class ModelStage {
   const rect = nameEl.getBoundingClientRect();
   const cs = getComputedStyle(nameEl);
   const scale = nameEl.offsetWidth > 0 ? rect.width / nameEl.offsetWidth : 1;
-  return { rect, style: { size: (parseFloat(cs.fontSize) || 30) * scale, weight: parseFloat(cs.fontWeight) || 700, color: cs.color } };
+  const size = parseFloat(cs.fontSize) || 30;
+  return { rect, style: { size: size * scale, drawn: size, weight: parseFloat(cs.fontWeight) || 700, color: cs.color, spacing: (parseFloat(cs.letterSpacing) || 0) / size, room: nameEl.scrollWidth > nameEl.clientWidth + 1 ? rect.width : 0 } };
  }
 
  buttonRectAndStyle(rest = false) {
@@ -621,7 +630,7 @@ class ModelStage {
    const info = this.settings.find(s.model);
    const name = info?.name || s.model;
    const canDrop = list.length > 1;
-   return `<span class="model-dock-pill" data-slot="${escapeHtml(s.id)}" data-model="${escapeHtml(s.model)}"><span class="model-dock-mark">${window.MultiChat.providerMark(info?.provider || '')}</span><span class="model-dock-name">${escapeHtml(name)}</span>${canDrop ? `<button type="button" class="model-dock-drop" data-slot="${escapeHtml(s.id)}" aria-label="${escapeHtml(I18n.t('multi.remove'))}">${window.MultiChat.ICONS.close}</button>` : ''}</span>`;
+   return `<span class="model-dock-pill" data-slot="${escapeHtml(s.id)}" data-model="${escapeHtml(s.model)}"><span class="model-dock-mark">${window.MultiChat.modelMark(info || {})}</span><span class="model-dock-name">${escapeHtml(name)}</span>${canDrop ? `<button type="button" class="model-dock-drop" data-slot="${escapeHtml(s.id)}" aria-label="${escapeHtml(I18n.t('multi.remove'))}">${window.MultiChat.ICONS.close}</button>` : ''}</span>`;
   }).join('');
   this.dock.innerHTML = `<div class="model-dock-inner glass-lens"><div class="model-dock-head"><span class="model-dock-count">${escapeHtml(I18n.t('multi.stage.count', { count: list.length, max }))}</span><div class="model-dock-pills">${pills}</div></div><button type="button" class="model-dock-done">${escapeHtml(I18n.t('note.done'))}</button></div>`;
   this.dock.querySelectorAll('.model-dock-drop').forEach(btn => {

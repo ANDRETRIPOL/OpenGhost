@@ -1,12 +1,17 @@
-// The website's live demo layer: the real OpenGhost interface, pre-seeded with realistic chats, photos, folders,
-// pinned items, rich per-chat Notes, Memory, Routines, Calendar, and both Ghost & multi-model Chat scenarios.
+// The website's live demo: the app itself with a workspace already lived in (demo-scenarios.js), models that answer from
+// what is written there, and a tour of five scenes that the page starts, holds and goes on with.
 // Nothing leaves the browser and no API key is needed. Loaded before every other script of the app.
 
 // Inside a frame inside another viewer's frame, animation-frame timestamps can be counted from the outer page's start,
-// seconds behind performance.now(). Normalise every callback to this frame's own clock while keeping native IDs.
+// seconds behind performance.now(). Every callback is given this frame's own clock instead, one and the same moment for
+// all of a frame: each asking the time for itself, things that move together would go by different clocks.
 (() => {
   const raf = window.requestAnimationFrame.bind(window);
-  window.requestAnimationFrame = callback => raf(() => callback(performance.now()));
+  let stamp = 0, given = 0;
+  window.requestAnimationFrame = callback => raf(native => {
+    if (native !== stamp) { stamp = native; given = performance.now(); }
+    callback(given);
+  });
 })();
 
 // Safari (macOS & iPadOS, plus all iPadOS browsers) does not ship requestIdleCallback by default.
@@ -82,14 +87,12 @@ if (!Array.prototype.with) {
 (() => {
 'use strict';
 
-const VERSION = '9';
+const VERSION = '10';
 const LANGS = ['en', 'ru', 'uk', 'it', 'fr', 'pt', 'zh'];
-// The chat the opening intro made, so a replay or a new visit never leaves a second copy of it.
-const INTRO_KEY = 'openghost.demo.intro';
 const KEYS = {
+  suno: 'suno.apiKey',
   anthropic: 'anthropic.apiKey',
   openai: 'openai.apiKey',
-  deepseek: 'deepseek.apiKey',
   openrouter: 'openrouter.apiKey',
   local: 'local.address',
   huggingface: 'huggingface.apiKey',
@@ -98,9 +101,9 @@ const KEYS = {
   elevenlabs: 'elevenlabs.apiKey',
 };
 const DEMO_KEYS = {
+  suno: 'demo-suno-key',
   anthropic: 'sk-ant-demo',
   openai: 'sk-demo',
-  deepseek: 'sk-demo',
   openrouter: 'sk-or-demo',
   local: 'http://localhost:11434',
   huggingface: 'hf_demo_pro',
@@ -136,8 +139,10 @@ window.addEventListener('error', event => {
 
 // Read initial language, theme and mode query hints from the host website once, then clear from URL.
 const params = new URLSearchParams(location.search);
+// Nothing is seen of the app before it is up and in the visitor's language.
+if (window.parent !== window) document.documentElement.classList.add('is-coming');
 if (LANGS.includes(params.get('lang'))) store.set('openghost.lang', params.get('lang'));
-if (['light', 'dark', 'system'].includes(params.get('theme'))) store.set('openghost.theme', params.get('theme'));
+if (['light', 'dark', 'system', 'brand'].includes(params.get('theme'))) store.set('openghost.theme', params.get('theme'));
 if (['ghost', 'chat'].includes(params.get('mode'))) store.set('openghost.workspace', params.get('mode'));
 if (location.search) {
   try { history.replaceState(null, '', location.pathname + location.hash); } catch {}
@@ -157,10 +162,10 @@ function seedWorkspace(langCode, { force = false } = {}) {
   const api = window.DemoScenarios;
   if (!api || typeof api.seed !== 'function') return;
   const seedLang = seedLangOf(langCode);
-  const data = api.seed(seedLang, Date.now());
+  const at = params.get('at') || '', data = api.seed(seedLang, Date.now(), at === 'work' ? 'ghost' : at && at !== 'ask' ? 'chat' : '');
 
   if (force) {
-    // Start from a clean workspace: every chat of an earlier visit goes, the intro's included, so none piles up.
+    // Start from a clean workspace: every chat of an earlier visit goes, so none piles up.
     try {
       for (const k of Object.keys(localStorage)) {
         if (k.startsWith('openghost:chats/') || k.startsWith('openghost:notes/') || k.startsWith('openghost:drafts/')) {
@@ -168,11 +173,10 @@ function seedWorkspace(langCode, { force = false } = {}) {
         }
       }
     } catch {}
-    store.drop(INTRO_KEY);
     store.drop('openghost.catalog');
     store.set('openghost.model', FIRST_MODEL);
     store.set('openghost.mode', 'full');
-    store.set('openghost.workspace', 'ghost');
+    store.set('openghost.workspace', params.get('mode') === 'ghost' ? 'ghost' : 'chat');
     store.write('openghost.look', DEFAULT_LOOK);
     store.write('openghost:index', data.index);
     for (const [id, payload] of Object.entries(data.chats)) store.write(`openghost:chats/${id}`, payload);
@@ -218,7 +222,9 @@ try {
   newVisit = !sessionStorage.getItem('openghost.demo.visit');
   sessionStorage.setItem('openghost.demo.visit', '1');
 } catch {}
-if (newVisit || store.get('openghost.demo') !== VERSION) {
+// The tour always begins on a clean stage, also after the page was loaded anew: what an earlier showing left behind (its
+// chat gone over to Ghost, the model for music still chosen) is no beginning.
+if (newVisit || params.get('tour') || params.get('at') || store.get('openghost.demo') !== VERSION) {
   seedWorkspace(uiLang, { force: true });
 } else if (store.get('openghost.demo.lang') !== seedLangOf(uiLang)) {
   seedWorkspace(uiLang, { force: false });
@@ -413,20 +419,18 @@ if (!store.get('openghost.model')) store.set('openghost.model', FIRST_MODEL);
       environment: async () => ({ os: 'macOS', shell: 'zsh', cwd: '/demo/chats' }),
       guide: async () => null,
       mark: async () => 'demo-mark',
-      changed: async () => ['src/checkout.js'],
-      changes: async () => ({ touched: ['src/checkout.js'], added: [], removed: [] }),
+      changed: async () => [],
+      changes: async () => ({ touched: [], added: [], removed: [] }),
       ports: async () => [],
       cancel: () => {},
       run: async (_id, name, args = {}, cwd = '/demo/chats') => {
-        await new Promise(r => setTimeout(r, 340));
-        if (name === 'edit_file') return { path: args.path || 'src/crm-loyalty.js', replaced: 1 };
-        if (name === 'write_file') return { path: args.path || 'src/index.js', created: true, lines: 42 };
-        if (name === 'read_file') return { path: args.path || 'package.json', start: 1, end: 18, total: 18, text: '{"name":"roast-desk","scripts":{"test":"vitest run"}}' };
-        if (name === 'run_zsh' || name === 'run_bash' || name === 'run_powershell') {
-          return { code: 0, output: '✓ tests/crm-loyalty.test.js (14 tests) 118ms\n✓ tests/storefront.test.js (10 tests) 94ms\nTest Files  2 passed (2)\nTests      24 passed (24)' };
-        }
-        if (name === 'list_files') return { path: cwd, text: 'src/\n  crm-loyalty.js\n  storefront.css\ntests/\n  crm-loyalty.test.js\npackage.json' };
-        if (name === 'git') return { code: 0, output: 'On branch feat/site-and-crm\nnothing to commit, working tree clean' };
+        await wait(360);
+        if (name === 'edit_file') return { path: args.path || 'page.html', replaced: 1 };
+        if (name === 'write_file') return { path: args.path || 'page.html', created: true, lines: 118 };
+        if (name === 'read_file') return { path: args.path || 'serve.py', start: 1, end: 2, total: 2, text: '<h1>GPT-2</h1>\n<input id="text">' };
+        if (/^run_(?:zsh|bash|powershell)$/.test(name)) return { code: 0, output: /serve/.test(args.command || '') ? 'model.safetensors: 548 MB, downloaded\nGPT-2 is listening on port 8000' : /check/.test(args.command || '') ? 'ok, gpt2, port 8000' : '{"the": 0.085, "now": 0.048, "a": 0.046, "France": 0.032, "Paris": 0.032}' };
+        if (name === 'list_files') return { path: cwd, text: 'gpt-2/\n  serve.py\n  page.html' };
+        if (name === 'git') return { code: 0, output: 'nothing to commit, working tree clean' };
         return { ok: true };
       },
     },
@@ -599,33 +603,20 @@ if (!store.get('openghost.model')) store.set('openghost.model', FIRST_MODEL);
     media: {
       onEvent: fn => { if (typeof fn === 'function') mediaListeners.add(fn); },
       abort: id => {
-        const t = mediaTimers.get(id);
-        if (t) { clearTimeout(t); mediaTimers.delete(id); }
+        mediaTimers.get(id)?.abort();
+        mediaTimers.delete(id);
       },
       save: async () => ({ saved: true }),
       generate: (id, request = {}) => {
         const emit = payload => { for (const fn of mediaListeners) try { fn({ id, ...payload }); } catch {} };
         const kind = request.options?.kind || 'image';
         const prompt = String(request.prompt || '');
-        const count = kind === 'image' ? Math.min(2, Number(request.options?.count) || 1) : 1;
-        setTimeout(() => emit({ type: 'status', stage: 'working' }), 80);
-        const timer = setTimeout(() => {
-          mediaTimers.delete(id);
-          if (kind === 'audio') {
-            emit({ type: 'done', items: [{ kind: 'audio', url: demoAudioUrl(), mime: 'audio/wav', duration: 4.5 }] });
-          } else {
-            const url = /lisbon|tram|city|лиссабон|лісабон/i.test(prompt) ? 'demo-photos/lisbon.jpg'
-              : /ramen|food|рамен/i.test(prompt) ? 'demo-photos/ramen.jpg'
-              : /desk|studio|стол/i.test(prompt) ? 'demo-photos/desk.jpg'
-              : 'demo-photos/coffee.jpg';
-            const altUrl = url === 'demo-photos/coffee.jpg' ? 'demo-photos/desk.jpg' : 'demo-photos/coffee.jpg';
-            const items = count > 1
-              ? [{ kind: 'image', url, mime: 'image/jpeg' }, { kind: 'image', url: altUrl, mime: 'image/jpeg' }]
-              : [{ kind: 'image', url, mime: 'image/jpeg' }];
-            emit({ type: 'done', items });
-          }
-        }, 2400);
-        mediaTimers.set(id, timer);
+        const control = new AbortController();
+        mediaTimers.set(id, control);
+        const items = kind === 'audio' ? [{ kind, url: 'demo-media/song.mp3', mime: 'audio/mpeg', duration: 131 }]
+          : kind === 'video' ? [{ kind, url: 'demo-media/tokyo.mp4', mime: 'video/mp4', width: 1280, height: 720, duration: 10 }]
+          : [{ kind: 'image', url: /gpt|page|страниц|сторінк/i.test(prompt) ? 'demo-photos/sketch.jpg' : 'demo-photos/attention-2017.jpg', mime: 'image/jpeg' }];
+        wait(80, control.signal).then(() => { emit({ type: 'status', stage: 'working' }); return wait(kind === 'video' ? 4200 : 1700, control.signal); }).then(() => { mediaTimers.delete(id); emit({ type: 'done', items }); }).catch(() => {});
       },
     },
     routines: {
@@ -807,10 +798,6 @@ const CATALOG = {
     gpt('gpt-5-nano', 'GPT-5 nano', 400000, ['minimal', 'low', 'medium', 'high']),
     gpt('gpt-4.1', 'GPT-4.1', 1047576, ['none']),
   ],
-  deepseek: [
-    { id: 'deepseek:deepseek-reasoner', provider: 'deepseek', api: 'deepseek-reasoner', name: 'DeepSeek Reasoner', context: 128000, efforts: ['none', 'low', 'high', 'max'], defaultEffort: 'high', vision: false },
-    { id: 'deepseek:deepseek-chat', provider: 'deepseek', api: 'deepseek-chat', name: 'DeepSeek Chat', context: 128000, efforts: ['none'], defaultEffort: 'none', vision: false },
-  ],
   openrouter: [
     routed('google/gemini-3-pro-preview', 'Google', 'Gemini 3 Pro Preview', 1048576, { vision: true }),
     routed('google/gemini-2.5-flash', 'Google', 'Gemini 2.5 Flash', 1048576, { vision: true }),
@@ -819,22 +806,14 @@ const CATALOG = {
     routed('x-ai/grok-4-fast', 'xAI', 'Grok 4 Fast', 2000000, { vision: true }),
     routed('meta-llama/llama-4-maverick', 'Meta', 'Llama 4 Maverick', 1048576, { vision: true, think: false }),
     routed('mistralai/mistral-medium-3.1', 'Mistral', 'Mistral Medium 3.1', 131072, { vision: true, think: false }),
-    routed('qwen/qwen3-max', 'Qwen', 'Qwen3 Max', 262144),
-    routed('qwen/qwen3-coder', 'Qwen', 'Qwen3 Coder 480B', 262144, { think: false }),
-    routed('moonshotai/kimi-k2-thinking', 'MoonshotAI', 'Kimi K2 Thinking', 262144),
-    routed('z-ai/glm-4.6', 'Z.AI', 'GLM 4.6', 202752),
   ],
   local: [
     local('gpt-oss:20b', 131072, { efforts: ['low', 'medium', 'high'], defaultEffort: 'medium', thinking: 'levels' }),
-    local('qwen3:30b', 262144, { efforts: ['none', 'on'], defaultEffort: 'on', thinking: 'levels' }),
     local('gemma3:27b', 131072, NONE, true),
-    local('deepseek-r1:14b', 131072, { efforts: ['on'], defaultEffort: 'on', thinking: 'fixed' }),
     local('mistral-small3.2:24b', 131072, NONE, true),
     local('llama3.1:8b', 131072),
-    local('qwen3-coder:14b', 131072),
   ],
   huggingface: [
-    { id: 'huggingface:deepseek-ai/DeepSeek-V3', provider: 'huggingface', api: 'deepseek-ai/DeepSeek-V3', name: 'DeepSeek V3 · HF Router', context: 128000, vision: false, tools: true, efforts: ['none', 'low', 'medium', 'high'], defaultEffort: 'medium', thinking: 'switch' },
     { id: 'huggingface:black-forest-labs/FLUX.1-dev', provider: 'huggingface', api: 'black-forest-labs/FLUX.1-dev', name: 'FLUX.1 dev', context: 128000, tools: false, ...NONE, media: { kind: 'image', aspects: ['1:1', '16:9', '9:16', '4:3', '3:4'], qualities: ['1K', '2K'], counts: [1, 2], i2i: true } },
   ],
   gemini: [
@@ -844,6 +823,12 @@ const CATALOG = {
   ],
   fal: [
     { id: 'fal:fal-ai/flux-pro/v1.1-ultra', provider: 'fal', api: 'fal-ai/flux-pro/v1.1-ultra', name: 'FLUX 1.1 Pro Ultra', context: 128000, tools: false, ...NONE, media: { kind: 'image', aspects: ['1:1', '16:9', '9:16', '4:3'], qualities: ['1K', '2K'], counts: [1, 2], i2i: true } },
+    // The video of the demo was made with it (demo-media/SOURCES.txt).
+    { id: 'fal:fal-ai/sora-2/text-to-video', provider: 'fal', api: 'fal-ai/sora-2/text-to-video', name: 'Sora', context: 128000, tools: false, ...NONE, media: { kind: 'video', aspects: ['16:9', '9:16'], durations: [10, 5], resolutions: ['720p'] } },
+  ],
+  // The song of the demo was made with Udio (demo-media/SOURCES.txt), which is none of the app's own services.
+  suno: [
+    { id: 'demo:music', provider: 'suno', api: 'music', name: 'Music', context: 128000, tools: false, ...NONE, media: { kind: 'audio', durations: [120, 60, 30], instrumentalToggle: true } },
   ],
   elevenlabs: [
     { id: 'elevenlabs:eleven_music_v1', provider: 'elevenlabs', api: 'eleven_music_v1', name: 'ElevenLabs Music', context: 128000, tools: false, ...NONE, media: { kind: 'audio', durations: [30, 60, 120], instrumentalToggle: true } },
@@ -890,6 +875,15 @@ function lastRealUser(messages = []) {
     return raw;
   }
   return '';
+}
+
+// The app speaks to the model too, in English, and not every note of its is known here: what is not a question of the
+// visitor's own is passed over, back to the last one there is an answer to, and that one keeps its language.
+function lastAsked(messages = []) {
+  const last = lastRealUser(messages), known = text => window.DemoScenarios.SCENARIOS.some(one => one.match.test(text));
+  if (known(last) || !/^[\x00-\x7f]*$/.test(last) || last.length < 90) return last;
+  for (let k = messages.length - 1; k >= 0; k--) { const raw = messages[k]?.role === 'user' ? textOf(messages[k].content).trim() : ''; if (raw && known(raw)) return raw; }
+  return last;
 }
 
 // How many steps of the reply are already written: the tool calls made since the user's message.
@@ -939,10 +933,10 @@ function personaKey(config = {}, session = '') {
   const prov = String(config.provider || '').toLowerCase();
   const id = String(config.id || config.model || '').toLowerCase();
   if (prov === 'openai' || /gpt|o3|codex/.test(id)) return { key: 'gpt', slotNum };
-  if (prov === 'deepseek' || /deepseek|r1/.test(id)) return { key: 'deepseek', slotNum };
+  if (/grok/.test(id)) return { key: 'grok', slotNum };
   if (prov === 'anthropic' || /claude/.test(id)) return { key: 'claude', slotNum };
   if (/gemini/.test(id) || slotNum === 4) return { key: 'alt', slotNum };
-  return { key: slotNum === 2 ? 'gpt' : slotNum === 3 ? 'deepseek' : 'alt', slotNum };
+  return { key: slotNum === 2 ? 'gpt' : slotNum === 3 ? 'grok' : 'alt', slotNum };
 }
 
 function buildDynamicFuse(fuseRaw, lang, scenario) {
@@ -1015,7 +1009,7 @@ function buildDynamicFuse(fuseRaw, lang, scenario) {
 function buildAlternativeReply(scenario, lang, key, slotNum, config, priorAssistant) {
   const variants = scenario?.variants;
   if (variants) {
-    const order = [key, 'gpt', 'deepseek', 'claude', 'alt'].filter((v, i, a) => a.indexOf(v) === i);
+    const order = [key, 'gpt', 'grok', 'claude', 'alt'].filter((v, i, a) => a.indexOf(v) === i);
     for (const candidate of order) {
       const v = variants[candidate];
       if (!v) continue;
@@ -1049,7 +1043,7 @@ function buildAlternativeReply(scenario, lang, key, slotNum, config, priorAssist
     };
   }
 
-  if (key === 'deepseek' || slotNum >= 3) {
+  if (key === 'grok' || slotNum >= 3) {
     return {
       thinking: say(lang, 'Checking edge cases, trade-offs, and hidden assumptions.', 'Ищу скрытые компромиссы, риски и альтернативный критерий выбора.', 'Шукаю приховані компроміси, ризики й альтернативний критерій вибору.'),
       content: say(lang,
@@ -1072,11 +1066,27 @@ function pieces(text, size) {
   return out;
 }
 
+// Everything in the demo waits through here, so that all of it can be held in the middle and gone on with.
+const held = { on: false, all: new Set() };
 const wait = (ms, signal) => new Promise((resolve, reject) => {
   if (signal?.aborted) { reject(new DOMException('Aborted', 'AbortError')); return; }
-  const timer = setTimeout(resolve, ms);
-  signal?.addEventListener('abort', () => { clearTimeout(timer); reject(new DOMException('Aborted', 'AbortError')); }, { once: true });
+  let left = ms, from = 0, timer = 0;
+  const end = () => { clearTimeout(timer); held.all.delete(turn); signal?.removeEventListener('abort', stop); };
+  const stop = () => { end(); reject(new DOMException('Aborted', 'AbortError')); };
+  const go = () => { from = performance.now(); timer = setTimeout(() => { end(); resolve(); }, Math.max(0, left)); };
+  const turn = on => { if (on) { clearTimeout(timer); left -= performance.now() - from; } else go(); };
+  held.all.add(turn);
+  signal?.addEventListener('abort', stop, { once: true });
+  if (!held.on) go();
 });
+function hold(on) {
+  if (held.on === on) return;
+  held.on = on;
+  for (const turn of [...held.all]) turn(on);
+  for (const media of document.querySelectorAll('video, audio')) {
+    if (on && !media.paused) { media.pause(); media.dataset.held = '1'; } else if (!on && media.dataset.held) { delete media.dataset.held; media.play().catch(() => {}); }
+  }
+}
 
 // Realistic relative pacing per model family so multi-model cards visibly race at believable speeds.
 const pace = config => {
@@ -1093,79 +1103,37 @@ function isHelperMessages(messages = [], session = '') {
   return messages.some(m => m?.role === 'user' && /You are a helper of the main agent/i.test(textOf(m.content)));
 }
 
-let demoHelperDirectSent = false;
-const demoGates = { planDone: true, helperDirectDone: true };
+// What the agent does next waits until the tour has shown what it did before; with no tour it waits for nothing.
+const gates = { plan: true, helpers: true };
+// Helpers still at work: the agent goes on once they have all said what they have done, and says it once itself.
+let atWork = 0;
 
-async function waitForGate(key, signal, maxMs = 20000) {
-  const deadline = performance.now() + maxMs;
-  while (performance.now() < deadline && !demoGates[key] && introController) {
-    await wait(70, signal);
-  }
-}
-
-async function streamHelper(config, { messages, signal, session, onReasoning, onContent } = {}) {
-  const firstUser = messages.find(m => m?.role === 'user' && /You are a helper of the main agent/i.test(textOf(m.content)));
-  const taskText = textOf(firstUser?.content);
-  const isUiHelper = /storefront|вітрин|витрин|палитр|палітр|menu/i.test(taskText);
-  const directMsg = messages.some(m => m?.role === 'user' && /user wrote to you directly/i.test(textOf(m.content)));
-  const lang = langOf(taskText);
-  const taken = messages.filter(m => m?.role === 'assistant' && m.tool_calls?.length).length;
+async function streamHelper(config, { messages, signal, onReasoning, onContent } = {}) {
+  const task = textOf(messages.find(m => m?.role === 'user' && /You are a helper of the main agent/i.test(textOf(m.content)))?.content);
+  const lang = langOf(task), page = /page as in|страницу по|сторінку за/i.test(task), taken = messages.filter(m => m?.role === 'assistant' && m.tool_calls?.length).length;
   const partial = { content: '', reasoning: '', toolCalls: [], finishReason: null, usage: null };
-  const speed = pace(config);
+  const usage = { prompt_tokens: 1800, completion_tokens: 60, cached_tokens: 1200 };
+  const calls = page
+    ? [{ name: 'write_file', args: { path: 'gpt-2/page.html', content: '<h1>GPT-2</h1>\n<input id="text">\n<div id="next"></div>', description: say(lang, 'A line and five bars', 'Строка и пять полосок', 'Рядок і п’ять смужок') } }]
+    : [{ name: 'run_zsh', args: { command: './serve gpt2', description: say(lang, 'Download and start GPT-2', 'Скачать и запустить GPT-2', 'Завантажити й запустити GPT-2') } }];
+  if (!taken) atWork++;
   try {
-    if (taken === 0) {
-      const thought = isUiHelper
-        ? say(lang, 'Styling warm storefront cards and mobile pickup drawer…', 'Собираю тёплую витрину кофейни и корзину предзаказа…', 'Збираю теплу вітрину кав’ярні й кошик передзамовлення…')
-        : say(lang, 'Building mini-CRM guest profiles and 6th-coffee-free stamps…', 'Собираю мини-CRM гостей и логику «6-й кофе бесплатно»…', 'Збираю міні-CRM гостей і логіку «6-та кава безкоштовно»…');
-      for (const piece of pieces(thought, 6)) {
-        partial.reasoning += piece;
-        onReasoning?.(piece, partial);
-        await wait(16 * speed, signal);
-      }
-      await wait(isUiHelper ? 600 : 750, signal);
-      const call = isUiHelper
-        ? { name: 'edit_file', args: { path: 'src/storefront.css', old_string: '--card-bg: #fff;', new_string: '--card-bg: #f6efe7;', description: 'Apply warm minimal palette to storefront' } }
-        : { name: 'edit_file', args: { path: 'src/crm-loyalty.js', old_string: 'const rewardAt = 10;', new_string: 'const rewardAt = 6;', description: 'Configure 6th-coffee-free loyalty rule in CRM' } };
-      const usage = { prompt_tokens: 1800, completion_tokens: 48, cached_tokens: 1200 };
+    await wait(page ? 1700 : 2300, signal);
+    if (taken < calls.length) {
       window.Usage?.record?.(config, usage);
-      return {
-        ...partial,
-        toolCalls: [{ id: `call_h_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.args) } }],
-        finishReason: 'tool_calls',
-        usage,
-      };
+      return { ...partial, toolCalls: [{ id: `call_h_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`, type: 'function', function: { name: calls[taken].name, arguments: JSON.stringify(calls[taken].args) } }], finishReason: 'tool_calls', usage };
     }
-    // Keep Helper #1 alive while the showcase opens HelperIsland & sends a direct message straight to it.
-    if (!isUiHelper && !directMsg && introController) {
-      const waitNote = say(lang, 'Verifying CRM stamp counters and listening for updates…', 'Проверяю счётчик штампов в CRM и слушаю правки…', 'Перевіряю лічильник штампів у CRM і слухаю правки…');
-      for (const piece of pieces(waitNote, 5)) {
-        partial.reasoning += piece;
-        onReasoning?.(piece, partial);
-        await wait(18, signal);
-      }
-      const holdUntil = performance.now() + 18000;
-      while (performance.now() < holdUntil && !demoHelperDirectSent && introController) {
-        await wait(70, signal);
-      }
-    } else {
-      await wait(450, signal);
-    }
-    const report = isUiHelper
-      ? say(lang, 'Built `src/storefront.css` with warm palette (`#f6efe7` cards, `#1c1917` CTA) and mobile pickup slot picker.', 'Сверстал `src/storefront.css` в тёплой палитре (`#f6efe7` карточки, `#1c1917` CTA) и выбор времени самовывоза.', 'Зверстав `src/storefront.css` у теплій палітрі (`#f6efe7` картки, `#1c1917` CTA) і вибір часу самовивозу.')
-      : directMsg
-        ? say(lang, 'Built mini-CRM guest cards, 6th-coffee-free stamps, AND added CSV export as requested — 24/24 tests passing.', 'Собрал мини-CRM с карточками гостей, штампами «6-й бесплатно» и добавил экспорт в CSV по вашему запросу — 24/24 тестов зелёные.', 'Зібрав міні-CRM із картками гостей, штампами «6-та безкоштовно» та додав експорт у CSV за вашим запитом — 24/24 тестів зелені.')
-        : say(lang, 'Built mini-CRM guest cards and 6th-coffee-free loyalty stamps — 24/24 tests passing.', 'Собрал мини-CRM с карточками гостей и бонусными штампами — 24/24 тестов зелёные.', 'Зібрав міні-CRM із картками гостей та бонусними штампами — 24/24 тестів зелені.');
-    for (const piece of pieces(report, 10)) {
-      partial.content += piece;
-      onContent?.(piece, partial);
-      await wait(8 * speed, signal);
-    }
+    const report = page
+      ? say(lang, 'The page is ready: a line to type in and five bars, as in the drawing.', 'Страница готова: строка для ввода и пять полосок, как на рисунке.', 'Сторінка готова: рядок для введення і п’ять смужок, як на малюнку.')
+      : say(lang, 'GPT-2 is up and answers on port 8000.', 'GPT-2 запущена и отвечает на порту 8000.', 'GPT-2 запущено, вона відповідає на порту 8000.');
+    for (const piece of pieces(report, 10)) { partial.content += piece; onContent?.(piece, partial); await wait(14, signal); }
   } catch (error) {
+    atWork = Math.max(0, atWork - 1);
     if (error?.name === 'AbortError') throw Object.assign(new DOMException('Aborted', 'AbortError'), { partial });
     throw error;
   }
-  const usage = { prompt_tokens: 2100, completion_tokens: 64, cached_tokens: 1600 };
   window.Usage?.record?.(config, usage);
+  setTimeout(() => { atWork = Math.max(0, atWork - 1); }, 350);
   return { ...partial, toolCalls: [], finishReason: 'stop', usage };
 }
 
@@ -1176,11 +1144,11 @@ async function stream(config, { messages, signal, session, onReasoning, onConten
   const fuseInfo = findFuseInfo(messages);
   const fuseRaw = fuseInfo.raw;
   const isFuse = Boolean(session?.endsWith(':fuse') || fuseRaw);
-  const userText = (isFuse && fuseInfo.prompt) ? fuseInfo.prompt : lastRealUser(messages);
+  const userText = (isFuse && fuseInfo.prompt) ? fuseInfo.prompt : lastAsked(messages);
   const { scenario, lang } = findScenario(userText);
   const prior = lastAssistant(messages);
 
-  let chosen, calls = [], before = '', stepIndex = -1;
+  let chosen, calls = [], gate = '';
   if (isFuse) {
     chosen = buildDynamicFuse(fuseRaw, lang, scenario);
   } else if (session && /:(s\d+)$/i.test(session)) {
@@ -1189,10 +1157,9 @@ async function stream(config, { messages, signal, session, onReasoning, onConten
   } else if (Array.isArray(scenario.steps)) {
     // A reply in steps: each request of the turn writes the next step and calls its tool(s), as a model would.
     const at = Math.min(stepsTaken(messages), scenario.steps.length - 1), step = scenario.steps[at];
-    stepIndex = at;
     chosen = { thinking: at ? '' : scenario.thinking, content: step.reply.join('\n\n') };
     calls = Array.isArray(step.calls) ? step.calls : (step.call ? [step.call] : []);
-    before = step.before || '';
+    gate = step.wait || '';
   } else {
     chosen = {
       thinking: scenario.thinking,
@@ -1200,14 +1167,16 @@ async function stream(config, { messages, signal, session, onReasoning, onConten
     };
   }
 
-  const speed = pace(config) * (introController ? 1.18 : 1.0);
+  const speed = pace(config);
   const partial = { content: '', reasoning: '', toolCalls: [], finishReason: null, usage: null };
   try {
-    // Synchronize showcase stages so Plan Island, HelperIsland and Notes NEVER overlap on screen!
-    if (introController && stepIndex === 1) await waitForGate('planDone', signal, 14000);
-    if (introController && stepIndex === 2) await waitForGate('helperDirectDone', signal, 24000);
-    if (before === 'notes') await peekNotes(signal);
-    await wait((240 + Math.random() * 160) * speed, signal);
+    if (gate === 'helpers') await wait(700, signal);
+    for (let left = 20000; gate && (!gates[gate] || (gate === 'helpers' && atWork)) && left > 0; left -= 60) await wait(60, signal);
+    await wait((160 + Math.random() * 160) * speed, signal);
+    // Several at once begin when their cards have come and stand, one a little after the other; one answer made of them
+    // is thought over long enough for its ghost of dust to be seen.
+    const lane = personaKey(config, session).slotNum;
+    if (isFuse) await wait(1500, signal); else if (lane) await wait(520 + lane * 260, signal);
     if (config?.effort !== 'none' && chosen.thinking) {
       for (const piece of pieces(chosen.thinking, 5)) {
         partial.reasoning += piece;
@@ -1217,7 +1186,7 @@ async function stream(config, { messages, signal, session, onReasoning, onConten
       await wait(240 * speed, signal);
     }
     let inFence = false;
-    for (const piece of pieces(chosen.content, 9)) {
+    for (const piece of chosen.content.split(/(```widget[\s\S]*?```)/).flatMap(part => pieces(part, part.startsWith('```widget') ? 90 : 9))) {
       if ((piece.match(/```/g) || []).length % 2) inFence = !inFence;
       partial.content += piece;
       onContent?.(piece, partial);
@@ -1236,8 +1205,6 @@ async function stream(config, { messages, signal, session, onReasoning, onConten
     type: 'function',
     function: { name: c.name, arguments: JSON.stringify(c.args) },
   }));
-  // The site hears "done" once, when the whole turn is over (and not mid-choreography).
-  if (!toolCalls.length && !introController) tell({ event: 'done' });
   return { ...partial, toolCalls, finishReason: toolCalls.length ? 'tool_calls' : 'stop', usage };
 }
 
@@ -1258,11 +1225,6 @@ function tidyDraft(text = '') {
 
 function improveReply(kind, draft) {
   const lang = langOf(draft);
-  const plain = value => String(value || '').toLowerCase().replace(/[\s,.!?ʼ’']+/g, ' ').trim();
-  const known = window.DemoScenarios?.IMPROVE?.[lang];
-  if (known && plain(known.draft) === plain(draft)) return kind === 'rephrase' ? known.rephrase : known.fix;
-  const showcase = window.DemoScenarios?.SHOWCASE_SCRIPT?.[lang];
-  if (showcase && plain(showcase.draft) === plain(draft)) return kind === 'rephrase' ? showcase.rephrase : tidyDraft(draft);
   const fixed = tidyDraft(draft);
   if (kind !== 'rephrase') return fixed;
   return fixed + '\n\n' + say(lang,
@@ -1288,6 +1250,18 @@ async function complete(config, { messages, signal } = {}) {
 
 const copy = list => list.map(model => ({ ...model, efforts: model.efforts.slice() }));
 
+// The lines of an empty chat ask what this demo has answers to; all the other words are the app's own.
+let words = null;
+Object.defineProperty(window, 'I18n', {
+  configurable: true,
+  get: () => words,
+  set: real => {
+    const lines = window.DemoScenarios.lines(seedLangOf(activeUiLang())), own = real.t;
+    real.t = function (key, ...rest) { return lines[key] || own.call(this, key, ...rest); };
+    words = real;
+  },
+});
+
 // Intercept window.Providers once providers.js initializes it.
 let providers = null;
 Object.defineProperty(window, 'Providers', {
@@ -1303,11 +1277,6 @@ Object.defineProperty(window, 'Providers', {
         try {
           await wait(240, signal);
         } catch { return ''; }
-        const text = messages.map(m => textOf(m?.content)).join('\n');
-        const lang = seedLangOf(window.I18n?.lang || activeUiLang());
-        if (/roast\s*&\s*desk|vip\s+regulars|vip-гостей|vip-гості|мини-?crm|міні-?crm/i.test(text)) {
-          return window.DemoScenarios?.SHOWCASE_SCRIPT?.[lang]?.prediction || '';
-        }
         return '';
       },
       account: async provider => {
@@ -1377,77 +1346,18 @@ function ensureNotes(open, openFirst = false) {
   }
 }
 
-// The agent has just written a note: the notes' button is pressed, the note it wrote is opened for a moment, and the
-// notes close again before the reply goes on. Only in the chat on screen, the one at work.
-async function peekNotes(signal) {
-  const atWork = () => { try { return !!chat.active?.turn; } catch { return false; } };
-  const btn = await waitForEl('.notes-toggle:not([hidden])', signal, 1600);
-  if (!btn || !atWork() || btn.getAttribute('aria-expanded') === 'true') return;
-  let opened = false;
-  try {
-    await wait(520, signal);
-    btn.classList.add('demo-hover');
-    await wait(420, signal);
-    btn.classList.add('demo-press');
-    await wait(150, signal);
-    btn.classList.remove('demo-hover', 'demo-press');
-    if (!atWork()) return;
-    btn.click();
-    opened = true;
-    await wait(900, signal);
-    document.querySelector('.notepad .notepad-card')?.click();
-    await wait(2800, signal);
-  } finally {
-    btn.classList.remove('demo-hover', 'demo-press');
-    if (opened) try { notepad?.close(); } catch {}
-  }
-  await wait(550, signal);
-}
-
-function scrollThreadTop() {
-  const snapTop = () => {
-    const thread = document.querySelector('.thread');
-    if (thread) thread.scrollTop = 0;
-  };
-  requestAnimationFrame(snapTop);
-  setTimeout(snapTop, 140);
-  setTimeout(snapTop, 360);
-}
-
-function sendPromptText(prompt) {
-  const input = document.querySelector('.composer-input');
-  const send = document.querySelector('.composer-send');
-  if (!input || !send) return;
-  input.focus({ preventScroll: true });
-  input.value = prompt;
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-  setTimeout(() => {
-    send.removeAttribute('disabled');
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
-  }, 140);
-}
-
-// ---- Live opening choreography: drop the RTX photo -> hover -> open its note -> type the question about the card ->
-// ---- type "How is AI trained?" -> send -> one reply: training with drawings and a code widget, then the card ----
 let introController = null;
 const photoBlobs = new Map();
-const INTRO_PHOTO = { url: 'demo-photos/rtx5090.jpg', name: 'geforce-rtx-5090.jpg' };
-
 function cancelIntro() {
-  demoGates.planDone = true;
-  demoGates.helperDirectDone = true;
-  demoHelperDirectSent = true;
   if (!introController) return;
   introController.abort();
   introController = null;
-  for (const el of document.querySelectorAll('.demo-hover, .demo-ring, .demo-press')) {
-    el.classList.remove('demo-hover', 'demo-ring', 'demo-press');
-  }
 }
 
-async function typeInto(el, text, baseMs, signal) {
+async function typeInto(el, text, baseMs, signal, keep = false) {
   el.focus({ preventScroll: true });
-  el.value = '';
+  // What is quoted in the field already stays before the words.
+  if (!keep) el.value = '';
   el.dispatchEvent(new Event('input', { bubbles: true }));
   for (let i = 0; i < text.length; i++) {
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
@@ -1460,16 +1370,7 @@ async function typeInto(el, text, baseMs, signal) {
   }
 }
 
-async function waitForEl(selector, signal, timeoutMs = 2500) {
-  const deadline = performance.now() + timeoutMs;
-  while (performance.now() < deadline) {
-    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-    const hit = document.querySelector(selector);
-    if (hit) return hit;
-    await wait(45, signal);
-  }
-  return null;
-}
+const waitForEl = (selector, signal, timeoutMs = 2500) => waitUntil(() => document.querySelector(selector), signal, timeoutMs, 45);
 
 // Load a same-origin photo via <img> -> <canvas>.toBlob() to stay within index.html's strict connect-src CSP.
 function loadPhotoBlob(url) {
@@ -1513,37 +1414,8 @@ async function attachPhoto({ url, name }, signal) {
   return waitForEl('.attachment', signal, 2500);
 }
 
-// The intro's words in the interface language (English for the languages the scenarios do not speak).
-function introWords() {
-  const script = window.DemoScenarios?.INTRO_SCRIPT || {};
-  return script[seedLangOf(window.I18n?.lang || activeUiLang())] || script.en;
-}
-
-// Remember the chat the intro opened once the app has saved it, so the next replay can take it away.
-function rememberIntroChat() {
-  const startedAt = performance.now();
-  const poll = () => {
-    const id = document.querySelector('.chat-row.is-active:not(.is-draft)')?.dataset?.id || '';
-    if (id && !id.startsWith('demo-')) { store.set(INTRO_KEY, id); return; }
-    if (performance.now() - startedAt < 5000) setTimeout(poll, 160);
-  };
-  setTimeout(poll, 220);
-}
-
-// A replay takes the previous intro chat away first, so the sidebar never shows two of them.
-function dropPreviousIntro() {
-  const id = store.get(INTRO_KEY);
-  store.drop(INTRO_KEY);
-  if (!id) return false;
-  try {
-    // chatList is the app's own sidebar (script.js); its remove() is what the row's delete button runs.
-    if (typeof chatList !== 'undefined' && chatList?.rows?.has(id)) { chatList.remove(id); return true; }
-  } catch {}
-  return false;
-}
-
 async function pressSend(input, send, reduced, signal) {
-  await wait(reduced ? 80 : 320, signal);
+  await wait(reduced ? 80 : 160, signal);
   send.removeAttribute('disabled');
   send.classList.add('demo-press');
   await wait(reduced ? 40 : 140, signal);
@@ -1551,76 +1423,9 @@ async function pressSend(input, send, reduced, signal) {
   input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
 }
 
-async function typeOrSet(el, text, ms, reduced, signal) {
-  if (reduced) {
-    el.value = text;
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-  } else {
-    await typeInto(el, text, ms, signal);
-  }
-}
-
-// ---- The smart composer: a rough draft typed into a fresh Ghost draft -> the AI button -> its menu -> Rephrase. ----
-async function playImprove(kind = 'rephrase') {
-  if (bootFailed) return;
-  cancelIntro();
-  const ctrl = new AbortController();
-  introController = ctrl;
-  const { signal } = ctrl;
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const words = window.DemoScenarios?.IMPROVE?.[seedLangOf(window.I18n?.lang || activeUiLang())] || window.DemoScenarios?.IMPROVE?.en;
-  try {
-    if (!words) return;
-    if (switchMode('ghost')) await wait(260, signal);
-    ensureNotes(false);
-    const activeSaved = document.querySelector('.chat-row.is-active:not(.is-draft)');
-    const calOpen = document.querySelector('.is-calendar [aria-pressed="true"]');
-    const hasExistingText = (document.querySelector('.composer-input')?.value || '').trim().length > 0;
-    const hasExistingFiles = !!document.querySelector('.attachment');
-    if (activeSaved || calOpen || hasExistingText || hasExistingFiles) {
-      document.querySelector('.sidebar-new-chat')?.dispatchEvent(new CustomEvent('add', { bubbles: true, composed: true, detail: { keyboard: false } }));
-      await wait(260, signal);
-    }
-    const input = await waitForEl('.composer-input', signal, 2000);
-    if (!input) return;
-    input.focus({ preventScroll: true });
-    await typeOrSet(input, words.draft, 30, reduced, signal);
-    const go = await waitForEl('.composer-improve.is-visible .improve-go', signal, 4000);
-    if (!go) return;
-    await wait(reduced ? 200 : 700, signal);
-    go.classList.add('demo-ring');
-    await wait(reduced ? 80 : 420, signal);
-    go.classList.remove('demo-ring');
-    go.click();
-    // The menu draws its rows anew as it opens: the row is found again right before it is pressed.
-    // The app's own two ways come first in the menu: Improve, then Rephrase.
-    const pick = `.improve-menu .improve-menu-item.is-mode[data-index="${kind === 'fix' ? 0 : 1}"]`;
-    if (!(await waitForEl(pick, signal, 3000))) return;
-    await wait(reduced ? 200 : 900, signal);
-    const item = document.querySelector(pick);
-    if (!item) return;
-    item.classList.add('demo-hover');
-    await wait(reduced ? 80 : 520, signal);
-    item.classList.remove('demo-hover');
-    item.click();
-    const until = performance.now() + 20000;
-    await wait(400, signal);
-    while (performance.now() < until && document.querySelector('.composer-improve.is-busy, .composer-improve-overlay')) await wait(120, signal);
-  } finally {
-    for (const el of document.querySelectorAll('.improve-go.demo-ring, .improve-menu-item.demo-hover')) el.classList.remove('demo-ring', 'demo-hover');
-    if (introController === ctrl) introController = null;
-    tell({ event: 'done' });
-  }
-}
-
-function showcaseWords() {
-  const script = window.DemoScenarios?.SHOWCASE_SCRIPT || {};
-  return script[seedLangOf(window.I18n?.lang || activeUiLang())] || script.en;
-}
-
 async function waitUntil(pred, signal, timeoutMs = 15000, pollMs = 70) {
-  const deadline = performance.now() + timeoutMs;
-  while (performance.now() < deadline) {
+  // Counted in turns and not by the clock, which goes on while the tour is held.
+  for (let left = timeoutMs; left > 0; left -= pollMs) {
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
     try {
       const hit = pred();
@@ -1631,555 +1436,467 @@ async function waitUntil(pred, signal, timeoutMs = 15000, pollMs = 70) {
   return null;
 }
 
-// ---- Flagship v1.6.2 Live Showcase:
-// Act 1 (Ghost): Photo + per-file note -> rough brief -> AI Rephrase -> Plan Island -> 2 Helpers Model Picker
-//                (different models) -> Direct message to live Helper -> MCP + Code Edit + Tests + Calendar + Routine +
-//                Notes -> Folded work + Mermaid + Code Tracer + Checklist -> Follow-up + Tab Prediction ->
-//                Mini Chat -> Split View
-// Act 2 (Chat):  4 Models streaming side-by-side -> Fuse the best + Radar chart ----
-async function playIntro() {
-  if (bootFailed) return;
-  cancelIntro();
-  const ctrl = new AbortController();
-  introController = ctrl;
-  const { signal } = ctrl;
-  const words = showcaseWords();
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+// ---- The tour: one evening in five scenes. Each begins where the one before it has ended; to begin another one, the demo
+// loads itself anew with its workspace as it is by then (`at`).
+const SCENES = ['ask', 'note', 'side', 'ghost', 'work'];
+const STAGES = { ask: '', note: 'chat', side: 'chat', ghost: 'chat', work: 'ghost' };
+// The scene that can begin right now.
+let due = Math.max(0, SCENES.indexOf(params.get('at')));
+const typed = () => window.DemoScenarios.TOUR[seedLangOf(window.I18n?.lang || activeUiLang())];
+const idle = (view = chat) => { try { return !view.active?.turn && !view.working; } catch { return true; } };
+
+// A hand that shows what is being pressed. It lies in the top layer, over menus and dialogs as well, and goes only to what
+// can be seen: a control that is hidden, or behind the message field, is brought into sight first or left out.
+// What it stands on is lit as under a real pointer, and at the moments that matter a few words say what is being done.
+const veil = document.createElement('div'), spot = document.createElement('div'), hand = document.createElement('div'), tag = document.createElement('div');
+Object.assign(veil, { className: 'demo-veil', popover: 'manual' });
+veil.setAttribute('aria-hidden', 'true');
+spot.className = 'demo-spot'; hand.className = 'demo-hand'; tag.className = 'demo-tag';
+hand.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 2.6 19.4 14.2l-6.6.7-3.6 5.9Z" fill="#17171a" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+veil.append(spot, hand, tag);
+let handAt = null;
+const seenBox = el => { const box = el?.isConnected ? el.getBoundingClientRect() : null; return box && box.width > 1 && box.height > 1 && box.right > 0 && box.bottom > 0 && box.left < innerWidth && box.top < innerHeight ? box : null; };
+const first = (selector, at = document) => [...at.querySelectorAll(selector)].find(seenBox) || null;
+async function reach(el, signal, { x = 0.5, y = 0.5 } = {}) {
+  let box = seenBox(el);
+  if (!box) return false;
+  if (box.bottom > innerHeight - 4 || box.top < 4) { el.scrollIntoView({ block: 'nearest', behavior: 'instant' }); box = seenBox(el); if (!box) return false; }
+  if (!veil.isConnected) document.body.append(veil);
+  dim();
+  // Shown anew it comes over whatever has opened since.
+  const away = hand.style.opacity !== '1', from = handAt && !away ? handAt : handAt || [innerWidth * 0.6, innerHeight * 0.6];
+  hand.style.transform = `translate(${from[0]}px, ${from[1]}px)`;
+  try { veil.hidePopover(); veil.showPopover(); } catch {}
+  hand.style.opacity = 1;
+  const to = [box.left + box.width * x, box.top + box.height * y], ms = Math.min(520, 240 + Math.hypot(to[0] - from[0], to[1] - from[1]) * 0.45);
+  hand.style.transform = `translate(${to[0]}px, ${to[1]}px)`;
+  hand.animate([{ transform: `translate(${from[0]}px, ${from[1]}px)` }, { transform: `translate(${to[0]}px, ${to[1]}px)` }], { duration: ms, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+  handAt = to;
+  await wait(ms + 60, signal);
+  // What was still on its way itself is followed to where it has come to rest.
+  const now = seenBox(el), rest = now && [now.left + now.width * x, now.top + now.height * y];
+  if (rest && Math.hypot(rest[0] - to[0], rest[1] - to[1]) > 3) {
+    hand.style.transform = `translate(${rest[0]}px, ${rest[1]}px)`;
+    hand.animate([{ transform: `translate(${to[0]}px, ${to[1]}px)` }, { transform: `translate(${rest[0]}px, ${rest[1]}px)` }], { duration: 160, easing: 'ease-out' });
+    handAt = rest;
+    await wait(180, signal);
+  }
+  return el.isConnected;
+}
+// The thing under the hand lit up, with words beside it if there are any.
+function light(el, words = '') {
+  const box = seenBox(el);
+  if (!box) return;
+  const at = { clientX: handAt[0], clientY: handAt[1], pointerType: 'mouse' };
+  for (const type of ['pointerover', 'pointerenter', 'pointermove']) el.dispatchEvent(new PointerEvent(type, { ...at, bubbles: type !== 'pointerenter' }));
+  if (box.width < 460 && box.height < 90) {
+    const by = box.height < 24 ? 5 : 1, round = Math.min((box.height + by * 2) / 2, (parseFloat(getComputedStyle(el).borderTopLeftRadius) || 10) + by);
+    Object.assign(spot.style, { left: `${box.left - by}px`, top: `${box.top - by}px`, width: `${box.width + by * 2}px`, height: `${box.height + by * 2}px`, borderRadius: `${round}px`, opacity: 1 });
+  }
   if (!words) return;
-  demoHelperDirectSent = false;
-  demoGates.planDone = false;
-  demoGates.helperDirectDone = false;
+  tag.textContent = words;
+  const wide = tag.offsetWidth, high = tag.offsetHeight, under = box.bottom + 14 + high < innerHeight - 8;
+  Object.assign(tag.style, { left: `${Math.max(10, Math.min(innerWidth - wide - 10, handAt[0] - 26))}px`, top: `${under ? Math.max(box.bottom, handAt[1] + 20) + 12 : box.top - high - 12}px`, opacity: 1 });
+  tag.animate([{ opacity: 0, transform: `translateY(${under ? -6 : 6}px) scale(0.96)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+}
+const dim = () => { spot.style.opacity = tag.style.opacity = 0; };
+async function press(el, signal, options = {}) {
+  if (typeof el === 'string') { const selector = el; el = await waitUntil(() => first(selector), signal, options.within || 2500, 45); }
+  if (!(await reach(el, signal, options))) return null;
+  light(el, options.say ? typed().tips[options.say] : '');
+  await wait(options.say ? 900 : 130, signal);
+  const at = handAt;
+  hand.firstElementChild.animate([{ scale: 1 }, { scale: 0.8 }, { scale: 1 }], { duration: 230 });
+  spot.animate([{ scale: 1 }, { scale: 0.96, background: 'rgba(98, 128, 163, 0.46)' }, { scale: 1 }], { duration: 260 });
+  await wait(120, signal);
+  if (options.click !== false) el.click();
+  setTimeout(() => { spot.style.opacity = 0; }, 130);
+  setTimeout(() => { if (handAt === at) tag.style.opacity = 0; }, 380);
+  await wait(options.after ?? 160, signal);
+  return el;
+}
+const putHandAway = () => { hand.style.opacity = 0; dim(); };
 
-  try {
-    // 1. Clean Ghost draft
-    if (settings?.dialog?.open) settings.dialog.close();
-    if (splitView?.opened) splitView.close({ forget: false, animate: false });
-    for (const mini of [...(window.MiniChat?.visible || [])]) mini.close();
-    if (switchMode('ghost')) await wait(260, signal);
-    ensureNotes(false);
-    if (dropPreviousIntro()) await wait(360, signal);
-    const activeSaved = document.querySelector('.chat-row.is-active:not(.is-draft)');
-    const calOpen = document.querySelector('.is-calendar [aria-pressed="true"]');
-    const hasExistingText = (document.querySelector('.composer-input')?.value || '').trim().length > 0;
-    const hasExistingFiles = !!document.querySelector('.attachment');
-    if (activeSaved || calOpen || hasExistingText || hasExistingFiles) {
+// The chat is scrolled, slowly enough to be followed, so that a part of it stands whole between the top of the window and
+// the message field. What is taller than that is shown from its beginning, or with `end` down to its end; `top` sets it at
+// the top whatever its size.
+async function lookAt(what, signal, { ms = 700, end = false, top: first_ = false, root = document } = {}) {
+  const thread = root.querySelector('.thread'), el = typeof what === 'string' ? [...(thread?.querySelectorAll(what) || [])].pop() : what;
+  if (!thread || !el) return;
+  // As a hand on the wheel does: from here on the chat does not hold its own end in view.
+  thread.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, bubbles: true, cancelable: true }));
+  const place = () => {
+    const field = thread.getBoundingClientRect(), box = el.getBoundingClientRect(), over = [...root.querySelectorAll('.composer, .multi-roster')].map(seenBox).filter(Boolean).map(one => one.top);
+    const top = field.top + 62, bottom = Math.min(field.bottom, ...over) - 22, room = bottom - top;
+    const by = first_ ? box.top - top : box.height > room ? (end ? box.bottom - bottom : box.top - top) : box.top < top ? box.top - top : box.bottom > bottom ? box.bottom - bottom : 0;
+    return Math.max(0, Math.min(thread.scrollHeight - thread.clientHeight, thread.scrollTop + by));
+  };
+  const from = thread.scrollTop, to = place();
+  if (Math.abs(to - from) < 3) return;
+  for (let gone = 0; gone < ms; gone += 16) { const p = gone / ms; thread.scrollTop = from + (to - from) * (1 - (1 - p) ** 3); await wait(14, signal); }
+  thread.scrollTop = place();
+}
+// The end of the chat, with all that the last message says.
+async function lookAtEnd(signal) {
+  const thread = document.querySelector('.thread'), from = thread.scrollTop, to = thread.scrollHeight - thread.clientHeight;
+  for (let gone = 0; gone < 600 && to - from > 3; gone += 16) { thread.scrollTop = from + (to - from) * (1 - (1 - gone / 600) ** 3); await wait(14, signal); }
+  thread.scrollTop = to;
+}
+// A model chosen in the app's own menu, `stage`, of the chat it is for.
+async function choose(button, stage, provider, model, signal) {
+  if (!stage?.root || !(await press(button, signal, { click: false, after: 20 }))) return;
+  stage.open(false);
+  await wait(460, signal);
+  const row = selector => waitUntil(() => { const el = stage.root.querySelector(selector); el?.scrollIntoView({ block: 'nearest', behavior: 'instant' }); return seenBox(el) ? el : null; }, signal, 1200, 60);
+  await press(await row(`.model-prov-row[data-provider="${provider}"]`), signal, { after: 420 });
+  await press(await row(`.model-row[data-model="${model}"]`), signal, { after: 460, x: 0.3 });
+  if (stage.state !== 'closed') stage.close();
+}
+async function sendFrom(root, text, signal, ms = 24, keep = false) {
+  const input = root.querySelector('.composer-input'), send = root.querySelector('.composer-send');
+  if (!input || !send) return false;
+  if (text) await typeInto(input, text, ms, signal, keep);
+  await wait(180, signal);
+  putHandAway();
+  await pressSend(input, send, false, signal);
+  return true;
+}
+const PHOTOS = { attention: { url: 'demo-photos/attention-2017.jpg', name: 'attention-2017.jpg' }, sketch: { url: 'demo-photos/sketch.jpg', name: 'sketch.jpg' } };
+
+// The chat the tour is about, on the screen and read from its beginning.
+async function openTold(signal) {
+  if (chat.activeId === 'demo-ai') return;
+  clickRow('demo-ai');
+  await wait(520, signal);
+}
+
+const PLAY = {
+  // A scheme from 2017, two models asked about it, and one answer made of theirs.
+  async ask(signal) {
+    if (switchMode('chat')) await wait(320, signal);
+    clickRow('demo-ai');
+    await wait(420, signal);
+    await press('.composer-add', signal, { click: false, after: 60 });
+    await attachPhoto(PHOTOS.attention, signal);
+    await wait(460, signal);
+    // The second model: the offer over the field, or the button in it, whichever is there.
+    if (await press(first('.compare-invite button, button.compare-invite, .compare-invite, .composer-multi-add'), signal, { after: 420, say: 'two' })) {
+      await press('.model-prov-row[data-provider="openai"]', signal, { after: 420 });
+      const row = await waitUntil(() => first('.model-row[data-model="openai:gpt-5.2"]'), signal, 3000, 45);
+      if (row) await press(first('.model-row-add', row) || row, signal, { after: 460 });
+      await press('.model-dock-done', signal, { after: 380 });
+      putHandAway();
+    }
+    await sendFrom(document, typed().ask, signal);
+    const fuse = await waitUntil(() => { const button = document.querySelector('.multi-fuse-btn'); return button && !button.disabled && !document.querySelector('.multi-turn.is-streaming, .multi-card.is-streaming') ? button : null; }, signal, 20000, 90);
+    if (!fuse) return;
+    await wait(1100, signal);
+    await press(fuse, signal, { say: 'best' });
+    putHandAway();
+    await wait(700, signal);
+    await waitUntil(() => idle(), signal, 40000, 100);
+    await wait(700, signal);
+    // The one answer has left its card and stands in the chat.
+    await waitUntil(() => !document.querySelector('.multi-turn, .multi-card') && document.querySelector('.thread .cd-play'), signal, 5000, 80);
+    await wait(260, signal);
+    const drawings = () => [...document.querySelectorAll('.thread .dg-host')].filter(one => one.offsetHeight);
+    await lookAt('.md-h', signal, { ms: 560, top: true });
+    await wait(1600, signal);
+    await lookAt(drawings().at(-1), signal);
+    await wait(1200, signal);
+    // The sum is gone through a step at a time; the widget grows with it and is kept whole in sight.
+    const steps = [...document.querySelectorAll('.thread .cd-play')].pop();
+    if (steps) {
+      const box = steps.closest('og-block') || steps.parentElement.parentElement, next = steps.parentElement.querySelector('[data-go="next"]');
+      await lookAt(box, signal, { end: true });
+      for (let k = 0; k < 4; k++) {
+        await press(next, signal, { after: 330 });
+        await lookAt(box, signal, { end: true, ms: 260 });
+        await wait(k === 2 ? 800 : 260, signal);
+      }
+      putHandAway();
+      // The last sum comes out by and by, and the widget grows once more.
+      for (let k = 0; k < 8; k++) { await wait(250, signal); await lookAt(box, signal, { end: true, ms: 200 }); }
+      await wait(700, signal);
+    }
+  },
+
+  // A note of one's own, by hand.
+  async note(signal) {
+    await openTold(signal);
+    const button = await waitForEl('.notes-toggle:not([hidden])', signal, 2000);
+    if (!button) return;
+    await lookAt('.md-h', signal, { top: true, ms: 520 });
+    if (button.getAttribute('aria-expanded') !== 'true') await press(button, signal, { after: 520 });
+    await press('.notepad .notepad-compose', signal, { after: 620, say: 'note' });
+    putHandAway();
+    const page = document.querySelector('.notepad .notepad-page');
+    if (page) {
+      page.focus({ preventScroll: true });
+      const lines = typed().note;
+      for (const [k, line] of lines.entries()) {
+        if (k) { document.execCommand('insertParagraph'); await wait(140, signal); }
+        for (const char of line) { document.execCommand('insertText', false, char); await wait(char === ' ' ? 34 : 24, signal); }
+      }
+      await wait(1100, signal);
+      await press('.notepad .notepad-sheet .notepad-back', signal, { after: 900 });
+    }
+    try { notepad.close(); } catch {}
+    putHandAway();
+    await wait(360, signal);
+  },
+
+  // A chat beside this one makes a video and a song; meanwhile a small one answers a question.
+  async side(signal) {
+    const words = typed();
+    await openTold(signal);
+    let view = chat, root = document;
+    if (splitView?.canFit?.()) {
+      await press('.split-toggle', signal, { click: false, after: 40, say: 'side' });
+      await splitView.openDraft();
+      putHandAway();
+      await wait(620, signal);
+      view = splitView.pane.chat; root = splitView.pane.input.closest('.is-split-secondary') || splitView.pane.root || document;
+    } else {
+      await press('.sidebar-new-chat', signal, { click: false, after: 40 });
       document.querySelector('.sidebar-new-chat')?.dispatchEvent(new CustomEvent('add', { bubbles: true, composed: true, detail: { keyboard: false } }));
-      await wait(240, signal);
+      await wait(320, signal);
     }
-
-    await wait(reduced ? 120 : 480, signal);
-    if (!document.querySelector('.composer-input') || !document.querySelector('.composer-send')) return;
-
-    // 2. Attach reference photo + add per-file note
-    const chip = await attachPhoto(words.photo, signal);
-    if (chip) {
-      await wait(reduced ? 100 : 720, signal);
-      chip.classList.add('demo-hover');
-      const noteBtn = chip.querySelector('.attachment-note');
-      if (noteBtn) {
-        await wait(reduced ? 60 : 480, signal);
-        noteBtn.classList.add('demo-ring');
-        await wait(reduced ? 50 : 380, signal);
-        noteBtn.classList.remove('demo-ring');
-        noteBtn.click();
-        const noteInput = await waitForEl('.note-panel .note-input', signal, 2000);
-        if (noteInput) {
-          await wait(reduced ? 60 : 320, signal);
-          await typeOrSet(noteInput, words.note, 24, reduced, signal);
-          await wait(reduced ? 120 : 850, signal);
-          const doneBtn = document.querySelector('.note-panel .note-done');
-          if (doneBtn) {
-            doneBtn.classList.add('demo-press');
-            await wait(reduced ? 50 : 200, signal);
-            doneBtn.classList.remove('demo-press');
-            doneBtn.click();
-          } else {
-            noteInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
-          }
-        }
-      }
-      await wait(reduced ? 80 : 420, signal);
-      chip.classList.remove('demo-hover');
-    }
-
-    // 3. Type rough draft -> AI button -> Rephrase (colour wave) -> Send
-    const input = document.querySelector('.composer-input');
-    const send = document.querySelector('.composer-send');
-    if (!input || !send) return;
-    await typeOrSet(input, words.draft, 22, reduced, signal);
-    const go = await waitForEl('.composer-improve.is-visible .improve-go', signal, 4000);
-    if (go) {
-      await wait(reduced ? 120 : 620, signal);
-      go.classList.add('demo-ring');
-      await wait(reduced ? 60 : 420, signal);
-      go.classList.remove('demo-ring');
-      go.click();
-      const pick = '.improve-menu .improve-menu-item.is-mode[data-index="1"]';
-      const item = await waitForEl(pick, signal, 3000);
-      if (item) {
-        await wait(reduced ? 100 : 750, signal);
-        item.classList.add('demo-hover');
-        await wait(reduced ? 60 : 520, signal);
-        item.classList.remove('demo-hover');
-        item.click();
-        const until = performance.now() + 20000;
-        await wait(420, signal);
-        while (performance.now() < until && document.querySelector('.composer-improve.is-busy, .composer-improve-overlay')) {
-          await wait(90, signal);
-        }
-        await wait(reduced ? 180 : 1500, signal);
-      }
-    }
-    await pressSend(input, send, reduced, signal);
-    rememberIntroChat();
-
-    // 4. Plan Island appears -> open calmly ALONE (Step 1 waits on demoGates.planDone!) -> close cleanly
-    const planCap = await waitUntil(() => {
-      const el = document.querySelector('.plan-island:not([hidden]) .plan-cap');
-      return el && el.offsetWidth > 0 ? el : null;
-    }, signal, 25000);
-    if (planCap) {
-      await wait(reduced ? 120 : 520, signal);
-      planCap.click();
-      await wait(reduced ? 450 : 2500, signal);
-      try { planIsland?.close?.(); } catch {}
-      document.querySelector('.plan-island .plan-head')?.click();
-      await wait(reduced ? 120 : 520, signal);
-    }
-    demoGates.planDone = true;
-
-    // 5. HelperLaunchCard appears -> open glass ModelMenu -> pick distinct model -> launch both helpers!
-    const launchCard = await waitForEl('.is-helper-launch', signal, 25000);
-    if (launchCard) {
-      await wait(reduced ? 180 : 1250, signal);
-      const modelBtns = launchCard.querySelectorAll('.routine-model');
-      if (modelBtns[0]) {
-        modelBtns[0].classList.add('demo-ring');
-        await wait(reduced ? 100 : 560, signal);
-        modelBtns[0].classList.remove('demo-ring');
-        modelBtns[0].click();
-        const menuRow = await waitForEl('.routine-model-menu .routine-model-row[data-model="deepseek:deepseek-reasoner"], .routine-model-menu .routine-model-row[data-model="openai:gpt-5.2"]', signal, 3000);
-        if (menuRow) {
-          await wait(reduced ? 150 : 1200, signal);
-          menuRow.classList.add('demo-hover');
-          await wait(reduced ? 100 : 650, signal);
-          menuRow.classList.remove('demo-hover');
-          menuRow.click();
-        }
-      }
-      await wait(reduced ? 160 : 1050, signal);
-      const startBtn = launchCard.querySelector('.helper-launch-start');
-      if (startBtn) {
-        startBtn.classList.add('demo-press');
-        await wait(reduced ? 60 : 260, signal);
-        startBtn.classList.remove('demo-press');
-        startBtn.click();
-      }
-    }
-
-    // 6. HelperIsland appears -> open ALONE (Step 2 waits on demoGates.helperDirectDone!) -> expand Helper #1 -> send crisp direct note!
-    const helperCap = await waitUntil(() => {
-      const el = document.querySelector('.helper-island:not([hidden]) .helper-cap');
-      return el && el.offsetWidth > 0 ? el : null;
-    }, signal, 14000);
-    if (helperCap) {
-      await wait(reduced ? 140 : 720, signal);
-      helperCap.click();
-      const firstRow = await waitForEl('.helper-island .helper-lane .helper-row', signal, 3000);
-      if (firstRow) {
-        await wait(reduced ? 140 : 850, signal);
-        firstRow.click();
-        const helperInput = await waitForEl('.helper-island .helper-lane.is-opened .helper-input', signal, 2500);
-        if (helperInput && !helperInput.closest('.helper-form')?.hidden) {
-          await wait(reduced ? 100 : 480, signal);
-          await typeOrSet(helperInput, words.helperDirect, 28, reduced, signal);
-          await wait(reduced ? 120 : 650, signal);
-          const sendHelperBtn = helperInput.closest('.helper-form')?.querySelector('.helper-send');
-          if (sendHelperBtn) sendHelperBtn.click();
-          else helperInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
-          demoHelperDirectSent = true;
-          await wait(reduced ? 400 : 2100, signal);
-        }
-      }
-      try { helperIsland?.close?.(); } catch {}
-      document.querySelector('.helper-island .helper-head')?.click();
-      await wait(reduced ? 120 : 520, signal);
-    }
-    demoGates.helperDirectDone = true;
-
-    // 7. Wait for Ghost main turn (MCP, edit, test, Calendar, Routine, Notes peek, Plan done, Diagram + Code + Checklist) to finish
-    await waitUntil(() => {
-      try { return !chat.active?.turn && !chat.working; } catch { return true; }
-    }, signal, 95000, 140);
-    await wait(reduced ? 450 : 3200, signal);
-
-    // 8. Intermediate follow-up + real composer Tab recommendation!
-    const followInput = document.querySelector('.composer-input');
-    const followSend = document.querySelector('.composer-send');
-    if (followInput && followSend) {
-      await typeOrSet(followInput, words.followUp, 26, reduced, signal);
-      await wait(reduced ? 80 : 420, signal);
-      await pressSend(followInput, followSend, reduced, signal);
-      await waitUntil(() => {
-        try { return !chat.active?.turn && !chat.working; } catch { return true; }
-      }, signal, 30000, 120);
-      // Let the grey Tab next-message recommendation appear clearly in the composer!
-      await waitForEl('.composer-field.is-predicted', signal, 4000);
-      await wait(reduced ? 500 : 2900, signal);
-    }
-
-    // 9. Floating Mini Chat: quick side question without cluttering the main thread
-    if (window.MiniChat && chat?.active?.record) {
-      const mini = MiniChat.open({ settings, source: chat, library });
-      const miniInput = await waitForEl('.mini .composer-input', signal, 3000);
-      const miniSend = document.querySelector('.mini .composer-send');
-      if (miniInput && miniSend) {
-        await wait(reduced ? 140 : 720, signal);
-        await typeOrSet(miniInput, words.miniAsk, 26, reduced, signal);
-        await wait(reduced ? 80 : 380, signal);
-        await pressSend(miniInput, miniSend, reduced, signal);
-        await waitUntil(() => !mini?.chat?.busy, signal, 25000, 120);
-        await wait(reduced ? 450 : 2500, signal);
-      }
-      mini?.close?.();
-      await wait(reduced ? 140 : 620, signal);
-    }
-
-    // 10. Split View: open a second project chat side-by-side when viewport fits
-    if (typeof splitView !== 'undefined' && splitView?.canFit?.()) {
-      splitView.open('demo-launch');
-      await wait(reduced ? 600 : 3400, signal);
-      splitView.close({ forget: true, animate: !reduced });
-      await wait(reduced ? 160 : 720, signal);
-    }
-
-    // 11. Act 2A — Transition to Chat mode: 4 models research + Fuse the best!
-    await runChat4Act(signal, reduced, words);
-    await wait(reduced ? 400 : 2800, signal);
-
-    // 12. Act 2B — Stay in Chat mode: live Photo Generation (MediaBar + living dot-matrix -> hero photo)!
-    await runChatPhotoAct(signal, reduced, words);
-  } catch (err) {
-    if (err?.name !== 'AbortError') throw err;
-  } finally {
-    demoGates.planDone = true;
-    demoGates.helperDirectDone = true;
-    demoHelperDirectSent = true;
-    for (const el of document.querySelectorAll('.demo-hover, .demo-ring, .demo-press')) el.classList.remove('demo-hover', 'demo-ring', 'demo-press');
-    if (introController === ctrl) introController = null;
-    tell({ event: 'done' });
-  }
-}
-
-async function runChat4Act(signal, reduced, words) {
-  if (switchMode('chat')) await wait(reduced ? 160 : 700, signal);
-  ensureNotes(false);
-  clickRow('demo-chat-quad');
-  await wait(reduced ? 200 : 950, signal);
-  const input = document.querySelector('.composer-input');
-  const send = document.querySelector('.composer-send');
-  if (!input || !send) return;
-  await typeOrSet(input, words.chat4Ask, 24, reduced, signal);
-  await wait(reduced ? 90 : 420, signal);
-  await pressSend(input, send, reduced, signal);
-  // Wait for all 4 solid-black Liquid Glass cards to finish streaming
-  const fuseBtn = await waitUntil(() => {
-    const btn = document.querySelector('.multi-fuse-btn');
-    const busy = document.querySelector('.multi-turn.is-streaming, .multi-card.is-streaming');
-    return btn && !btn.disabled && !busy ? btn : null;
-  }, signal, 55000, 140);
-  if (fuseBtn) {
-    await wait(reduced ? 350 : 2800, signal);
-    fuseBtn.classList.add('demo-ring');
-    await wait(reduced ? 120 : 720, signal);
-    fuseBtn.classList.remove('demo-ring');
-    fuseBtn.click();
-    await waitUntil(() => {
-      try { return !chat.active?.turn && !chat.working; } catch { return true; }
-    }, signal, 40000, 140);
-  }
-}
-
-async function runChatPhotoAct(signal, reduced, words) {
-  if (switchMode('chat')) await wait(reduced ? 160 : 520, signal);
-  ensureNotes(false);
-  document.querySelector('.sidebar-new-chat')?.dispatchEvent(new CustomEvent('add', { bubbles: true, composed: true, detail: { keyboard: false } }));
-  await wait(reduced ? 140 : 420, signal);
-  const modelId = 'huggingface:black-forest-labs/FLUX.1-dev';
-  if (typeof chat !== 'undefined' && typeof settings !== 'undefined') {
-    settings.setModel(modelId);
-    if (chat.active) {
-      chat.active.slots = null;
-      chat.setModel(modelId);
-    }
-    window.mediaBar?.sync?.();
-  }
-  await wait(reduced ? 160 : 950, signal);
-  // Click 16:9 ratio chip in the live MediaBar so visitors see dynamic media controls in action!
-  const ratio16 = document.querySelector('.media-bar .media-chip[data-param="aspect"][data-value="16:9"]');
-  if (ratio16) {
-    ratio16.classList.add('demo-ring');
-    await wait(reduced ? 80 : 480, signal);
-    ratio16.classList.remove('demo-ring');
-    ratio16.click();
-    await wait(reduced ? 100 : 520, signal);
-  }
-  const input = document.querySelector('.composer-input');
-  const send = document.querySelector('.composer-send');
-  if (!input || !send) return;
-  await typeOrSet(input, words.mediaPrompt, 24, reduced, signal);
-  await wait(reduced ? 100 : 450, signal);
-  await pressSend(input, send, reduced, signal);
-  await waitUntil(() => {
-    try { return !chat.active?.turn && !chat.working; } catch { return true; }
-  }, signal, 18000, 120);
-}
-
-async function playChat4() {
-  if (bootFailed) return;
-  cancelIntro();
-  const ctrl = new AbortController();
-  introController = ctrl;
-  const { signal } = ctrl;
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  try {
-    if (settings?.dialog?.open) settings.dialog.close();
-    await runChat4Act(signal, reduced, showcaseWords());
-  } catch (err) {
-    if (err?.name !== 'AbortError') throw err;
-  } finally {
-    if (introController === ctrl) introController = null;
-    tell({ event: 'done' });
-  }
-}
-
-async function playMedia(kind = 'image') {
-  if (bootFailed) return;
-  cancelIntro();
-  const ctrl = new AbortController();
-  introController = ctrl;
-  const { signal } = ctrl;
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const lang = seedLangOf(window.I18n?.lang || activeUiLang());
-  try {
-    if (settings?.dialog?.open) settings.dialog.close();
-    if (switchMode('chat')) await wait(260, signal);
-    ensureNotes(false);
-    document.querySelector('.sidebar-new-chat')?.dispatchEvent(new CustomEvent('add', { bubbles: true, composed: true, detail: { keyboard: false } }));
-    await wait(240, signal);
-    const modelId = kind === 'audio' ? 'elevenlabs:eleven_music_v1' : 'huggingface:black-forest-labs/FLUX.1-dev';
-    if (typeof chat !== 'undefined' && typeof settings !== 'undefined') {
-      settings.setModel(modelId);
-      if (chat.active) {
-        chat.active.slots = null;
-        chat.setModel(modelId);
-      }
+    const pick = async (provider, model) => {
+      await choose(first('.composer-model', root), view === chat ? modelStage : splitView.pane.models, provider, model, signal);
+      // Should the menu not have been there, the model is set all the same.
+      if (view.active && view.model !== model) { view.active.slots = null; view.setModel(model); }
       window.mediaBar?.sync?.();
+      putHandAway();
+      await wait(220, signal);
+    };
+    await pick('fal', 'fal:fal-ai/sora-2/text-to-video');
+    await sendFrom(root, words.video, signal);
+    await wait(300, signal);
+    let small = null;
+    if (view !== chat && window.MiniChat) {
+      // Words of the first answer are marked, and the menu over them opens the small chat.
+      splitView.focus?.(chat);
+      const left = document.querySelector('.main:not(.is-split-secondary) .thread') || document.querySelector('.thread'), told = [...left.querySelectorAll('p')].find(one => /языков|мовн|language model/i.test(one.textContent));
+      if (told) {
+        await lookAt(told.parentElement.querySelector('.md-h') || told, signal, { ms: 420, top: true });
+        const walk = document.createTreeWalker(told, NodeFilter.SHOW_TEXT), range = document.createRange();
+        for (let node = walk.nextNode(); node; node = walk.nextNode()) { const at = /языковые модели|мовні моделі|language model/i.exec(node.data); if (at) { range.setStart(node, at.index); range.setEnd(node, at.index + at[0].length); break; } }
+        if (!range.collapsed) { getSelection().removeAllRanges(); getSelection().addRange(range); document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); await press('.select-menu [data-action="mini"]', signal, { within: 1500, after: 200, say: 'mini' }); getSelection().removeAllRanges(); }
+      }
+      small = [...MiniChat.visible][0] || MiniChat.open({ settings, source: chat, library });
+      putHandAway();
+      const box = await waitUntil(() => first('.mini .composer-input'), signal, 2500, 45);
+      if (box) { await wait(360, signal); await sendFrom(box.closest('.mini'), words.mini, signal, 30, true); }
     }
-    await wait(reduced ? 220 : 1400, signal);
+    if (small) await waitUntil(() => !small.chat?.busy, signal, 9000, 100);
+    await waitUntil(() => idle(view), signal, 15000, 100);
+    const film = await waitUntil(() => first('video', root) || first('video'), signal, 3000, 60);
+    if (film) { film.muted = true; film.loop = true; film.play().catch(() => {}); }
+    await wait(1500, signal);
+    if (small) { await press('.mini .mini-close, .mini [data-action="close"]', signal, { within: 300, click: false, after: 20 }); small.close?.(); putHandAway(); }
+    await wait(900, signal);
+    // A chat that has something in it is asked whether it may go over to another model; here it is simply set.
+    await press(first('.composer-model', root), signal, { click: false, after: 160, say: 'music' });
+    view.active.slots = null;
+    view.setModel('demo:music');
+    putHandAway();
+    await wait(260, signal);
+    await sendFrom(root, words.song, signal);
+    await wait(400, signal);
+    await waitUntil(() => idle(view), signal, 15000, 100);
+    await wait(420, signal);
+    const play = [...document.querySelectorAll('.media-audio-play:not(.is-idle)')].filter(seenBox).pop();
+    if (play) {
+      // Without a sound, since nobody asked for one; pressed by the visitor it is heard.
+      const audio = play.closest('.media-audio-pill')?.querySelector('audio');
+      if (audio) audio.muted = true;
+      await press(play, signal);
+      putHandAway();
+      await wait(2200, signal);
+      audio?.pause();
+    }
+    if (splitView?.opened) { await press(first('.split-close, [data-action="split-close"]', root), signal, { click: false, after: 20 }); putHandAway(); splitView.close({ forget: true, animate: true }); } else clickRow('demo-ai');
+    await wait(620, signal);
+  },
+
+  // The chat goes over to Ghost; its drawing is changed, and a sketch is added with marks on it.
+  async ghost(signal) {
+    await openTold(signal);
+    const words = typed(), row = document.querySelector('.chat-row[data-id="demo-ai"]');
+    // In a narrow window the list of chats is folded away: it is opened first.
+    const bare = () => { const box = seenBox(row), hit = box && document.elementFromPoint(box.left + box.width * 0.6, box.top + box.height * 0.5); return !!hit && (row === hit || row.contains(hit)); };
+    if (!bare()) { await press('.sidebar-toggle', signal, { click: false, after: 40 }); document.querySelector('.sidebar-toggle')?.dispatchEvent(new CustomEvent('sidebar-toggle')); await wait(520, signal); }
+    if (bare() && await reach(row, signal, { x: 0.6 })) {
+      light(row);
+      await wait(320, signal);
+      const box = row.getBoundingClientRect();
+      row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: box.left + box.width * 0.6, clientY: box.top + box.height * 0.5 }));
+      await wait(420, signal);
+      await press('.row-menu-line.is-move-workspace', signal, { after: 380, say: 'ghost' });
+    }
+    if (library.chat('demo-ai')?.kind === 'chat') chat.moveWorkspace('demo-ai', 'ghost');
+    if (switchMode('ghost')) await wait(420, signal);
+    if (chat.activeId !== 'demo-ai') clickRow('demo-ai');
+    putHandAway();
+    closePeekSidebarOnNarrow();
+    await wait(520, signal);
+
+    const frame = [...document.querySelectorAll('.thread .dg-host')].find(one => /внимание|увага|attention/i.test(one.textContent) && !/%/.test(one.textContent));
+    if (frame) {
+      await lookAt('.md-h', signal, { ms: 560, top: true });
+      frame.classList.add('is-hover');
+      await wait(320, signal);
+      await press(frame.querySelector('[data-action="edit"]'), signal, { after: 900, say: 'edit' });
+      frame.classList.remove('is-hover');
+      const field = [...document.querySelectorAll('.ds-list input, .ds-list textarea')].find(one => /внимание|увага|attention/i.test(one.value));
+      if (field) { await press(field, signal, { x: 0.3 }); await typeInto(field, words.edit, 34, signal); field.dispatchEvent(new Event('change', { bubbles: true })); await wait(900, signal); }
+      await press('.ds-done', signal, { after: 800 });
+      putHandAway();
+    }
+
+    await press('.composer-add', signal, { click: false, after: 60 });
+    const chip = await attachPhoto(PHOTOS.sketch, signal);
+    await wait(420, signal);
+    if (chip) {
+      await press(chip.querySelector('button') || chip, signal, { after: 620 });
+      if (await press('dialog[open] .viewer-annotate', signal, { after: 700, within: 3000, say: 'marks' })) {
+        const canvas = await waitForEl('.annotator-draw', signal, 2500);
+        const loops = [[0.5, 0.398, 0.335, 0.075], [0.45, 0.68, 0.27, 0.2]];
+        for (const [k, loop] of loops.entries()) { await stroke(canvas, loop, signal); const note = await waitForEl(`.annotator-item:nth-child(${k + 1}) .annotator-note-input`, signal, 1500); if (note) await typeInto(note, words.marks[k], 24, signal); await wait(260, signal); }
+        await wait(500, signal);
+        await press('.annotator-done', signal, { after: 700 });
+      }
+      document.querySelector('dialog[open] .viewer-close')?.click();
+      await wait(420, signal);
+    }
+    putHandAway();
     const input = document.querySelector('.composer-input');
-    const send = document.querySelector('.composer-send');
-    if (!input || !send) return;
-    const prompt = kind === 'audio'
-      ? say(lang, 'Warm lo-fi Rhodes chords for a morning coffee shop, 92 BPM', 'Тёплый лоу-фай бит на Rhodes для утренней кофейни, 92 BPM', 'Теплий лоу-фай біт на Rhodes для ранкової кав’ярні, 92 BPM')
-      : say(lang, 'Warm sunlit specialty coffee bar with ceramic pour-over, editorial 35mm photography', 'Уютная кофейня в утреннем солнце, керамический пуровер, журнальное фото на 35мм', 'Затишна кав’ярня в ранковому сонці, керамічний пуровер, журнальне фото на 35мм');
-    await typeOrSet(input, prompt, 36, reduced, signal);
-    await wait(reduced ? 120 : 600, signal);
-    await pressSend(input, send, reduced, signal);
-    await waitUntil(() => {
-      try { return !chat.active?.turn && !chat.working; } catch { return true; }
-    }, signal, 18000, 120);
-  } catch (err) {
-    if (err?.name !== 'AbortError') throw err;
-  } finally {
-    if (introController === ctrl) introController = null;
-    tell({ event: 'done' });
-  }
+    if (input) await typeInto(input, words.serve, 20, signal);
+  },
+
+  // The agent at work: a plan, two helpers, the model, and the server turned off in time.
+  async work(signal) {
+    const words = typed();
+    if (switchMode('ghost')) await wait(320, signal);
+    if (chat.activeId !== 'demo-ai') { clickRow('demo-ai'); await wait(420, signal); }
+    if (!document.querySelector('.composer-input')?.value.trim()) { if (!document.querySelector('.attachment')) await attachPhoto(PHOTOS.sketch, signal); const input = document.querySelector('.composer-input'); input.value = words.serve; input.dispatchEvent(new Event('input', { bubbles: true })); await wait(320, signal); }
+    gates.plan = gates.helpers = false;
+    await sendFrom(document, '', signal);
+    const cap = await waitUntil(() => { const el = document.querySelector('.plan-island:not([hidden]) .plan-cap'); return el?.offsetWidth ? el : null; }, signal, 12000);
+    if (cap) { await wait(260, signal); await press(cap, signal, { after: 1900, say: 'plan' }); putHandAway(); try { planIsland.close(); } catch {} await wait(320, signal); }
+    gates.plan = true;
+    const card = await waitForEl('.is-helper-launch', signal, 12000);
+    if (card) {
+      await wait(700, signal);
+      if (await press(card.querySelector('.routine-model'), signal, { after: 380 })) {
+        const row = document.querySelector('.routine-model-menu .routine-model-row[data-model="anthropic:claude-sonnet-5-5"]');
+        row?.scrollIntoView({ block: 'center', behavior: 'instant' });
+        await wait(160, signal);
+        await press(row, signal, { after: 420, x: 0.35 });
+      }
+      await press(card.querySelector('.helper-launch-start'), signal);
+      putHandAway();
+    }
+    const helpers = await waitUntil(() => { const el = document.querySelector('.helper-island:not([hidden]) .helper-cap'); return el?.offsetWidth ? el : null; }, signal, 8000);
+    if (helpers) { await wait(300, signal); await press(helpers, signal, { after: 2100, say: 'helpers' }); putHandAway(); try { helperIsland.close(); } catch {} await wait(260, signal); }
+    gates.helpers = true;
+    await wait(300, signal);
+    await waitUntil(() => idle(), signal, 60000, 110);
+    await wait(500, signal);
+    await lookAt('.md-h', signal);
+    await wait(2300, signal);
+    await lookAtEnd(signal);
+    await wait(1100, signal);
+    await sendFrom(document, words.thanks, signal, 28);
+    await wait(500, signal);
+    await waitUntil(() => idle(), signal, 12000, 110);
+    await wait(1600, signal);
+  },
+};
+
+// A loop drawn round a part of the picture, as with a pen.
+async function stroke(canvas, [x, y, w, h], signal) {
+  const box = canvas.getBoundingClientRect(), at = a => ({ clientX: box.left + box.width * (x + Math.cos(a) * w * (1 + Math.sin(a * 3) * 0.018)), clientY: box.top + box.height * (y + Math.sin(a) * h * (1 + Math.cos(a * 2) * 0.03)) });
+  const fire = (target, type, a) => target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: 1, pointerId: 1, ...at(a) }));
+  const start = at(-2.4);
+  await reach(canvas, signal, { x: (start.clientX - box.left) / box.width, y: (start.clientY - box.top) / box.height });
+  fire(canvas, 'pointerdown', -2.4);
+  for (let k = 1; k <= 38; k++) { const a = -2.4 + k / 38 * 6.5; fire(window, 'pointermove', a); const p = at(a); handAt = [p.clientX, p.clientY]; hand.style.transform = `translate(${p.clientX}px, ${p.clientY}px)`; await wait(15, signal); }
+  fire(window, 'pointerup', -2.4 + 6.5);
+  await wait(120, signal);
 }
 
-async function playParallel() {
-  if (bootFailed) return;
+const loaded = new Promise(done => (document.readyState === 'complete' ? done() : window.addEventListener('load', () => setTimeout(done, 60), { once: true })));
+let wanted = '';
+async function play(name) {
+  // Asked for while the app is still coming up, it waits; of several asked for, the last one plays.
+  wanted = name;
+  await loaded;
+  if (wanted !== name) return;
+  const k = SCENES.indexOf(name);
+  if (bootFailed || k < 0) return;
+  if (k !== due) { reload(name); return; }
   cancelIntro();
-  const ctrl = new AbortController();
-  introController = ctrl;
-  const { signal } = ctrl;
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const words = showcaseWords();
+  hold(false);
+  due = -1;
+  const ctrl = introController = new AbortController();
+  let over = false;
   try {
     if (settings?.dialog?.open) settings.dialog.close();
-    if (switchMode('ghost')) await wait(240, signal);
-    ensureNotes(false);
-    clickRow('demo-coffee');
-    await wait(240, signal);
-    if (typeof splitView !== 'undefined' && splitView?.canFit?.()) {
-      splitView.open('demo-launch');
-      await wait(reduced ? 300 : 1800, signal);
-    }
-    if (window.MiniChat && chat?.active?.record) {
-      const mini = MiniChat.open({ settings, source: chat, library });
-      const miniInput = await waitForEl('.mini .composer-input', signal, 3000);
-      const miniSend = document.querySelector('.mini .composer-send');
-      if (miniInput && miniSend) {
-        await wait(reduced ? 160 : 900, signal);
-        await typeOrSet(miniInput, words.miniAsk, 38, reduced, signal);
-        await wait(reduced ? 100 : 500, signal);
-        await pressSend(miniInput, miniSend, reduced, signal);
-        await waitUntil(() => !mini?.chat?.busy, signal, 20000, 120);
-      }
-    }
-  } catch (err) {
-    if (err?.name !== 'AbortError') throw err;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { over = true; return; }
+    await PLAY[name](ctrl.signal);
+    over = true;
+  } catch (error) {
+    if (error?.name !== 'AbortError') { over = true; console.warn('Demo:', error); }
   } finally {
-    if (introController === ctrl) introController = null;
-    tell({ event: 'done' });
+    gates.plan = gates.helpers = true;
+    putHandAway();
+    if (introController === ctrl) { introController = null; if (over) { due = k + 1; tell({ event: 'done', scene: name }); } }
   }
+}
+function reload(at) {
+  tell({ event: 'reload' });
+  const next = new URLSearchParams({ lang: window.I18n?.lang || uiLang, theme: 'brand', mode: at === 'work' ? 'ghost' : 'chat', tour: '1', at });
+  location.replace(`${location.pathname}?${next}`);
+}
+
+// The visitor's own press or key: from here on the app is theirs, until they ask the tour to go on.
+if (params.get('tour')) {
+  const taken = event => {
+    if (!event.isTrusted) return;
+    hold(false);
+    for (const audio of document.querySelectorAll('audio')) audio.muted = false;
+    if (introController) { cancelIntro(); putHandAway(); }
+    due = -1;
+    tell({ event: 'touched' });
+  };
+  window.addEventListener('pointerdown', taken, true);
+  window.addEventListener('keydown', taken, true);
+  // While the tour goes on, or is held, the wheel is the page's; an app taken over has it for itself.
+  window.addEventListener('wheel', event => {
+    if (!event.isTrusted || event.ctrlKey || (!introController && !held.on)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    tell({ event: 'wheel', by: event.deltaY * (event.deltaMode === 1 ? 32 : 1) });
+  }, { capture: true, passive: false });
 }
 
 window.addEventListener('message', event => {
   const data = event.data;
   if (!data || data.type !== 'openghost-demo') return;
-
-  if (data.playIntro) {
-    playIntro().catch(() => {});
-    return;
-  }
-
-  if (data.playChat4) {
-    playChat4().catch(() => {});
-    return;
-  }
-
-  if (data.playMedia) {
-    playMedia(typeof data.playMedia === 'string' ? data.playMedia : 'image').catch(() => {});
-    return;
-  }
-
-  if (data.playParallel) {
-    playParallel().catch(() => {});
-    return;
-  }
-
-  if (data.openExtensions) {
-    cancelIntro();
-    const settingsBtn = document.querySelector('.sidebar-settings');
-    if (settingsBtn) settingsBtn.dispatchEvent(new CustomEvent('settings-open', { bubbles: true, composed: true }));
-    else if (typeof settings !== 'undefined') settings.open();
-    setTimeout(() => {
-      document.querySelector('.settings-tab[data-page="mcp"]')?.click();
-      if (typeof data.openExtensions === 'string' && ['connectors', 'plugins', 'mcp'].includes(data.openExtensions)) {
-        setTimeout(() => {
-          document.querySelector(`.ext-tab[data-tab="${data.openExtensions}"]`)?.click();
-        }, 120);
-      }
-    }, 100);
-    tell({ event: 'done' });
-    return;
-  }
-
-  if (data.improve) {
-    playImprove(data.improve).catch(() => {});
-    return;
-  }
-
-  if (data.resetDemo) {
-    cancelIntro();
-    seedWorkspace(activeUiLang(), { force: true });
-    location.reload();
-    return;
-  }
-
+  if (data.tour) { play(data.tour); return; }
+  if ('hold' in data) { hold(!!data.hold); return; }
   if (['light', 'dark', 'system'].includes(data.theme)) {
-    if (store.get('openghost.theme') !== data.theme) {
-      store.set('openghost.theme', data.theme);
-      window.Theme?.sync?.();
-    }
+    if (store.get('openghost.theme') !== data.theme) { store.set('openghost.theme', data.theme); window.Theme?.sync?.(); }
     return;
   }
-
-  if (LANGS.includes(data.lang)) {
-    cancelIntro();
-    if (window.I18n?.lang !== data.lang) {
-      seedWorkspace(data.lang, { force: false });
-      store.set('openghost.lang', data.lang);
-      if (window.I18n?.set) window.I18n.set(data.lang);
-      location.reload();
-    }
-    return;
-  }
-
-  cancelIntro();
-
-  if (data.openCalendar) {
-    const calBtn = document.querySelector('.is-calendar .chats-folder-head, .is-calendar button, .chats-calendar');
-    if (calBtn) { calBtn.click(); closePeekSidebarOnNarrow(); }
-    tell({ event: 'done' });
-    return;
-  }
-
-  if (data.openChat) {
-    // demo-intro is the chat the opening intro made; when it is not there (yet), the intro plays.
-    const introId = store.get(INTRO_KEY);
-    const targetId = data.openChat === 'demo-intro' ? introId : data.openChat;
-    if (!targetId || !document.querySelector(`.chat-row[data-id="${CSS.escape(targetId)}"]`)) {
-      if (data.openChat === 'demo-intro') { playIntro().catch(() => {}); return; }
-    }
-    const modeChanged = data.mode ? switchMode(data.mode) : false;
-    setTimeout(() => {
-      clickRow(targetId);
-      if (typeof data.openNotes === 'boolean') {
-        setTimeout(() => ensureNotes(data.openNotes, !!data.openNoteItem), 260);
-      }
-      if (data.triggerFuse) {
-        setTimeout(() => {
-          const fuseBtn = document.querySelector('.multi-fuse-btn');
-          if (fuseBtn && !fuseBtn.disabled) fuseBtn.click();
-          else tell({ event: 'done' });
-        }, 340);
-      } else if (data.triggerCompare) {
-        setTimeout(() => {
-          const cmpBtn = document.querySelector('.message-compare, .compare-btn, [data-action="compare"]');
-          if (cmpBtn) cmpBtn.click();
-          tell({ event: 'done' });
-        }, 320);
-      } else {
-        if (data.scrollTop) scrollThreadTop();
-        setTimeout(() => tell({ event: 'done' }), 200);
-      }
-    }, modeChanged ? 220 : 20);
-    return;
-  }
-
-  if (typeof data.prompt === 'string') {
-    const targetMode = data.multi ? 'chat' : (data.mode || 'ghost');
-    const modeChanged = switchMode(targetMode);
-    setTimeout(() => {
-      ensureNotes(false);
-      if (data.multi) {
-        // Open the ready-to-stream 3-model Chat thread (already has 3 slots active & no unpicked blocker).
-        clickRow('demo-chat-fused');
-        setTimeout(() => sendPromptText(data.prompt), 260);
-        return;
-      }
-      if (data.fresh !== false) {
-        const newBtn = document.querySelector('.sidebar-new-chat');
-        newBtn?.dispatchEvent(new CustomEvent('add', { bubbles: true, composed: true, detail: { keyboard: false } }));
-      }
-      setTimeout(() => sendPromptText(data.prompt), 220);
-    }, modeChanged ? 240 : 20);
-  }
+  if (LANGS.includes(data.lang) && window.I18n?.lang !== data.lang) { store.set('openghost.lang', data.lang); cancelIntro(); reload('ask'); }
 });
 
 // ---- Safari / iPadOS interaction fallbacks (active after DOM ready) ----
 document.addEventListener('DOMContentLoaded', () => {
   window.Theme?.onChange?.(theme => tell({ theme }));
-
-  // Any real visitor click/tap or keystroke immediately stops the auto-playing intro animation.
-  for (const type of ['pointerdown', 'keydown']) {
-    document.addEventListener(type, e => { if (e.isTrusted) cancelIntro(); }, { capture: true, passive: true });
-  }
-
-  // Warm the intro photo cache via <img> (CSP-safe) so the intro drops it into the composer with zero lag.
-  setTimeout(() => { loadPhotoBlob('demo-photos/coffee.jpg'); loadPhotoBlob(INTRO_PHOTO.url); }, 180);
 
   // Passive touchstart avoids iPadOS Safari iframe touch-routing & popover light-dismiss dead-zones.
   document.addEventListener('touchstart', () => {}, { passive: true });
@@ -2253,18 +1970,14 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // Initial view setup: fold sidebar ONLY if not already collapsed on narrow frames.
-// Starts on a clean empty Ghost draft so the host website triggers the live intro (a question, then a photo with a note)
-// as soon as the visitor scrolls the demo into view (if opened standalone, starts automatically).
 window.addEventListener('load', () => {
   const app = document.querySelector('.app');
   if (innerWidth < 720 && app && !app.classList.contains('is-sidebar-collapsed')) {
     document.querySelector('.sidebar-toggle')?.dispatchEvent(new CustomEvent('sidebar-toggle'));
   }
 
+  document.documentElement.classList.remove('is-coming');
   tell({ ready: true, ok: !bootFailed, theme: window.Theme?.current, lang: window.I18n?.lang });
-  if (window.parent === window && !bootFailed) {
-    setTimeout(() => playIntro().catch(() => {}), 550);
-  }
 });
 })();
 

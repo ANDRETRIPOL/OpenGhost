@@ -134,4 +134,12 @@ check('desktop/tools.js wraps response header append with ByteString fallback',
  check('Non-ByteString header value (U+2026) sanitizes cleanly into Headers without throwing', !threw && head.get('x-test') === 'session=abc?xyz');
 }
 
+// The work closes up before the reader's eyes (WorkFold.away); where nothing can be seen, it goes at once.
+check('Without a chat on the screen the work is hidden at once', box.window.WorkFold.away([{}], {}) === null);
+{
+ const chat = require('fs').readFileSync(require('path').join(__dirname, '../chat.js'), 'utf8');
+ check('Only a reply finished just now is folded softly', /if \(live\) close\(true\); else for \(const el of hidden\) el\.classList\.add\('is-work-hidden'\)/.test(chat));
+ check('The answer already drawn is not drawn anew when its work is folded', chat.includes('before.append(...drawn.slice(0, first))'));
+}
+
 console.log(`\n${count} checks passed`);

@@ -468,20 +468,22 @@ class MiniChat {
   this.input.focus();
  }
 
- submit() {
+ submit(now = false) {
   const text = this.text.text().trim();
   if (!text && !this.attachments.count) return;
-  if (!this.chat.send(text, this.attachments.items)) return;
+  if (!this.chat.send(text, this.attachments.items, { now })) return;
   this.attachments.take();
   this.input.value = '';
   this.text.refresh();
   this.sync();
  }
 
+ // Enter sends; Ctrl+Enter (Cmd+Enter on a Mac) sends now, to be read by the agent at once.
  onKey(event) {
-  if (event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+  const enter = QueuedRing.enter(event);
+  if (!enter) return;
   event.preventDefault();
-  this.submit();
+  this.submit(enter === 'now');
  }
 
  // Closing does not stop an agent at work: the mini chat goes out of sight and the agent goes on. `stop` ends it for good.

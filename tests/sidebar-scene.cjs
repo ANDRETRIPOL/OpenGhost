@@ -8,7 +8,7 @@ const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 let passed = 0;
 const check = (name, got, want = true) => { assert.deepEqual(JSON.parse(JSON.stringify(got ?? null)), want, name); passed++; };
 
-function page({ saved = '', card = true, calm = false, quick = false } = {}) {
+function page({ saved = '', card = true, calm = false, quick = false, theme = 'dark', choice = theme } = {}) {
  const kept = new Map(saved ? [['openghost.scene', saved]] : []), queue = [], heard = {}, timers = [];
  const state = { now: 1000, draws: [], parts: [], focus: true, hidden: false, dropped: 0, titles: 0, box: { left: 240, top: 36, right: 1192, bottom: 852 } };
  const gl = new Proxy({}, { get: (_, key) => ({
@@ -29,7 +29,8 @@ function page({ saved = '', card = true, calm = false, quick = false } = {}) {
   localStorage: { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) }, matchMedia: () => ({ matches: calm, addEventListener() {} }),
   requestAnimationFrame: fn => queue.push(fn), cancelAnimationFrame: id => { queue[id - 1] = null; }, setTimeout: fn => timers.push(fn), clearTimeout: id => { timers[id - 1] = null; }, getComputedStyle: () => ({ getPropertyValue: () => '240px' }),
  };
- c.window = Object.assign(c, { addEventListener: on, Theme: { titleBar: () => { state.titles++; } } });
+ c.window = Object.assign(c, { addEventListener: on, Theme: { titleBar: () => { state.titles++; }, get choice() { return choice; }, onChange: fn => { state.themed = fn; }, onSettle: fn => { state.hand = fn; }, settle() { if (choice !== 'brand') return; choice = root.dataset.theme; state.hand(choice); state.themed(); } } });
+ root.dataset.theme = theme;
  vm.createContext(c);
  vm.runInContext(read('sidebar-scene.js'), c);
  // So many ms go by, a frame of the page every `every` of them. → how many pictures were drawn.
@@ -41,7 +42,7 @@ function page({ saved = '', card = true, calm = false, quick = false } = {}) {
 let p = page();
 check('With none picked nothing is made', [p.state.canvas ?? null, p.root.dataset.scene ?? null, p.run(500)], [null, null, 0]);
 p.scene.pick('ocean');
-check('A pick is kept, shown and wears the dark theme over it', [p.kept.get('openghost.scene'), p.root.dataset.scene, p.side.dataset.theme, p.bar.dataset.theme, !!p.state.canvas, p.state.titles], ['ocean', 'ocean', 'dark', 'dark', true, 1]);
+check('A pick is kept, shown and wears the dark theme over it', [JSON.parse(p.kept.get('openghost.scene')).dark, p.root.dataset.scene, p.side.dataset.theme, p.bar.dataset.theme, !!p.state.canvas, p.state.titles], ['ocean', 'ocean', 'dark', 'dark', true, 1]);
 const second = p.run(1000);
 check('It is drawn some thirty times a second', second >= 28 && second <= 32);
 check('Beside the chat only: four stretches, a good third of the window at most', p.state.parts.slice(-4).reduce((sum, [, , width, height]) => sum + width * height, 0) < 0.4 * 1200 * 860);
@@ -52,7 +53,7 @@ p.state.box = { ...p.state.box, left: 180 };
 const n = p.state.draws.length; while (p.state.draws.length === n) p.run(16);
 check('While the chat moves it is drawn whole', p.state.draws.length - n, 1);
 p.scene.pick('nonsense');
-check('What is none of them is none', [p.scene.picked, p.kept.get('openghost.scene'), p.root.dataset.scene ?? null, p.side.dataset.theme ?? null], ['', '', null, null]);
+check('What is none of them is none', [p.scene.picked, JSON.parse(p.kept.get('openghost.scene')).dark, p.root.dataset.scene ?? null, p.side.dataset.theme ?? null], ['', '', null, null]);
 p.later();
 check('Picked no more, the canvas goes and the card is given back', [p.state.canvas, p.state.dropped, p.run(500)], [null, 1, 0]);
 
@@ -82,6 +83,39 @@ check('The quick chat has none', p.root.dataset.scene ?? null, null);
 p = page({ saved: 'ocean' });
 p.run(14000, 45);
 check('Where the page cannot keep up it takes less: smaller and half as often', [p.state.canvas.width, p.run(1000) < 18], [840, true]);
+
+// ---- Each theme its own
+p = page({ saved: 'ocean', theme: 'light' });
+check('One pick of an earlier version stays the pick of both themes', [p.scene.picked, p.root.dataset.tone, p.side.dataset.theme], ['ocean', 'dark', 'dark']);
+p.scene.pick('mist');
+check('A light one wears the light theme over it', [p.root.dataset.scene, p.root.dataset.tone, p.side.dataset.theme], ['mist', 'light', 'light']);
+p.root.dataset.theme = 'dark'; p.state.themed();
+check('The other theme kept its own, and the words turn with it at once', [p.scene.picked, p.side.dataset.theme], ['ocean', 'dark']);
+check('Kept by theme', (kept => [kept.dark, kept.light])(JSON.parse(p.kept.get('openghost.scene'))), ['ocean', 'mist']);
+p = page({ choice: 'brand' });
+check('Ghost comes with dune at night', p.scene.picked, 'dune');
+p.root.dataset.theme = 'light'; p.state.themed();
+check('and stone by day', [p.scene.picked, p.root.dataset.tone], ['stone', 'light']);
+p.scene.pick('mist');
+check('Another one picked goes over to the plain light theme', [p.scene.picked, (kept => [kept.dark, kept.light])(JSON.parse(p.kept.get('openghost.scene')))], ['mist', ['', 'mist']]);
+check('The dark theme is offered the dark ones, the light one its own first', [p.scene.options('dark').map(list => list.length), p.scene.options('light').map(list => list.length)], [[5], [5, 5]]);
+
+// ---- The light ones: the words of the sidebar read on the deepest fold, and each is of the family of a chat's ground
+{
+ const rgb = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16)), css = read('styles.css').replace(/\r\n/g, '\n');
+ const light = color => { const [r, g, b] = color.map(value => { const v = value / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+ const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+ const block = css.slice(css.indexOf('html[data-tone="light"] .sidebar,')), of = name => Number(block.match(new RegExp(`--fg-${name}-opacity: ([\\d.]+)`))[1]);
+ const poor = p.scene.options('light')[0].flatMap(id => ['primary', 'secondary', 'tertiary'].map(name => [id, name, contrast(rgb(p.scene.colors(id).deep).map(value => value * (1 - of(name))), rgb(p.scene.colors(id).deep))])).filter(([, name, value]) => value < { primary: 7, secondary: 4.5, tertiary: 3 }[name]);
+ check('Dark words read on the deepest fold of every light one', poor, []);
+ // Matt and near grey, and a step darker than every light ground, so the chat lies on it as a lighter sheet.
+ const own = p.scene.options('light')[0], part = ['deep', 'base', 'light', 'fog'], look = read('look.js').replace(/\r\n/g, '\n');
+ const grounds = [...look.slice(look.indexOf(' light: [', look.indexOf('const GROUNDS')), look.indexOf('const TEXTURES')).matchAll(/id: '(\w+)', bg: \[(\d+), (\d+), (\d+)\]/g)].map(([, id, ...bg]) => [id, bg.map(Number)]);
+ check('All the light grounds are looked at', grounds.length, 8);
+ check('No cloth is a sweet', own.flatMap(id => part.map(name => [id, name, rgb(p.scene.colors(id)[name])])).filter(([, , c]) => Math.max(...c) - Math.min(...c) > 24), []);
+ check('No cloth runs into a ground', own.flatMap(id => part.flatMap(name => grounds.map(([ground, bg]) => [id, name, ground, contrast(bg, rgb(p.scene.colors(id)[name]))]))).filter(([, , , value]) => value < 1.12), []);
+ check('and every ground is offered real ones', ['cloud', 'cream', 'sand', 'apricot', 'petal', 'lilac', 'sky', 'mint'].filter(ground => { const own = p.scene.suited(ground, 'light'); return !own.length || own.some(id => !p.scene.options('light')[0].includes(id)); }), []);
+}
 
 const words = ['settings.look.scene', 'look.scene.none', ...p.scene.names.map(name => `look.scene.${name}`)];
 check('Every language names them', ['', '-ru', '-uk', '-fr', '-it', '-pt', '-zh'].map(lang => words.filter(word => !read(`i18n${lang}.js`).includes(`'${word}'`)).length), [0, 0, 0, 0, 0, 0, 0]);

@@ -117,7 +117,6 @@ const KIND_ORDER = ['deny', 'stop', 'ask', 'check', 'keepGoing', 'command', 'htt
 const ICON_OF = { block: 'deny', ask: 'ask', check: 'check', script: 'command', notify: 'notify', tell: 'context', log: 'log' };
 const COLOR = { when: 'rgb(10,132,255)', if: 'rgb(142,142,150)', ask: 'rgb(247,143,46)', deny: 'rgb(238,72,92)', stop: 'rgb(238,72,92)', allow: 'rgb(10,132,255)', context: 'rgb(10,132,255)', check: 'rgb(40,178,96)', keepGoing: 'rgb(40,178,96)', notify: 'rgb(26,170,230)', log: 'rgb(142,142,150)', command: 'rgb(98,84,232)', http: 'rgb(98,84,232)', prompt: 'rgb(98,84,232)' };
 const PAST_DAYS = 7, PAST_CHATS = 60, PAST_SHOWN = 6;
-const MODEL_KEY = 'openghost.rules.model';
 // The highlight of a menu follows the pointer on the springs the chat's menu has (row-menu.js): it keeps its speed from
 // row to row, and fades in and out.
 const GLIDE_SPRING = [520, 40], FADE_SPRING = [320, 32];
@@ -195,9 +194,6 @@ class RulesSettings {
   Rules.onChange(() => { if (this.view === 'wall' && !this.quiet && this.signature() !== this.wallSig) this.wall({ enter: false }); });
   window.Plugins?.watch(() => this.pluginHooks());
   this.scope = 'user';
-  // The model's name is read anew whenever the page comes into view: the models may have come in after it was drawn.
-  new MutationObserver(() => { if (!root.hidden) this.refreshPills(); }).observe(root, { attributes: true, attributeFilter: ['hidden'] });
-  settings.dialog.addEventListener('focusin', () => { if (!root.hidden) this.refreshPills(); });
   window.addEventListener('rules-project', () => { this.scope = 'project'; this.projectData = null; this.loadProject(this.projectOf()); this.wall(); });
   this.wall();
   Rules.ready.then(() => { if (this.view === 'wall') this.wall(); });
@@ -224,7 +220,7 @@ class RulesSettings {
    <p class="settings-lead rules-lead">${esc(t('lead'))}</p>
    ${project ? `<div class="rules-seg is-scope" role="tablist"><span class="rules-seg-glide" aria-hidden="true"></span><button type="button" class="rules-seg-tab" data-scope="user" aria-selected="${this.scope === 'user'}">${L(t('mine'))}</button><button type="button" class="rules-seg-tab" data-scope="project" aria-selected="${this.scope === 'project'}">${L(t('project', { name: project.split(/[\\/]/).filter(Boolean).pop() || project }))}</button></div>` : ''}
    ${held ? `<div class="rules-banner is-wrong is-trust">${G.warn}<div class="rules-banner-text"><b>${esc(t('heldTitle'))}</b><p>${esc(t('heldText'))}</p>${commands.length ? `<ul>${commands.map(command => `<li><code>${esc(String(command).replace(/\s+/g, ' ').slice(0, 90))}</code></li>`).join('')}</ul>` : ''}</div><button type="button" class="rules-btn is-primary" data-action="trust">${L(t('trust'))}</button></div>` : ''}
-   <div class="rules-ask">${G.ghost.replace('<svg', '<svg class="rules-ask-ghost"')}<textarea class="rules-ask-input" rows="1" spellcheck="true" placeholder="${esc(t('ask'))}" aria-label="${esc(t('ask'))}"></textarea>${this.modelPill()}<button type="button" class="rules-send" aria-label="${esc(t('make'))}">${G.up}</button></div>
+   <div class="rules-ask">${G.ghost.replace('<svg', '<svg class="rules-ask-ghost"')}<textarea class="rules-ask-input" rows="1" spellcheck="true" placeholder="${esc(t('ask'))}" aria-label="${esc(t('ask'))}"></textarea><button type="button" class="rules-send" aria-label="${esc(t('make'))}">${G.up}</button></div>
    <p class="settings-status rules-status" role="status">${esc(status)}</p>
    <h3 class="rules-title">${esc(t('all'))}</h3>
    <div class="rules-grid">
@@ -349,40 +345,19 @@ class RulesSettings {
   this.edit(got.rule, { draft: true, words: text, building: true });
  }
 
- // The chat's model, for words and for adapting: the open chat's, or the one picked for new chats.
- // The model that writes rules: the one the user picked for them, else the chat's own. Its effort is kept modest: a
- // rule is a short answer.
+ // The model that writes rules: the one used last, the open chat's or the one new chats begin with. Where that one draws
+ // or is not connected, the first that writes and is. Its effort is kept modest: a rule is a short answer.
  builder() {
-  const chat = this.chat(), models = this.settings.models || [];
-  let picked = '';
-  try { picked = localStorage.getItem(MODEL_KEY) || ''; } catch {}
-  const id = models.some(model => model.id === picked) ? picked : chat?.config?.(chat.active)?.id || models[0]?.id || '';
-  return this.settings.configFor(id, 'medium');
+  const chat = this.chat(), fits = model => !!model && !model.media && this.settings.configFor(model.id).ready;
+  const last = this.settings.find(chat?.config?.(chat.active)?.id || this.settings.model);
+  const model = fits(last) ? last : (this.settings.models || []).find(fits);
+  return model ? this.settings.configFor(model.id, 'medium') : null;
  }
 
  completer() {
   const config = this.builder();
   if (!config?.ready) return null;
   return messages => Providers.complete(config, { messages, maxTokens: 1200, waited: true });
- }
-
- modelPill() {
-  const config = this.builder();
-  const name = config?.name || t('noModelShort');
-  return `<button type="button" class="rules-model" data-action="model" title="${esc(`${t('modelHint')}: ${name}`)}">${L(name.length > 20 ? `${name.slice(0, 19).trim()}…` : name)}${ARROWS}</button>`;
- }
-
- refreshPills() {
-  const html = this.modelPill();
-  for (const pill of this.root.querySelectorAll('.rules-model')) if (pill.outerHTML !== html && !pill.classList.contains('is-open')) pill.outerHTML = html;
- }
-
- pickModel(button) {
-  const models = this.settings.models || [], now = this.builder()?.id;
-  this.open(button, models.map(model => ({ value: model.id, label: model.name || model.id })), now, id => {
-   try { localStorage.setItem(MODEL_KEY, id); } catch {}
-   for (const pill of this.root.querySelectorAll('.rules-model')) pill.outerHTML = this.modelPill();
-  });
  }
 
  // The user's real folders, for a rule that names one: the desktop, documents and downloads as the system has them,
@@ -454,7 +429,7 @@ class RulesSettings {
      <input class="rules-name" value="${esc(rule.name || '')}" placeholder="${esc(t('untitled'))}" aria-label="${esc(t('name'))}" spellcheck="false">
      ${draft ? '<span></span>' : `<button type="button" class="rules-done" data-action="done" aria-label="${esc(t('done'))}">${G.tick}</button>`}
     </div>
-    <div class="rules-ask is-revise">${G.ghost.replace('<svg', '<svg class="rules-ask-ghost"')}<textarea class="rules-revise-input" rows="1" spellcheck="true" placeholder="${esc(t('revise'))}" aria-label="${esc(t('revise'))}"></textarea>${this.modelPill()}<button type="button" class="rules-send" data-action="revise" aria-label="${esc(t('reviseGo'))}">${G.up}</button></div>
+    <div class="rules-ask is-revise">${G.ghost.replace('<svg', '<svg class="rules-ask-ghost"')}<textarea class="rules-revise-input" rows="1" spellcheck="true" placeholder="${esc(t('revise'))}" aria-label="${esc(t('revise'))}"></textarea><button type="button" class="rules-send" data-action="revise" aria-label="${esc(t('reviseGo'))}">${G.up}</button></div>
     ${banner}
     <div class="rules-chain">${this.chainHtml(rule)}</div>
     <button type="button" class="rules-add" data-action="add">${G.plus}${L(t('addStep'))}</button>
@@ -973,7 +948,6 @@ class RulesSettings {
   if (action === 'add') return this.pickStep(event.target.closest('[data-action]'));
   if (event.target.closest('.rules-lib')) return;
   if (action === 'adapt') return this.adapt();
-  if (action === 'model') return this.pickModel(event.target.closest('[data-action]'));
   if (action === 'try') return this.tryIt();
   if (action === 'remove') {
    const block = event.target.closest('.rules-block'), k = Number(block.dataset.index);

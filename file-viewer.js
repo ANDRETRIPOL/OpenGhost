@@ -1,8 +1,8 @@
 (() => {
 'use strict';
 
-// Files open in the app, as photos do (photo-viewer.js), from the composer and from a sent message, in Chat and in
-// Ghost alike. The card grows into a window over the chat gone dim, in the photo window's frame: the file's name above,
+// Files open in the app, as photos do (photo-viewer.js), from the composer, from a sent message and from a list of files
+// the agent has drawn (diagram.js), in Chat and in Ghost alike. The card grows into a window over the chat gone dim, in the photo window's frame: the file's name above,
 // below the way through the message's files, Open in app and Close. Inside, the file as it is: a PDF in the browser's
 // own viewer, text and code with their colours, Markdown drawn, a table as a table, the words and tables of an office
 // document, a video or a song with its player. What can't be shown here says so and opens in its own app.
@@ -108,6 +108,12 @@ class FileViewer {
  // Whether a file can be opened at all: one the window still holds, or one with a place on the disk.
  static openable(item) {
   return !!(item && !item.image && (item.file || item.path || item.text !== undefined));
+ }
+
+ // Whether it has something to show of a file with this name; a page is better seen in the browser than as its code.
+ static shows(name) {
+  const info = FileKinds.describe(name || '');
+  return !['html', 'htm'].includes(info.ext) && kindOf({ name, info }) !== 'none';
  }
 
  constructor({ items, index = 0, opener = null, openers = null }) {

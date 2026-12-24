@@ -232,3 +232,72 @@ html.demo-no-anchor .note-panel:popover-open {
   position-area: none !important;
   margin: 0 !important;
 }
+
+/* The hand of the tour, what it stands on, and the words beside it. In the top layer, over every menu and dialog. */
+.demo-veil {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  pointer-events: none;
+}
+
+.demo-hand,
+.demo-spot,
+.demo-tag {
+  position: absolute;
+  opacity: 0;
+}
+
+.demo-hand {
+  left: -3px;
+  top: -2px;
+  width: 25px;
+  height: 25px;
+  transition: opacity 0.22s ease;
+}
+
+.demo-hand svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.28));
+  transform-origin: 20% 12%;
+}
+
+.demo-spot {
+  background: rgba(98, 128, 163, 0.24);
+  box-shadow: 0 0 0 2px rgba(98, 128, 163, 0.72);
+  transition: opacity 0.16s ease;
+}
+
+.demo-tag {
+  padding: 8px 13px 9px;
+  border-radius: 13px;
+  background: rgb(23, 23, 26);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 10px 26px -10px rgba(0, 0, 0, 0.5);
+  transition: opacity 0.22s ease;
+}
+
+/* With no browser here, the button for a chat beside stands alone in its pill, as it does in Chat. */
+.browser-tools {
+  width: 44px !important;
+  padding: 2px 9px !important;
+}
+
+.is-coming body {
+  visibility: hidden;
+}

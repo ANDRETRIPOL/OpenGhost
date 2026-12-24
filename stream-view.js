@@ -134,6 +134,7 @@ class StreamView {
   if (!this.root.isConnected) { this.resolve(); return; }
   const dt = Math.min(Math.max((now - this.last) / 1000, 0), 0.05);
   this.last = now;
+  this.widen();
   this.advance(dt);
   const end = this.source.length, count = this.cut();
   const final = this.done && count === end;
@@ -342,7 +343,13 @@ class StreamView {
   const heading = last && last.classList.contains('md-h') ? last : null;
   if (this.heading && this.heading !== heading) this.settling.push({ el: this.heading, until: now + GROW_SETTLE });
   this.heading = heading;
-  if (heading && !reducedMotion()) heading.style.setProperty('--md-w', `${heading.offsetWidth}px`);
+  // The first time at once, so that its tab begins with it; after that it is measured first thing in a frame, before
+  // anything is written: asked here, its width would have the whole page laid out for every few letters.
+  if (heading && !reducedMotion() && !heading.style.getPropertyValue('--md-w')) this.widen();
+ }
+
+ widen() {
+  if (this.heading?.isConnected && !reducedMotion()) this.heading.style.setProperty('--md-w', `${this.heading.offsetWidth}px`);
  }
 
  settle(now) {

@@ -16,10 +16,8 @@ app.whenReady().then(async()=>{
  let win;for(let k=0;k<200;k++){win=main();if(win&&!win.webContents.isLoading())break;await wait(50)}
  win.setContentSize(1200,860);const js=code=>win.webContents.executeJavaScript(code);
  const w=win;win.show();win.focus();
- // A new profile is met by the welcome tour, after the opening: put away sooner, it stays.
- for(let k=0;k<150&&!await js("!document.documentElement.classList.contains('is-splash')&&!!document.querySelector('.tour')").catch(()=>false);k++)await wait(100);
+ for(let k=0;k<150&&!await js("typeof chat!=='undefined'&&!document.documentElement.classList.contains('is-splash')").catch(()=>false);k++)await wait(100);await js("window.workspaceMode?.apply('ghost',{animate:false});0");
  await wait(300);
- for(let k=0;k<80&&await js("!!document.querySelector('.tour')");k++){await js("document.querySelector('.tour-skip')?.click()");await wait(100)}
  await wait(400);const wc=win.webContents,check=(name,value,want=true)=>{report.checks.push(name);if(JSON.stringify(value)!==JSON.stringify(want))report.failed.push(name+' '+JSON.stringify(value))};
  await js(`(async()=>{const S=CalendarStore,C=CalendarCore,t=CalendarUI.todayWall(),d=n=>C.dayKey(C.addDays(t,n)),add=x=>S.add(x,{undoable:false});await S.ready;await add({kind:'task',title:'Проверить статистику',date:d(0),time:'09:00'});await add({kind:'task',title:'Дописать',date:d(-2)});await add({kind:'task',title:'Купить подарок'});await add({kind:'task',title:'Оплатить домен',date:d(0)});await add({kind:'event',title:'Годовщина',date:d(3),time:'16:00',dur:60});await add({kind:'event',title:'Стоматолог',date:d(9),time:'11:30',dur:45})})()`);await wait(500);
  const due=()=>js("[document.querySelector('.chats-folder.is-calendar').classList.contains('is-due'),/\\d/.test(document.querySelector('.chats-folder.is-calendar').textContent)]");check('The sign is red while today has an entry, and there is no number',await due(),[true,false]);

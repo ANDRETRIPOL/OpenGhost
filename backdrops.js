@@ -26,7 +26,11 @@ function readPicks() {
 }
 let picks = readPicks();
 const theme = () => root.dataset.theme === 'light' ? 'light' : 'dark';
-const picked = (name = theme()) => items.some(item => item.id === picks[name]) ? picks[name] : '';
+// The Ghost theme (theme.js) has none.
+const picked = (name = theme()) => window.Theme?.choice !== 'brand' && items.some(item => item.id === picks[name]) ? picks[name] : '';
+function keep() {
+ try { localStorage.setItem(KEY, JSON.stringify(picks)); } catch {}
+}
 
 function tell() {
  for (const listener of listeners) listener();
@@ -134,7 +138,7 @@ window.Backdrops = {
   items = items.filter(item => item.id !== key);
   let changed = false;
   for (const name of ['dark', 'light']) if (picks[name] === key) { picks[name] = ''; changed = true; }
-  if (changed) { try { localStorage.setItem(KEY, JSON.stringify(picks)); } catch {} }
+  if (changed) keep();
   await save();
   await store()?.remove(`backdrops/${key}`).catch(() => {});
   const url = urls.get(key);
@@ -146,9 +150,10 @@ window.Backdrops = {
  // The picture for the theme on screen; '' for none.
  pick(key, name = theme()) {
   if (key && !items.some(item => item.id === key)) return;
-  if (picks[name] === key) { tell(); return; }
+  if (picked(name) === key) { tell(); return; }
+  window.Theme?.settle?.();
   picks[name] = key;
-  try { localStorage.setItem(KEY, JSON.stringify(picks)); } catch {}
+  keep();
   paint();
   tell();
  },
@@ -160,6 +165,7 @@ window.Backdrops = {
 
 ready = load().then(paint, () => {});
 window.Theme?.onChange(() => { paint(); tell(); });
+window.Theme?.onSettle?.(name => { picks[name] = ''; keep(); });
 // Another window of the app picked a picture, or added or removed one.
 window.addEventListener('storage', event => {
  if (event.key !== KEY) return;

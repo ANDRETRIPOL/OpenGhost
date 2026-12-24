@@ -146,8 +146,17 @@ class Library {
  }
 
  changed() {
+  clearTimeout(this.telling);
+  this.telling = 0;
   this.save();
   this.onChange();
+ }
+
+ // What a turn writes down step after step: kept at once, but told of a few times a second at most. Each telling brings
+ // the whole window in line, and with several models at work it went on through every other frame.
+ changedSoon() {
+  this.save();
+  this.telling ||= setTimeout(() => { this.telling = 0; this.onChange(); }, 240);
  }
 
  folder({ path, name }) {
@@ -214,7 +223,7 @@ class Library {
   return chat;
  }
 
- update(id, changes) {
+ update(id, changes, soon = false) {
   const chat = this.chat(id);
   if (!chat) return null;
   if (chat.lock && 'title' in changes) {
@@ -223,7 +232,7 @@ class Library {
    changes = rest;
   }
   Object.assign(chat, changes);
-  this.changed();
+  if (soon) this.changedSoon(); else this.changed();
   return chat;
  }
 

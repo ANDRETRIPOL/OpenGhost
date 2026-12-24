@@ -12,8 +12,19 @@ export function newest(releases) {
   .sort((a, b) => { const x = parts(a), y = parts(b); return y[0] - x[0] || y[1] - x[1] || y[2] - x[2]; })[0] || null;
 }
 
+// How many stars the repository has, asked as rarely as the release.
+const REPOSITORY = 'https://api.github.com/repos/ANDRETRIPOL/OpenGhost';
+
 export default {
  async fetch(request, env) {
+  if (new URL(request.url).pathname === '/stars.json') {
+   try {
+    const res = await fetch(REPOSITORY, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'OpenGhost-site' }, cf: { cacheTtlByStatus: { '200-299': KEEP, '400-599': 60 }, cacheEverything: true } });
+    const stars = res.ok ? Number((await res.json()).stargazers_count) : 0;
+    if (stars > 0) return Response.json({ stars }, { headers: { 'Cache-Control': `public, max-age=${KEEP}` } });
+   } catch {}
+   return env.ASSETS.fetch(request);
+  }
   if (new URL(request.url).pathname !== '/release.json') return env.ASSETS.fetch(request);
   try {
    const res = await fetch(RELEASES, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'OpenGhost-site' }, cf: { cacheTtlByStatus: { '200-299': KEEP, '400-599': 60 }, cacheEverything: true } });

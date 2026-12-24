@@ -2,8 +2,9 @@
 'use strict';
 
 // Living wallpaper under the sidebar (Settings → Appearance, settings-appearance.js): soft folds of cloth that roll
-// slowly away from the eye, lit from one side and lost in the dark at the top. It lies behind the whole window, so the
-// sidebar, the title bar and the seam round the chat are one picture; with none picked the window is as clear as ever.
+// slowly away from the eye, lit from one side and lost at the top, in the dark or, those made for the light theme, in a
+// bright haze. It lies behind the whole window, so the sidebar, the title bar and the seam round the chat are one
+// picture; with none picked the window is as clear as ever. Each theme keeps its own pick.
 //
 // Every frame is drawn by the graphics card: a net of some thousand knots, each lifted to the height of the cloth there,
 // seen at a low angle. (Found point by point along the line of sight, the same picture took a weak card 23 ms a frame
@@ -25,6 +26,7 @@ const THUMB = 96;
 const COLUMN = 11, ROWS = 120, NEAR = 1.15, FAR = 13;
 
 // deep, base, light: the cloth in the shade, lit, and where the light lies flat on it. fog: what it is lost in.
+// tone: which theme's words stand on it, the dark one's unless said; grain: how much of it, 0.17 unless said.
 // folds: how close they stand across and along, amp: how high, turn: which way they run, from: where in the field. All
 // of them are near each other in these: one far off made the whole field race past while one wallpaper became another.
 const SCENES = {
@@ -34,7 +36,27 @@ const SCENES = {
  silk: { deep: '241f2d', base: '5d5669', light: '807b88', fog: '0c0b0f', folds: [0.66, 0.32], amp: 0.98, turn: 0.66, from: [21.0, 6.6], speed: 0.9 },
  aurora: { deep: '0a2b1f', base: '1f8154', light: '559a7b', fog: '0a0d0c', folds: [0.72, 0.36], amp: 1.0, turn: 0.58, from: [20.6, 7.5], speed: 1 },
 };
+// For the light theme: matt cloth in the greys of good rooms, taupe, stone, smoke, sage and chalk rose, their shade of
+// another undertone than their light. Each is a step darker than any light ground of the chat (look.js), so the chat lies
+// on it as a lighter sheet: cloths of the ground's own bright hue ran into it, and the window looked like a sweet. The
+// shade is no deeper than the dark words over it can bear. SUITS: which go with a ground, the closest first.
+const SUITS = {
+ cream: ['stone', 'taupe', 'sage'], sand: ['taupe', 'sage'], apricot: ['taupe', 'stone'], petal: ['stone', 'taupe'],
+ lilac: ['mist', 'taupe'], sky: ['stone', 'mist'], cloud: ['mist', 'taupe'], mint: ['stone', 'sage'],
+};
+const PALE = { tone: 'light', grain: 0.06 };
+Object.assign(SCENES, {
+ taupe: { ...PALE, deep: 'baacae', base: 'd5c9c6', light: 'e4dfd8', fog: 'e0d9d3', folds: [0.64, 0.33], amp: 1.0, turn: 0.55, from: [20.8, 6.3], speed: 0.85 },
+ stone: { ...PALE, deep: 'b2b1a8', base: 'cfccc4', light: 'e2dfd9', fog: 'dddad4', folds: [0.66, 0.32], amp: 0.98, turn: 0.66, from: [21.0, 6.6], speed: 0.9 },
+ mist: { ...PALE, deep: 'a8b1be', base: 'c4ced5', light: 'e0e0dc', fog: 'd4dbde', folds: [0.70, 0.33], amp: 0.98, turn: 0.60, from: [20.9, 6.9], speed: 1 },
+ sage: { ...PALE, deep: 'abb4a7', base: 'cacec2', light: 'e0e0d9', fog: 'dadbd3', folds: [0.72, 0.36], amp: 1.0, turn: 0.58, from: [20.6, 7.5], speed: 1 },
+ rose: { ...PALE, deep: 'c0aaac', base: 'd8c8c5', light: 'e5ded9', fog: 'e2d8d3', folds: [0.70, 0.34], amp: 1.0, turn: 0.62, from: [21.2, 6.2], speed: 1 },
+});
+for (const scene of Object.values(SCENES)) { scene.tone ||= 'dark'; scene.grain ||= 0.17; }
+// The Ghost theme's (theme.js), which never change.
+const BRAND = { dark: 'dune', light: 'stone' };
 const COLORS = ['deep', 'base', 'light', 'fog'];
+const NUMBERS = ['amp', 'turn', 'grain'];
 
 const VERTEX = `
 precision highp float;
@@ -81,6 +103,7 @@ void main() {
 const FRAGMENT = `
 precision highp float;
 uniform vec3 deep, base, light, fog;
+uniform float grain;
 varying vec3 slope;
 varying float away, rise;
 
@@ -99,14 +122,14 @@ void main() {
  // Farther off the cloth sinks into the dark, fold after fold.
  color = mix(color, fog, smoothstep(3.6, 11.5, away));
  // The grain of the cloth, and what keeps so slow a change of tone from showing steps.
- color *= 1.0 + (hash(floor(gl_FragCoord.xy)) - 0.5) * 0.17;
+ color *= 1.0 + (hash(floor(gl_FragCoord.xy)) - 0.5) * grain;
  gl_FragColor = vec4(color, 1.0);
 }`;
 
 const rgb = hex => [0, 2, 4].map(at => parseInt(hex.slice(at, at + 2), 16) / 255);
 const plain = id => { const scene = SCENES[id]; return { ...scene, ...Object.fromEntries(COLORS.map(name => [name, rgb(scene[name])])) }; };
 const blend = (a, b, k) => typeof a === 'number' ? a + (b - a) * k : a.map((value, i) => value + (b[i] - value) * k);
-const mixed = (a, b, k) => Object.fromEntries(Object.keys(b).map(key => [key, blend(a[key], b[key], k)]));
+const mixed = (a, b, k) => Object.fromEntries(Object.keys(b).map(key => [key, typeof b[key] === 'string' ? b[key] : blend(a[key], b[key], k)]));
 const ease = k => k * k * (3 - 2 * k);
 
 // A canvas that draws the folds, or null where the graphics card cannot.
@@ -129,7 +152,7 @@ function painter(canvas, keep = false) {
  const knot = gl.getAttribLocation(program, 'knot');
  gl.enableVertexAttribArray(knot);
  gl.vertexAttribPointer(knot, 2, gl.FLOAT, false, 0, 0);
- const at = Object.fromEntries(['span', 'middle', 'time', 'amp', 'turn', 'folds', 'from', ...COLORS].map(name => [name, gl.getUniformLocation(program, name)]));
+ const at = Object.fromEntries(['span', 'middle', 'time', ...NUMBERS, 'folds', 'from', ...COLORS].map(name => [name, gl.getUniformLocation(program, name)]));
  let columns = 0;
  // The net is laid column after column, so a stretch of the picture is drawn by its own columns alone.
  function weave(count) {
@@ -151,8 +174,7 @@ function painter(canvas, keep = false) {
    gl.uniform2f(at.span, left, right);
    gl.uniform1f(at.middle, (left + right) / 2);
    gl.uniform1f(at.time, time);
-   gl.uniform1f(at.amp, scene.amp);
-   gl.uniform1f(at.turn, scene.turn);
+   for (const name of NUMBERS) gl.uniform1f(at[name], scene[name]);
    gl.uniform2fv(at.folds, scene.folds);
    gl.uniform2fv(at.from, scene.from);
    for (const name of COLORS) gl.uniform3fv(at[name], scene[name]);
@@ -172,9 +194,15 @@ function painter(canvas, keep = false) {
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const listeners = new Set();
-let picked = '';
-try { picked = localStorage.getItem(KEY) || ''; } catch {}
-if (!SCENES[picked]) picked = '';
+const theme = () => root.dataset.theme === 'light' ? 'light' : 'dark';
+const now = () => window.Theme?.choice === 'brand' ? BRAND[theme()] : picks[theme()];
+// Kept as one name in the versions that had one pick for both themes: it stays the pick of both.
+function read() {
+ let saved = '';
+ try { saved = localStorage.getItem(KEY) || ''; if (saved.startsWith('{')) saved = JSON.parse(saved); } catch { saved = ''; }
+ return Object.fromEntries(['dark', 'light'].map(name => { const id = typeof saved === 'string' ? saved : saved[name]; return [name, SCENES[id] ? id : '']; }));
+}
+let picks = read(), picked = now();
 
 let canvas = null, paint = null, scene = null, was = null, goal = null, turned = 0, time = 40, pace = 1, before = 0, frame = 0, leaving = 0, seen = '', level = 0, late = [0, 0], last = 0;
 
@@ -240,7 +268,8 @@ function wake() {
  frame = requestAnimationFrame(tick);
 }
 
-function show() {
+// `at once`: with the theme the words over it change too, so it does not turn from one into the other.
+function show(atOnce = false) {
  if (root.classList.contains('is-quick') || !document.body) return;
  clearTimeout(leaving);
  if (!canvas) {
@@ -260,11 +289,13 @@ function show() {
   goal = plain(picked);
   turned = performance.now();
  }
- if (calm.matches) { was = null; scene = plain(picked); pace = 0; }
+ if (calm.matches || atOnce) { was = null; scene = plain(picked); }
+ if (calm.matches) pace = 0;
  draw(performance.now());
  root.dataset.scene = picked;
- // The words over it are the dark theme's, whatever the app's is: the picture is always dark.
- for (const part of document.querySelectorAll('.sidebar, .titlebar')) part.dataset.theme = 'dark';
+ root.dataset.tone = SCENES[picked].tone;
+ // The words over it are those of the picture's own tone, whatever the app's theme is.
+ for (const part of document.querySelectorAll('.sidebar, .titlebar')) part.dataset.theme = SCENES[picked].tone;
  window.Theme?.titleBar();
  requestAnimationFrame(() => canvas?.classList.add('is-on'));
  wake();
@@ -282,6 +313,7 @@ function clear() {
 
 function hide() {
  delete root.dataset.scene;
+ delete root.dataset.tone;
  for (const part of document.querySelectorAll('.sidebar, .titlebar')) delete part.dataset.theme;
  window.Theme?.titleBar();
  canvas?.classList.remove('is-on');
@@ -298,15 +330,20 @@ calm.addEventListener('change', wake);
 const thumbs = new Map();
 window.SidebarScene = {
  names: Object.keys(SCENES),
+ // What a theme is offered: its own five, and on the light theme the dark ones after them.
+ options: (name = theme()) => (name === 'light' ? ['light', 'dark'] : ['dark']).map(tone => Object.keys(SCENES).filter(id => SCENES[id].tone === tone)),
+ suited: (ground, name = theme()) => name === 'light' ? SUITS[ground] || [] : [],
+ colors: id => SCENES[id] && Object.fromEntries(COLORS.map(name => [name, `#${SCENES[id][name]}`])),
  get picked() { return picked; },
+ get tone() { return SCENES[picked]?.tone || ''; },
  pick(id) {
   const next = SCENES[id] ? id : '';
-  if (next === picked) return;
-  picked = next;
-  try { localStorage.setItem(KEY, next); } catch {}
-  if (next) show(); else hide();
-  for (const listener of listeners) listener(next);
+  if (next === now()) return;
+  window.Theme?.settle?.();
+  picks[theme()] = next;
+  keep();
  },
+ brand: name => BRAND[name],
  onChange(listener) { listeners.add(listener); return () => listeners.delete(listener); },
  // Small pictures of all of them for the settings, drawn once.
  thumbs() {
@@ -319,5 +356,22 @@ window.SidebarScene = {
  },
  painter, plain,
 };
+
+function keep() {
+ try { localStorage.setItem(KEY, JSON.stringify(picks)); } catch {}
+ follow();
+}
+
+// What is shown is the pick of the theme on screen.
+function follow(atOnce = false) {
+ const next = now();
+ if (next !== picked) {
+  picked = next;
+  if (next) show(atOnce); else hide();
+ }
+ for (const listener of listeners) listener(next);
+}
+window.Theme?.onChange?.(() => follow(true));
+window.Theme?.onSettle?.(name => { picks[name] = BRAND[name]; keep(); });
 if (picked) show();
 })();

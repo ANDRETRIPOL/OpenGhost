@@ -77,7 +77,9 @@ class SendButton extends IconButton {
   const style=getComputedStyle(this.words),glyph=document.createElement('canvas');
   glyph.width=Math.ceil(this.long*dpr);glyph.height=Math.ceil(size*dpr);
   const ctx=glyph.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
-  ctx.scale(dpr,dpr);ctx.font=style.font;
+  // Put together from its parts: where the text around has features of its own switched (the chat does), the browser gives
+  // no font in one piece, and the word was drawn in the canvas's own ten pixels.
+  ctx.scale(dpr,dpr);ctx.font=`${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
   // Use the target palette, not a possibly interpolating send-to-End foreground color.
   ctx.fillStyle=`rgb(${getComputedStyle(this.button).getPropertyValue('--send-end-ink').trim()||'255,255,255'})`;
   ctx.letterSpacing=style.letterSpacing;ctx.fontKerning=style.fontKerning;
@@ -106,14 +108,17 @@ class SendButton extends IconButton {
   this.endFrame='';
   return {glyph,square,x,top:first,n,eWidth:e.width*dpr,left:Math.round((size*dpr-n)/2),size,dpr};
  }
- paintEnd(size,ink){
+ paintEnd(size,ink,wide=0){
   const dpr=window.devicePixelRatio||1;
   if(!this.endBitmap||this.endBitmap.size!==size||this.endBitmap.dpr!==dpr)this.endBitmap=this.prepareEnd(size,dpr);
   const b=this.endBitmap;if(!b){this.button.classList?.remove('raster-end');return}
   // A fractional layer origin would resample the thin E differently from a solid square.
-  const origin=this.button.getBoundingClientRect();
-  this.ink.style.left=`${Math.round(origin.left*dpr)/dpr-origin.left}px`;
-  this.ink.style.top=`${Math.round(origin.top*dpr)/dpr-origin.top}px`;
+  // On its way it is not looked at so closely: the origin is found as it sets out and once it has come.
+  if(!this.endFrame||Math.abs(this.long-size-wide)<.6){
+   const origin=this.button.getBoundingClientRect();
+   this.ink.style.left=`${Math.round(origin.left*dpr)/dpr-origin.left}px`;
+   this.ink.style.top=`${Math.round(origin.top*dpr)/dpr-origin.top}px`;
+  }
   const frame=String(ink);if(frame===this.endFrame)return;
   const ctx=this.ink.getContext('2d');ctx.clearRect(0,0,this.ink.width,this.ink.height);
   ctx.globalAlpha=1;ctx.drawImage(b.square,b.left,b.top);
@@ -126,13 +131,16 @@ class SendButton extends IconButton {
   if(stop)this.setAttribute('disabled','');
   this.dispatchEvent(new CustomEvent(stop?'composer-stop':'composer-send',{bubbles:true,composed:true}));
  }
- targets(hover,reduced){const size=this.offsetHeight||this.offsetWidth;return {lift:reduced||this.hasAttribute('stop')?0:hover,wide:this.hasAttribute('caption')?Math.max(0,this.long-size):0}}
+ // Its own size is asked for once a motion, not twice a frame: each asking has the page laid out anew.
+ wake(){this.side=0;super.wake()}
+ sized(){return this.side||=this.offsetHeight||this.offsetWidth}
+ targets(hover,reduced){const size=this.sized();return {lift:reduced||this.hasAttribute('stop')?0:hover,wide:this.hasAttribute('caption')?Math.max(0,this.long-size):0}}
  render(v){
-  const size=this.offsetHeight||this.offsetWidth,progress=v.wide/Math.max(1,this.long-size),ink=Math.max(0,Math.min(1,(progress-CAPTION_FROM)/(1-CAPTION_FROM)));
+  const size=this.sized(),progress=v.wide/Math.max(1,this.long-size),ink=Math.max(0,Math.min(1,(progress-CAPTION_FROM)/(1-CAPTION_FROM)));
   this.button.style.width=v.wide>.001?`${size+Math.max(0,v.wide)}px`:'';
   this.words.style.opacity=String(ink);
   this.words.style.transform=`translateX(${(1-ink)*8}px)`;
-  if(this.hasAttribute('stop'))this.paintEnd(size,ink);
+  if(this.hasAttribute('stop'))this.paintEnd(size,ink,v.wide);
   this.arrow.setAttribute('transform',`translate(0 ${-v.lift*HOVER_LIFT})`);
   this.button.style.transform=`scale(${1-v.press*.06})`;
  }

@@ -1,0 +1,1620 @@
+/* OpenGhost's website, in the colours of the app's own theme, Ghost: sand with grain by day, graphite with grain at night,
+   as the visitor's computer is. Calm and matt: colour comes from the marks, the drawings and the app itself. */
+@font-face {
+  font-family: Allo;
+  src: url("app/fonts/Allo.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: rgb(245, 237, 223);
+  --card: rgb(237, 227, 211);
+  --sheet: rgb(251, 247, 239);
+  --ink: rgb(23, 23, 23);
+  --ink-rgb: 23, 23, 23;
+  --quiet: rgba(23, 23, 23, 0.56);
+  --line: rgba(23, 23, 23, 0.1);
+  --note: #8c6590;
+  --rocket: #4d7299;
+  --house: #a5713a;
+  --plant: #54805a;
+  --foot: rgb(26, 26, 28);
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.110 -.030'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  --out: cubic-bezier(0.22, 1, 0.36, 1);
+  --move: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: rgb(40, 41, 46);
+    --card: rgb(49, 50, 56);
+    --sheet: rgb(57, 58, 65);
+    --ink: rgb(250, 250, 250);
+    --ink-rgb: 250, 250, 250;
+    --quiet: rgba(250, 250, 250, 0.58);
+    --line: rgba(250, 250, 250, 0.1);
+    --note: #bd9dc4;
+    --rocket: #8fb0d2;
+    --house: #d6ab76;
+    --plant: #93bd97;
+    --foot: rgb(20, 20, 22);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 84px;
+  background: var(--foot);
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font-family: Allo, system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--rocket);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+.skip {
+  position: absolute;
+  z-index: 30;
+  left: 16px;
+  top: -60px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.skip:focus {
+  top: 12px;
+}
+
+.wrap {
+  width: min(1120px, 100% - 48px);
+  margin-inline: auto;
+}
+
+/* The page is a sheet that lifts off the dark footer at the end. */
+.page {
+  position: relative;
+  z-index: 2;
+  background: var(--bg);
+  border-radius: 0 0 36px 36px;
+}
+
+/* On a jump from the very end to the top the sheet is drawn piece by piece, and the footer lying under it was seen through
+   the pieces still missing. A layer of one plain colour needs no drawing: it is there from the first frame. */
+.page::before,
+.page::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 36px;
+  background: var(--bg);
+  will-change: transform;
+}
+
+.page::after {
+  inset: 0;
+  border-radius: inherit;
+  background: var(--noise);
+  will-change: auto;
+}
+
+main {
+  position: relative;
+  z-index: 1;
+  overflow-x: clip;
+}
+
+/* ---- The line at the top */
+
+.top {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  height: 72px;
+  overflow-x: clip;
+}
+
+.top::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -18px;
+  background: var(--noise), var(--bg);
+  -webkit-mask: linear-gradient(#000 66%, transparent);
+  mask: linear-gradient(#000 66%, transparent);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.top.is-over::before {
+  opacity: 1;
+}
+
+.top-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  gap: 26px;
+}
+
+.brand {
+  display: block;
+  width: 27px;
+}
+
+.brand svg {
+  display: block;
+  width: 100%;
+}
+
+.brand-eye {
+  fill: var(--bg);
+}
+
+.top-links {
+  display: flex;
+  gap: 24px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.top-links a,
+.top-git {
+  transition: opacity 0.2s ease;
+}
+
+.top-links a:hover,
+.top-git:hover {
+  opacity: 0.6;
+}
+
+.top-side {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-left: auto;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.langs {
+  display: flex;
+  gap: 2px;
+}
+
+.langs button {
+  padding: 4px 7px;
+  border-radius: 8px;
+  color: var(--quiet);
+  font-size: 13px;
+  font-weight: 600;
+  transition: color 0.2s ease;
+}
+
+.langs button:hover,
+.langs button[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+.top-git {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.top-git svg {
+  width: 17px;
+  height: 17px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 21px;
+  border-radius: 23px;
+  background: rgba(var(--ink-rgb), 0.07);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, transform 0.16s ease, opacity 0.2s ease;
+}
+
+.pill:hover {
+  background: rgba(var(--ink-rgb), 0.12);
+}
+
+.pill:active {
+  transform: scale(0.97);
+}
+
+.pill.is-dark {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.pill.is-dark:hover {
+  opacity: 0.86;
+}
+
+.pill svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* It comes in once the headline's own button is out of sight. */
+.top-get {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 14px;
+  margin-right: calc(-1 * var(--get-w, 110px) - 18px);
+  opacity: 0;
+  pointer-events: none;
+  transition: margin 0.5s var(--move), opacity 0.3s ease;
+}
+
+.top.is-past .top-get {
+  margin-right: 0;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ---- The headline */
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100svh - 72px);
+  padding: 24px 24px 72px;
+  text-align: center;
+}
+
+.hero-title {
+  font-size: clamp(34px, min(6.6vw, 11.5svh), 92px);
+  font-weight: 600;
+  line-height: 1.14;
+  letter-spacing: -0.04em;
+}
+
+.hero-title.is-small {
+  font-size: clamp(38px, 6vw, 78px);
+}
+
+.hero-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: pre;
+}
+
+.slot {
+  position: relative;
+  flex: none;
+  width: 0.86em;
+  height: 0.86em;
+  margin: 0.05em 0.22em 0;
+  white-space: normal;
+}
+
+.mark {
+  position: absolute;
+  inset: 0;
+}
+
+.mark svg,
+.mark img,
+.slot ghost-thinking {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.slot ghost-thinking,
+.stage-wait ghost-thinking {
+  --ghost-rgb: var(--ink-rgb);
+  --ghost-eye: var(--bg);
+}
+
+.mark.is-drawn svg {
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 1.2;
+}
+
+.mark[data-mark="note"] {
+  color: var(--note);
+}
+
+.mark[data-mark="rocket"] {
+  color: var(--rocket);
+}
+
+.mark[data-mark="house"] {
+  color: var(--house);
+}
+
+.mark[data-mark="plant"] {
+  color: var(--plant);
+}
+
+.mark[data-mark="huggingface"] {
+  inset: -7%;
+}
+
+.mark[data-mark="claude-app"] img {
+  border-radius: 23%;
+}
+
+.mark[data-mark="anthropic"] {
+  inset: 0 -4%;
+  background: currentColor;
+  -webkit-mask: url("app/brands/anthropic.svg") center / contain no-repeat;
+  mask: url("app/brands/anthropic.svg") center / contain no-repeat;
+}
+
+.hero-lead {
+  max-width: 33em;
+  margin-top: clamp(20px, 3svh, 32px);
+  color: var(--quiet);
+  font-size: clamp(16px, 1.45vw, 20px);
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+.hero-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: clamp(24px, 3.6svh, 38px);
+}
+
+/* Until the script brings them in; with no script they are simply there. */
+.js:not(.is-in) :is(.hero-title .hero-line, .come) {
+  opacity: 0;
+}
+
+/* A part of a text on a tab of its colour, as the headings are in the app; it is drawn in from the left. */
+.tab {
+  padding: 0.02em 0.2em 0.06em;
+  margin: 0 -0.06em;
+  border-radius: 0.24em;
+  background: linear-gradient(rgb(from var(--tone) r g b / 0.17) 0 0) no-repeat 0 0 / 0% 100%;
+  color: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-size 0.75s var(--out) 0.12s, color 0.5s ease 0.12s;
+}
+
+/* A full stop or a comma right after it stands as close as after any word. */
+.tab.is-tight {
+  margin-right: -0.17em;
+}
+
+.tab.is-in {
+  background-size: 100% 100%;
+  color: var(--tone);
+}
+
+/* ---- The app itself: a screen of its own, which the page is led to */
+
+.demo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: max(100svh, 640px);
+  padding: 80px 24px 18px;
+}
+
+.stand {
+  flex: 1;
+  width: min(1320px, 100%);
+  min-height: 0;
+  margin-inline: auto;
+  padding: clamp(8px, 1.1vw, 16px);
+  border-radius: clamp(20px, 2.2vw, 32px);
+  background: var(--card);
+}
+
+.stage {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: clamp(14px, 1.4vw, 19px);
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--line), 0 24px 60px -30px rgba(0, 0, 0, 0.35);
+}
+
+.stage iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(100% / var(--zoom, 1));
+  height: calc(100% / var(--zoom, 1));
+  border: 0;
+  transform: scale(var(--zoom, 1));
+  transform-origin: 0 0;
+  opacity: 0;
+  transition: opacity 0.45s ease, filter 0.7s ease;
+}
+
+.stage.is-ready iframe {
+  opacity: 1;
+}
+
+/* The end of the tour: the app goes out of focus, and a pen writes over it. */
+.stage.is-end iframe {
+  filter: blur(18px);
+}
+
+.finale {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.finale[hidden] {
+  display: none;
+}
+
+/* The app out of focus as a small picture of it (site.js): once it is there, the app itself is not drawn. */
+.finale-mist {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.stage.is-misty iframe {
+  visibility: hidden;
+}
+
+.finale-say {
+  position: relative;
+  width: min(88%, 860px);
+  color: var(--ink);
+}
+
+.finale-say canvas {
+  display: block;
+  width: 100%;
+}
+
+/* The tip of the feather is its lower left corner; it is moved there by the script. */
+.finale-pen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: clamp(44px, 11%, 84px);
+  overflow: visible;
+  transform-origin: 0 100%;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.finale-pen .rib {
+  fill: none;
+  stroke: var(--bg);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.finale-lead {
+  margin: clamp(14px, 2.6vh, 28px) 0 clamp(16px, 2.6vh, 26px);
+  color: var(--quiet);
+  font-size: clamp(16px, 1.5vw, 20px);
+}
+
+.stage-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transition: opacity 0.4s ease;
+}
+
+.stage-wait ghost-thinking {
+  width: 64px;
+  height: 70px;
+}
+
+.stage.is-ready .stage-wait {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tour-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: min(1320px, 100%);
+  margin: 14px auto 0;
+}
+
+.tour {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tour::-webkit-scrollbar {
+  display: none;
+}
+
+.tour-step {
+  position: relative;
+  flex: none;
+  height: 40px;
+  padding: 0 16px;
+  overflow: hidden;
+  border-radius: 20px;
+  color: var(--quiet);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: color 0.25s ease, background-color 0.25s ease;
+}
+
+.tour-step:hover {
+  color: var(--ink);
+}
+
+.tour-step[aria-selected="true"] {
+  background: rgba(var(--ink-rgb), 0.08);
+  color: var(--ink);
+}
+
+/* How far the scene has come. */
+.tour-step i {
+  position: absolute;
+  inset: 0;
+  background: rgba(var(--ink-rgb), 0.08);
+  opacity: 0;
+  transform: scaleX(var(--done, 0));
+  transform-origin: 0 50%;
+}
+
+.tour-step[aria-selected="true"] i {
+  opacity: 1;
+}
+
+.tour-step span {
+  position: relative;
+}
+
+/* Holds the tour in the middle and lets it go on; it says so in words once somebody has stopped it. */
+.tour-hold {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 40px;
+  padding: 0 9px;
+  border-radius: 20px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: opacity 0.2s ease, transform 0.16s ease;
+}
+
+.tour-hold:hover {
+  opacity: 0.86;
+}
+
+.tour-hold:active {
+  transform: scale(0.96);
+}
+
+.tour-hold svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tour-hold path {
+  opacity: 0;
+  transform: scale(0.5);
+  transform-origin: center;
+  transition: opacity 0.2s ease, transform 0.35s var(--out);
+}
+
+.tour-hold .hold-play {
+  fill: currentColor;
+  stroke-width: 1.6;
+}
+
+.tour-hold .hold-again {
+  stroke-width: 2;
+}
+
+.tour-hold[data-look="pause"] .hold-pause,
+.tour-hold[data-look="play"] .hold-play,
+.tour-hold[data-look="again"] .hold-again {
+  opacity: 1;
+  transform: none;
+}
+
+.tour-hold span {
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: max-width 0.5s var(--move), opacity 0.3s ease, padding 0.5s var(--move);
+}
+
+.tour-hold:is([data-state="held"], [data-state="mine"], [data-state="over"]) span {
+  max-width: 190px;
+  padding: 0 8px 0 5px;
+  opacity: 1;
+}
+
+.tour-note {
+  margin-top: 9px;
+  color: var(--quiet);
+  font-size: 13px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* ---- Whose models */
+
+.works {
+  padding-block: clamp(80px, 11vw, 140px) clamp(40px, 6vw, 70px);
+  text-align: center;
+}
+
+.works-title,
+.works-note {
+  color: var(--quiet);
+  font-size: 15px;
+  text-wrap: balance;
+}
+
+.works-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 20px clamp(26px, 4vw, 54px);
+  margin: 30px 0 28px;
+}
+
+.works-row li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: rgba(var(--ink-rgb), 0.78);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.works-row svg,
+.works-row img {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
+/* ---- Words on the left */
+
+.say {
+  font-size: clamp(27px, 3.5vw, 45px);
+  font-weight: 600;
+  line-height: 1.16;
+  letter-spacing: -0.035em;
+}
+
+.is-quiet {
+  color: var(--quiet);
+}
+
+.text {
+  max-width: 34em;
+  color: var(--quiet);
+  font-size: 17px;
+}
+
+.head {
+  font-size: clamp(32px, 4.6vw, 58px);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  text-align: center;
+}
+
+.ask {
+  padding-block: clamp(70px, 9vw, 120px);
+}
+
+.ask p.say {
+  max-width: 17em;
+  margin-top: 0.7em;
+}
+
+.typed {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 1.4em;
+  margin-top: 1.4em;
+  font-size: clamp(22px, 2.7vw, 34px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.typed svg {
+  flex: none;
+  width: 0.95em;
+  height: 0.95em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#typed::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.12em;
+  background: currentColor;
+  animation: blink 1.1s steps(1) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.strip {
+  display: block;
+  width: 100%;
+  height: clamp(250px, 27vw, 400px);
+  margin-top: 34px;
+  border: 0;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.strip.is-ready {
+  opacity: 1;
+}
+
+/* ---- Six cards */
+
+.needs {
+  padding-block: clamp(70px, 9vw, 130px);
+}
+
+.needs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: clamp(36px, 5vw, 64px);
+}
+
+.need {
+  display: flex;
+  flex-direction: column;
+  min-height: 330px;
+  padding: 26px;
+  overflow: hidden;
+  border-radius: 28px;
+  background: var(--card);
+}
+
+.need h3,
+.calm-card h3 {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.need p {
+  min-height: 2.84em;
+}
+
+.need p,
+.calm-card p {
+  margin-top: 5px;
+  color: var(--quiet);
+  font-size: 16px;
+  line-height: 1.42;
+}
+
+.need-art {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  margin-bottom: 20px;
+}
+
+.need-art svg {
+  width: 100%;
+  max-width: 250px;
+  height: auto;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- From Chat to Ghost */
+
+.path {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  align-items: center;
+  gap: clamp(32px, 6vw, 90px);
+  padding-block: clamp(60px, 8vw, 110px);
+}
+
+.path .text {
+  margin: 22px 0 28px;
+}
+
+.play {
+  position: relative;
+  aspect-ratio: 1 / 0.92;
+  overflow: hidden;
+  border-radius: 32px;
+  background: var(--card);
+  user-select: none;
+}
+
+.play > * {
+  position: absolute;
+}
+
+.play h4,
+.play p {
+  margin: 0;
+}
+
+.p-ask {
+  top: 6.5%;
+  right: 6.5%;
+  max-width: 76%;
+  padding: 12px 18px;
+  border-radius: 21px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.p-cards {
+  inset: 23% 6.5% 7.5%;
+  display: grid;
+  grid-template: 1fr 1fr / 1fr 1fr;
+  gap: 12px;
+}
+
+.p-card,
+.p-best {
+  border-radius: 20px;
+  background: var(--sheet);
+  box-shadow: 0 0 0 1px var(--line), 0 14px 30px -22px rgba(0, 0, 0, 0.4);
+}
+
+.p-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 18px;
+  font-size: clamp(15px, 1.35vw, 18px);
+  font-weight: 600;
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+}
+
+.p-card b,
+.p-card b :is(svg, img) {
+  display: block;
+  width: 25px;
+  height: 25px;
+}
+
+.p-best {
+  inset: 26% 17% auto;
+  padding: 24px 26px 26px;
+}
+
+.p-best h4 {
+  margin-bottom: 14px;
+  color: var(--quiet);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.p-line {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 7px 0;
+  font-size: clamp(16px, 1.45vw, 19px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.p-line svg {
+  flex: none;
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: var(--plant);
+  stroke-width: 2.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 1.2;
+}
+
+.p-go,
+.p-done {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 46px;
+  padding: 0 20px;
+  border-radius: 23px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.p-go {
+  right: 17%;
+  bottom: 9%;
+}
+
+.p-site {
+  inset: 22% 6.5% 7.5%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #fbf9f5;
+  color: #1c1b1a;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.p-bar {
+  display: flex;
+  gap: 6px;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(28, 27, 26, 0.08);
+}
+
+.p-bar i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(28, 27, 26, 0.16);
+}
+
+.p-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 16px 20px 0;
+}
+
+.p-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+}
+
+.p-top b {
+  font-weight: 600;
+}
+
+.p-write {
+  padding: 7px 14px;
+  border-radius: 16px;
+  background: #1c1b1a;
+  color: #fbf9f5;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.p-page h4 {
+  margin: 14px 0 15px;
+  font-size: clamp(27px, 3vw, 41px);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+}
+
+.p-photos {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  gap: 10px;
+  min-height: 0;
+  margin-bottom: 18px;
+}
+
+.p-photos > div {
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.p-photos svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.p-done {
+  inset-inline: 0;
+  bottom: 12%;
+  width: fit-content;
+  margin-inline: auto;
+  white-space: nowrap;
+  box-shadow: 0 16px 34px -14px rgba(0, 0, 0, 0.5);
+}
+
+.p-hand {
+  left: 0;
+  top: 0;
+  width: 27px;
+  height: 27px;
+}
+
+.p-hand svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.28));
+  transform-origin: 20% 12%;
+}
+
+/* ---- What it may do */
+
+.calm {
+  margin-top: clamp(30px, 5vw, 60px);
+  padding-block: clamp(56px, 6.4vw, 88px);
+  background: var(--card);
+}
+
+.calm-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-top: clamp(28px, 3.6vw, 46px);
+}
+
+.calm-card {
+  display: flex;
+  gap: 15px;
+  padding: 21px 22px 23px 19px;
+  border-radius: 22px;
+  background: var(--sheet);
+}
+
+.calm-card svg {
+  flex: none;
+  width: 27px;
+  height: 27px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.calm-card h3 {
+  font-size: 18px;
+}
+
+.calm-card p {
+  font-size: 15px;
+}
+
+/* ---- The stars: a dot for each, together the ghost */
+
+.stars {
+  position: relative;
+  padding-block: clamp(80px, 10vw, 150px);
+}
+
+/* As large as the whole section, so that the dots come from anywhere in it. */
+#dots {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.stars-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 40px;
+}
+
+.stars-place {
+  width: 100%;
+  max-width: 440px;
+  margin-inline: auto;
+  aspect-ratio: 0.96;
+}
+
+.big {
+  display: flex;
+  font-size: clamp(84px, 14vw, 190px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* One figure of the number: a reel behind a window whose edges fade. */
+#count.is-waiting {
+  opacity: 0;
+}
+
+.figure {
+  display: block;
+  height: 1em;
+  padding: 0.12em 0.05em 0.12em 0;
+  margin: -0.12em 0;
+  box-sizing: content-box;
+  overflow: hidden;
+  -webkit-mask: linear-gradient(transparent, #000 17%, #000 83%, transparent);
+  mask: linear-gradient(transparent, #000 17%, #000 83%, transparent);
+}
+
+.reel {
+  display: block;
+  will-change: transform;
+}
+
+.reel span {
+  display: block;
+  height: 1em;
+  line-height: 1;
+}
+
+.stars .say {
+  margin-top: 14px;
+}
+
+.stars .text {
+  margin: 20px 0 28px;
+}
+
+/* ---- The price */
+
+.open {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 620px) 1fr;
+  align-items: center;
+  padding-block: clamp(70px, 9vw, 130px);
+  text-align: center;
+}
+
+.open-words {
+  padding-inline: 24px;
+}
+
+.open .text {
+  margin: 22px auto 28px;
+  text-wrap: pretty;
+}
+
+.pile {
+  position: relative;
+  height: 400px;
+}
+
+.pile span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 62px;
+  height: 62px;
+  margin: -31px;
+  will-change: transform;
+}
+
+.pile svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- The end */
+
+.last {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(90px, 12vw, 170px) 24px clamp(110px, 14vw, 190px);
+  text-align: center;
+}
+
+.gets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 36px;
+}
+
+.gets small {
+  opacity: 0.6;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.gets-note {
+  margin-top: 20px;
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+.gets-note a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.foot {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  min-height: min(720px, 100svh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--foot);
+  color: rgb(240, 238, 234);
+}
+
+.foot-row {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 26px 60px;
+  padding-top: 90px;
+}
+
+.foot-name {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.foot-links {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 12px 54px;
+  font-size: 16px;
+}
+
+.foot-links a {
+  opacity: 0.78;
+  transition: opacity 0.2s ease;
+}
+
+.foot-links a:hover {
+  opacity: 1;
+}
+
+.foot-small {
+  grid-column: 1 / -1;
+  color: rgba(240, 238, 234, 0.5);
+  font-size: 13px;
+}
+
+.foot-yard {
+  position: relative;
+  flex: 1;
+  min-height: 300px;
+}
+
+.foot-giant {
+  position: absolute;
+  left: 50%;
+  bottom: -0.1em;
+  color: rgba(240, 238, 234, 0.08);
+  font-size: 19.2vw;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.055em;
+  transform: translateX(-50%);
+  user-select: none;
+}
+
+.fall {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  touch-action: pan-y;
+  will-change: transform;
+}
+
+.fall svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.fall.is-drawn {
+  border-radius: 26%;
+}
+
+.fall.is-drawn svg {
+  width: 62%;
+  height: 62%;
+  fill: none;
+  stroke: rgb(26, 26, 28);
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- Narrow windows and phones */
+
+@media (max-width: 900px) {
+  .top-links {
+    display: none;
+  }
+
+  .needs-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .path,
+  .stars-row {
+    grid-template-columns: 1fr;
+  }
+
+  .stars-words {
+    text-align: center;
+  }
+
+  .big {
+    justify-content: center;
+  }
+
+  .stars .text {
+    margin-inline: auto;
+  }
+
+  .stars-place {
+    max-width: 300px;
+    order: -1;
+  }
+
+  .calm-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .open {
+    grid-template-columns: 1fr;
+  }
+
+  .pile {
+    display: none;
+  }
+
+  .tour-row {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .wrap {
+    width: calc(100% - 36px);
+  }
+
+  .top-side {
+    gap: 12px;
+  }
+
+  .top-git span {
+    display: none;
+  }
+
+  .hero {
+    padding-inline: 14px;
+  }
+
+  .hero-title {
+    font-size: min(9.1vw, 46px);
+  }
+
+  .hero-title.is-small {
+    font-size: 12vw;
+  }
+
+  /* A phone sees the app in its narrow shape, as in a small window on a computer, and tall as a phone is. */
+  .demo {
+    padding: 74px 10px 14px;
+  }
+
+  .needs-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .need {
+    min-height: 0;
+  }
+
+  .need-art {
+    min-height: 170px;
+  }
+
+  .play {
+    aspect-ratio: 1 / 1.12;
+    border-radius: 26px;
+  }
+
+  .p-ask {
+    font-size: 15px;
+  }
+
+  .p-cards,
+  .p-site {
+    top: 25%;
+  }
+
+  .p-cards {
+    gap: 9px;
+  }
+
+  .p-card {
+    padding: 14px;
+    font-size: 14.5px;
+  }
+
+  .p-best {
+    inset-inline: 9%;
+    padding: 20px;
+  }
+
+  .p-line {
+    padding: 5px 0;
+    font-size: 16px;
+  }
+
+  .p-go {
+    right: 9%;
+  }
+
+  .p-page {
+    padding-inline: 14px;
+  }
+
+  .p-page h4 {
+    font-size: 30px;
+  }
+
+  .foot-row {
+    grid-template-columns: 1fr;
+  }
+
+  .foot-links {
+    justify-content: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  #typed::after {
+    animation: none;
+  }
+
+  .tab {
+    transition: none;
+  }
+}

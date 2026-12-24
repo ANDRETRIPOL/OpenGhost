@@ -22,6 +22,18 @@ const TOOLS = [
  ['remove', 'queued.remove', ICON('<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>')],
 ];
 
+// The key that, held with Enter, sends a message to be read at once: Command on a Mac, as everywhere there, Control on
+// Windows and Linux. The Windows key (Super on Linux) belongs to the system and is left alone, and so is Control on a
+// Mac, where Control+Enter opens the menu of the place the caret is in.
+const MAC = window.openghost?.platform ? window.openghost.platform === 'darwin' : /mac/i.test(navigator.platform || '');
+const KEYS = MAC ? '⌘ Enter' : 'Ctrl+Enter';
+// What Enter does in a message field: 'send', 'now', or '' when it is not this field's Enter at all.
+function enter(event) {
+ if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.isComposing) return '';
+ const now = MAC ? event.metaKey : event.ctrlKey, other = MAC ? event.ctrlKey : event.metaKey;
+ return other ? '' : now ? 'now' : 'send';
+}
+
 const rings = new WeakMap();
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -43,6 +55,17 @@ function fit(svg, box, size) {
  rect.style.strokeDasharray = `${step * DASH.share} ${step * (1 - DASH.share)}`;
 }
 
+// Sent now, by its button or by Ctrl+Enter: the button has done its work and steps back.
+function spent(button) {
+ if (!button) return;
+ button.inert = true;
+ button.classList.add('is-spent');
+}
+
+function spend(message) {
+ spent(rings.get(message)?.tools?.querySelector('.queued-tool.is-now'));
+}
+
 function tools(message, actions) {
  const row = element('queued-tools');
  for (const [name, label, icon] of TOOLS) {
@@ -50,13 +73,13 @@ function tools(message, actions) {
   button.type = 'button';
   button.className = `queued-tool is-${name}`;
   button.innerHTML = icon;
-  button.setAttribute('aria-label', I18n.t(label));
+  button.setAttribute('aria-label', name === 'now' ? `${I18n.t(label)} (${KEYS})` : I18n.t(label));
   // Send now names itself under the pointer, beside its arrow; the cross has its tip.
-  if (name === 'now') button.insertAdjacentHTML('beforeend', `<span class="queued-tool-label" aria-hidden="true"><span>${I18n.t('queued.nowLabel')}</span></span>`);
+  if (name === 'now') button.insertAdjacentHTML('beforeend', `<span class="queued-tool-label" aria-hidden="true"><span>${I18n.t('queued.nowLabel')} <kbd>${KEYS}</kbd></span></span>`);
   else button.title = I18n.t(label);
   button.addEventListener('click', () => {
    // Sent now, the message is on its way: the button has done its work and steps back.
-   if (name === 'now') { button.inert = true; button.classList.add('is-spent'); }
+   if (name === 'now') spent(button);
    actions[name]?.();
   });
   row.append(button);
@@ -157,5 +180,5 @@ function pull(message, back = false) {
  });
 }
 
-window.QueuedRing = { put, lift, pull };
+window.QueuedRing = { put, lift, pull, spend, enter, KEYS };
 })();

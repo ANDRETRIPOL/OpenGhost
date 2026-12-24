@@ -1195,40 +1195,6 @@ input.rules-tok.is-code {
   box-shadow: 0 1px 3px rgba(20, 30, 60, 0.14);
 }
 
-/* The model that writes rules, at the end of the field: its name, and a menu of the others. */
-.rules-model {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  align-self: center;
-  height: 28px;
-  padding: 0 9px 0 11px;
-  border: 0;
-  border-radius: 14px;
-  outline: none;
-  background: rgba(var(--fg-rgb), 0.07);
-  color: rgba(var(--fg-rgb), 0.7);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.15s ease;
-}
-
-.rules-model:hover {
-  background: rgba(var(--fg-rgb), 0.11);
-}
-
-.rules-model.is-open {
-  opacity: 0;
-}
-
-.rules-model .lang-arrows {
-  width: 8px;
-  height: 12px;
-}
-
 .rules-ask.is-revise {
   margin: 0 0 14px;
 }
@@ -1253,11 +1219,6 @@ input.rules-tok.is-code {
   color: rgba(var(--fg-rgb), 0.42);
 }
 
-.rules-ask.is-revise .rules-model,
-.rules-ask .rules-model {
-  margin-bottom: 2px;
-}
-
 .rules-revise-error {
   margin: -6px 4px 12px;
 }
@@ -1269,30 +1230,23 @@ input.rules-tok.is-code {
   transform: scale(0.6);
 }
 
-/* The model's pill and the ghost stand on the middle of the send button, whatever the field's height. */
-.rules-ask .rules-model {
-  align-self: flex-end;
-  margin-bottom: 3px;
-}
-
+/* The ghost stands on the middle of the send button, whatever the field's height. */
 .rules-ask .rules-ask-ghost {
   margin-bottom: 7px;
 }
 
-@media (max-width: 640px) {
-  .rules-ask {
-    flex-wrap: wrap;
-    padding: 8px 10px 8px 14px;
-  }
-  .rules-ask-input {
-    flex: 1 1 160px;
-    min-height: 44px;
-    scrollbar-width: none;
-  }
-  .rules-ask-input::-webkit-scrollbar {
-    display: none;
-  }
-  .rules-ask .rules-model {
-    margin-left: auto;
-  }
+/* The grey words stay on one line, cut short where there is no room for them: broken in two they gave the field, one line
+   high, the system's own scroll bar with its arrows. The field grows with what is written in it. */
+.rules-ask textarea {
+  scrollbar-width: none;
+}
+
+.rules-ask textarea::-webkit-scrollbar {
+  display: none;
+}
+
+.rules-ask textarea:placeholder-shown {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }

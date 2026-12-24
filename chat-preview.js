@@ -66,7 +66,8 @@ function thumb(src) {
    const side = PREVIEW.thumb, canvas = document.createElement('canvas'), k = side / Math.min(img.naturalWidth, img.naturalHeight);
    canvas.width = canvas.height = side;
    const w = img.naturalWidth * k, h = img.naturalHeight * k;
-   canvas.getContext('2d').drawImage(img, (side - w) / 2, (side - h) / 2, w, h);
+   // Kept out of the graphics card: read back from there, the small picture held the whole window for a tenth of a second.
+   canvas.getContext('2d', { willReadFrequently: true }).drawImage(img, (side - w) / 2, (side - h) / 2, w, h);
    resolve(canvas.toDataURL('image/jpeg', PREVIEW.quality));
   };
   img.onerror = () => resolve('');

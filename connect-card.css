@@ -15,6 +15,25 @@
   transition: none;
 }
 
+/* In Chat the field is one row, its parts laid out side by side (chat-mode.css): under the card it is the plain plate, as
+   in Ghost, or the card would be pressed between the plus and the send button. */
+html[data-workspace="chat"]:not(.is-quick) .composer.is-unconnected:not(.is-asking) {
+  grid-template: auto / minmax(0, 1fr);
+  align-items: stretch;
+  padding: 13px 14px 10px;
+  border-radius: var(--composer-radius);
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer.is-unconnected:not(.is-asking) > :not(.composer-folder) {
+  grid-area: 1 / 1;
+  margin: 0;
+}
+
+html[data-workspace="chat"]:not(.is-quick) .composer.is-unconnected:not(.is-asking) > .composer-toolbar,
+html[data-workspace="chat"]:not(.is-quick) .composer.is-unconnected:not(.is-asking) > .composer-toolbar > .composer-tools {
+  display: flex;
+}
+
 .connect-card {
   position: relative;
   z-index: 1;

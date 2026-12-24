@@ -1,13 +1,9 @@
-Brand marks shown on the first-run cards (welcome-tour.js). Each belongs to its owner and is shown only to name the
-service the agent can work with; OpenGhost is not affiliated with any of them.
-
-Taken through Iconify (https://iconify.design) on 2026-10-22, all CC0 1.0 (public domain dedication):
-- SVG Logos by Gil Barbara, https://github.com/gilbarbara/logos:
-  x, reddit (reddit-icon), telegram, gmail (google-gmail), youtube (youtube-icon), airtable, notion (notion-icon),
-  powerbi (microsoft-power-bi), analytics (google-analytics), drive (google-drive), airbnb (airbnb-icon),
-  maps (google-maps), whatsapp (whatsapp-icon), salesforce, stripe, xero, slack (slack-icon), trello, steam.
-- Simple Icons, https://github.com/simple-icons/simple-icons, in each brand's colour from its data:
-  sheets (googlesheets, #34A853), tripadvisor (#34E0A1), counterstrike (#1B1B1B), dota2 (#BF2E1A).
+Marks shown in the opening (splash.js). Each belongs to its owner and is shown only to name a model or a place of models
+OpenGhost can work with; OpenGhost is not affiliated with any of them. Taken as they are on 2026-12-23:
+- claude.svg: https://claude.ai/favicon.svg, Anthropic.
+- claude-app.png: https://claude.ai/apple-touch-icon.png, Anthropic.
+- anthropic.svg: Anthropic's mark, its path from Lobe Icons (https://github.com/lobehub/lobe-icons, MIT licence).
+- huggingface.svg: https://huggingface.co/front/assets/huggingface_logo-noborder.svg, Hugging Face.
 
 The marks of the model providers on Settings → Providers (provider-marks.js), taken from Simple Icons
 (https://github.com/simple-icons/simple-icons) on 2026-12-03:
@@ -16,4 +12,5 @@ The marks of the model providers on Settings → Providers (provider-marks.js), 
 - Simple Icons 15.22.0, CC0 1.0: openai (16.39.0 no longer has it; black, white on the dark theme).
 - Simple Icons 16.39.0, githubcopilot: the Copilot mark of GitHub's Primer Octicons (copilot-24), MIT licence,
   Copyright (c) GitHub Inc. (https://github.com/primer/octicons/blob/main/LICENSE).
+- Lobe Icons (https://github.com/lobehub/lobe-icons), MIT licence: xai (Grok).
 The marks of local models and of a custom API are the app's own glyphs (glyphs.js: terminal, globe).

@@ -24,8 +24,8 @@ app.whenReady().then(async()=>{await listening;
  let win;for(let k=0;k<200;k++){win=main();if(win&&!win.webContents.isLoading())break;await wait(50)}
  win.setContentSize(1200,860);win.show();win.focus();const wc=win.webContents,js=code=>wc.executeJavaScript(code);
  const until=async(name,code,limit=8000)=>{const end=Date.now()+limit;while(Date.now()<end){if(await js(code).catch(()=>false))return true;await wait(25)}throw Error('Not ready: '+name+' '+JSON.stringify([mode,calls,await js("[chat.busy,chat.active.list.innerText.slice(-300),chat.active.list.querySelector('.notice')?.dataset.kind]")]))};
- for(let k=0;k<150&&!await js("!document.documentElement.classList.contains('is-splash')&&!!document.querySelector('.tour')").catch(()=>false);k++)await wait(100);
- await wait(300);for(let k=0;k<80&&await js("!!document.querySelector('.tour')");k++){await js("document.querySelector('.tour-skip')?.click()");await wait(100)}
+ for(let k=0;k<150&&!await js("typeof chat!=='undefined'&&!document.documentElement.classList.contains('is-splash')").catch(()=>false);k++)await wait(100);await js("window.workspaceMode?.apply('ghost',{animate:false});0");
+ await wait(300);
  const check=(name,value,want=true)=>{report.checks.push(name);if(JSON.stringify(value)!==JSON.stringify(want))report.failed.push(name+' '+JSON.stringify(value))};
  const shot=async name=>{if(process.env.OUT)fs.writeFileSync(path.join(output,name+'.png'),(await wc.capturePage()).toPNG())};
  const click=async q=>{const p=await js(`(()=>{const e=${q};e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`);wc.sendInputEvent({type:'mouseMove',...p});for(const type of ['mouseDown','mouseUp'])wc.sendInputEvent({type,...p,button:'left',clickCount:1});await wait(120)};
@@ -42,7 +42,7 @@ app.whenReady().then(async()=>{await listening;
  await open('Balance');mode='money';calls=0;await say('Build the page');await until('money',`!chat.busy&&${N}?.dataset.kind==='money'`);
  check('An empty balance is asked about once',calls,1);check('and told in the words of the app',await js(`${N}.querySelector('.notice-text').textContent===I18n.t('error.balance',{provider:Providers.customName('custom')})`));check('and leads to another model or to a retry',await acts(),await words('notice.model','chat.retry'));check('whole',await tidy(),[]);
  await wait(450);await shot('money');await click(`${N}.querySelector('.notice-button')`);await wait(700);check('Change model opens the list of models',await js('modelStage.opened??document.querySelector(".model-stage").matches(":popover-open,.is-open")'));await shot('models');
- wc.sendInputEvent({type:'keyDown',keyCode:'Escape'});wc.sendInputEvent({type:'keyUp',keyCode:'Escape'});await wait(700);
+ wc.sendInputEvent({type:'keyDown',keyCode:'Escape'});wc.sendInputEvent({type:'keyUp',keyCode:'Escape'});await until('the list away',"!document.querySelector('.model-stage:popover-open')");await wait(200);
  mode='ok';await click(`${N}.querySelector('.is-main')`);await until('answer',"!chat.busy&&chat.active.list.textContent.includes('The answer has come.')");check('Retry goes on with the work and takes the line away',await js(`!${N}`));
 
  // A key that is not taken.

@@ -72,18 +72,6 @@
   /* The opening: the night it falls into; its mist, deep where little light reaches it and lit where much does; the light
      around the ghost, and how much of it the trail takes on; the motes in the air and how bright they are; how far the
      edges sink into shade; and the soft light that stands in without WebGL. */
-  --splash-night: rgb(13, 14, 22);
-  --splash-mist-deep: rgb(26, 30, 48);
-  --splash-mist-lit: rgb(150, 168, 240);
-  --splash-glow: rgb(150, 170, 255);
-  --splash-core: rgb(232, 238, 255);
-  --splash-mist-alpha: 0.55;
-  --splash-glow-alpha: 0.5;
-  --splash-trail: 0.35;
-  --splash-motes: 1;
-  --splash-shade: 0.5;
-  --splash-aura: rgba(86, 104, 172, 0.34);
-  --splash-glow-rgb: 150, 172, 255;
 
   --contour-outer: rgba(0, 0, 0, 0.5);
   --contour-inner: rgb(32, 32, 32);
@@ -201,18 +189,6 @@
   --pass-focus-edge: rgba(30, 48, 88, 0.22);
   --chat-bg: rgb(255, 255, 255);
   --titlebar-symbols: rgb(92, 92, 92);
-  --splash-night: rgb(243, 244, 250);
-  --splash-mist-deep: rgb(200, 203, 230);
-  --splash-mist-lit: rgb(255, 255, 255);
-  --splash-glow: rgb(124, 116, 228);
-  --splash-core: rgb(88, 80, 204);
-  --splash-mist-alpha: 0.75;
-  --splash-glow-alpha: 0.42;
-  --splash-trail: 0.9;
-  --splash-motes: 0;
-  --splash-shade: 0.07;
-  --splash-aura: rgba(166, 186, 242, 0.4);
-  --splash-glow-rgb: 92, 118, 230;
 
   --contour-outer: rgba(30, 48, 88, 0.1);
   --contour-inner: rgb(255, 255, 255);
@@ -517,31 +493,125 @@ textarea,
   will-change: transform, opacity;
 }
 
-/* The opening's stage: night falls over the window's own color and mist drifts through it, all drawn by the mist's
-   canvas. Without WebGL a soft light in the middle stands in for it. */
+/* The opening's stage is the ground of the Ghost theme, its grain on it, in any theme (look.js); it gives way to the app. */
 .splash-bg {
   position: absolute;
   inset: 0;
-  overflow: hidden;
-  background: var(--chat-bg);
+  background: var(--opening-texture, linear-gradient(transparent, transparent)), var(--opening-bg, var(--chat-bg));
 }
 
-.splash-aura {
+.splash-lines {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 1200px;
-  height: 1200px;
-  margin: -600px 0 0 -600px;
-  background: radial-gradient(closest-side, var(--splash-aura), transparent);
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: rgb(var(--composer-accent-rgb));
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.16;
+  letter-spacing: -0.035em;
+  white-space: pre;
+}
+
+.splash-line {
+  display: flex;
+  align-items: center;
   opacity: 0;
 }
 
-.splash-mist {
+/* The place of a mark between two words, a little apart from both. */
+.splash-slot {
+  position: relative;
+  width: 0.86em;
+  height: 0.86em;
+  margin: 0.05em 0.24em 0;
+}
+
+.splash-slot.is-first {
+  margin-left: 0;
+}
+
+.splash-slot.is-last {
+  margin-right: 0;
+}
+
+/* A mark as its maker draws it. Anthropic's own has one colour, that of the words beside it. */
+.splash-mark {
   position: absolute;
   inset: 0;
+  opacity: 0;
+}
+
+.splash-mark img {
+  display: block;
   width: 100%;
   height: 100%;
+}
+
+.splash-mark[data-mark="anthropic"] {
+  --mark: url("brands/anthropic.svg");
+  inset: 0 -4%;
+  background: currentColor;
+  -webkit-mask: var(--mark) center / contain no-repeat;
+  mask: var(--mark) center / contain no-repeat;
+}
+
+/* An idea drawn by hand (splash.js): the scribble in the ink of the words, what it turns into in a matt colour of its own. */
+.splash-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 1.2;
+}
+
+.splash-mark[data-mark="note"] {
+  color: #8c6590;
+}
+
+.splash-mark[data-mark="rocket"] {
+  color: #4d7299;
+}
+
+.splash-mark[data-mark="house"] {
+  color: #a5713a;
+}
+
+.splash-mark[data-mark="plant"] {
+  color: #54805a;
+}
+
+html[data-theme="dark"] .splash-mark[data-mark="note"] {
+  color: #bd9dc4;
+}
+
+html[data-theme="dark"] .splash-mark[data-mark="rocket"] {
+  color: #8fb0d2;
+}
+
+html[data-theme="dark"] .splash-mark[data-mark="house"] {
+  color: #d6ab76;
+}
+
+html[data-theme="dark"] .splash-mark[data-mark="plant"] {
+  color: #93bd97;
+}
+
+/* An app's icon is square in its file; its corners are the system's to round. */
+.splash-mark[data-mark="claude-app"] img {
+  border-radius: 23%;
+}
+
+/* A round face, a little larger to look the size of the others. */
+.splash-mark[data-mark="huggingface"] {
+  inset: -7%;
 }
 
 .splash-fly {
@@ -565,19 +635,35 @@ textarea,
   height: 100%;
 }
 
+@property --opening-eye {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgb(25, 25, 25);
+}
+
+/* Its eyes are of the ground behind it: the opening's, and the chat's own by the time it lands there. */
+.splash ghost-thinking {
+  --opening-eye: var(--opening-bg, var(--chat-bg));
+  --ghost-eye: var(--opening-eye);
+  transition: --opening-eye 0.6s ease;
+}
+
+.splash.is-opening ghost-thinking {
+  --opening-eye: var(--chat-bg);
+}
+
 .splash-word {
   position: absolute;
   top: 50%;
   left: 50%;
   color: rgb(var(--composer-accent-rgb));
   font-family: var(--font-display);
-  font-size: 48px;
+  font-size: 60px;
   font-weight: 600;
   line-height: 1;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.03em;
   white-space: pre;
   transform: translateY(-54%);
-  text-shadow: 0 0 34px rgba(var(--splash-glow-rgb), 0.2);
   /* Hidden until the letters are set up, so the page never shows the bare word while it loads. */
   visibility: hidden;
 }
@@ -4064,9 +4150,13 @@ ghost-thinking {
   transform: translateY(-1.5px);
 }
 
-/* What the fold hides: the work of the turn. */
-.is-work-hidden {
+/* What the fold hides: the work of the turn; while it closes up it is still seen (work-fold.js). */
+.is-work-hidden:not(.is-folding) {
   display: none !important;
+}
+
+.is-work-hidden.is-folding {
+  pointer-events: none;
 }
 
 /* The work opened above the answer keeps the markdown's own gap between them. */
@@ -5930,6 +6020,12 @@ h6.md-h {
   white-space: nowrap;
   text-box: trim-both cap alphabetic;
   transition: color 0.18s ease;
+}
+
+.queued-tool-label kbd {
+  margin-left: 5px;
+  opacity: 0.55;
+  font: inherit;
 }
 
 .queued-tool.is-now:hover .queued-tool-label > span,
@@ -10588,6 +10684,12 @@ h6.md-h {
     filter 0.42s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* The Ghost theme's message field (look.js): the field's alone, not that of the cards made like it. */
+html[data-field="own"] .composer {
+  --composer-bg: var(--tint-bg);
+  --composer-border: var(--tint-border);
+}
+
 /* While a piece of a reply is selected the composer steps back with the feed, with the same blur and dimming as the veil. */
 .is-veiled > .composer {
   filter: var(--veil);
@@ -12021,12 +12123,12 @@ h6.md-h {
   left: 0;
   z-index: 12;
   font-family: inherit;
+  overflow-x: clip;
+  text-overflow: ellipsis;
   line-height: 1.08;
-  letter-spacing: -0.028em;
   white-space: nowrap;
   pointer-events: none;
   transform-origin: 0% 50%;
-  will-change: transform, opacity;
 }
 
 /* ---- COMPACT LAYOUT (Quick Chat & Narrow Split View Panes: Horizontal Providers Top + Straight Models Bottom) ---- */
@@ -15145,8 +15247,8 @@ h6.md-h {
 /* Settings → Appearance: each theme as a small window of the app, painted by that theme's own tokens. */
 .theme-options {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
   margin-top: 22px;
 }
 
@@ -15226,6 +15328,11 @@ h6.md-h {
   gap: 5%;
   padding: 7% 0 0 5%;
   background: var(--frame), var(--app-bg);
+}
+
+/* Ghost: the cloth of its wallpaper under its own sidebar, so the lines on it are a little clearer. */
+.theme-preview.is-brand .theme-preview-side i {
+  background: rgba(var(--fg-rgb), 0.3);
 }
 
 /* System: the light window with the dark one over its lower right half, split on the diagonal. */
@@ -15451,6 +15558,12 @@ h6.md-h {
   margin: 0 3px;
   border-radius: 1px;
   background: rgba(var(--fg-rgb), 0.16);
+}
+
+/* The next ones begin a row of their own. */
+.look-break {
+  flex: 0 0 100%;
+  height: 0;
 }
 
 .look-gap[hidden] {
@@ -17996,8 +18109,8 @@ html.is-glass[data-theme="light"] body {
   background: rgba(255, 255, 255, 0.3);
 }
 
-/* A living wallpaper (sidebar-scene.js) lies behind all of the window. It is dark whatever the theme, so the sidebar and
-   the title bar wear the dark theme over it, their quieter words a little brighter than on the plain window. */
+/* A living wallpaper (sidebar-scene.js) lies behind all of the window. The sidebar and the title bar wear the theme of
+   its own tone over it, whatever the app's is, their quieter words a little stronger than on the plain window. */
 .side-scene {
   position: fixed;
   inset: 0;
@@ -18022,8 +18135,21 @@ html[data-scene] .titlebar {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
 }
 
+html[data-tone="light"] .sidebar,
+html[data-tone="light"] .titlebar {
+  --fg-primary-opacity: 0.9;
+  --fg-secondary-opacity: 0.7;
+  --fg-tertiary-opacity: 0.58;
+  --fg-quaternary-opacity: 0.16;
+  text-shadow: none;
+}
+
 html[data-scene] .chats-list .chat-row.is-active {
   background: rgba(255, 255, 255, 0.17);
+}
+
+html[data-tone="light"] .chats-list .chat-row.is-active {
+  background: rgba(255, 255, 255, 0.6);
 }
 
 html[data-scene] .sidebar :is(.chats-empty, .chats-archive-empty) {
@@ -18036,9 +18162,19 @@ html[data-scene] .usage-peek {
   --peek-over: rgba(255, 255, 255, 0.12);
 }
 
-/* Come out over the chat while it is folded away, the sidebar has no picture under it: it keeps the picture's dark. */
+html[data-tone="light"] .usage-peek {
+  --glass-fill: rgba(255, 255, 255, 0.5);
+  --peek-rule: rgba(20, 24, 36, 0.1);
+  --peek-over: rgba(20, 24, 36, 0.06);
+}
+
+/* Come out over the chat while it is folded away, the sidebar has no picture under it: it keeps the picture's tone. */
 html[data-scene] .app.is-sidebar-peek .sidebar {
   background: rgb(22, 24, 31);
+}
+
+html[data-tone="light"] .app.is-sidebar-peek .sidebar {
+  background: rgb(246, 243, 239);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -23518,7 +23654,7 @@ html:not([data-theme="light"]) .skill-page-key {
 }
 
 .composer.has-multi:has(> .multi-roster:not([hidden])) > .approval-pill {
-  bottom: calc(100% + 56px);
+  bottom: calc(100% + 48px);
 }
 
 .approval-pill::before {
@@ -23707,781 +23843,6 @@ html:not([data-theme="light"]) .skill-page-key {
   text-overflow: ellipsis;
 }
 
-/* The first look at the app (welcome-tour.js): five cards over the whole window once the opening has played, the words
-   on the left with the marks of the services floating over them, and the mini chat beside them where the agent works;
-   bars at the top run like stories. */
-.tour {
-  --tour-good-rgb: 90, 200, 130;
-  position: fixed;
-  z-index: 900;
-  inset: 0;
-  display: grid;
-  grid-template-columns: 100%;
-  grid-template-rows: auto minmax(0, 1fr);
-  container-type: size;
-  overflow: hidden;
-  background: radial-gradient(46% 56% at 74% 52%, rgba(var(--link-rgb), 0.13), transparent 70%), var(--app-bg);
-  color: var(--fg-primary);
-}
-
-[data-theme="light"] .tour {
-  --tour-good-rgb: 30, 150, 80;
-}
-
-/* Laid under the opening while it plays: the ground shows as the opening clears, the words come once it has. */
-.tour.is-waiting > * {
-  visibility: hidden;
-}
-
-/* The window can still be dragged by its top while the cards show. */
-.tour-drag {
-  position: absolute;
-  inset: 0 0 auto;
-  height: max(var(--titlebar-height), 28px);
-  -webkit-app-region: drag;
-}
-
-.tour-bars {
-  display: flex;
-  justify-self: center;
-  gap: 6px;
-  width: min(1000px, calc(100% - 88px));
-  margin-top: calc(max(var(--titlebar-height), 28px) + 10px);
-}
-
-/* A bar: its track, and its light filling from the left while the card stays. */
-.tour-bar {
-  position: relative;
-  flex: 1;
-  height: 15px;
-  padding: 6px 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  -webkit-app-region: no-drag;
-}
-
-.tour-bar::before {
-  content: "";
-  position: absolute;
-  inset: 6px 0;
-  border-radius: 2px;
-  background: rgba(var(--fg-rgb), 0.12);
-}
-
-.tour-bar i {
-  position: relative;
-  display: block;
-  height: 3px;
-  border-radius: 2px;
-  background: rgba(var(--fg-rgb), 0.72);
-  transform-origin: 0 50%;
-}
-
-.tour-bar:focus-visible {
-  outline: none;
-}
-
-.tour-bar:focus-visible::before {
-  box-shadow: 0 0 0 2px rgba(var(--link-rgb), 0.6);
-}
-
-.tour-stage {
-  display: grid;
-  grid-template-columns: minmax(0, 400px) 330px;
-  grid-template-areas: "left side" "go side";
-  grid-template-rows: auto auto;
-  /* Centred while it fits; a stage taller than the window starts at its top rather than under the bars. */
-  align-content: safe center;
-  justify-content: center;
-  column-gap: clamp(32px, 8cqw, 110px);
-  padding: 24px 44px 40px;
-}
-
-.tour-left {
-  grid-area: left;
-  align-self: end;
-}
-
-/* The marks of the card's services, each as it is drawn, floating at its own size and pace. */
-.tour-orbit {
-  position: relative;
-  height: 128px;
-}
-
-.tour-float {
-  position: absolute;
-}
-
-.tour-logo {
-  display: block;
-  width: auto;
-  max-width: calc(var(--size) * 2.4);
-  height: var(--size);
-  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.16));
-  animation: tour-float var(--pace) ease-in-out var(--delay) infinite alternate;
-  user-select: none;
-}
-
-/* A mark drawn in black on its own shows in white on the dark theme, as these services draw it on dark grounds. */
-html:not([data-theme="light"]) .tour :is([data-mark="x"], [data-mark="steam"], [data-mark="counterstrike"]) {
-  filter: invert(1) drop-shadow(0 8px 16px rgba(0, 0, 0, 0.3));
-}
-
-@keyframes tour-float {
-  from {
-    transform: translate(0, 0) rotate(0deg);
-  }
-
-  to {
-    transform: translate(var(--dx), var(--dy)) rotate(var(--turn));
-  }
-}
-
-.tour-title {
-  margin: 10px 0 0;
-  font: 300 44px/49px var(--font-display);
-  letter-spacing: -0.025em;
-}
-
-.tour-title-light,
-.tour-title-bold {
-  display: block;
-  text-wrap: balance;
-}
-
-.tour-title-bold {
-  font-weight: 600;
-}
-
-.tour-word {
-  display: inline-block;
-}
-
-.tour-about {
-  max-width: 390px;
-  margin: 18px 0 0;
-  color: var(--fg-secondary);
-  font-size: 15.5px;
-  line-height: 23px;
-  text-wrap: pretty;
-}
-
-.tour-go {
-  grid-area: go;
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  margin-top: 34px;
-  -webkit-app-region: no-drag;
-}
-
-.tour-next {
-  height: 44px;
-  padding: 0 24px;
-  border: 0;
-  border-radius: 22px;
-  background: rgb(var(--composer-accent-rgb));
-  color: rgb(var(--composer-on-accent-rgb));
-  font: 600 15px/44px var(--font);
-  cursor: pointer;
-  transition: transform 0.25s var(--motion-easing), opacity 0.2s;
-}
-
-.tour-next:hover {
-  opacity: 0.88;
-}
-
-.tour-next:active {
-  transform: scale(0.97);
-}
-
-.tour-skip {
-  padding: 8px 2px;
-  border: 0;
-  background: none;
-  color: var(--fg-tertiary);
-  font: 500 14px/1 var(--font);
-  cursor: pointer;
-  transition: color 0.2s;
-}
-
-.tour-skip:hover {
-  color: var(--fg-secondary);
-}
-
-.tour-next:focus-visible,
-.tour-skip:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(var(--link-rgb), 0.45);
-}
-
-/* The mini chat's place beside the words: empty while they are read. */
-.tour-side {
-  position: relative;
-  grid-area: side;
-  align-self: center;
-  width: 330px;
-  height: 530px;
-}
-
-/* The mini chat as the app draws it (styles.css .mini), here only shown: its head, the talk and its field. */
-.tour-mini {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  border-radius: 22px;
-  background: var(--chat-bg);
-  box-shadow: var(--contour), 0 30px 80px rgba(0, 0, 0, calc(0.55 * var(--shadow)));
-  color: var(--fg-primary);
-}
-
-.tour-mini-head {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 10px;
-  height: 46px;
-  padding: 0 8px 0 16px;
-}
-
-.tour-mini-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14.5px;
-  font-weight: 650;
-}
-
-.tour-mini-title .glyph-ghost {
-  width: 14px;
-  height: 15px;
-  color: rgb(var(--composer-accent-rgb));
-}
-
-.tour-mini .glyph-ghost-eye {
-  fill: var(--chat-bg);
-}
-
-.tour-mini-close {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  margin-left: auto;
-  color: var(--fg-tertiary);
-}
-
-.tour-mini-close svg,
-.tour-mini-plus svg,
-.tour-mini-send svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* The talk keeps to the foot of the window, as a chat does; what goes past the top fades out under the head. */
-.tour-mini-thread {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: flex-end;
-  min-height: 0;
-  padding: 0 16px;
-  overflow: hidden;
-  mask-image: linear-gradient(transparent, #000 22px);
-}
-
-.tour-mini-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-bottom: 14px;
-}
-
-.tour-mini-ask {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  align-self: flex-end;
-  gap: 6px;
-  max-width: 86%;
-}
-
-.tour-mini-bubble {
-  padding: 9px 14px;
-  border-radius: 18px;
-  background: var(--user-bubble, rgb(var(--composer-accent-rgb)));
-  color: rgb(var(--user-bubble-fg, var(--composer-on-accent-rgb)));
-  font-size: 13.5px;
-  line-height: 19px;
-}
-
-.tour-mini-file {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 11px 6px 8px;
-  border-radius: 12px;
-  background: rgba(var(--fg-rgb), 0.07);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.tour-mini-file .tour-mark {
-  width: 16px;
-  height: 16px;
-}
-
-/* The mini chat's field, as its composer looks. */
-.tour-mini-field {
-  flex: none;
-  margin: 0 12px 12px;
-  padding: 12px 14px 10px;
-  border-radius: 22px;
-  background: var(--composer-bg);
-  box-shadow: inset 0 0 0 1px var(--composer-border), 0 10px 30px rgba(0, 0, 0, calc(0.3 * var(--shadow)));
-}
-
-.tour-mini-placeholder {
-  color: var(--fg-tertiary);
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.tour-mini-tools {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 10px;
-}
-
-.tour-mini-plus,
-.tour-mini-send {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  color: var(--fg-secondary);
-}
-
-.tour-mini-send {
-  background: rgba(var(--fg-rgb), 0.12);
-}
-
-.tour-mark {
-  display: block;
-  flex: none;
-  width: auto;
-  max-width: 34px;
-  height: 14px;
-  object-fit: contain;
-}
-
-/* The agent's line, as in the chat (agent-line.js): its ghost, and one step at a time rolling in with a wave of light. */
-.tour-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.tour-line ghost-thinking {
-  --ghost-eye: var(--chat-bg);
-  flex: none;
-  width: 20px;
-  height: 22px;
-}
-
-.tour-drum {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  height: 22px;
-  perspective: 26em;
-  font: 300 15.5px/22px var(--font-display);
-  letter-spacing: -0.01em;
-}
-
-.tour-drum-line {
-  position: absolute;
-  inset: 0 auto 0 0;
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--fg-primary);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  transform-origin: 0 50% -0.6em;
-  backface-visibility: hidden;
-}
-
-.tour-drum-wave {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  color: rgb(var(--fg-rgb));
-  mask-image: linear-gradient(100deg, transparent 38%, #000 50%, transparent 62%);
-  mask-size: 250% 100%;
-  mask-repeat: no-repeat;
-  animation: deed-wave 2.8s infinite;
-  pointer-events: none;
-}
-
-.tour-items {
-  display: grid;
-  gap: 9px;
-}
-
-.tour-item {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: var(--fg-secondary);
-  font-size: 12.5px;
-  line-height: 16px;
-}
-
-.tour-item-mark {
-  display: block;
-  flex: none;
-  width: 18px;
-  height: 18px;
-  object-fit: contain;
-}
-
-.tour-item-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.tour-item.is-waiting {
-  color: var(--fg-tertiary);
-}
-
-.tour-sign {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 15px;
-  height: 15px;
-  color: rgb(var(--tour-good-rgb));
-}
-
-.tour-item.is-waiting .tour-sign {
-  color: var(--fg-tertiary);
-}
-
-.tour-sign svg {
-  width: 100%;
-  height: 100%;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* The tick draws itself once its line has come in. */
-.tour-item .tour-sign path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-}
-
-.tour-item:not(.is-in) .tour-sign path {
-  stroke-dashoffset: 1;
-}
-
-.tour-item.is-in .tour-sign path {
-  transition: stroke-dashoffset 0.42s 0.18s cubic-bezier(0.65, 0, 0.35, 1);
-}
-
-/* What came of the work, as a card in the talk. */
-.tour-result,
-.tour-chart-card {
-  padding: 11px 12px 12px;
-  border-radius: 14px;
-  background: rgba(var(--fg-rgb), 0.04);
-  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.08);
-}
-
-.tour-result.is-chart {
-  padding: 0;
-  background: none;
-  box-shadow: none;
-}
-
-.tour-result-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--fg-tertiary);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-
-.tour-result-text {
-  margin: 7px 0 0;
-  font-size: 12.5px;
-  line-height: 17px;
-}
-
-.tour-reply {
-  margin: 0 0 8px;
-  font-size: 13.5px;
-  line-height: 19px;
-}
-
-.tour-bubble {
-  width: fit-content;
-  max-width: 250px;
-  margin-top: 8px;
-  padding: 8px 11px;
-  border-radius: 14px 14px 14px 5px;
-  background: rgba(var(--fg-rgb), 0.07);
-  font-size: 12.5px;
-  line-height: 17px;
-}
-
-/* The year of sales: the line draws itself, the ground under it rises, the dip and the end light up, the note comes. */
-.tour-chart-box {
-  position: relative;
-  margin-top: 10px;
-  color: rgb(var(--link-rgb));
-}
-
-.tour-chart {
-  display: block;
-  width: 100%;
-  height: 80px;
-  overflow: visible;
-}
-
-.tour-chart-line {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.2px;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-.tour-result:not(.is-in) .tour-chart-line {
-  stroke-dashoffset: 1;
-}
-
-.tour-result.is-in .tour-chart-line {
-  transition: stroke-dashoffset 1.3s 0.2s cubic-bezier(0.65, 0, 0.35, 1);
-}
-
-.tour-chart-area {
-  transform-origin: 50% 100%;
-}
-
-.tour-result:not(.is-in) .tour-chart-area {
-  opacity: 0;
-  transform: scaleY(0.4);
-}
-
-.tour-result.is-in .tour-chart-area {
-  transition: opacity 0.9s 0.9s ease, transform 1s 0.8s cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-.tour-chart-dip,
-.tour-chart-end {
-  fill: currentColor;
-  stroke: var(--chat-bg);
-  stroke-width: 2px;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.tour-chart-dip {
-  fill: rgb(240, 120, 90);
-}
-
-.tour-result:not(.is-in) :is(.tour-chart-dip, .tour-chart-end, .tour-trade-buy) {
-  opacity: 0;
-  transform: scale(0.2);
-}
-
-.tour-result.is-in :is(.tour-chart-dip, .tour-chart-end, .tour-trade-buy) {
-  transition: opacity 0.3s 1.25s ease, transform 0.5s 1.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.tour-chart-note {
-  position: absolute;
-  top: 20px;
-  left: 48%;
-  padding: 3px 7px;
-  border-radius: 7px;
-  background: rgba(240, 120, 90, 0.14);
-  color: rgb(230, 110, 80);
-  font-size: 10.5px;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.tour-result:not(.is-in) .tour-chart-note {
-  opacity: 0;
-  transform: translateY(4px);
-}
-
-.tour-result.is-in .tour-chart-note {
-  transition: opacity 0.4s 1.5s ease, transform 0.5s 1.5s cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-.tour-axis {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 5px;
-  color: var(--fg-tertiary);
-  font-size: 10.5px;
-}
-
-/* The week in figures. */
-.tour-kpis {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
-  margin-top: 9px;
-}
-
-.tour-kpi {
-  display: grid;
-  align-content: start;
-  gap: 2px;
-  min-width: 0;
-  padding: 7px 9px;
-  border-radius: 10px;
-  background: rgba(var(--fg-rgb), 0.05);
-}
-
-.tour-kpi small {
-  overflow: hidden;
-  color: var(--fg-tertiary);
-  font-size: 10.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.tour-kpi b {
-  font-size: 15px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-}
-
-.tour-kpi em {
-  color: rgb(var(--tour-good-rgb));
-  font-size: 10.5px;
-  font-style: normal;
-  font-weight: 600;
-}
-
-/* A week of the skin's price: the limit, and the moment it fell under it and was bought. */
-.tour-trade {
-  margin-top: 9px;
-  color: rgb(var(--link-rgb));
-}
-
-.tour-trade .tour-chart {
-  height: 58px;
-}
-
-.tour-trade-limit {
-  fill: none;
-  stroke: rgba(var(--fg-rgb), 0.3);
-  stroke-width: 1.2px;
-  stroke-dasharray: 4 4;
-  vector-effect: non-scaling-stroke;
-}
-
-.tour-trade-buy {
-  fill: rgb(var(--tour-good-rgb));
-  stroke: var(--chat-bg);
-  stroke-width: 2px;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.tour-trade-labels {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 6px;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.tour-trade-limit-label {
-  color: var(--fg-tertiary);
-}
-
-.tour-trade-bought {
-  color: rgb(var(--tour-good-rgb));
-}
-
-/* A narrow window: the mini chat goes under the words; a low one leaves it out. */
-@container (max-width: 860px) {
-  .tour-stage {
-    grid-template-columns: minmax(0, 420px);
-    grid-template-areas: "left" "side" "go";
-    row-gap: 24px;
-  }
-
-  .tour-side {
-    width: min(330px, 100%);
-    height: 440px;
-    justify-self: start;
-  }
-
-  .tour-go {
-    margin-top: 4px;
-  }
-}
-
-@container (max-height: 1040px) and (max-width: 860px) {
-  .tour-side {
-    display: none;
-  }
-}
-
-@container (max-height: 600px) {
-  .tour-side {
-    display: none;
-  }
-
-  .tour-stage {
-    grid-template-columns: minmax(0, 420px);
-    grid-template-areas: "left" "go";
-  }
-
-  .tour-orbit {
-    height: 96px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tour-drum-wave {
-    display: none;
-  }
-
-  .tour-logo {
-    animation: none;
-  }
-
-  .tour-item .tour-sign path,
-  .tour-result :is(path, circle, span) {
-    transition: none !important;
-  }
-}
 /* The split keeps the app's own backdrop visible between the chat cards, as beside the browser. */
 .chat-split {
   position: absolute;

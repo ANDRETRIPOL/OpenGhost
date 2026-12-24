@@ -8,13 +8,20 @@
 const NAME = '--composer-space';
 
 function watch(main, composer) {
+ let told = '';
  const tell = () => {
+  // While the field changes shape between Chat and Ghost (workspace-mode.js) the room is told once, as it will be.
+  if (composer.__morphing) return;
   const gap = parseFloat(getComputedStyle(main).getPropertyValue('--composer-bottom-gap')) || 0;
   const roster = composer.querySelector('.multi-roster');
   const pill = composer.querySelector('.approval-pill:not(.is-leaving)');
-  const rosterExtra = roster && !roster.hidden && roster.offsetHeight > 0 ? roster.offsetHeight + 10 : 0;
+  const rosterExtra = roster && !roster.hidden && roster.offsetHeight > 0 ? roster.offsetHeight : 0;
   const pillExtra = pill && !pill.hidden && pill.offsetHeight > 0 ? pill.offsetHeight + 10 : 0;
-  main.style.setProperty(NAME, `${Math.ceil(composer.offsetHeight + rosterExtra + pillExtra + gap)}px`);
+  const room = `${Math.ceil(composer.offsetHeight + rosterExtra + pillExtra + gap)}px`;
+  // Told by two watchers at once, or for a change that came to nothing, the same room is no news.
+  if (room === told) return;
+  told = room;
+  main.style.setProperty(NAME, room);
   main.dispatchEvent(new Event('composer-space'));
  };
  const size = new ResizeObserver(tell);

@@ -61,7 +61,7 @@ app.whenReady().then(async()=>{
  for(let i=0;i<400;i++){win=mainWindow();if(win&&!win.webContents.isLoading())break;await pause(40)}assert.ok(win);win.setContentSize(1280,860);win.show();win.focus();
  const js=code=>{report.lastScript=code.slice(0,1000);return win.webContents.executeJavaScript(code)};
  const wait=async(condition,ms=20000)=>{const end=Date.now()+ms;while(Date.now()<end){if(await js(condition))return;await pause(35)}throw Error('Not ready: '+condition)};
- const boot=async()=>{await wait("typeof chat!=='undefined'&&!!library.home&&!!effortSlider");await js('library.ready.then(()=>null)');await wait("!document.documentElement.classList.contains('is-splash')");await js("document.querySelector('.tour-skip')?.click();void 0");await wait("!document.querySelector('.tour')")};
+ const boot=async()=>{await wait("typeof chat!=='undefined'&&!!library.home&&!!effortSlider");await js('library.ready.then(()=>null)');await wait("!document.documentElement.classList.contains('is-splash')");await js("window.workspaceMode?.apply('ghost',{animate:false});0");};
  await boot();if(await js("I18n.lang!=='ru'")){await js("I18n.set('ru');void 0");win.webContents.reload();await pause(100);await boot()}
  await js("openghost.notify.set({on:false,sound:false}).then(()=>null)");
  await js(`(()=>{Chat.prototype.foresee=()=>{};Chat.prototype.name=()=>{};Chat.prototype.keepFacts=async()=>{};settings.models=[{id:'openai:effort-ui',provider:'openai',api:'gpt-9-effort-ui-main',name:'GPT · проверка effort',context:128000,efforts:['low','medium','high','max'],defaultEffort:'medium',tools:false,vision:true}];settings.model='openai:effort-ui';settings.keys.openai='fixture-only';settings.connected=()=>true;syncAll()})()`);

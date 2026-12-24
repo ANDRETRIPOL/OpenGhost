@@ -6,23 +6,22 @@
 
 [![Discord](https://img.shields.io/badge/Discord-join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/FPfeqjEDNA) [![Website](https://img.shields.io/badge/Website-try%20it%20in%20your%20browser-171717)](https://openghost.tech/)
 
-**v1.6.3 beta**
+**v1.6.4 beta**
 
-[Windows version 1.6.3](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.3/OpenGhost-1.6.3-Setup.exe)
+[Windows version 1.6.4](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.4/OpenGhost-1.6.4-Setup.exe)
 
-[Linux version 1.6.3](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.3/OpenGhost-1.6.3-linux.tar.gz)
+[Linux version 1.6.4](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.4/OpenGhost-1.6.4-linux.tar.gz)
 
-[macOS version 1.6.3](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.3/OpenGhost-1.6.3-mac.dmg)
+[macOS version 1.6.4](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.4/OpenGhost-1.6.4-mac.dmg)
 
 What's new:
-- **Living wallpaper and new colours:** a slow cloth of colour under the sidebar, ten dark and eight light chat grounds (a true black among them), nineteen calm message colours, seven chat textures and a new font, Allo.
-- **Notes on a photo:** circle a place on a photo before you send it and write what to do with it. The model sees the marks and reads the notes.
-- **A calendar in small, a new model picker:** a card of clear glass beside the sidebar with the month, the day and your tasks; services and their models in two columns.
-- **When something stops the work:** an empty balance, a wrong key or a lost connection is told in one line with the way out, and a long chat moves to any model it fits, even when the old one is out of limits.
-- **A stronger agent:** it reads and writes Word, Excel and PowerPoint files by itself, runs up to ten helpers at once, asks less often in Auto, and "Send now" no longer cuts a command or an MCP call.
-- **Statistics, said openly:** the app now counts which models are used and how many tokens they take. No chats, no files, no id; one switch turns it off. [What OpenGhost counts](#what-openghost-counts).
+- **Ghost, a theme of its own:** light by day and dark by night with your computer, its ground, texture and wallpaper chosen for each other. Whatever you change, Ghost itself stays whole.
+- **Something to begin with:** an empty chat offers a few ideas, other ones in Chat than in Ghost; type your own over the example and send it.
+- **One answer out of several:** ask up to four models at once and combine the best. The answers turn to dust, the dust gathers into a ghost, and one answer is written in its place.
+- **The agent's files open in the app,** Ctrl+Enter sends a message at once while it works, and its work folds away softly when the answer is done.
+- **A quicker chat,** pictures for local models that can see, and Electron 44.9.1 with a serious security fix.
 
-The whole list is in the [release notes](https://github.com/ANDRETRIPOL/OpenGhost/releases/tag/v1.6.3).
+The whole list is in the [release notes](https://github.com/ANDRETRIPOL/OpenGhost/releases/tag/v1.6.4).
 
 Older versions are on the [Releases](https://github.com/ANDRETRIPOL/OpenGhost/releases) page.
 
@@ -150,7 +149,7 @@ If you turn on next-message prediction, OpenGhost suggests a follow-up after a r
 
 ## Make it yours
 
-Light, dark, or the system's theme; the size of the interface; the colour of your own messages, the ground of the chat and a texture over it, or a picture of yours, each theme keeping its own; and a living wallpaper under the sidebar. Nothing is picked for you: until you choose, the themes look as they always did.
+Ghost, the app's own theme, light or dark with your computer; or plain light, dark and the system's; the size of the interface; the colour of your own messages, the ground of the chat and a texture over it, or a picture of yours, each theme keeping its own; and a living wallpaper under the sidebar. A new install begins in Ghost, and one press brings it back whole whatever you have tried.
 
 ![Appearance settings with the themes, message colours, chat backgrounds and textures](images/readme-appearance.webp)
 
@@ -176,7 +175,7 @@ It is there to know how many people use OpenGhost and with which models, and to 
 
 ## It opens with the ghost
 
-The app starts on its own screen. The ghost flies in through the mist, then the name OpenGhost appears.
+The app starts on its own screen: one of seven sentences about an idea, a model and a ghost. The marks between its words fly into the ghost, it takes its name and flies into the chat.
 
 ## Build it yourself
 
@@ -203,7 +202,7 @@ OpenGhost is free. Testing it on real models costs money for every release, and 
 
 [@kodachromez](https://github.com/kodachromez) found eight real bugs in a single report, and [@Bruno8R](https://github.com/Bruno8R) noticed that API keys were kept in plain text. All of it is fixed in v1.2.0. @kodachromez then went through 1.3.0 and found where the browser could not be stopped and where a tab hung: fixed in v1.4.0. Thank you both.
 
-Thanks also to everyone who sent a pull request, taken or not: [@mike13kohler](https://github.com/mike13kohler), [@OussemaHarrabi](https://github.com/OussemaHarrabi), [@anupamme](https://github.com/anupamme), [@onlinegill](https://github.com/onlinegill), [@abdulwalidal](https://github.com/abdulwalidal), [@scadavide55](https://github.com/scadavide55), [@giveen](https://github.com/giveen), [@howdeploy](https://github.com/howdeploy), [@Refold3547](https://github.com/Refold3547), whose long comparison led to native Office files, [@SlyWater](https://github.com/SlyWater), [@omdecku](https://github.com/omdecku), and [@lohrynn](https://github.com/lohrynn), who also found where the quick chat's shadow was cut off by the edge of its window and where glass maps were drawn for buttons that no longer use them. Reading someone else's code and writing up what is wrong in it takes time, and it is what moves this app forward.
+Thanks also to everyone who sent a pull request, taken or not: [@mike13kohler](https://github.com/mike13kohler), [@OussemaHarrabi](https://github.com/OussemaHarrabi), [@anupamme](https://github.com/anupamme), [@onlinegill](https://github.com/onlinegill), [@abdulwalidal](https://github.com/abdulwalidal), [@scadavide55](https://github.com/scadavide55), [@giveen](https://github.com/giveen), [@howdeploy](https://github.com/howdeploy), [@Refold3547](https://github.com/Refold3547), whose long comparison led to native Office files, [@SlyWater](https://github.com/SlyWater), [@omdecku](https://github.com/omdecku), [@MonteNegroX](https://github.com/MonteNegroX), [@skytale-bot](https://github.com/skytale-bot), and [@lohrynn](https://github.com/lohrynn), who also found where the quick chat's shadow was cut off by the edge of its window and where glass maps were drawn for buttons that no longer use them. Reading someone else's code and writing up what is wrong in it takes time, and it is what moves this app forward.
 
 ## Building on OpenGhost
 

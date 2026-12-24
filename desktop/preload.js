@@ -53,6 +53,7 @@ contextBridge.exposeInMainWorld('openghost', {
  revealFolder: folder => ipcRenderer.invoke('folder:reveal', folder),
  // A file or a folder of a list drawn in the chat, opened by a press on it: 'opened', 'shown' in its folder, or 'missing'.
  openPath: target => ipcRenderer.invoke('path:open', target),
+ pathKind: target => ipcRenderer.invoke('path:kind', target),
  // A sent file's bytes by its place on the disk, for the file viewer: { bytes, size } or { error: 'missing' | 'big' }.
  fileBytes: target => ipcRenderer.invoke('file:bytes', target),
  // A drawing of the chat saved as a picture where the user says: true once it is written.

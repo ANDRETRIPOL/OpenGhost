@@ -14,15 +14,15 @@ require(path.join(root,'desktop/main.js'));
 app.whenReady().then(async()=>{
  let win;for(let k=0;k<200;k++){win=main();if(win&&!win.webContents.isLoading())break;await wait(50)}
  win.setContentSize(1200,860);win.show();win.focus();const wc=win.webContents,js=code=>wc.executeJavaScript(code);
- // A new profile is met by the welcome tour, after the opening: put away sooner, it stays.
- for(let k=0;k<150&&!await js("!document.documentElement.classList.contains('is-splash')&&!!document.querySelector('.tour')").catch(()=>false);k++)await wait(100);
- await wait(300);for(let k=0;k<80&&await js("!!document.querySelector('.tour')");k++){await js("document.querySelector('.tour-skip')?.click()");await wait(100)}
+ for(let k=0;k<150&&!await js("typeof chat!=='undefined'&&!document.documentElement.classList.contains('is-splash')").catch(()=>false);k++)await wait(100);await js("window.workspaceMode?.apply('ghost',{animate:false});0");
+ await wait(300);
  await wait(300);
  const check=(name,value,want=true)=>{report.checks.push(name);if(JSON.stringify(value)!==JSON.stringify(want))report.failed.push(name+' '+JSON.stringify(value))};
  const show=(marks=[],size=[1600,1000])=>js(`(async()=>{const c=document.createElement('canvas');[c.width,c.height]=${JSON.stringify(size)};const g=c.getContext('2d');g.fillStyle='#7a8794';g.fillRect(0,0,c.width,c.height);const url=c.toDataURL();
-  window.__saved=null;window.__v=PhotoViewer.open({items:[{url,name:'A screenshot with quite a long name of its own 2026-12-22.png',width:c.width,height:c.height}],index:0,annotate:{get:()=>({name:'A screenshot with quite a long name of its own 2026-12-22.png',sourceUrl:url,marks:${JSON.stringify(marks)}}),save:async(k,r)=>{window.__saved=r.marks.map(m=>m.note);const im=new Image();im.src=URL.createObjectURL(r.blob);await im.decode();window.__baked=[im.naturalWidth,im.naturalHeight,r.width,r.height,r.dataUrl.length>r.blob.size]}}});
+  for(let k=0;k<100&&document.querySelector('dialog.viewer');k++)await new Promise(r=>setTimeout(r,30));window.__saved=null;window.__v=PhotoViewer.open({items:[{url,name:'A screenshot with quite a long name of its own 2026-12-22.png',width:c.width,height:c.height}],index:0,annotate:{get:()=>({name:'A screenshot with quite a long name of its own 2026-12-22.png',sourceUrl:url,marks:${JSON.stringify(marks)}}),save:async(k,r)=>{window.__saved=r.marks.map(m=>m.note);const im=new Image();im.src=URL.createObjectURL(r.blob);await im.decode();window.__baked=[im.naturalWidth,im.naturalHeight,r.width,r.height,r.dataUrl.length>r.blob.size]}}});
   await new Promise(r=>setTimeout(r,450));__v.openAnnotator();await new Promise(r=>setTimeout(r,450))})()`);
- const hide=async()=>{await js('__v.closeAnnotator();__v.close();0');await wait(450)};
+ const gone=async()=>{for(let k=0;k<100&&await js("!!document.querySelector('dialog.viewer')");k++)await wait(30)};
+ const hide=async()=>{await js('__v.closeAnnotator();__v.close();0');await gone();await wait(60)};
  const at=q=>js(`(()=>{const r=document.querySelector(${JSON.stringify(q)}).getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()`);
  const click=async q=>{const p=await at(q);wc.sendInputEvent({type:'mouseMove',...p});for(const type of ['mouseDown','mouseUp'])wc.sendInputEvent({type,...p,button:'left',clickCount:1});await wait(160)};
  const draw=async(fx,fy)=>{const r=await js("(r=>({x:r.x,y:r.y,w:r.width,h:r.height}))(document.querySelector('.annotator-draw').getBoundingClientRect())"),cx=r.x+r.w*fx,cy=r.y+r.h*fy;

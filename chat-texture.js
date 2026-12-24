@@ -65,6 +65,19 @@ const STRENGTH = { dark: { light: 0.066, shade: 0.24 }, light: { light: 0.5, sha
 // A drawing (dots, lines) is all of one kind: light on the dark theme, shade on the light one.
 const DRAWN = new Set(['dots', 'grid', 'contour']);
 
+// The picture is kept in the window's memory and the style only names it. Written into the style itself, its two hundred
+// thousand letters were read through again whenever anything about the chat's pane changed, for some 30 ms each time.
+function address(canvas) {
+ const data = canvas.toDataURL();
+ try {
+  const text = atob(data.slice(data.indexOf(',') + 1)), bytes = new Uint8Array(text.length);
+  for (let k = 0; k < text.length; k++) bytes[k] = text.charCodeAt(k);
+  return URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+ } catch {
+  return data;
+ }
+}
+
 const made = new Map();
 // The tile as a value for a background: its picture, place and size. `sample`: only a corner of it this many points
 // wide, and stronger, to pick it by in the settings.
@@ -83,7 +96,7 @@ function tile(id, theme, sample = 0) {
   image.data[k + 3] = Math.round(255 * Math.min(1, Math.abs(ink) * (ink > 0 ? light : shade) * force));
  }
  context.putImageData(image, 0, 0);
- const value = `url("${canvas.toDataURL()}") 0 0 / ${side / DOTS}px ${side / DOTS}px`;
+ const value = `url("${address(canvas)}") 0 0 / ${side / DOTS}px ${side / DOTS}px`;
  made.set(key, value);
  return value;
 }

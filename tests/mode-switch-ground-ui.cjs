@@ -14,12 +14,15 @@ let main=()=>null;const update=require(path.join(root,'desktop/update.js')),setu
 require(path.join(root,'desktop/main.js'));
 app.whenReady().then(async()=>{
  let win;for(let k=0;k<200;k++){win=main();if(win&&!win.webContents.isLoading())break;await wait(50)}
- win.setContentSize(1200,860);const js=code=>win.webContents.executeJavaScript(code);await wait(3000);
- await js("document.querySelector('.tour-skip')?.click()");await wait(600);
+ win.setContentSize(1200,860);win.show();win.focus();const js=code=>win.webContents.executeJavaScript(code);await wait(3000);
+ // An empty profile begins in Chat; the switches here go to Chat first.
+ for(let k=0;k<100&&!await js("!!window.workspaceMode&&!document.documentElement.classList.contains('is-splash')");k++)await wait(100);await js("workspaceMode.apply('ghost',{animate:false});0");
+ await wait(600);
  await js("(async()=>{await Backdrops.ready();const c=document.createElement('canvas');c.width=1600;c.height=1000;const g=c.getContext('2d');for(let i=0;i<80;i++){g.fillStyle='hsl('+i*47+' 60% 50%)';g.fillRect(i*20,0,10,1000)}const b=await new Promise(r=>c.toBlob(r,'image/png'));await Backdrops.add([new File([b],'p.png',{type:'image/png'})])})()");
  const places={corner:{x:225,y:26,width:60,height:26},left:{x:241,y:300,width:30,height:200},top:{x:500,y:30,width:300,height:30},bottom:{x:260,y:825,width:300,height:32},bare:{x:950,y:150,width:200,height:200}};
  const grab=async()=>{const image=await win.webContents.capturePage(),zoom=image.getSize().width/1200;return Object.fromEntries(Object.entries(places).map(([name,box])=>[name,image.crop(Object.fromEntries(Object.entries(box).map(([key,value])=>[key,Math.round(value*zoom)]))).toBitmap()]))};
- report.moved=[];await js("Theme.set('light')");await wait(900);
+ // The living wallpaper moves by itself while the window is in front, and a strip of it lies over the chat's edge.
+ report.moved=[];await js("Theme.set('light')");await wait(900);await js("SidebarScene.pick('');0");await wait(900);
  for(const look of ['picture','texture','plain']){
   await js(`Backdrops.pick(${look==='picture'?'Backdrops.items[0].id':"''"});window.Look?.set('texture','${look==='texture'?'velvet':'stock'}')`);await wait(1300);
   for(const mode of ['chat','ghost']){

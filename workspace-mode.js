@@ -15,10 +15,12 @@ const LEAF_REST = 10;
 const MAGNET_PULL = 2.4;
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// The space the app was left in. Someone who opens it for the first time begins in Chat, where a question is all it takes;
+// whoever used it before there were two spaces stays in Ghost, which is what they had.
 const readStored = () => {
  try {
   const saved = localStorage.getItem(STORAGE);
-  return saved === 'chat' ? 'chat' : 'ghost';
+  return saved ? (saved === 'chat' ? 'chat' : 'ghost') : window.Theme?.first ? 'chat' : 'ghost';
  } catch {
   return 'ghost';
  }
@@ -480,6 +482,7 @@ class WorkspaceMode {
   const composerBefore = motion && this.composer?.isConnected ? {
    rect: this.composer.getBoundingClientRect(),
    radius: getComputedStyle(this.composer).borderRadius,
+   ghost: this.main?.querySelector('.welcome')?.getBoundingClientRect().top,
   } : null;
 
   this.mode = next;
@@ -550,20 +553,41 @@ class WorkspaceMode {
    ], { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', id: 'workspace' });
   }
 
-  // 3. Smooth distortion-free box morph between Ghost two-row composer and Chat single-row pill.
+  // 3. Smooth distortion-free box morph between Ghost two-row composer and Chat single-row pill. Nothing is clipped:
+  // what stands round the field (the lines under it, the offer and the folder over it) belongs to it and goes along.
   if (composerBefore && this.composer?.isConnected) {
+   // Measured as it will stand: a part of it still on its way from one space's margins to the other's made it taller for
+   // a moment, and it jumped at the end.
+   clearTimeout(this.morphing);
+   this.composer.__morphing = false;
+   const welcome = this.main?.querySelector('.welcome');
+   for (const a of welcome?.getAnimations() || []) if (a.id === 'workspace') a.cancel();
+   for (const el of [this.composer, ...this.composer.children]) for (const a of el.getAnimations()) if (a instanceof CSSTransition && /^margin/.test(a.transitionProperty)) a.finish();
+   for (const a of this.composer.getAnimations()) a.cancel();
+   this.composer.__updateSpace?.();
    const after = this.composer.getBoundingClientRect();
    const afterRadius = getComputedStyle(this.composer).borderRadius;
    const dy = (composerBefore.rect.top + composerBefore.rect.height / 2) - (after.top + after.height / 2);
    if (Math.abs(dy) > 0.5 || Math.abs(composerBefore.rect.height - after.height) > 0.5 || composerBefore.radius !== afterRadius) {
-    for (const a of this.composer.getAnimations()) a.cancel();
-    this.composer.style.overflow = 'clip';
-    const anim = this.composer.animate([
+    const timing = { duration: 380, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
+    this.composer.animate([
      { height: `${composerBefore.rect.height.toFixed(1)}px`, transform: `translate3d(0, ${dy.toFixed(1)}px, 0)`, borderRadius: composerBefore.radius },
      { height: `${after.height.toFixed(1)}px`, transform: 'none', borderRadius: afterRadius },
-    ], { duration: 380, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
-    const clean = () => { if (this.composer) this.composer.style.overflow = ''; };
-    anim.finished.then(clean, clean);
+    ], timing);
+    // The ghost over an empty chat goes with the field, by one motion of its own.
+    this.composer.__morphing = true;
+    this.morphing = setTimeout(() => { this.composer.__morphing = false; this.composer.__updateSpace?.(); }, timing.duration + 40);
+    const rise = welcome && composerBefore.ghost != null ? composerBefore.ghost - welcome.getBoundingClientRect().top : 0;
+    if (Math.abs(rise) > 0.5 && welcome.classList.contains('is-shown')) welcome.animate([{ translate: `0 ${rise.toFixed(1)}px` }, { translate: '0 0' }], { ...timing, id: 'workspace' });
+    // The row of buttons of the taller field keeps to its foot as it grows, in the same pace, so it never sticks out.
+    const grown = after.height - composerBefore.rect.height, buttons = this.composer.querySelector('.composer-toolbar');
+    if (direction > 0 && grown > 0.5 && buttons) {
+     for (const a of buttons.getAnimations()) if (a.id === 'workspace') a.cancel();
+     buttons.animate([{ transform: `translateY(${-grown.toFixed(1)}px)` }, { transform: 'none' }], { ...timing, id: 'workspace' });
+     buttons.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 60, easing: 'ease-out', fill: 'backwards', id: 'workspace' });
+    }
+    const folder = direction > 0 ? this.composer.querySelector('.composer-folder') : null;
+    folder?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, delay: 120, easing: 'ease-out', fill: 'backwards' });
    }
   }
  }

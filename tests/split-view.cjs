@@ -22,12 +22,13 @@ app.whenReady().then(async()=>{
  // First load the pre-experiment UI in the same isolated window: Electron's initial
  // bootstrap diagnostics must be distinguished from errors introduced by split view.
  const root=path.resolve(__dirname,'..'),baselineScript=path.join(output,'baseline-script.js'),baselinePage=path.join(output,'baseline.html');
- fs.writeFileSync(baselineScript,execFileSync('git',['show','1076339:script.js'],{cwd:root}));
+ // The old script starts the welcome cards, which are gone since: without a stand-in it stopped there.
+ fs.writeFileSync(baselineScript,'window.WelcomeTour={start(){}};\n'+execFileSync('git',['show','1076339:script.js'],{cwd:root,encoding:'utf8'}));
  const baselineHtml=execFileSync('git',['show','1076339:index.html'],{cwd:root,encoding:'utf8'}).replace(/(src|href)="([^":]+)"/g,(_all,attribute,file)=>`${attribute}="${pathToFileURL(file==='script.js'?baselineScript:path.join(root,file)).href}"`);
  fs.writeFileSync(baselinePage,baselineHtml);
  await win.loadFile(baselinePage);await pause(500);report.baselineErrors=report.errors.splice(0);
  await win.loadFile(path.resolve(__dirname,'../index.html'));await pause(500);
- await js(`window.fixtureErrors=[];window.addEventListener('unhandledrejection',event=>fixtureErrors.push(String(event.reason?.stack||event.reason)));document.querySelector('.tour-skip')?.click();localStorage.setItem('openghost.theme','light');Theme.sync();void 0`);await pause(450);
+ await js(`window.fixtureErrors=[];window.addEventListener('unhandledrejection',event=>fixtureErrors.push(String(event.reason?.stack||event.reason)));localStorage.setItem('openghost.theme','light');Theme.sync();void 0`);await pause(450);
  await js(`library.ready.then(()=>null)`);
  await js(`window.fixtureBodies={};library.chats=['left','right','third'].map((id,i)=>({id,title:['Проект приложения','Обсуждение дизайна','План выпуска'][i],folder:'',space:id,created:Date.now(),updated:Date.now()}));
  library.conversation=async id=>({messages:[{role:'user',content:'Что обсудим в чате '+id+'?',text:'Что обсудим в чате '+id+'?'},{role:'assistant',content:'## '+library.chat(id).title+'\\n\\nЭто отдельный разговор. У него свои сообщения, черновик и текущая задача.'}],tokens:120});

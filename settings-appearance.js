@@ -3,7 +3,7 @@
 
 // Settings → Appearance: the themes as small windows of the app itself, painted with the real theme colors.
 // Picking one spreads the new theme from that window over the whole app.
-const CHOICES = ['light', 'dark', 'system'];
+const CHOICES = ['brand', 'light', 'dark', 'system'];
 const CHECK = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 6.3l2.3 2.3 4.6-4.9"/></svg>';
 
 const escapeHtml = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -12,9 +12,15 @@ const within = (el, { clientX: x, clientY: y }) => {
  return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
 };
 
-function preview(theme) {
+// `brand`: in the colours of the app's own look (look.js, sidebar-scene.js) rather than the plain theme's.
+function preview(theme, brand = false) {
+ let paint = '';
+ if (brand && window.Look && window.SidebarScene) {
+  const pick = Look.brand(theme), of = part => Look.options(part, theme).find(item => item.id === pick[part]), rgb = color => `rgb(${color.join(', ')})`, cloth = SidebarScene.colors(SidebarScene.brand(theme));
+  paint = ` style="--frame: linear-gradient(158deg, ${cloth.fog} 4%, ${cloth.base} 34%, ${cloth.light} 46%, ${cloth.base} 58%, ${cloth.deep} 92%); --chat-bg: ${rgb(of('ground').bg)}; --bubble-bg: ${rgb(of('bubble').bg)}; --composer-bg: ${rgb(Look.field(theme))}"`;
+ }
  return `
-  <span class="theme-preview" data-theme="${theme}">
+  <span class="theme-preview${brand ? ' is-brand' : ''}" data-theme="${theme}"${paint}>
    <span class="theme-preview-side"><i></i><i></i><i></i><i></i></span>
    <span class="theme-preview-chat">
     <span class="theme-preview-bubble"></span>
@@ -27,10 +33,11 @@ function preview(theme) {
 }
 
 function option(choice) {
- const art = choice === 'system' ? `${preview('light')}${preview('dark')}` : preview(choice);
+ const split = choice === 'system' || choice === 'brand';
+ const art = split ? `${preview('light', choice === 'brand')}${preview('dark', choice === 'brand')}` : preview(choice);
  return `
   <button type="button" class="theme-option" role="radio" data-choice="${choice}" aria-checked="false" tabindex="-1">
-   <span class="theme-frame${choice === 'system' ? ' is-split' : ''}">${art}<span class="theme-check">${CHECK}</span></span>
+   <span class="theme-frame${split ? ' is-split' : ''}">${art}<span class="theme-check">${CHECK}</span></span>
    <span class="theme-label">${escapeHtml(I18n.t(`settings.theme.${choice}`))}</span>
   </button>`;
 }
@@ -41,6 +48,8 @@ class AppearanceSettings {
   root.innerHTML = `
    <p class="settings-lead">${escapeHtml(I18n.t('settings.appearance.lead'))}</p>
    <div class="theme-options" role="radiogroup" aria-label="${escapeHtml(I18n.t('settings.theme'))}">${CHOICES.map(option).join('')}</div>`;
+  // A colour, a texture or a wallpaper picked in Ghost turns it into the plain theme (theme.js): its card is marked then.
+  Theme.onChange(() => { if (this.options) this.paint(); });
   this.options = [...root.querySelectorAll('.theme-option')];
   this.held = null;
   for (const item of this.options) item.addEventListener('click', event => this.pick(item, event));
@@ -292,8 +301,8 @@ class PictureSettings {
 }
 
 // Settings → Appearance, under the chat's pictures: the living wallpaper of the sidebar (sidebar-scene.js), or none, the
-// window as clear as it is. One pick for both themes. Each is shown by a small still of itself, drawn when the page is
-// first seen.
+// window as clear as it is. Each theme has its own pick. On the light one those made for it stand first, before all
+// those of the family of the chat's ground, a fine line after them; the dark ones are in a row under them. Each is shown by a small still of itself, drawn when the page is first seen.
 class SceneSettings {
  constructor(root) {
   const tile = id => { const name = escapeHtml(I18n.t(id ? `look.scene.${id}` : 'look.scene.none')); return `<button type="button" class="picture-tile${id ? '' : ' is-none'}" role="radio" data-id="${id}" aria-label="${name}" title="${name}"></button>`; };
@@ -301,28 +310,43 @@ class SceneSettings {
    <div class="settings-row look-row scene-row">
     <div class="look-head">
      <span class="settings-label" id="look-scene">${escapeHtml(I18n.t('settings.look.scene'))}</span>
-     <span class="look-note"><span class="look-name"></span></span>
+     <span class="look-note"><span class="look-theme"></span><span class="look-name"></span></span>
     </div>
-    <div class="picture-tiles" role="radiogroup" aria-labelledby="look-scene">${['', ...SidebarScene.names].map(tile).join('')}</div>
+    <div class="picture-tiles" role="radiogroup" aria-labelledby="look-scene"></div>
    </div>`);
   this.row = root.querySelector('.scene-row');
-  this.tiles = [...this.row.querySelectorAll('.picture-tile')];
+  this.box = this.row.querySelector('.picture-tiles');
+  this.tile = tile;
   this.row.addEventListener('click', event => { const tile = event.target.closest('.picture-tile'); if (tile) SidebarScene.pick(tile.dataset.id); });
   this.row.addEventListener('keydown', event => this.onKey(event));
   SidebarScene.onChange(() => this.render());
+  window.Look?.onChange(() => this.render());
   const seen = new IntersectionObserver(entries => {
    if (!entries.some(entry => entry.isIntersecting)) return;
    seen.disconnect();
-   const stills = SidebarScene.thumbs();
+   this.stills = SidebarScene.thumbs();
    // Without a graphics card for it there is nothing to pick.
-   if (!stills.size) { this.row.hidden = true; return; }
-   for (const tile of this.tiles) if (tile.dataset.id) tile.style.backgroundImage = `url("${stills.get(tile.dataset.id)}")`;
+   if (!this.stills.size) { this.row.hidden = true; return; }
+   this.show();
   });
   seen.observe(this.row);
   this.render();
  }
 
+ show() {
+  for (const tile of this.tiles) if (tile.dataset.id && this.stills?.size) tile.style.backgroundImage = `url("${this.stills.get(tile.dataset.id)}")`;
+ }
+
  render() {
+  const theme = Theme.current, [own, others] = SidebarScene.options(theme), first = SidebarScene.suited(window.Look?.get('ground', theme), theme), key = `${theme} ${first}`;
+  if (this.box.dataset.drawn !== key) {
+   this.box.dataset.drawn = key;
+   const row = ids => ids.map(this.tile).join('');
+   this.box.innerHTML = this.tile('') + (first.length ? `${row(first)}<i class="look-gap" aria-hidden="true"></i>` : '') + row(own.filter(id => !first.includes(id))) + (others ? `<i class="look-break" aria-hidden="true"></i>${row(others)}` : '');
+   this.tiles = [...this.box.querySelectorAll('.picture-tile')];
+   this.show();
+  }
+  this.row.querySelector('.look-theme').textContent = I18n.t(`settings.look.${theme}`);
   for (const tile of this.tiles) {
    const on = tile.dataset.id === SidebarScene.picked;
    tile.setAttribute('aria-checked', String(on));
