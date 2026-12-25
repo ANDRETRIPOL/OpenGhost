@@ -69,6 +69,17 @@ class SelectionMenu {
    this.hide();
    document.getSelection().removeAllRanges();
   }, true);
+  // Ctrl+C (Cmd+C on a Mac) over the selected words copies them as the menu's own copy button does: the sign turns
+  // into a tick, the selection goes and the menu leaves a moment later. Code 'KeyC' keeps it working in any layout.
+  document.addEventListener('keydown', event => {
+   if (!this.shown || !this.box || event.isComposing || event.defaultPrevented) return;
+   if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+   if (event.code !== 'KeyC' && String(event.key).toLowerCase() !== 'c') return;
+   // A field keeps its own keys: words selected in the composer are copied by the page itself.
+   if (event.target instanceof Element && event.target.closest('input, textarea, [contenteditable]:not([contenteditable="false"])')) return;
+   event.preventDefault();
+   this.copySelection();
+  }, true);
   window.addEventListener('resize', () => this.hide());
  }
 
@@ -121,7 +132,18 @@ class SelectionMenu {
  update() {
   if (this.down) return;
   const selection = document.getSelection();
-  if (!selection.rangeCount || selection.isCollapsed) { this.hide(); return; }
+  if (!selection.rangeCount || selection.isCollapsed) {
+   // The words were let go by the copy itself: the tick still plays out and hide() comes on its own.
+   if (this.copying) return;
+   this.hide();
+   return;
+  }
+  // A new selection while the tick of a copy still shows starts the menu anew, its copy sign fresh.
+  if (this.copying) {
+   clearTimeout(this.copying);
+   this.copying = null;
+   this.copy.classList.remove('is-copied');
+  }
   const whole = selection.getRangeAt(0), found = this.source(whole), trimmed = found && found.range !== whole;
   // The selection itself shrinks back to the reply, so the highlight shows just what the menu will quote;
   // the change it makes brings this back round with the trimmed selection. Should it not take, the reply's part is used as it is.
@@ -182,6 +204,7 @@ class SelectionMenu {
 
  hide() {
   clearTimeout(this.copying);
+  this.copying = null;
   this.copy.classList.remove('is-copied');
   this.el.classList.remove('is-shown');
   this.range = null;
@@ -189,18 +212,26 @@ class SelectionMenu {
   this.focus.hide();
  }
 
+ // Copied: the words go onto the clipboard, the selection is let go, the sign turns into a tick and the menu leaves a moment later.
+ copySelection() {
+  const { text, box } = this;
+  if (!text || !box) return;
+  navigator.clipboard.writeText(text).then(() => {
+   if (this.box !== box) return;
+   this.copy.classList.add('is-copied');
+   clearTimeout(this.copying);
+   this.copying = setTimeout(() => this.hide(), COPIED);
+   document.getSelection()?.removeAllRanges();
+  }, () => {});
+ }
+
  onClick(event) {
   const button = event.target.closest('[data-action]');
   if (!button || !this.box) return;
-  const { text, box } = this;
-  // Copied: the words stay selected, the sign turns into a tick, and the menu goes a moment later.
+  const { text } = this;
+  // Copied: the sign turns into a tick and the menu goes a moment later.
   if (button.dataset.action === 'copy') {
-   navigator.clipboard.writeText(text).then(() => {
-    if (this.box !== box) return;
-    this.copy.classList.add('is-copied');
-    clearTimeout(this.copying);
-    this.copying = setTimeout(() => this.hide(), COPIED);
-   }, () => {});
+   this.copySelection();
    return;
   }
   // The words kept are marked where they stand, so the range is taken before the selection goes.
