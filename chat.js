@@ -38,6 +38,8 @@ let useSeq = 0;
 const TITLE_PROMPT = 'Name this conversation in 2 to 5 words in the language of the user message. Reply with the name only, without quotes, emoji or a final period.';
 // `words`, `long`: a reply with more words than that, or that long, is the model talking, not a name.
 const TITLE_INPUT = { user: 1500, reply: 800, max: 60, words: 8, long: 120 };
+// The chats whose name is on its way from a model now.
+const NAMING = new Set();
 const CONTEXT = { reserve: 0.1, chars: 3.2, image: 1200 };
 // How many pages of PDFs go along with one message as pictures, at most.
 const PDF_PICTURES = 16;
@@ -6827,35 +6829,33 @@ class Chat {
   const replyEntry = after.find(entry => (entry.role === 'assistant' && entry.content?.trim()) || (entry.role === 'multi' && (entry.responses || []).some(r => r.content?.trim())));
   const reply = replyEntry?.role === 'multi' ? (window.MultiChat?.pickedResponse?.(replyEntry) || replyEntry.responses.find(r => r.content?.trim())) : replyEntry;
   if (!user || !reply?.content?.trim()) return;
-  this.library.update(id, { named: true });
   const asked = user.text || (user.attachments || []).map(item => item.name).join(', ');
-  try {
-   const title = await Providers.complete(config, {
-    messages: [
-     { role: 'system', content: TITLE_PROMPT },
-     { role: 'user', content: `${asked.slice(0, TITLE_INPUT.user)}\n\n${reply.content.slice(0, TITLE_INPUT.reply)}` },
-    ],
-   });
-   const said = title.replace(/^[\s"'«“„]+|[\s"'»”.!]+$/g, '').replace(/\s+/g, ' ');
-   // Asked for two to five words, some models think aloud instead: the chat then keeps the name it had.
-   const clean = said.length > TITLE_INPUT.long || said.split(' ').length > TITLE_INPUT.words ? '' : said.slice(0, TITLE_INPUT.max);
-   // A chat renamed by hand while the name was on its way keeps the user's name.
-   if (clean && this.library.chat(id) && !this.library.chat(id).renamed) this.library.update(id, { title: clean });
-  } catch {}
+  await this.askName(id, config, `${asked.slice(0, TITLE_INPUT.user)}\n\n${reply.content.slice(0, TITLE_INPUT.reply)}`);
  }
 
  // A routine's own chat is named from its task at once, as a chat is from its first exchange, so the sidebar shows a
  // name and not the start of a sentence.
  async nameRoutine(id, text) {
   const record = this.library.chat(id), config = record && this.config({ record });
-  if (!config?.ready) return;
-  this.library.update(id, { named: true });
+  if (config?.ready) await this.askName(id, config, text.slice(0, TITLE_INPUT.user));
+ }
+
+ // Asks a model for a chat's name. The chat counts as named only once the model has answered: when the request fails, or
+ // the app is closed before the answer, it is asked again after the next reply. One request at a time.
+ async askName(id, config, content) {
+  if (NAMING.has(id)) return;
+  NAMING.add(id);
   try {
-   const said = (await Providers.complete(config, { messages: [{ role: 'system', content: TITLE_PROMPT }, { role: 'user', content: text.slice(0, TITLE_INPUT.user) }] }))
+   const said = (await Providers.complete(config, { messages: [{ role: 'system', content: TITLE_PROMPT }, { role: 'user', content }] }))
     .replace(/^[\s"'«“„]+|[\s"'»”.!]+$/g, '').replace(/\s+/g, ' ');
-   const clean = said.length > TITLE_INPUT.long || said.split(' ').length > TITLE_INPUT.words ? '' : said.slice(0, TITLE_INPUT.max);
-   if (clean && this.library.chat(id) && !this.library.chat(id).renamed) this.library.update(id, { title: clean });
-  } catch {}
+   // Asked for two to five words, some models think aloud instead: the chat then keeps the name it had.
+   const title = said.length > TITLE_INPUT.long || said.split(' ').length > TITLE_INPUT.words ? '' : said.slice(0, TITLE_INPUT.max);
+   // A chat renamed by hand while the name was on its way keeps the user's name. One locked meanwhile can take none yet.
+   const chat = this.library.chat(id);
+   if (chat && !chat.renamed && !this.library.isLocked(id)) this.library.update(id, { named: true, ...(title ? { title } : {}) });
+  } catch {} finally {
+   NAMING.delete(id);
+  }
  }
 
  restore(conv) {
