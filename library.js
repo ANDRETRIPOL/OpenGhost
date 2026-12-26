@@ -120,7 +120,7 @@ class Library {
  }
 
  space(title) {
-  const taken = new Set(this.chats.filter(chat => this.isHome(chat)).map(chat => pathKey(chat.space)));
+  const taken = new Set(this.chats.map(chat => chat.space ?? chat.own).filter(name => typeof name === 'string').map(pathKey));
   const base = spaceName(title);
   let name = base;
   for (let n = 2; taken.has(pathKey(name)); n++) name = `${base} ${n}`;
@@ -233,6 +233,37 @@ class Library {
   }
   Object.assign(chat, changes);
   if (soon) this.changedSoon(); else this.changed();
+  return chat;
+ }
+
+ // Takes a chat to another folder of the list, or with none to the chats without one. Only the chat goes: the files stay
+ // on the disk where they are. A chat that had a folder of its own among the chats keeps its name (`own`) and gets it
+ // back when it returns. `moved` says where it worked until then, for its agent to be told (chat.js, notes); moved again
+ // before a word was said, it still counts from there, and taken back it has not moved at all.
+ move(id, folder) {
+  const chat = this.chat(id);
+  if (!chat || (folder ? this.within(chat, folder.path) : this.isHome(chat))) return null;
+  const cwd = this.cwdOf(chat), from = chat.moved?.at >= chat.updated ? chat.moved.from : cwd;
+  if (folder) {
+   const place = this.folder(folder);
+   // The folder opens, so the chat is seen where it went.
+   place.collapsed = false;
+   chat.folder = place.path;
+   if (this.isHome(chat)) {
+    chat.own = chat.space;
+    delete chat.space;
+    window.openghost?.releaseFolder?.(cwd).catch(() => {});
+   }
+  } else {
+   this.home.collapsed = false;
+   chat.folder = this.home.path;
+   // The title of a protected chat is sealed, and a folder named after it would tell it.
+   chat.space = chat.own ?? this.space(chat.lock ? '' : chat.title);
+   delete chat.own;
+  }
+  if (samePath(from, this.cwdOf(chat))) delete chat.moved;
+  else chat.moved = { from, at: Date.now() };
+  this.changed();
   return chat;
  }
 
@@ -470,6 +501,7 @@ class Library {
   const copy = { id: uid(), title, folder: chat.folder, created: now, updated: now, pinned: false, named: false, fork: id, session: chat.session || id };
   // A chat without a project folder: the fork works in the same folder of its own, with what the agent made there.
   if (chat.space) copy.space = chat.space;
+  if (chat.moved) copy.moved = { ...chat.moved };
   if (chat.kind) copy.kind = chat.kind;
   const model = override?.model ?? chat.model;
   const effort = override?.effort ?? chat.effort;

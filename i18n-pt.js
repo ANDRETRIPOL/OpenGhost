@@ -50,6 +50,7 @@ window.I18nMore.pt = {
  'chat.fork': 'Bifurcar chat',
  'chat.moveToGhost': 'Para Ghost',
  'chat.moveToChat': 'Para Chat',
+ 'chat.moveToFolder': 'Para uma pasta…',
  'chat.movedToGhost': 'Chat movido para o modo Ghost',
  'chat.movedToChat': 'Chat movido para o modo Chat',
  'chat.moveBusy': 'Aguarde a resposta terminar para mover este chat',

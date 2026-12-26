@@ -19536,6 +19536,27 @@ html:root[data-theme="light"] :is(.select-menu, .lock-card) {
   background: none;
 }
 
+/* The folders a chat can go to, in the same menu: as many as there are, so past a few they scroll
+   (the last line in sight is half a line, which says so), and a long name is cut. */
+.row-menu-list {
+  position: relative;
+  max-width: 280px;
+  max-height: min(342px, calc(100vh - 28px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.row-menu-list .row-menu-glide {
+  right: 0;
+  left: 0;
+}
+
+.row-menu-list .row-menu-word {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* The chosen chat's row is as quiet as the one under the pointer: the same soft plate, a little denser, with no line
    round it and no shadow under it. */
 .chats-list .chat-row.is-active {

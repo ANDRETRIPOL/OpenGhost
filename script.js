@@ -149,6 +149,8 @@ chatList = new ChatList({
   onFork: MAIN_WINDOW ? id => chat.forkChat(id) : null,
   onSplit: MAIN_WINDOW ? id => splitView?.open(id) : null,
   onMoveWorkspace: MAIN_WINDOW ? id => chat.moveWorkspace(id) : null,
+  // A chat taken to another folder, from the same menu.
+  onMoveFolder: MAIN_WINDOW ? (id, folder) => chat.moveFolder(id, folder) : null,
 });
 // What is connected and installed is known from the start, not only once the settings open.
 if (MAIN_WINDOW) {

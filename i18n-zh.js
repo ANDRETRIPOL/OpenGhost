@@ -49,6 +49,7 @@
  'chat.fork': '分支对话',
  'chat.moveToGhost': '转到 Ghost',
  'chat.moveToChat': '转到 Chat',
+ 'chat.moveToFolder': '转到文件夹…',
  'chat.movedToGhost': '对话已切换到 Ghost 模式',
  'chat.movedToChat': '对话已切换到 Chat 模式',
  'chat.moveBusy': '请等待回复完成后再移动此对话',

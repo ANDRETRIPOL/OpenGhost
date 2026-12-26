@@ -148,7 +148,7 @@ function place(parent, children) {
 }
 
 class ChatList {
- constructor({ root, library, chat, onNewFolder, onNewChat, onLock, onNewRoutine = null, onSkills = null, onMcp = null, onCalendar = null, onFork = null, onSplit = null, onMoveWorkspace = null }) {
+ constructor({ root, library, chat, onNewFolder, onNewChat, onLock, onNewRoutine = null, onSkills = null, onMcp = null, onCalendar = null, onFork = null, onSplit = null, onMoveWorkspace = null, onMoveFolder = null }) {
   this.root = root;
   this.list = root.querySelector('.chats-list');
   this.library = library;
@@ -171,6 +171,7 @@ class ChatList {
   this.onFork = onFork;
   this.onSplit = onSplit;
   this.onMoveWorkspace = onMoveWorkspace;
+  this.onMoveFolder = onMoveFolder;
   this.depths = new Map();
   // The groups whose chats all show (see `trim`), and the one whose rest is coming out now.
   this.opened = new Set();
@@ -179,11 +180,13 @@ class ChatList {
   this.menu = new RowMenu({
    scroller: root.querySelector('.chats-scroll') || root,
    items: id => this.menuItems(id),
-   act: (name, id, row, from) => {
+   act: (name, id, row, from, value) => {
     if (name === 'rename') this.rename(id);
     else if (name === 'split') this.onSplit?.(id);
     else if (name === 'fork') this.onFork?.(id);
     else if (name === 'move-workspace') this.onMoveWorkspace?.(id);
+    else if (name === 'to-folder') this.onMoveFolder?.(id, value);
+    else if (name === 'to-new-folder') this.library.pick().then(folder => { if (folder) this.onMoveFolder?.(id, folder); });
     else if (name === 'lock') this.onLock?.(id, row, from);
     else if (name === 'permissions') return this.library.resetPermissions(id);
     else if (name === 'reset-helpers') {
@@ -241,16 +244,31 @@ class ChatList {
   const resetHelpers = !plain && !this.library.isLocked(id) && !!this.library.chat?.(id)?.helperDefault;
   const record = this.library.chat?.(id);
   const canMove = !!(this.onMoveWorkspace && record && !record.routine && !this.library.isLocked(id));
-  const moveBusy = canMove && !!this.chat.isChatActive?.(id);
+  const canMoveFolder = !!(this.onMoveFolder && record && !plain && !record.routine && !this.library.isLocked(id));
+  const moveBusy = (canMove || canMoveFolder) && !!this.chat.isChatActive?.(id);
+  const wait = moveBusy ? I18n.t('chat.moveBusy') : '';
   return [
    { name: 'rename', label: I18n.t('chat.rename'), icon: Glyphs.pencil, disabled: item.rename.disabled },
    ...(this.onSplit && this.chat.activeId !== id && !this.chat.workspace?.viewOfId(id) ? [{ name: 'split', label: I18n.t('split.open'), icon: Glyphs.split, disabled: this.chat.workspace && !this.chat.workspace.canFit() }] : []),
    ...(this.onFork ? [{ name: 'fork', label: I18n.t('chat.fork'), icon: Glyphs.fork, disabled: this.library.isLocked(id) }] : []),
-   ...(canMove ? [{ name: 'move-workspace', label: I18n.t(plain ? 'chat.moveToGhost' : 'chat.moveToChat'), icon: plain ? Glyphs.ghost : Glyphs.bubble, disabled: moveBusy }] : []),
+   ...(canMove ? [{ name: 'move-workspace', label: I18n.t(plain ? 'chat.moveToGhost' : 'chat.moveToChat'), icon: plain ? Glyphs.ghost : Glyphs.bubble, disabled: moveBusy, title: wait }] : []),
+   ...(canMoveFolder ? [{ name: 'move-folder', label: I18n.t('chat.moveToFolder'), icon: Glyphs.folder, disabled: moveBusy, title: wait, lines: () => this.folderLines(id) }] : []),
    { name: 'lock', label: item.lock.getAttribute('aria-label') || I18n.t('chat.lock'), icon: Glyphs.padlock, disabled: item.lock.disabled },
    ...(reset ? [{ name: 'permissions', label: I18n.t('approve.reset'), icon: Glyphs.shield }] : []),
    ...(resetHelpers ? [{ name: 'reset-helpers', label: I18n.t('helpers.resetChoice'), icon: Glyphs.ghost }] : []),
    { name: 'delete', label: I18n.t('chat.delete'), icon: Glyphs.trash },
+  ];
+ }
+
+ // Where a chat can go from where it is: the chats without a folder, the folders in the order of the list, a new one.
+ folderLines(id) {
+  const lib = this.library, chat = lib.chat(id);
+  if (!chat) return [];
+  const folders = lib.folders.filter(folder => !lib.within(chat, folder.path)).sort((a, b) => lib.activity(b) - lib.activity(a));
+  return [
+   ...(lib.isHome(chat) ? [] : [{ name: 'to-folder', label: I18n.t('chats.home'), icon: Glyphs.bubble, value: null }]),
+   ...folders.map(({ path, name }) => ({ name: 'to-folder', label: name, title: path, icon: Glyphs.folder, value: { path, name } })),
+   { name: 'to-new-folder', label: I18n.t('folder.new'), icon: Glyphs.folderAdd },
   ];
  }
 

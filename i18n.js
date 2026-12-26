@@ -49,6 +49,7 @@ const STRINGS = {
   'chat.fork': 'Fork chat',
   'chat.moveToGhost': 'To Ghost',
   'chat.moveToChat': 'To Chat',
+  'chat.moveToFolder': 'To folder…',
   'chat.movedToGhost': 'Chat moved to Ghost mode',
   'chat.movedToChat': 'Chat moved to Chat mode',
   'chat.moveBusy': 'Wait until the reply finishes to move this chat',
