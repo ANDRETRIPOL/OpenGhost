@@ -948,6 +948,12 @@ const MODE_MOVE_NOTES = {
  toGhost: 'Workspace mode change:\nThis chat was moved from Chat mode to Ghost agent mode. You now have full agent tools (files, terminal, browser, MCP, helpers) and can act directly on the earlier discussion and research.',
 };
 
+// Told to the agent of a chat the user took to another folder: what was said before still speaks of the old one.
+const FOLDER_MOVE_NOTE = {
+ head: 'Project folder change:',
+ text: (from, to) => `Project folder change:\nThe user moved this chat to another folder. You now work in ${to}; before that it was ${from}. Relative paths, file contents and command results from before the move belong to the old folder, and no files were moved with the chat. Look at the new folder before you rely on what you know of the old one.`,
+};
+
 // The messages some entries of a chat go to the model as. `reader` is the model that will read them: a step another
 // model signed is given back without that signature, so the commands and the text stay and the signature cannot be refused.
 function flat(entries, reader, { plain = false } = {}) {
@@ -1931,6 +1937,8 @@ class Chat {
 
  // True while anything in this chat is actively running: main turn (single or multi-model), helpers, background jobs, or mini chat.
  isChatActive(id) {
+  // An agent at work in the chat, its mini chat's too: that one goes by the same id.
+  if ([...Desk.seats.values()].some(seat => seat.conv.id === id)) return true;
   const conv = this.conversations.get(id);
   if (!conv) return false;
   if (conv.turn || conv.loading) return true;
@@ -2038,6 +2046,13 @@ class Chat {
    this.onChange?.();
   }
   return true;
+ }
+
+ // An idle Ghost chat can go to another folder, or with none to the chats without one. While something in it is at work it
+ // stays: the folder would change under a running agent.
+ moveFolder(id, folder) {
+  if (this.library.chat(id)?.kind === 'chat' || !this.canMoveWorkspace(id).ok) return false;
+  return !!this.library.move(id, folder);
  }
 
  // A reply came while the chat was not on screen. Kept with the chat in the list too, so it is still marked after a restart.
@@ -3399,6 +3414,12 @@ class Chat {
   if (state !== told(TOOL_NOTES.state)) out.push({ role: 'user', content: state });
   if ((conv.messages || []).some(e => e?.role === 'mode-move' && e.to === 'ghost') && told(MODE_MOVE_NOTES.head) !== MODE_MOVE_NOTES.toGhost) {
    out.push({ role: 'user', content: MODE_MOVE_NOTES.toGhost });
+  }
+  // The folder the chat worked in before the user took it to this one.
+  const from = (this instanceof SideChat ? this.origin : conv).record?.moved?.from;
+  if (from) {
+   const note = FOLDER_MOVE_NOTE.text(from, this.cwd(conv));
+   if (note !== told(FOLDER_MOVE_NOTE.head)) out.push({ role: 'user', content: note });
   }
   // A browser that holds nothing gets no note, unless an earlier note says it held something.
   const held = this.browserOf(conv)?.context(this.seat(conv)) || '', before = told(TOOL_NOTES.browser);
@@ -7443,7 +7464,6 @@ class SideChat extends Chat {
  constructor({ library, origin, model, effort = '', ...options }) {
   const state = { seen: 0 };
   const record = { id: origin.id, title: '', folder: origin.record.folder, kind: origin.record.kind || '', created: 0, updated: 0, pinned: false, named: true, model, economy: origin.record.economy, ghost: origin.record.ghost, effort: effort || origin.record.effort || origin.effort || '', speed: origin.record.speed || origin.speed || 'standard', mode: origin.record.mode || origin.mode || options.settings.mode };
-  if (library.isHome(origin.record)) record.space = origin.record.space;
   if (origin.record.session) record.session = origin.record.session;
   super({ ...options, library: {
    folders: [],
@@ -7458,8 +7478,9 @@ class SideChat extends Chat {
    guarded: () => library.isProtected(origin.id),
    isLocked: () => false,
    relock() {},
-   isHome: chat => library.isHome(chat),
-   cwdOf: chat => library.cwdOf(chat),
+   // It works where its chat does, also after the chat has gone to another folder.
+   isHome: () => library.isHome(origin.record),
+   cwdOf: () => library.cwdOf(origin.record),
    // The same private record as the chat this mini chat belongs to. Another chat's mini chat has its own origin, so it never reaches this one.
    record: () => library.record(origin.id),
    saveRecord: (_id, text) => library.saveRecord(origin.id, text),

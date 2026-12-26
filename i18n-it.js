@@ -46,6 +46,7 @@
  'chat.fork': 'Biforca la chat',
  'chat.moveToGhost': 'In Ghost',
  'chat.moveToChat': 'In Chat',
+ 'chat.moveToFolder': 'In una cartella…',
  'chat.movedToGhost': 'Chat spostata in modalità Ghost',
  'chat.movedToChat': 'Chat spostata in modalità Chat',
  'chat.moveBusy': 'Attendi la fine della risposta per spostare questa chat',

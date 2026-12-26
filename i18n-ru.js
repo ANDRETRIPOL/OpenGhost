@@ -47,6 +47,7 @@
  'chat.fork': 'Сделать форк',
  'chat.moveToGhost': 'В Ghost',
  'chat.moveToChat': 'В Chat',
+ 'chat.moveToFolder': 'В папку…',
  'chat.movedToGhost': 'Чат перенесён в режим Ghost',
  'chat.movedToChat': 'Чат перенесён в режим Chat',
  'chat.moveBusy': 'Дождитесь завершения ответа, чтобы перенести чат',

@@ -29,7 +29,8 @@ function spring(s, goal, [k, c], dt) {
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 class RowMenu {
- // items(id): the lines to show; act(name, id, row, from): one was chosen. The password card can grow from this menu.
+ // items(id): the lines to show; act(name, id, row, from, value): one was chosen. The password card can grow from this
+ // menu. A line with `lines` of its own turns the menu into them, and `value` comes back with the one chosen there.
  constructor({ items, act, scroller }) {
   Object.assign(this, { items, act });
   this.id = '';
@@ -88,25 +89,42 @@ class RowMenu {
  }
 
  show(id, row, button, lines, point = null) {
-  Object.assign(this, { id, row, button });
-  this.glide = Object.assign(document.createElement('span'), { className: 'row-menu-glide' });
-  this.glide.setAttribute('aria-hidden', 'true');
-  this.g = { y: [0, 0], o: [0, 0] };
-  this.pointed = null;
-  this.root.replaceChildren(this.glide, ...lines.map(({ name, label, icon, disabled }) => {
-   const line = Object.assign(document.createElement('button'), { type: 'button', className: `row-menu-line is-${name}${icon ? '' : ' is-no-icon'}`, disabled: !!disabled });
-   line.dataset.name = name;
-   line.setAttribute('role', 'menuitem');
-   line.innerHTML = `${icon || ''}<span class="row-menu-word"></span>`;
-   line.querySelector('.row-menu-word').textContent = label;
-   return line;
-  }));
+  Object.assign(this, { id, row, button, spot: point });
+  this.root.replaceChildren(...this.fill(lines));
   this.root.showPopover();
   this.place(point);
   row.classList.add('is-carding');
   button.setAttribute('aria-expanded', 'true');
   this.root.querySelector('.row-menu-line:not(:disabled)')?.focus({ preventScroll: true });
   this.root.animate(reducedMotion() ? [{ opacity: 0 }, { opacity: 1 }] : [FROM, REST], OPEN);
+ }
+
+ // The lines as buttons, with the highlight that goes between them.
+ fill(lines) {
+  this.glide = Object.assign(document.createElement('span'), { className: 'row-menu-glide' });
+  this.glide.setAttribute('aria-hidden', 'true');
+  this.g = { y: [0, 0], o: [0, 0] };
+  this.pointed = null;
+  return [this.glide, ...lines.map(({ name, label, icon, disabled, title, lines: more, value }) => {
+   const line = Object.assign(document.createElement('button'), { type: 'button', className: `row-menu-line is-${name}${icon ? '' : ' is-no-icon'}`, disabled: !!disabled, title: title || '' });
+   line.dataset.name = name;
+   line.setAttribute('role', 'menuitem');
+   if (more) line.setAttribute('aria-haspopup', 'menu');
+   Object.assign(line, { __lines: more, __value: value });
+   line.innerHTML = `${icon || ''}<span class="row-menu-word"></span>`;
+   line.querySelector('.row-menu-word').textContent = label;
+   return line;
+  })];
+ }
+
+ // The menu turns into the lines of one of its lines, where it stands. They may be many, so they scroll.
+ turn(lines) {
+  const list = Object.assign(document.createElement('div'), { className: 'row-menu-list' });
+  list.append(...this.fill(lines));
+  this.root.replaceChildren(list);
+  this.place(this.spot);
+  list.querySelector('.row-menu-line:not(:disabled)')?.focus({ preventScroll: true });
+  list.animate([{ opacity: 0 }, { opacity: 1 }], OPEN);
  }
 
  // The menu stands at the pointer when opened via context menu, or right of the row beside the three dots.
@@ -156,6 +174,7 @@ class RowMenu {
 
  choose(line) {
   const name = line.dataset.name;
+  if (line.__lines) { this.turn(line.__lines()); return; }
   // A reset is complete only when it is on disk. Keep the menu open on failure so it can be retried.
   if (name === 'permissions') {
    const { id, row } = this;
@@ -197,7 +216,7 @@ class RowMenu {
    from = { rect: this.root.getBoundingClientRect(), radius: style.borderRadius, padding: style.padding, content };
   }
   this.close(true);
-  this.act(name, id, row, from);
+  this.act(name, id, row, from, line.__value);
  }
 
  onKey(event) {
@@ -212,7 +231,9 @@ class RowMenu {
   if (!step) return;
   event.preventDefault();
   const lines = [...this.root.querySelectorAll('.row-menu-line:not(:disabled)')], at = lines.indexOf(document.activeElement);
-  lines[(Math.max(0, at) + step + lines.length) % lines.length]?.focus({ preventScroll: true });
+  const next = lines[(Math.max(0, at) + step + lines.length) % lines.length];
+  next?.focus({ preventScroll: true });
+  next?.scrollIntoView({ block: 'nearest' });
  }
 
  close(instant = false) {
