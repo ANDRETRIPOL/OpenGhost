@@ -53,6 +53,8 @@ window.I18nMore.pt = {
  'chat.movedToGhost': 'Chat movido para o modo Ghost',
  'chat.movedToChat': 'Chat movido para o modo Chat',
  'chat.moveBusy': 'Aguarde a resposta terminar para mover este chat',
+ 'chat.export': 'Exportar Markdown',
+ 'chat.copyMarkdown': 'Copiar como Markdown',
  'fork.from': 'Bifurcado de {name}',
  'chat.more': 'Mais',
  'ask.label': 'Pergunta do agente',

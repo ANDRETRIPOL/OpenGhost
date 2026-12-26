@@ -7062,6 +7062,68 @@ class Chat {
   this.fork(conv, next < 0 ? messages.length : next);
  }
 
+ // Export a chat as clean Markdown (single-model and multi-model messages, skipping internal cards).
+ static toMarkdown(title, messages = [], modelName = id => id) {
+  const out = [];
+  for (const entry of messages || []) {
+   if (!entry) continue;
+   if (entry.role === 'user') {
+    if (entry.routine) continue;
+    const text = (typeof entry.text === 'string' ? entry.text : textOf(entry.content)).trim();
+    const files = (entry.attachments || []).map(a => a?.name).filter(Boolean);
+    const body = [text, files.length ? `_Attachments: ${files.join(', ')}_` : ''].filter(Boolean).join('\n\n');
+    if (body) out.push(`## User\n\n${body}`);
+   } else if (entry.role === 'assistant') {
+    const text = (replyText(entry) || mediaSummary(entry) || '').trim();
+    if (!text) continue;
+    const label = entry.model ? modelName(entry.model) : '';
+    out.push(`## Assistant${label ? ` (${label})` : ''}\n\n${text}`);
+   } else if (entry.role === 'multi') {
+    const responses = (entry.responses || []).map(r => ({ r, text: (replyText(r) || mediaSummary(r) || '').trim() })).filter(item => item.text);
+    for (const { r, text } of responses) {
+     const label = r.model ? modelName(r.model) : '';
+     const picked = entry.picked && entry.picked === r.slot ? ' — picked' : '';
+     out.push(`## Assistant${label ? ` (${label}${picked})` : ''}\n\n${text}`);
+    }
+   }
+  }
+  if (!out.length) return '';
+  const heading = String(title || '').trim();
+  return `${heading ? `# ${heading}\n\n` : ''}${out.join('\n\n---\n\n')}\n`;
+ }
+
+ async markdownOfChat(id) {
+  const record = this.library.chat(id);
+  if (!record || this.library.isLocked(id)) return null;
+  let conv = this.conversations.get(id);
+  if (conv?.locked) return null;
+  if (!conv) {
+   const body = await this.library.conversation(id).catch(() => null);
+   if (!body) return null;
+   conv = { id, record, messages: body.messages };
+  } else {
+   try { await conv.ready; } catch { return null; }
+  }
+  if (conv.turn) return null;
+  const title = this.library.titleOf(record) || 'Chat';
+  const nameOf = modelId => this.settings?.find?.(modelId)?.name || String(modelId).split(':').pop();
+  const md = Chat.toMarkdown(title, conv.messages, nameOf);
+  return md ? { title, md } : null;
+ }
+
+ async exportChat(id) {
+  if (!window.openghost?.saveMarkdown) return false;
+  const markdown = await this.markdownOfChat(id);
+  if (!markdown) return false;
+  try { return await window.openghost.saveMarkdown(markdown.title, markdown.md); } catch { return false; }
+ }
+
+ async copyChatMarkdown(id) {
+  const markdown = await this.markdownOfChat(id);
+  if (!markdown) return false;
+  try { await navigator.clipboard.writeText(markdown.md); return true; } catch { return false; }
+ }
+
  // Fork a whole chat (the dots' menu of its row): all of it, but a turn still going on stays out, it is not done.
  async forkChat(id) {
   const record = this.library.chat(id);
