@@ -3432,6 +3432,8 @@ function parseFiles(lines) {
   if (directive) {
    const key = directive[1].toLowerCase(), value = cleanLabel(directive[2]);
    if (key === 'more') page.more = parseInt(value.replace(/\D/g, ''), 10) || 0;
+   // A path keeps its own text: cleanLabel reads the \n and \t inside it as a line break and a tab.
+   else if (key === 'path') page.path = directive[2].trim().replace(/^["'`]([\s\S]*)["'`]$/, '$1');
    else page[key] = key === 'view' ? value.toLowerCase() : value;
    continue;
   }
@@ -7647,7 +7649,8 @@ class DiagramView {
  }
 
  ensureTools() {
-  if (this.tools || !this.result || this.bare) return;
+  // A list of files is not a drawing: a picture of it or a scheme to edit means nothing.
+  if (this.tools || !this.result || this.bare || this.result.kind === 'files') return;
   const tools = this.tools = div('dg-tools glass-lens', this.frame);
   tools.innerHTML = `<button type="button" class="dg-tool" data-action="edit" aria-label="${I18n.t('diagram.edit')}">${ICONS.edit}</button>`
    + `<button type="button" class="dg-tool" data-action="save" aria-label="${I18n.t('diagram.save')}">${ICONS.save}</button>`
