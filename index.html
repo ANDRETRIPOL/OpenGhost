@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="scenarios.css">
   <link rel="stylesheet" href="composer-improve.css">
   <link rel="stylesheet" href="media.css">
+  <link rel="stylesheet" href="dictation.css">
   <script src="desktop.js"></script>
   <script src="theme.js"></script>
   <script src="chat-texture.js"></script>
@@ -85,6 +86,7 @@
           <textarea class="composer-input" aria-label="Message" aria-placeholder="Ask anything" data-i18n-attr="aria-label:composer.label;aria-placeholder:composer.placeholder" autofocus></textarea>
           <div class="scrollbar composer-scrollbar" aria-hidden="true"><div class="scrollbar-thumb"></div></div>
         </div>
+        <div class="dictation-status" role="status" aria-live="polite" hidden></div>
         <div class="composer-toolbar">
           <div class="composer-tools">
             <add-button class="composer-add" label="Add photos, videos and files" data-i18n-attr="label:attach.add"></add-button>
@@ -94,6 +96,14 @@
             </div>
           </div>
           <div class="composer-actions">
+            <div class="dictation-control" hidden>
+              <span class="dictation-recording" role="timer" aria-live="off" hidden>
+                <span class="dictation-meter" aria-hidden="true"><i style="--bar-factor:.45"></i><i style="--bar-factor:.75"></i><i style="--bar-factor:1"></i><i style="--bar-factor:.75"></i><i style="--bar-factor:.45"></i></span>
+                <span class="dictation-recording-label"></span><span class="dictation-elapsed">0:00</span>
+              </span>
+              <dictation-button class="composer-dictation" label="Start dictation" disabled></dictation-button>
+              <model-button class="dictation-language" label="Dictation language" disabled></model-button>
+            </div>
             <model-button class="composer-model"></model-button>
             <effort-button class="composer-effort"></effort-button>
             <send-button class="composer-send" disabled></send-button>
@@ -139,6 +149,10 @@
           <svg class="settings-tab-icon is-field" viewBox="30 30 60 60" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="37" y="43" width="46" height="34" rx="11"/><path class="field-caret" d="M49 54v12"/><path class="field-words" d="M57 60h6"/></svg>
           <span data-i18n="settings.composer">Composer</span>
         </button>
+        <button type="button" class="settings-tab" role="tab" data-page="dictation" aria-controls="settings-dictation" aria-selected="false" tabindex="-1">
+          <svg class="settings-tab-icon" viewBox="30 30 60 60" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="51" y="36" width="18" height="33" rx="9"/><path d="M43 58v5a17 17 0 0 0 34 0v-5M60 80v7m-10 0h20"/></svg>
+          <span data-i18n="settings.dictation">Dictation</span>
+        </button>
         <button type="button" class="settings-tab" role="tab" data-page="notifications" aria-controls="settings-notifications" aria-selected="false" tabindex="-1">
           <svg class="settings-tab-icon is-bell" viewBox="30 30 60 60" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="bell"><path d="M44 72V57a16 16 0 0 1 32 0v15l4 5H40z"/><path class="bell-clapper" d="M55 82.5a5 5 0 0 0 10 0"/></g></svg>
           <span data-i18n="settings.notifications">Notifications</span>
@@ -180,6 +194,7 @@
       </header>
       <div class="settings-panel" id="settings-general" role="tabpanel" data-page="general" aria-labelledby="settings-page-title"></div>
       <div class="settings-panel" id="settings-composer" role="tabpanel" data-page="composer" aria-labelledby="settings-page-title" hidden></div>
+      <div class="settings-panel" id="settings-dictation" role="tabpanel" data-page="dictation" aria-labelledby="settings-page-title" hidden></div>
       <div class="settings-panel" id="settings-notifications" role="tabpanel" data-page="notifications" aria-labelledby="settings-page-title" hidden></div>
       <div class="settings-panel" id="settings-memory" role="tabpanel" data-page="memory" aria-labelledby="settings-page-title" hidden></div>
       <div class="settings-panel rules-panel" id="settings-rules" role="tabpanel" data-page="rules" aria-labelledby="settings-page-title" hidden></div>
@@ -211,6 +226,7 @@
   <script src="i18n.js"></script>
   <script src="liquid-glass.js"></script>
   <script src="icon-button.js"></script>
+  <script src="dictation-button.js"></script>
   <script src="sidebar-toggle.js"></script>
   <script src="browser-toggle.js"></script>
   <script src="add-button.js"></script>
@@ -359,6 +375,8 @@
   <script src="calendar-agent.js"></script>
   <script src="workspace-mode.js"></script>
   <script src="script.js"></script>
+  <script src="dictation.js"></script>
+  <script src="dictation-settings.js"></script>
   <script src="quick-chat.js"></script>
   <script src="splash.js"></script>
 </body>

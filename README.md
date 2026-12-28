@@ -29,6 +29,12 @@ Try the app in your browser, with no install, on [the website](https://openghost
 
 OpenGhost is an open desktop agent for Windows, macOS and Linux. It runs commands, edits files, keeps git and works on the web in a browser of its own. And it shows what it explains: charts, schemes, photos and videos stand next to the text.
 
+## Local dictation (optional, experimental)
+
+OpenGhost can transcribe microphone input locally with TinyASR and automatically identify the spoken language using TinyLID. Open **Settings → Dictation → Install** to explicitly download the pinned recognition engine, language-identification model, and English/Russian/Ukrainian pack (~41 MB total). Additional installed languages can be chosen from the microphone's hover menu; Auto is the default. You can toggle live previews off in Settings. Stop to insert the final text into the current draft; Escape cancels. Nothing is sent to a speech-as-a-service API.
+
+For a source checkout, run npm run setup:dictation to install the verified assets, npm run test:dictation for recognition tests and npm run test:dictation-layout for layout tests. See [the TinyASR integration notes](vendor/tinyasr/README.md) for sources, limitations, and licensing. This proposal deliberately excludes model binaries and runtime WASM from Git and desktop installers; TinyASR is GPL-3.0-or-later, and the maintainer must assess licensing compatibility and corresponding-source obligations before distributing a combined app.
+
 ## An agent built for visualization
 
 OpenGhost is an agent built for visualization. When something is better shown than told, the answer comes with a drawing beside it, and the whole app is made so that reading and working with documents feels comfortable. A new chat needs no folder: type, and it goes to Chats at the top of the list, with a folder of its own for the files the agent makes. A chat about a project still lives in that project's folder.

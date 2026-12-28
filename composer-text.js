@@ -34,6 +34,26 @@ const isHighSurrogate = code => code >= 0xd800 && code < 0xdc00;
 const lineCount = text => { let n = 1; for (let i = text.indexOf('\n'); i !== -1; i = text.indexOf('\n', i + 1)) n++; return n; };
 
 class ComposerText {
+ static revealDictation(element,text) {
+  const prior=element.textContent;
+  if(prior===text)return;
+  if(reducedMotion()||!text){element.textContent=text;return;}
+  const split=value=>typeof Intl.Segmenter==='function'?[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(value)].map(x=>x.segment):Array.from(value);
+  const old=split(prior),next=split(text);let common=0;
+  while(common<old.length&&common<next.length&&old[common]===next[common])common++;
+  const fresh=next.slice(common);
+  if(fresh.length>500){element.textContent=text;return;}
+  const fragment=document.createDocumentFragment(),nodes=[];
+  fragment.append(document.createTextNode(next.slice(0,common).join('')));
+  for(const char of fresh){const span=document.createElement('span');span.className='composer-wave';span.textContent=char;fragment.append(span);nodes.push(span);}
+  element.replaceChildren(fragment);
+  const stagger=Math.min(12,300/Math.max(1,nodes.length));
+  for(let i=0;i<nodes.length;i++){
+   const node=nodes[i];
+   const animation=node.animate([{opacity:0,top:RISE+'em',filter:'blur('+BLUR+'px)'},{opacity:1,top:'0em',filter:'blur(0px)'}],{duration:CHAR_DURATION*1000,delay:i*stagger,easing:'cubic-bezier(.333,1,.667,1)',fill:'both'});
+   animation.finished.then(()=>{if(node.isConnected)node.replaceWith(document.createTextNode(node.textContent));}).catch(()=>{});
+  }
+ }
  constructor(input, mirror) {
   this.input = input;
   this.mirror = mirror;
@@ -373,9 +393,9 @@ class ComposerText {
  }
 
  // Puts `text` in place of from…to and lets the field catch up as with any edit, knowing exactly what changed.
- apply(text, from, to) {
+ apply(text, from, to, { dictated = false } = {}) {
   const input = this.input;
-  this.pending = { type: text ? 'insertText' : 'deleteContent', collapsed: false, start: from, end: to };
+  this.pending = { type: text ? 'insertText' : 'deleteContent', collapsed: false, start: from, end: to, dictated };
   this.placing = true;
   input.setRangeText(text, from, to, 'end');
   input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -494,7 +514,7 @@ class ComposerText {
   while (tail < min - at && old.charCodeAt(old.length - 1 - tail) === next.charCodeAt(next.length - 1 - tail)) tail++;
   const removed = old.length - at - tail, inserted = next.length - at - tail;
   const animate = pending !== null && !reducedMotion() && !this.plain;
-  const typed = animate && pending.type === 'insertText' && inserted > 0 && inserted <= 2;
+  const dictated = animate && pending.dictated && inserted > 0 && inserted <= 2000; const typed = animate && pending.type === 'insertText' && inserted > 0 && (inserted <= 2 || dictated);
   const erased = animate && !inserted && pending.collapsed && MANUAL_DELETE.test(pending.type) && removed <= MAX_MANUAL_DELETE;
   if (erased) {
    this.holdHeight();
@@ -503,7 +523,7 @@ class ComposerText {
   const first = this.paraAt(at), oldLast = this.paraAt(at + removed);
   this.value = next;
   this.shiftLinks(this.editRange(pending, old, next) || { at, removed, inserted }, now);
-  const full = this.applyEdit(at, removed, inserted, now, typed);
+  const full = this.applyEdit(at, removed, inserted, now, typed, dictated ? Math.min(12, 300 / inserted) / 1000 : 0);
   this.index();
   if (this.syncPlain() || this.plain) return;
   if (full) this.renderAll(now);
@@ -540,11 +560,11 @@ class ComposerText {
   this.index();
  }
 
- applyEdit(at, removed, inserted, now, typed) {
+ applyEdit(at, removed, inserted, now, typed, stagger = 0) {
   const seg = this.seg;
   if (seg) {
    const end = seg.from + seg.starts.length;
-   if (typed && !removed && at === end) { this.extend(inserted, now); return false; }
+   if (typed && !removed && at === end) { this.extend(inserted, now, stagger); return false; }
    if (!inserted && at >= end) return false;
    if (!inserted && at >= seg.from && at + removed === end) {
     seg.starts.length -= removed;
@@ -561,15 +581,15 @@ class ComposerText {
   }
   if (typed) {
    this.seg = { from: at, starts: [] };
-   this.extend(inserted, now);
+   this.extend(inserted, now, stagger);
   }
   return !!seg;
  }
 
- extend(count, now) {
+ extend(count, now, stagger = 0) {
   const seg = this.seg;
   const t0 = Math.max(now / 1000, seg.starts.length ? seg.starts[seg.starts.length - 1] : 0);
-  for (let i = 0; i < count; i++) seg.starts.push(t0);
+  for (let i = 0; i < count; i++) seg.starts.push(t0 + i * stagger);
  }
 
  index() {

@@ -352,6 +352,7 @@ window.I18nMore.pt = {
  'about.rights': '© 2026 Andrew',
  'settings.general.lead': 'O que o OpenGhost mantém em mente em cada chat.',
  'settings.composer': 'Editor',
+ 'settings.dictation': 'Ditado',
  'settings.composer.lead': 'Sugestões ao escrever e em um novo chat.',
  'settings.composer.predictions': 'Previsão de mensagens',
  'settings.composer.demo': 'Agora adicione as pastilhas traseiras também',

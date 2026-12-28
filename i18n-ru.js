@@ -350,6 +350,7 @@
  'about.licence': 'Исходный код распространяется по лицензии MIT. Имя OpenGhost, логотип-призрак, анимации и визуальный дизайн в неё не входят и принадлежат Andrew.',
  'about.rights': '© 2026 Andrew',
  'settings.general.lead': 'То, что OpenGhost помнит в каждом чате.',
+ 'settings.dictation': 'Диктовка',
  'settings.composer': 'Композер',
  'settings.composer.lead': 'Подсказки при вводе и в новом чате.',
  'settings.composer.predictions': 'Предсказание сообщений',

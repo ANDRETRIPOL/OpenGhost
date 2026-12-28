@@ -1,0 +1,20 @@
+'use strict';
+const {app,BrowserWindow}=require('electron'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
+const root=path.join(__dirname,'..'),profile=fs.mkdtempSync(path.join(os.tmpdir(),'openghost-layout-'));
+app.setName('OpenGhost layout check');app.setPath('userData',profile);
+let win;
+app.whenReady().then(async()=>{
+ const css=fs.readFileSync(path.join(root,'dictation.css'),'utf8');
+ const icon=fs.readFileSync(path.join(root,'icon-button.js'),'utf8');
+ const model=fs.readFileSync(path.join(root,'model-button.js'),'utf8');
+ const dictation=fs.readFileSync(path.join(root,'dictation-button.js'),'utf8');
+ const fixture='<style>:root{--composer-button-size:34px;--composer-icon-size:20px;--composer-fg-rgb:34,34,34;--composer-accent-rgb:0,0,0;--composer-bg:#f9f6ec;--fg-rgb:34,34,34;--motion-easing:cubic-bezier(.32,.72,0,1)}body{font:14px Arial;margin:15px}.composer-toolbar{display:flex;align-items:center;justify-content:space-between;width:700px}.composer-tools,.composer-actions{display:flex;align-items:center;gap:4px}.mock{width:34px;height:34px}.model{width:105px}'+css+' .dictation-language{transition:none!important;animation:none!important}</style><div class="composer-toolbar"><div class="composer-tools"><button class="mock">+</button><button class="mock">M</button></div><div class="composer-actions"><div class="dictation-control"><dictation-button class="composer-dictation" label="Mic"></dictation-button><model-button class="dictation-language" label="Language"></model-button></div><button class="mock model">Model</button><button class="mock">Send</button></div></div><script>'+icon+'\n'+model+'\n'+dictation+'\n</script>';
+ win=new BrowserWindow({width:900,height:300,show:false,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}});
+ await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(fixture));
+ const result=await win.webContents.executeJavaScript("(async()=>{const group=document.querySelector('.dictation-control'),mic=group.querySelector('.composer-dictation'),lang=group.querySelector('.dictation-language'),toolbar=document.querySelector('.composer-toolbar'),model=document.querySelector('.mock.model');lang.setName('Auto');const snap=()=>({mic:mic.getBoundingClientRect().x,model:model.getBoundingClientRect().x,group:group.getBoundingClientRect().width,lang:lang.getBoundingClientRect().toJSON(),micRect:mic.getBoundingClientRect().toJSON(),visibility:getComputedStyle(lang).visibility,hover:group.matches(':hover'),focus:group.matches(':focus-within'),open:group.hasAttribute('data-picker-open')});const cases=[];for(const width of [700,470]){toolbar.style.width=width+'px';const before=snap();const box=mic.getBoundingClientRect();const point={x:box.x+box.width/2,y:box.y+box.height/2};group.setAttribute('data-picker-open','');await new Promise(r=>setTimeout(r,80));const after=snap();group.removeAttribute('data-picker-open');await new Promise(r=>setTimeout(r,80));cases.push({width,before,after,closed:snap()});}return cases;})()");
+ for(const c of result){
+  assert.equal(c.before.mic,c.after.mic,'mic moved');assert.equal(c.before.model,c.after.model,'model moved');assert.equal(c.before.group,c.after.group,'control resized');assert(Math.abs(c.after.lang.right-c.after.micRect.left)<1,'picker must touch left side of mic');assert.equal(c.before.visibility,'hidden');assert.equal(c.after.visibility,'visible');assert.equal(c.closed.visibility,'hidden');assert.equal(c.closed.mic,c.before.mic);
+  console.log('Geometry '+c.width+'px: stationary microphone at '+c.before.mic+'px; label left-adjacent; other buttons unchanged.');
+ }
+ console.log('Real Electron geometry checks passed.');app.exit(0);
+}).catch(error=>{console.error(error);app.exit(1);});

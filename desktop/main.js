@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Tools = require('./tools');
 const Browser = require('./browser');
+const Dictation = require('./dictation');
 const LLM = require('./llm');
 const Keys = require('./keys');
 const Pdf = require('./pdf');
@@ -383,6 +384,7 @@ Plugins.setup({
  skillsChanged: () => { for (const each of BrowserWindow.getAllWindows()) if (!each.isDestroyed()) each.webContents.send('skills:changed'); },
 });
 LLM.register(fromApp);
+Dictation.register({ fromApp, root: ROOT });
 GenMedia.register(fromApp);
 Keys.register(fromApp);
 Size.setup(fromApp);

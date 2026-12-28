@@ -348,6 +348,7 @@
  'about.rights': '© 2026 Andrew',
  'settings.general.lead': 'Ciò che OpenGhost tiene a mente in ogni chat.',
  'settings.composer': 'Composizione',
+ 'settings.dictation': 'Dettatura',
  'settings.composer.lead': 'Suggerimenti durante la scrittura e in una nuova chat.',
  'settings.composer.predictions': 'Previsione dei messaggi',
  'settings.composer.demo': 'Ora aggiungi anche quelle posteriori',

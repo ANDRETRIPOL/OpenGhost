@@ -43,6 +43,11 @@
     "test:post152-ownership-ui": "electron tests/post152-ownership-ui.cjs",
     "test:post152-storage-ui": "electron tests/post152-storage-ui.cjs",
     "test:post152-ui": "node tests/post152-audit.cjs",
+    "setup:dictation": "node scripts/setup-tinyasr.cjs",
+    "test:dictation": "node tests/tinyasr.cjs",
+    "test:dictation-layout": "node tests/dictation-layout.cjs",
+    "test:dictation-ipc": "node tests/dictation-ipc.cjs",
+    "test:dictation-ui": "electron tests/dictation-hover-geometry.cjs",
     "start": "electron .",
     "shortcut": "electron . --create-shortcut",
     "dist": "electron-builder --win nsis --publish never",
@@ -69,6 +74,7 @@
       "!server/**",
       "!tests/**",
       "!.github/**",
+      "!vendor/tinyasr/**",
       "!**/*.md"
     ],
     "asar": true,
@@ -94,6 +100,7 @@
       "identity": "-",
       "hardenedRuntime": false,
       "extendInfo": {
+        "NSMicrophoneUsageDescription": "OpenGhost uses your microphone only when you start local dictation.",
         "NSDesktopFolderUsageDescription": "The agent works with the files in this place when you ask it to.",
         "NSDocumentsFolderUsageDescription": "The agent works with the files in this place when you ask it to.",
         "NSDownloadsFolderUsageDescription": "The agent works with the files in this place when you ask it to.",

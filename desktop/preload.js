@@ -249,6 +249,21 @@ contextBridge.exposeInMainWorld('openghost', {
   project: cwd => ipcRenderer.invoke('proof:project', cwd),
   glimpse: request => ipcRenderer.invoke('proof:glimpse', request),
  },
+
+ dictation: {
+  ready: () => ipcRenderer.invoke('dictation:ready'),
+  setup: () => ipcRenderer.invoke('dictation:setup'),
+  catalog: () => ipcRenderer.invoke('dictation:catalog'),
+  download: file => ipcRenderer.invoke('dictation:download',file),
+  onDownload: callback => ipcRenderer.on('dictation:download-progress',(_event,value)=>callback(value)),
+  streamStart: lang => ipcRenderer.invoke('dictation:stream-start',lang),
+  streamPush: pcm => ipcRenderer.invoke('dictation:stream-push',pcm),
+  streamFinish: () => ipcRenderer.invoke('dictation:stream-finish'),
+  arm: lang => ipcRenderer.invoke('dictation:arm',lang),
+  disarm: () => ipcRenderer.invoke('dictation:disarm'),
+  cancel: () => ipcRenderer.invoke('dictation:cancel'),
+  recognize: (pcm,lang) => ipcRenderer.invoke('dictation:recognize', pcm, lang),
+ },
  browser: {
   onEvent: callback => ipcRenderer.on('browser:event', (event, data) => callback(data)),
   shown: value => ipcRenderer.send('browser:shown', value),

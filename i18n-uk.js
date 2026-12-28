@@ -351,6 +351,7 @@
  'about.rights': '© 2026 Andrew',
  'settings.general.lead': 'Те, що OpenGhost пам’ятає в кожному чаті.',
  'settings.composer': 'Композер',
+ 'settings.dictation': 'Диктування',
  'settings.composer.lead': 'Підказки під час введення та в новому чаті.',
  'settings.composer.predictions': 'Передбачення повідомлень',
  'settings.composer.demo': 'Тепер додай задні колодки',

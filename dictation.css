@@ -1,0 +1,105 @@
+/* Dictation reuses the composer palette, IconButton springs and settings controls. */
+.dictation-control[hidden],.dictation-status[hidden],.dictation-live-preview[hidden],.dictation-recording[hidden]{display:none!important}
+.dictation-control{
+ position:relative;display:flex;align-items:center;gap:2px;flex-shrink:0;
+
+}
+.composer-dictation{
+ --icon-button-size:var(--composer-button-size);
+ --icon-size:var(--composer-icon-size);
+ --icon-rgb:var(--composer-fg-rgb);
+ --icon-hover-rgb:var(--composer-accent-rgb);
+ --icon-opacity:1;--icon-hover-opacity:1;--icon-disabled-opacity:.3;
+ flex:none;
+}
+
+/* The native picker floats immediately LEFT of the mic. It never participates in toolbar sizing. */
+.dictation-language{
+ --icon-button-size:var(--composer-button-size);
+ --icon-size:var(--composer-icon-size);
+ --icon-rgb:var(--composer-fg-rgb);
+ --icon-hover-rgb:var(--composer-accent-rgb);
+ --icon-opacity:1;--icon-hover-opacity:1;--icon-disabled-opacity:.3;
+ --model-name-most:112px;
+ position:absolute;right:100%;top:0;z-index:3;
+ display:block;width:max-content;min-width:0;max-width:112px;overflow:hidden;
+ background:var(--composer-bg);border-radius:calc(var(--composer-button-size)/2);
+ opacity:0;visibility:hidden;pointer-events:none;
+ transform:translateX(5px) scale(.96);transform-origin:right center;
+ transition:opacity .16s ease,transform .25s var(--motion-easing),visibility 0s .25s;
+}
+.dictation-control:not([data-phase]):is(:hover,:focus-within,[data-picker-open]) .dictation-language:not([disabled]){
+ opacity:1;visibility:visible;pointer-events:auto;
+ transform:none;transition-delay:0s;
+}
+.dictation-control[data-phase] .dictation-language{display:none!important}
+.dictation-language[expanded]{--icon-rgb:var(--composer-accent-rgb)}
+.dictation-language-stage .model-prov-row{cursor:default}
+.dictation-language-stage .model-prov-name{letter-spacing:-.022em}
+.dictation-language-stage .model-meta{white-space:normal}
+.app.has-split .dictation-language{--model-name-most:82px;max-width:82px}
+@media(max-width:650px){.dictation-language{--model-name-most:82px;max-width:82px}}
+/* Compact recording readout next to the native stop button. */
+.dictation-recording{
+ display:flex;align-items:center;gap:5px;flex:none;white-space:nowrap;
+ height:var(--composer-button-size);padding:0 6px;border-radius:calc(var(--composer-button-size)/2);
+ color:var(--fg-primary);background:rgba(var(--fg-rgb),.05);
+ font:inherit;font-size:12px;font-weight:500;line-height:1;
+ animation:dictation-status-in .18s ease both;
+}
+.dictation-elapsed{font-variant-numeric:tabular-nums;color:var(--fg-secondary);min-width:28px;text-align:center}
+.dictation-recording-label{color:rgb(var(--danger-rgb))}
+.app.has-split .dictation-recording-label{display:none}
+@media(max-width:650px){.dictation-recording-label{display:none}}
+/* A normal composer flex child for temporary notices, never a popover over the prompt. */
+.dictation-status{
+ position:static;display:flex;align-items:center;gap:8px;
+ align-self:stretch;min-width:0;max-width:100%;margin:0 2px;padding:3px 8px;
+ color:var(--fg-secondary);border-radius:8px;
+ font:inherit;font-size:12px;line-height:1.35;overflow-wrap:anywhere;pointer-events:none;
+ animation:dictation-status-in .18s ease both;
+}
+.dictation-status-text{flex:1;min-width:0;white-space:normal}
+.dictation-meter{display:flex;gap:2px;align-items:center;justify-content:center;width:22px;height:16px;flex:none;color:rgb(var(--danger-rgb))}
+.dictation-meter i{width:2px;height:calc(3px + 11px * var(--dictation-level,.12) * var(--bar-factor));border-radius:2px;background:currentColor;transition:height .16s ease}
+.dictation-control[data-live=false] .dictation-meter i{display:none}
+.dictation-control[data-live=false] .dictation-meter::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+@keyframes dictation-status-in{from{opacity:0}to{opacity:1}}
+.dictation-live-preview{
+ margin:1px 14px 8px;padding:10px 12px;border-radius:13px;
+ background:rgba(var(--fg-rgb),.045);box-shadow:inset 0 0 0 1px rgba(var(--fg-rgb),.06);
+ max-height:150px;overflow:auto;scrollbar-width:thin;scrollbar-color:rgba(var(--fg-rgb),.18) transparent;
+ animation:dictation-float-in .26s var(--motion-easing) both;
+}
+.dictation-preview-heading{font:inherit;font-size:11px;font-weight:500;color:var(--fg-secondary);margin:0 0 4px;line-height:1.2}
+.dictation-preview-text{font:inherit;font-size:var(--font-size,14px);line-height:1.5;color:var(--fg-primary);opacity:.82;white-space:pre-wrap;overflow-wrap:anywhere}
+@keyframes dictation-float-in{from{opacity:0;transform:translateY(4px) scale(.98)}to{opacity:1;transform:none}}
+/* Native settings page, switch, search field and pill buttons. */
+.dictation-live-section{padding-top:12px}
+.dictation-live-section .general-head{align-items:center}
+.dictation-pack-section{padding-top:18px}
+.dictation-pack-count{font-size:12px;color:var(--fg-secondary);font-variant-numeric:tabular-nums}
+.dictation-search-field.general-field{display:flex;align-items:center;gap:0;margin:12px 0 2px;padding:0 13px}
+.dictation-search-field svg{width:17px;height:17px;color:var(--fg-secondary);flex:none}
+.dictation-pack-search.general-input{min-height:0;max-height:none;field-sizing:fixed;padding:10px 8px;line-height:20px;font-size:13px}
+.dictation-pack-row.settings-row{gap:8px 12px;align-items:center;padding:13px 0}
+.dictation-pack-details{min-width:0;overflow-wrap:anywhere}
+.dictation-pack-details .settings-label{font-size:14px}
+.dictation-pack-details .settings-hint{margin:4px 0 0;font-size:12px;line-height:1.45}
+.dictation-pack-button.settings-button{position:relative;overflow:hidden;padding:0 13px;min-width:96px;isolation:isolate;}
+.dictation-pack-button-content{display:flex;align-items:center;justify-content:center;gap:6px;position:relative;z-index:1}
+.dictation-pack-button svg{width:14px;height:14px;flex:none;opacity:.78}
+.dictation-pack-button:disabled{cursor:default;transform:none;opacity:.55}
+.dictation-pack-button.is-installed{opacity:1;background:rgba(var(--fg-rgb),.05);color:var(--fg-secondary)}
+.dictation-pack-button.is-downloading{opacity:1;background:rgba(var(--fg-rgb),.08);color:var(--fg-primary)}
+.dictation-pack-button.is-downloading::before{
+ content:"";position:absolute;inset:0 auto 0 0;width:var(--dictation-progress,0%);background:rgba(var(--fg-rgb),.12);
+ transition:width .34s var(--motion-easing);z-index:0
+}
+.dictation-pack-button.is-downloading svg{animation:dictation-download-nudge 1.15s var(--motion-easing) infinite}
+@keyframes dictation-download-nudge{0%,100%{transform:translateY(-1px)}50%{transform:translateY(2px)}}
+.dictation-pack-status:empty{display:none}.dictation-pack-status{font-size:12px;margin:6px 0;color:rgb(var(--danger-rgb))}
+.dictation-empty{margin:15px 0}
+@media(prefers-reduced-motion:reduce){
+ .dictation-control *,.dictation-language-stage,.dictation-language-stage *,.dictation-status,.dictation-recording,.dictation-live-preview,.dictation-pack-button,.dictation-pack-button::before,.dictation-pack-button svg{animation:none!important;transition:none!important;transform:none!important}
+}

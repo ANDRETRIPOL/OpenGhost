@@ -351,6 +351,7 @@
  'about.rights': '© 2026 Andrew',
  'settings.general.lead': 'OpenGhost 在每个对话中都会记住的全局偏好。',
  'settings.composer': '输入框',
+ 'settings.dictation': '语音听写',
  'settings.composer.lead': '输入时和新对话中的建议。',
  'settings.composer.predictions': '消息预测',
  'settings.composer.demo': '顺便把后刹车片也加上',

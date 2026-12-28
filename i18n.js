@@ -350,6 +350,7 @@ const STRINGS = {
   'about.licence': 'The source code is under the MIT License. The OpenGhost name, the ghost logo, the animations and the visual design are not part of it and stay with Andrew.',
   'about.rights': '© 2026 Andrew',
   'settings.general.lead': 'What OpenGhost keeps in mind in every chat.',
+  'settings.dictation': 'Dictation',
   'settings.composer': 'Composer',
   'settings.composer.lead': 'Suggestions as you write and in a new chat.',
   'settings.composer.predictions': 'Message prediction',
