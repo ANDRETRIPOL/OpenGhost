@@ -66,6 +66,20 @@ function frontmatter(text) {
  return { head, body: source.slice(m[0].length).trim() };
 }
 
+function yamlBool(value) {
+ if (typeof value === 'boolean') return value;
+ if (typeof value !== 'string') return null;
+ const clean = value.replace(/\s+#.*$/, '').trim().replace(/^(['"])(.*)\1$/, '$2').trim().toLowerCase();
+ if (clean === 'true') return true;
+ if (clean === 'false') return false;
+ return null;
+}
+
+function isModelInvocationDisabled(head) {
+ if (!head || typeof head !== 'object') return false;
+ return yamlBool(head['disable-model-invocation']) === true || yamlBool(head.autoinvoke) === false;
+}
+
 // What is kept of a skill: its name (the folder's when the head has none or a bad one), its description, and what it
 // says it needs. A skill without a description is no skill: nothing would tell when to use it.
 function describe(text, folder) {
@@ -81,6 +95,7 @@ function describe(text, folder) {
   description: description.slice(0, 1024),
   compatibility: typeof head.compatibility === 'string' ? head.compatibility.trim().slice(0, 500) : '',
   license: typeof head.license === 'string' ? head.license.trim().slice(0, 200) : '',
+  disableModelInvocation: isModelInvocationDisabled(head),
  };
 }
 

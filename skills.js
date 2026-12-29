@@ -72,9 +72,9 @@ const Skills = {
   return out;
  },
 
- // What the agent is told of the skills it can use, a line each.
+ // What the agent is told of the skills it can use automatically, a line each.
  lines(folder) {
-  return this.of(folder).map(item => `- ${item.name}: ${item.description}${item.from === 'project' ? ' (this project\'s own)' : ''}`).join('\n');
+  return this.of(folder).filter(item => !item.disableModelInvocation).map(item => `- ${item.name}: ${item.description}${item.from === 'project' ? ' (this project\'s own)' : ''}`).join('\n');
  },
 
  // A skill's instructions as the model gets them, with where its files are.

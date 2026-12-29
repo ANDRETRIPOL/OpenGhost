@@ -411,9 +411,10 @@ const RECORD = {
 };
 // What the agent's skill tool answers (skills.js and desktop/skills.js find, read and put in the skills).
 const SKILL = {
- added: (skill, updated) => `${updated ? 'Updated' : 'Added'} the skill ${skill.name}: ${skill.description}\nIt is in ${skill.dir} and is ready in every chat from now on.${skill.scripts ? ' It comes with scripts: they run with your usual tools and ask the user as any command does.' : ''}${skill.compatibility ? ` It says it needs: ${skill.compatibility}` : ''} The app shows the user a mark of it in the chat. Load it with action use when a task fits it.`,
+ added: (skill, updated) => `${updated ? 'Updated' : 'Added'} the skill ${skill.name}: ${skill.description}\nIt is in ${skill.dir} and is ready in every chat from now on.${skill.scripts ? ' It comes with scripts: they run with your usual tools and ask the user as any command does.' : ''}${skill.compatibility ? ` It says it needs: ${skill.compatibility}` : ''} The app shows the user a mark of it in the chat.${skill.disableModelInvocation ? ` It is manual-only: the user invokes it with /${skill.name}.` : ' Load it with action use when a task fits it.'}`,
  already: name => `The instructions of the skill ${name} are already above in this conversation: follow them.`,
  none: name => `Error: there is no skill ${name ? `called ${name}` : 'with that name'}. The skills there are:`,
+ manual: name => `Error: the skill ${name} is manual-only and cannot be loaded automatically; only the user can invoke it with /${name}. The skills you can load are:`,
  noLink: 'Error: add needs url, the link to the skill.',
  action: 'Error: action must be use or add.',
  declined: name => `The user did not add the skill ${name}: it was not put in. Don't add it again unless they ask.`,
@@ -5917,11 +5918,13 @@ class Chat {
   if (action !== 'use') return SKILL.action;
   await Skills.refresh(folder).catch(() => {});
   const all = Skills.lines(folder) || TOOL_NOTES.skillsNone;
-  if (!Skills.find(name, folder)) return `${SKILL.none(name)}\n${all}`;
+  const found = Skills.find(name, folder);
+  if (!found) return `${SKILL.none(name)}\n${all}`;
   if (Skills.loaded(this.history(conv)).has(name)) return SKILL.already(name);
+  if (found.disableModelInvocation) return `${SKILL.manual(name)}\n${all}`;
   const block = await Skills.content(name, folder).catch(() => null);
   if (!block) return `${SKILL.none(name)}\n${all}`;
-  turn.pills.push({ role: 'skill', kind: 'used', name, text: Skills.find(name, folder)?.description || '' });
+  turn.pills.push({ role: 'skill', kind: 'used', name, text: found.description || '' });
   return block;
  }
 

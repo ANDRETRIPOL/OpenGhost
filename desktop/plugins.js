@@ -93,13 +93,31 @@ function parseFrontmatter(text) {
  return { head, body: source.slice(m[0].length).trim() };
 }
 
+function yamlBool(value) {
+ if (typeof value === 'boolean') return value;
+ if (typeof value !== 'string') return null;
+ const clean = value.replace(/\s+#.*$/, '').trim().replace(/^(['"])(.*)\1$/, '$2').trim().toLowerCase();
+ if (clean === 'true') return true;
+ if (clean === 'false') return false;
+ return null;
+}
+
+function isModelInvocationDisabled(head) {
+ if (!head || typeof head !== 'object') return false;
+ return yamlBool(head['disable-model-invocation']) === true || yamlBool(head.autoinvoke) === false;
+}
+
 function describeSkill(text, folder) {
  const parsed = parseFrontmatter(text);
  if (!parsed) return null;
  const description = typeof parsed.head.description === 'string' ? parsed.head.description.replace(/\s+/g, ' ').trim() : '';
  if (!description) return null;
  const named = typeof parsed.head.name === 'string' ? parsed.head.name.trim() : '';
- return { name: (named || folder).slice(0, 64), description: description.slice(0, 1024) };
+ return {
+  name: (named || folder).slice(0, 64),
+  description: description.slice(0, 1024),
+  disableModelInvocation: isModelInvocationDisabled(parsed.head),
+ };
 }
 
 function unzipBuffer(buffer) {
@@ -975,7 +993,13 @@ function inspectBundle(files, { fallbackName = 'plugin', installDir = '', source
     const slug = safeSlug(desc.name) || safeSlug(folderName) || id;
     if (!seenSkillNames.has(slug)) {
      seenSkillNames.add(slug);
-     skills.push({ name: slug, description: desc.description, relPath: rel, dirRel: path.posix.dirname(rel) === '.' ? '' : path.posix.dirname(rel) });
+     skills.push({
+      name: slug,
+      description: desc.description,
+      disableModelInvocation: !!desc.disableModelInvocation,
+      relPath: rel,
+      dirRel: path.posix.dirname(rel) === '.' ? '' : path.posix.dirname(rel),
+     });
     }
    }
   }
@@ -988,7 +1012,13 @@ function inspectBundle(files, { fallbackName = 'plugin', installDir = '', source
     const text = files.get(rel).toString('utf8');
     const { head, body } = stripFrontmatter(text);
     const desc = String(head.description || firstSentence(body) || `Slash command /${slug} from ${displayName}`).slice(0, 300);
-    commands.push({ name: slug, description: desc, argumentHint: String(head['argument-hint'] || head.argumentHint || '').trim(), relPath: rel });
+    commands.push({
+     name: slug,
+     description: desc,
+     argumentHint: String(head['argument-hint'] || head.argumentHint || '').trim(),
+     disableModelInvocation: isModelInvocationDisabled(head),
+     relPath: rel,
+    });
    }
   }
 
@@ -1000,7 +1030,7 @@ function inspectBundle(files, { fallbackName = 'plugin', installDir = '', source
     const text = files.get(rel).toString('utf8');
     const { head, body } = stripFrontmatter(text);
     const desc = String(head.description || firstSentence(body) || `Agent role ${slug} from ${displayName}`).slice(0, 300);
-    agents.push({ name: slug, description: desc, relPath: rel });
+    agents.push({ name: slug, description: desc, disableModelInvocation: isModelInvocationDisabled(head), relPath: rel });
    }
   }
 
@@ -1269,6 +1299,7 @@ class PluginManager {
      from: `plugin:${entry.id}`,
      pluginId: entry.id,
      isCommand: false,
+     disableModelInvocation: !!sk.disableModelInvocation,
     });
    }
    for (const cmd of info.commands) {
@@ -1285,6 +1316,7 @@ class PluginManager {
      from: `plugin:${entry.id}`,
      pluginId: entry.id,
      isCommand: true,
+     disableModelInvocation: !!cmd.disableModelInvocation,
     });
    }
    for (const ag of info.agents) {
@@ -1301,6 +1333,7 @@ class PluginManager {
      from: `plugin:${entry.id}`,
      pluginId: entry.id,
      isCommand: true,
+     disableModelInvocation: !!ag.disableModelInvocation,
     });
    }
   }
