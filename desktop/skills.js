@@ -17,6 +17,7 @@ const zlib = require('node:zlib');
 const { app, ipcMain } = require('electron');
 
 const FILE = 'SKILL.md';
+const POLICY = path.join('agents', 'openai.yaml');
 const MARK = '.openghost.json';
 const HOME = path.join(os.homedir(), '.agents', 'skills');
 const USER = [{ dir: HOME, from: 'agents' }, { dir: path.join(os.homedir(), '.claude', 'skills'), from: 'claude' }];
@@ -80,6 +81,36 @@ function isModelInvocationDisabled(head) {
  return yamlBool(head['disable-model-invocation']) === true || yamlBool(head.autoinvoke) === false;
 }
 
+// Codex companion metadata (<skill>/agents/openai.yaml): policy.allow_implicit_invocation: false
+function codexImplicitDisabled(text) {
+ const lines = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
+ let inPolicy = false;
+ let policyIndent = -1;
+ for (const raw of lines) {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.startsWith('#')) continue;
+  const indent = raw.match(/^\s*/)[0].length;
+  if (indent === 0) {
+   const inlinePolicy = trimmed.match(/^policy:\s*\{([^}]*)\}\s*(?:#.*)?$/);
+   if (inlinePolicy) {
+    const m = inlinePolicy[1].match(/(?:^|,)\s*allow_implicit_invocation\s*:\s*([^,]+)/);
+    if (m) return yamlBool(m[1]) === false;
+    inPolicy = false;
+    continue;
+   }
+   inPolicy = /^policy:\s*(?:#.*)?$/.test(trimmed);
+   policyIndent = -1;
+   continue;
+  }
+  if (!inPolicy) continue;
+  if (policyIndent < 0) policyIndent = indent;
+  if (indent !== policyIndent) continue;
+  const m = trimmed.match(/^allow_implicit_invocation:(?:\s(.*)|$)/);
+  if (m) return yamlBool(m[1] || '') === false;
+ }
+ return false;
+}
+
 // What is kept of a skill: its name (the folder's when the head has none or a bad one), its description, and what it
 // says it needs. A skill without a description is no skill: nothing would tell when to use it.
 function describe(text, folder) {
@@ -117,23 +148,34 @@ async function scripts(dir) {
  try { return (await fs.promises.readdir(path.join(dir, 'scripts'))).some(name => !name.startsWith('.')); } catch { return false; }
 }
 
-// One skill folder, read again only once its SKILL.md has changed.
+// One skill folder, read again only once its SKILL.md or agents/openai.yaml has changed.
 async function load(dir, from) {
  const file = path.join(dir, FILE);
  let stat;
  try { stat = await fs.promises.stat(file); } catch { return null; }
+ const policyFile = path.join(dir, POLICY);
+ const policyStat = await fs.promises.stat(policyFile).catch(() => null);
+ const policyTime = policyStat ? policyStat.mtimeMs : 0;
+ const policySize = policyStat ? policyStat.size : -1;
  const had = cache.get(file);
- if (had && had.time === stat.mtimeMs && had.size === stat.size) return had.skill && { ...had.skill, from };
+ if (had && had.time === stat.mtimeMs && had.size === stat.size && had.policyTime === policyTime && had.policySize === policySize) {
+  return had.skill && { ...had.skill, from };
+ }
  let skill = null;
  try {
   const info = describe(await fs.promises.readFile(file, 'utf8'), path.basename(dir));
   if (info) {
+   if (!info.disableModelInvocation && policyStat) {
+    try {
+     if (codexImplicitDisabled(await fs.promises.readFile(policyFile, 'utf8'))) info.disableModelInvocation = true;
+    } catch {}
+   }
    let source = '';
    try { source = JSON.parse(await fs.promises.readFile(path.join(dir, MARK), 'utf8')).source || ''; } catch {}
    skill = { ...info, dir, file, scripts: await scripts(dir), source };
   }
  } catch {}
- cache.set(file, { time: stat.mtimeMs, size: stat.size, skill });
+ cache.set(file, { time: stat.mtimeMs, size: stat.size, policyTime, policySize, skill });
  return skill && { ...skill, from };
 }
 
@@ -370,6 +412,10 @@ async function prepare(url, name = '') {
   const text = found.files.get(FILE)?.toString('utf8');
   const info = text && describe(text, found.folder);
   if (!info) throw new Refusal('The SKILL.md found there is not a skill: it has no head with a name and a description.');
+  if (!info.disableModelInvocation) {
+   const policyText = found.files.get('agents/openai.yaml')?.toString('utf8');
+   if (policyText && codexImplicitDisabled(policyText)) info.disableModelInvocation = true;
+  }
   const folder = safeName(info.name) || safeName(found.folder);
   if (!folder) throw new Refusal('This skill has no name the app can use for its folder.');
   const target = path.join(HOME, folder);
@@ -468,4 +514,4 @@ function setup({ fromApp, chats, changed }) {
 // What was fetched and never answered goes away with the app.
 app.on('will-quit', () => { for (const { fresh } of staged.values()) { try { fs.rmSync(fresh, { recursive: true, force: true }); } catch {} } });
 
-module.exports = { setup, list, read, prepare, commit, discard, install, setPluginProvider, frontmatter, describe, unzip, HOME };
+module.exports = { setup, list, read, prepare, commit, discard, install, setPluginProvider, frontmatter, describe, codexImplicitDisabled, unzip, HOME };

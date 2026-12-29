@@ -99,16 +99,29 @@ function loadChatPrototype(skillsObj) {
   SkillsHost.describe(makeSkillMd(['name: mix-1', 'description: Mix 1', 'disable-model-invocation: true', 'autoinvoke: true']), 'mix-1').disableModelInvocation === true &&
   SkillsHost.describe(makeSkillMd(['name: mix-2', 'description: Mix 2', 'disable-model-invocation: false', 'autoinvoke: false']), 'mix-2').disableModelInvocation === true);
 
+ check('codexImplicitDisabled parses Codex agents/openai.yaml policy.allow_implicit_invocation',
+  SkillsHost.codexImplicitDisabled('policy:\n  allow_implicit_invocation: false\n') === true &&
+  SkillsHost.codexImplicitDisabled('\uFEFFinterface:\r\n  display_name: "Demo"\r\npolicy: # codex\r\n  # comment\r\n  allow_implicit_invocation: "FALSE" # manual\r\ndependencies:\r\n  tools: []\r\n') === true &&
+  SkillsHost.codexImplicitDisabled('policy: { allow_implicit_invocation: false }\n') === true &&
+  SkillsHost.codexImplicitDisabled('policy:\n  allow_implicit_invocation: true\n') === false &&
+  SkillsHost.codexImplicitDisabled('interface:\n  allow_implicit_invocation: false\n') === false &&
+  SkillsHost.codexImplicitDisabled('policy:\n  allow_implicit_invocation: maybe\n') === false);
+
  // --- 2. Disk discovery + desktop/plugins.js parity ---
  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'og-manual-skills-'));
  try {
   const projectDir = path.join(tmp, 'proj');
   const autoDir = path.join(projectDir, '.agents', 'skills', 'proj-auto');
   const manualDir = path.join(projectDir, '.agents', 'skills', 'proj-manual');
+  const codexDir = path.join(projectDir, '.agents', 'skills', 'proj-codex');
   fs.mkdirSync(autoDir, { recursive: true });
   fs.mkdirSync(manualDir, { recursive: true });
+  fs.mkdirSync(path.join(codexDir, 'agents'), { recursive: true });
   fs.writeFileSync(path.join(autoDir, 'SKILL.md'), makeSkillMd(['name: proj-auto', 'description: Auto project skill'], 'Auto body'));
   fs.writeFileSync(path.join(manualDir, 'SKILL.md'), makeSkillMd(['name: proj-manual', 'description: Manual project skill', 'disable-model-invocation: true'], 'Manual body'));
+  fs.writeFileSync(path.join(codexDir, 'SKILL.md'), makeSkillMd(['name: proj-codex', 'description: Codex manual project skill'], 'Codex body'));
+  const codexYaml = path.join(codexDir, 'agents', 'openai.yaml');
+  fs.writeFileSync(codexYaml, 'policy:\n  allow_implicit_invocation: false\n');
 
   const pluginsDir = path.join(tmp, 'plugins');
   const registryFile = path.join(tmp, 'plugins.json');
@@ -116,11 +129,14 @@ function loadChatPrototype(skillsObj) {
   fs.mkdirSync(path.join(srcPlugin, '.claude-plugin'), { recursive: true });
   fs.mkdirSync(path.join(srcPlugin, 'skills', 'plg-auto'), { recursive: true });
   fs.mkdirSync(path.join(srcPlugin, 'skills', 'plg-manual'), { recursive: true });
+  fs.mkdirSync(path.join(srcPlugin, 'skills', 'plg-codex', 'agents'), { recursive: true });
   fs.mkdirSync(path.join(srcPlugin, 'commands'), { recursive: true });
   fs.mkdirSync(path.join(srcPlugin, 'agents'), { recursive: true });
   fs.writeFileSync(path.join(srcPlugin, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'manual-pack', version: '1.0.0' }));
   fs.writeFileSync(path.join(srcPlugin, 'skills', 'plg-auto', 'SKILL.md'), makeSkillMd(['name: plg-auto', 'description: Plugin auto skill'], 'Plugin auto body'));
   fs.writeFileSync(path.join(srcPlugin, 'skills', 'plg-manual', 'SKILL.md'), makeSkillMd(['name: plg-manual', 'description: Plugin manual skill', 'disable-model-invocation: true'], 'Plugin manual body'));
+  fs.writeFileSync(path.join(srcPlugin, 'skills', 'plg-codex', 'SKILL.md'), makeSkillMd(['name: plg-codex', 'description: Plugin Codex manual skill'], 'Plugin codex body'));
+  fs.writeFileSync(path.join(srcPlugin, 'skills', 'plg-codex', 'agents', 'openai.yaml'), 'policy:\n  allow_implicit_invocation: false\n');
   fs.writeFileSync(path.join(srcPlugin, 'commands', 'cmd-manual.md'), makeSkillMd(['description: Manual command', 'disable-model-invocation: true'], 'Run manual cmd'));
   fs.writeFileSync(path.join(srcPlugin, 'commands', 'cmd-auto.md'), makeSkillMd(['description: Auto command'], 'Run auto cmd'));
   fs.writeFileSync(path.join(srcPlugin, 'agents', 'ag-manual.md'), makeSkillMd(['description: Manual agent', 'autoinvoke: false'], 'Manual agent role'));
@@ -131,9 +147,10 @@ function loadChatPrototype(skillsObj) {
   await mgr.commit(staged.token, { connectMcp: false });
   const entries = mgr.enabledSkillEntries();
   const byName = new Map(entries.map(e => [e.name, e]));
-  check('desktop/plugins.js preserves disableModelInvocation on skills, commands and agents',
+  check('desktop/plugins.js preserves disableModelInvocation on skills, Codex openai.yaml, commands and agents',
    byName.get('plg-auto')?.disableModelInvocation === false &&
    byName.get('plg-manual')?.disableModelInvocation === true &&
+   byName.get('plg-codex')?.disableModelInvocation === true &&
    byName.get('cmd-auto')?.disableModelInvocation === false &&
    byName.get('cmd-manual')?.disableModelInvocation === true &&
    byName.get('ag-manual')?.disableModelInvocation === true);
@@ -141,11 +158,25 @@ function loadChatPrototype(skillsObj) {
   SkillsHost.setPluginProvider(() => mgr.enabledSkillEntries());
   const listed = await SkillsHost.list(projectDir, null);
   const listedMap = new Map(listed.map(s => [s.name, s]));
-  check('desktop/skills.js list() exposes project and plugin manual flags accurately',
+  check('desktop/skills.js list() exposes project, Codex openai.yaml and plugin manual flags accurately',
    listedMap.get('proj-auto')?.disableModelInvocation === false &&
    listedMap.get('proj-manual')?.disableModelInvocation === true &&
+   listedMap.get('proj-codex')?.disableModelInvocation === true &&
    listedMap.get('plg-manual')?.disableModelInvocation === true &&
+   listedMap.get('plg-codex')?.disableModelInvocation === true &&
    listedMap.get('cmd-manual')?.disableModelInvocation === true);
+
+  // Editing or removing agents/openai.yaml without touching SKILL.md invalidates the skill cache
+  fs.writeFileSync(codexYaml, 'policy:\n  allow_implicit_invocation: true\n');
+  const afterAllow = new Map((await SkillsHost.list(projectDir, null)).map(s => [s.name, s]));
+  fs.writeFileSync(codexYaml, 'policy:\n  allow_implicit_invocation: false\n');
+  const afterDenyAgain = new Map((await SkillsHost.list(projectDir, null)).map(s => [s.name, s]));
+  fs.unlinkSync(codexYaml);
+  const afterDelete = new Map((await SkillsHost.list(projectDir, null)).map(s => [s.name, s]));
+  check('desktop/skills.js cache invalidates when agents/openai.yaml changes or is removed',
+   afterAllow.get('proj-codex')?.disableModelInvocation === false &&
+   afterDenyAgain.get('proj-codex')?.disableModelInvocation === true &&
+   afterDelete.get('proj-codex')?.disableModelInvocation === false);
 
   const manualRead = await SkillsHost.read('proj-manual', projectDir, null);
   check('desktop/skills.js read() still reads full body of manual-only skills for explicit /name',

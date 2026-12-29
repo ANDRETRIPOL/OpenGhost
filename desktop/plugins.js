@@ -107,6 +107,35 @@ function isModelInvocationDisabled(head) {
  return yamlBool(head['disable-model-invocation']) === true || yamlBool(head.autoinvoke) === false;
 }
 
+function codexImplicitDisabled(text) {
+ const lines = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
+ let inPolicy = false;
+ let policyIndent = -1;
+ for (const raw of lines) {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.startsWith('#')) continue;
+  const indent = raw.match(/^\s*/)[0].length;
+  if (indent === 0) {
+   const inlinePolicy = trimmed.match(/^policy:\s*\{([^}]*)\}\s*(?:#.*)?$/);
+   if (inlinePolicy) {
+    const m = inlinePolicy[1].match(/(?:^|,)\s*allow_implicit_invocation\s*:\s*([^,]+)/);
+    if (m) return yamlBool(m[1]) === false;
+    inPolicy = false;
+    continue;
+   }
+   inPolicy = /^policy:\s*(?:#.*)?$/.test(trimmed);
+   policyIndent = -1;
+   continue;
+  }
+  if (!inPolicy) continue;
+  if (policyIndent < 0) policyIndent = indent;
+  if (indent !== policyIndent) continue;
+  const m = trimmed.match(/^allow_implicit_invocation:(?:\s(.*)|$)/);
+  if (m) return yamlBool(m[1] || '') === false;
+ }
+ return false;
+}
+
 function describeSkill(text, folder) {
  const parsed = parseFrontmatter(text);
  if (!parsed) return null;
@@ -987,18 +1016,21 @@ function inspectBundle(files, { fallbackName = 'plugin', installDir = '', source
   // 1. Skills: skills/<folder>/SKILL.md (or root SKILL.md if single-skill bundle)
   if (path.posix.basename(rel) === 'SKILL.md' && (rel === 'SKILL.md' || rel.startsWith(skillsPrefix))) {
    const folderName = path.posix.basename(path.posix.dirname(rel));
+   const dirRel = path.posix.dirname(rel) === '.' ? '' : path.posix.dirname(rel);
    const text = files.get(rel).toString('utf8');
    const desc = describeSkill(text, folderName === '.' ? id : folderName);
    if (desc) {
+    const policyRel = dirRel ? `${dirRel}/agents/openai.yaml` : 'agents/openai.yaml';
+    const policyText = files.has(policyRel) ? files.get(policyRel).toString('utf8') : '';
     const slug = safeSlug(desc.name) || safeSlug(folderName) || id;
     if (!seenSkillNames.has(slug)) {
      seenSkillNames.add(slug);
      skills.push({
       name: slug,
       description: desc.description,
-      disableModelInvocation: !!desc.disableModelInvocation,
+      disableModelInvocation: !!desc.disableModelInvocation || (!!policyText && codexImplicitDisabled(policyText)),
       relPath: rel,
-      dirRel: path.posix.dirname(rel) === '.' ? '' : path.posix.dirname(rel),
+      dirRel,
      });
     }
    }
