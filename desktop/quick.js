@@ -83,6 +83,8 @@ let asked = 0;
 let photo = null, viewing = null, parting = 0;
 // Whether an agent is at work in the quick window's page, and the wait before the page is let sleep once it is not.
 let working = false, resting = 0;
+// The chats something is at work in there, by their ids: the main window does not move those (chat.js, isChatActive).
+let atWork = [];
 const REST = 8000;
 const REACH = 0.74, EDGE = 8, PART = 450;
 const SHADE = { top: 30, side: 50, bottom: 70 };
@@ -126,11 +128,16 @@ function startup() {
  try { app.setLoginItemSettings({ openAtLogin: config.on && config.startup, args: [HIDDEN] }); } catch {}
 }
 
+// On a Mac both windows are panels: one takes the keys without making the app the active one. As ordinary windows they
+// brought the main window up over the app the user came from as soon as they went away (#44).
+const PANEL = process.platform === 'darwin' ? { type: 'panel' } : {};
+
 const zoomOn = display => Number(host.zoom?.(display)) || 1;
 
 function create() {
  zoom = zoomOn(screen.getPrimaryDisplay());
  win = new BrowserWindow({
+  ...PANEL,
   ...boxAt(screen.getPrimaryDisplay().workArea, config, config, zoom),
   show: false,
   // Made ahead of its first call, the page draws nothing until it is called.
@@ -170,7 +177,7 @@ function create() {
   event.preventDefault();
   hide();
  });
- win.on('closed', () => { win = null; working = false; clearTimeout(resting); });
+ win.on('closed', () => { win = null; working = false; clearTimeout(resting); tellWork([]); });
  // Dragged by its head to a new place, the window comes there the next time.
  win.on('moved', remember);
  win.webContents.setWindowOpenHandler(({ url }) => {
@@ -281,6 +288,14 @@ function toggle() {
  else show();
 }
 
+// The chats at work in the quick window, for every other window of the app.
+function tellWork(ids) {
+ const next = (Array.isArray(ids) ? ids : []).filter(id => typeof id === 'string').slice(0, 200);
+ if (next.join('\n') === atWork.join('\n')) return;
+ atWork = next;
+ for (const other of BrowserWindow.getAllWindows()) if (other !== win && other !== photo && !other.isDestroyed()) other.webContents.send('quick:at-work', atWork);
+}
+
 // Asks the quick window's page a question and waits a moment for its answer.
 function ask(channel, value) {
  if (!win || win.isDestroyed() || win.webContents.isLoading()) return Promise.resolve(null);
@@ -298,6 +313,7 @@ function ask(channel, value) {
 function photoWindow() {
  if (photo) return photo;
  photo = new BrowserWindow({
+  ...PANEL,
   width: 400,
   height: 400,
   show: false,
@@ -448,8 +464,10 @@ function setup(options) {
  ipcMain.on('quick:hide', event => { if (mine(event)) hide(); });
  ipcMain.on('quick:gone', event => { if (mine(event)) gone(); });
  ipcMain.on('quick:over', (event, over) => { if (mine(event)) pass(!over); });
- ipcMain.on('quick:working', (event, on) => {
+ ipcMain.handle('quick:at-work', event => fromApp(event) ? atWork : []);
+ ipcMain.on('quick:working', (event, on, ids) => {
   if (!mine(event)) return;
+  tellWork(ids);
   working = !!on;
   wake(working);
  });

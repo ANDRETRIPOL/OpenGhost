@@ -49,7 +49,7 @@ const KEPT = new Set([...OWN, 'ask_user', 'plan', 'notepad', 'routine', 'calenda
 const BY_USER = new Set(['user', 'restart']);
 
 const NOTE = {
- role: (task, title) => `This message comes from the app, not from the user. You are a helper of the main agent of this chat: it gave you one part of the user's task, named “${title}”, and works on other parts meanwhile, as other helpers may. Everyone works in the same folder at the same time, so change only the files your part needs, and leave the others' files to them. You cannot ask the user anything and nobody sees your work while you do it: when something only the user can decide comes up, take the safest reasonable choice, or stop there, and say so in your report. Check your work as the instructions say before you call it done. When you are done, end your turn with your report to the main agent: what you did, which files you changed, how you checked it and what you saw, and what is left or uncertain. Short and plain. Your report goes to the main agent, not to the user.\n\nYour part of the task:\n${task}`,
+ role: (task, title) => `This message comes from the app, not from the user. You are a helper of the main agent of this chat: it gave you one part of the user's task, named “${title}”, and works on other parts meanwhile, as other helpers may. Everyone works in the same folder at the same time, so change only the files your part needs, and leave the others' files to them. You cannot ask the user anything and nobody sees your work while you do it: do not call chat-only tools (ask_user, plan, spawn_agent, wait_agent, send_message, interrupt_agent, list_agents, notepad, routine, calendar, memory, record, show_pictures, mcp_manage); when something only the user can decide comes up, take the safest reasonable choice, or stop there, and say so in your report. Check your work as the instructions say before you call it done. When you are done, end your turn with your report to the main agent: what you did, which files you changed, how you checked it and what you saw, and what is left or uncertain. Short and plain. Your report goes to the main agent, not to the user.\n\nYour part of the task:\n${task}`,
  fromAgent: text => `A message from the main agent:\n${text}`,
  fromUser: text => `This message comes from the app: the user wrote to you directly, in the window where they watch the helpers. Take it into account from now on:\n${text}`,
  finish: 'This note comes from the app: your conversation is nearly as long as this model can hold. Finish now: end your turn with your report of what is done and what is left.',
@@ -115,7 +115,7 @@ function report(helper) {
 // A helper as it is kept on the disk: its conversation without the pictures it looked at, which are big and can't be
 // looked at again anyway.
 const SEEN = '[A picture the helper looked at was here.]';
-const flat = content => Array.isArray(content) ? content.map(part => part.type === 'image_url' ? { type: 'text', text: SEEN } : part) : content;
+const flat = content => Array.isArray(content) ? content.map(part => part.type === 'image_url' || part.type === 'video_url' ? { type: 'text', text: SEEN } : part) : content;
 function stored(helper) {
  return {
   id: helper.id, title: helper.title, task: helper.task, tone: helper.tone, state: helper.state, stoppedBy: helper.stoppedBy, started: helper.started, ended: helper.ended,
@@ -139,11 +139,12 @@ function restored(item) {
 
 const proto = Chat.prototype;
 
-// The tools of a chat: a chat with no island of helpers never gets theirs.
+// The tools of a chat: a chat with no island of helpers never gets theirs. A mini chat lists them all the same where the
+// chat under it has them (`helpersListed`), so its request begins as the chat's does; called there, they are refused.
 const schemas = proto.toolSchemas;
 proto.toolSchemas = function toolSchemas(conv = null) {
  const all = schemas.call(this, conv);
- return this.helpersOn ? all : all.filter(tool => !OWN.has(tool.function.name));
+ return this.helpersOn || this.helpersListed ? all : all.filter(tool => !OWN.has(tool.function.name));
 };
 
 const useTool = proto.useTool;
@@ -384,7 +385,10 @@ proto.runHelper = async function (parent, helper, config) {
  this.keepHelpers(parent);
  this.onChange?.();
  const room = this.settings.windowOf(config.id) || 128000;
- const tools = this.agent(conv) ? [...AgentTools.schemas, ...(AgentTools.mcpSchemas?.() || [])].filter(tool => !KEPT.has(tool.function.name)) : null;
+ // Keep the parent chat's exact tool list so helpers share the provider's cached tools + system prefix (as SideChat does).
+ // Chat-only tools (KEPT) are still refused in helperTool if called.
+ const parentSchemas = this.toolSchemas(parent);
+ const tools = this.agent(conv) ? (parentSchemas?.length ? parentSchemas : [...AgentTools.schemas, ...(AgentTools.mcpSchemas?.() || [])]) : null;
  try {
   // The user's rules see a helper start (SubagentStart): what they say goes to it with its task.
   if (!helper.ruled) {
@@ -398,13 +402,16 @@ proto.runHelper = async function (parent, helper, config) {
    if (this.agent(conv)) await Desk.refresh().catch(() => {});
    const messages = [...system, ...helper.messages];
    const notes = this.notes(conv, messages);
+   const seamAt = (helper.sent || 0) - 1;
+   if (seamAt >= 0 && messages[seamAt]) messages[seamAt] = { ...messages[seamAt], cache: true };
    messages.push(...notes);
    let result;
    try {
-    result = await Providers.stream(config, { messages, tools, signal: controller.signal, session: `${this.session(parent)}-${helper.id}`, retryBudget: conv.turn.retryBudget, onReasoning: (delta, stream) => this.helperThinks(parent, helper, stream.reasoning) });
+    result = await Providers.stream(config, { messages, tools, signal: controller.signal, session: `${this.session(parent)}-${helper.id}`, nonstop: true, retryBudget: conv.turn.retryBudget, onReasoning: (delta, stream) => this.helperThinks(parent, helper, stream.reasoning) });
    } catch (error) {
     if (error?.name === 'AbortError' || controller.signal.aborted) throw error;
     helper.messages.push(...notes);
+    helper.sent = messages.length;
     const again = await Providers.retry(config, error, { signal: controller.signal, retryBudget: conv.turn.retryBudget }).catch(() => false);
     if (!again) throw error;
     helper.messages.push({ role: 'user', content: TOOL_NOTES.reconnect });
@@ -412,9 +419,13 @@ proto.runHelper = async function (parent, helper, config) {
    }
    const step = assistantStep(result);
    helper.messages.push(...notes, step);
+   helper.sent = messages.length;
    this.owe(parent, result.usage);
-   // Track this helper's own token/char ratio when running on a different model so auto-compaction stays accurate.
+   // Track this helper's own token/char ratio and cache warmth so auto-compaction stays accurate and cache-warm.
    const realIn = Number(result.usage?.prompt_tokens ?? result.usage?.input_tokens) || 0;
+   const cachedIn = Number(result.usage?.cached_tokens ?? result.usage?.prompt_cache_hit_tokens ?? result.usage?.prompt_tokens_details?.cached_tokens) || 0;
+   helper.warm = realIn > 0 ? { model: config.id, effort: config.effort, speed: config.speed, share: cachedIn / realIn, at: Date.now() } : null;
+   helper.prefix = { system, tools };
    if (realIn > 1000) {
     const estIn = estimate(messages) + Math.ceil(JSON.stringify(tools || []).length / CONTEXT.chars);
     if (estIn > 0) helper.ratio = Math.min(2.5, Math.max(0.5, realIn / estIn));
@@ -613,28 +624,65 @@ proto.compactHelper = async function (parent, helper, config) {
   // Parts that fit one request with the task, the summary so far and the answer, the window counted by characters as a
   // chat's is (chat.js compact).
   const room = compactRoom(config), task = helper.messages[0].content;
-  const reach = Math.min(COMPACT.total, Math.floor((Number(config.window) || this.settings.windowOf(config.id)) * 0.8 * CONTEXT.chars));
+  const windowSize = Number(config.window) || this.settings.windowOf(config.id) || 128000;
   let summary = '';
-  for (const part of parts(helperTranscript(helper.messages), Math.max(Math.floor(reach / 2), reach - Math.ceil(room * CONTEXT.chars) - String(task).length - 4000))) {
-   summary = await Providers.complete(config, {
-    messages: [{ role: 'system', content: COMPACT.prompt }, { role: 'user', content: `${task}
+  // When the helper's provider cache is still warm, ask for the summary on the exact same prefix (like Chat.digest) so
+  // the helper's history is read from cache instead of paid in full as a cold transcript.
+  const warm = helper.warm, alive = COMPACT.alive, system = helper.prefix?.system, tools = helper.prefix?.tools ?? null;
+  const isWarm = !!Providers.digest && !!warm && !!alive && !!system?.length && !['copilot', 'local'].includes(config.provider)
+   && warm.model === config.id && warm.effort === config.effort && warm.speed === config.speed
+   && warm.share >= alive.share && Date.now() - warm.at < (config.provider === 'deepseek' ? alive.deepseek : alive.ms);
+  if (isWarm) {
+   const estTotal = Math.ceil((estimate([...system, ...helper.messages]) + Math.ceil(JSON.stringify(tools || []).length / CONTEXT.chars)) * (helper.ratio || 1));
+   const thinks = config.effort && config.effort !== 'none' ? (COMPACT.think || 16000) : 0;
+   const least = Math.min(room, COMPACT.output || 8000) + Math.ceil(thinks / 4);
+   const digestRoom = Math.floor(Math.min(Number(config.output) || Infinity, windowSize - estTotal * 1.02 - 2000, room + thinks));
+   if (digestRoom >= least) {
+    const digestMessages = [...system, ...helper.messages];
+    const seamAt = (helper.sent || 0) - 1;
+    if (seamAt >= 0 && digestMessages[seamAt]) digestMessages[seamAt] = { ...digestMessages[seamAt], cache: true };
+    digestMessages.push({ role: 'user', content: `${COMPACT.here}\n\n${COMPACT.prompt}` });
+    try {
+     const { text: written, whole } = await Providers.digest(config, {
+      messages: digestMessages,
+      tools,
+      signal: helper.controller.signal,
+      session: `${this.session(parent)}-${helper.id}`,
+      maxTokens: digestRoom,
+      onUsage: usage => { costs.push(usage); },
+     });
+     if (whole && written.length >= (COMPACT.least || 400)) summary = written;
+    } catch (error) {
+     if (![400, 413, 422].includes(error?.status)) throw error;
+    }
+   }
+  }
+  if (!summary) {
+   const reach = Math.min(COMPACT.total, Math.floor(windowSize * 0.8 * CONTEXT.chars));
+   for (const part of parts(helperTranscript(helper.messages), Math.max(Math.floor(reach / 2), reach - Math.ceil(room * CONTEXT.chars) - String(task).length - 4000))) {
+    summary = await Providers.complete(config, {
+     messages: [{ role: 'system', content: COMPACT.prompt }, { role: 'user', content: `${task}
 
 ${summary ? `[Summary of what came before]
 ${summary}
 
 ` : ''}${part}` }],
-    maxTokens: room,
-    signal: helper.controller.signal,
-    waited: true,
-    onUsage: usage => { costs.push(usage); },
-   });
-   if (!summary) return false;
+     maxTokens: room,
+     signal: helper.controller.signal,
+     waited: true,
+     onUsage: usage => { costs.push(usage); },
+    });
+    if (!summary) return false;
+   }
   }
   helper.messages = [helper.messages[0], { role: 'user', content: `${COMPACT.head}
 
 ${summary}
 
 ${COMPACT.resume}` }];
+  helper.sent = 0;
+  helper.warm = null;
+  helper.prefix = null;
   helper.compacted = (helper.compacted || 0) + 1;
   return true;
  } finally {

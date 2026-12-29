@@ -1,0 +1,18 @@
+/* The app's own hardware cursor (custom-cursor.js): an arrow that turns into a text bar.
+   Both rules weigh nothing on purpose (:where), so a cursor that means something, declared with !important
+   next to its own element (a resize handle, a hand to drag with, the crosshair of the photo editor), always wins.
+   Everything else, the browser's pointing hand included, gives way to the arrow. */
+
+:where(html.og-cursor-hw) {
+  cursor: var(--og-cursor-base, default) !important;
+}
+
+:where(html.og-cursor-hw *) {
+  cursor: inherit !important;
+}
+
+/* The children of a long text start from the arrow again. A frame of the cursor put on the text itself then
+   reaches only them, not the thousands of words inside. */
+:where(html.og-cursor-hw .og-cursor-wide > *) {
+  cursor: var(--og-cursor-base, default) !important;
+}

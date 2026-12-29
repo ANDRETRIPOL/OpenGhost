@@ -24,7 +24,7 @@ contextBridge.exposeInMainWorld('openghost', {
   size: (size, done) => ipcRenderer.send('quick:size', size, !!done),
   expand: (id, browserUrl = '') => ipcRenderer.send('quick:expand', id, browserUrl),
   settings: what => ipcRenderer.send('quick:settings', what),
-  working: working => ipcRenderer.send('quick:working', !!working),
+  working: (working, chats = []) => ipcRenderer.send('quick:working', !!working, chats),
   // A photo opened large stands in a window of its own: what to show, stop showing, and what that window says back.
   photo: data => ipcRenderer.send('quick:photo', data),
   photoClose: () => ipcRenderer.send('quick:photo-close'),
@@ -40,6 +40,9 @@ contextBridge.exposeInMainWorld('openghost', {
   // The main window's page: whether the quick window keeps a chat (its agent is at work in it there), a chat sent on
   // from the quick window, the settings asked for from there.
   claim: id => ipcRenderer.invoke('quick:claim', id),
+  // The chats something is at work in there: as they are now, and whenever they change.
+  atWork: () => ipcRenderer.invoke('quick:at-work'),
+  onAtWork: callback => ipcRenderer.on('quick:at-work', (event, ids) => callback(ids)),
   onOpen: callback => ipcRenderer.on('quick:open', (event, id, browserUrl) => callback(id, browserUrl || '')),
   onSettings: callback => ipcRenderer.on('quick:settings', (event, what) => callback(what)),
  },
@@ -205,6 +208,16 @@ contextBridge.exposeInMainWorld('openghost', {
   open: () => ipcRenderer.invoke('access:open'),
   restart: () => ipcRenderer.invoke('access:restart'),
  },
+ // The search in the chats (desktop/search.js), by words and, once switched on, by meaning; all on this computer.
+ search: {
+  state: () => ipcRenderer.invoke('search:state'),
+  wake: () => ipcRenderer.invoke('search:wake'),
+  find: question => ipcRenderer.invoke('search:find', question),
+  on: () => ipcRenderer.invoke('search:on'),
+  off: () => ipcRenderer.invoke('search:off'),
+  cancel: () => ipcRenderer.invoke('search:cancel'),
+  watch: callback => ipcRenderer.on('search:state', (event, state) => callback(state)),
+ },
  // The app's statistics (desktop/telemetry.js): one answer's model and tokens, and whether they are gathered at all.
  telemetry: {
   add: answer => ipcRenderer.send('telemetry:add', answer),
@@ -262,6 +275,7 @@ contextBridge.exposeInMainWorld('openghost', {
   account: (provider, key) => ipcRenderer.invoke('llm:account', provider, key),
   speed: (provider, key, model) => ipcRenderer.invoke('llm:speed', provider, key, model),
   steps: () => ipcRenderer.invoke('llm:steps'),
+  count: request => ipcRenderer.invoke('llm:count', request),
  },
  media: {
   generate: (id, request) => ipcRenderer.send('media:generate', id, request),
@@ -273,6 +287,15 @@ contextBridge.exposeInMainWorld('openghost', {
  keys: {
   read: () => ipcRenderer.sendSync('keys:read'),
   write: (provider, key) => ipcRenderer.invoke('keys:write', provider, key),
+ },
+ // Sign in with Grok (desktop/grok.js). `onCode`: the code xAI's page shows, to compare.
+ grok: {
+  login: () => ipcRenderer.invoke('grok:login'),
+  cancel: () => ipcRenderer.invoke('grok:cancel'),
+  logout: () => ipcRenderer.invoke('grok:logout'),
+  status: () => ipcRenderer.invoke('grok:status'),
+  limits: () => ipcRenderer.invoke('grok:limits'),
+  onCode: callback => ipcRenderer.on('grok:code', (event, code) => callback(String(code || ''))),
  },
  auth: {
   login: () => ipcRenderer.invoke('auth:login'),

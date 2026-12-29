@@ -190,7 +190,8 @@ check('The note after an answer differs from the plain one and says not to repea
 check('A new turn starts with no answer given', (() => { const conv = { planAnswered: true }; chat.begin(conv, {}); return conv.planAnswered; })(), false);
 
 check('The mini chat is never reminded', SideChat.prototype.planNudge.call(Object.create(SideChat.prototype), { messages: [] }, { work: 9 }), '');
-check('The mini chat\'s agent keeps no plan', SideChat.prototype.toolSchemas.call(Object.create(SideChat.prototype)).map(tool => tool.function.name), ['read_file']);
+check('The mini chat lists the chat\'s own tools, the plan too: the provider\'s cache begins with them', SideChat.prototype.toolSchemas.call(Object.create(SideChat.prototype)).map(tool => tool.function.name), ['read_file', 'plan']);
+check('...and refuses a plan called there', /mini chat keeps none/.test(String(SideChat.prototype.usePlan)), true);
 
 const failed = results.filter(item => !item.pass);
 for (const item of results) console.log(`${item.pass ? 'ok  ' : 'FAIL'} ${item.name}${item.pass ? '' : `\n     got      ${JSON.stringify(item.actual)}\n     expected ${JSON.stringify(item.expected)}`}`);

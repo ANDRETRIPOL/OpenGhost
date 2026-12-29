@@ -69,6 +69,9 @@ function d1() {
  // ---- Names and prices
  check('A model’s maker is found whichever way it was reached', [['deepseek', 'x'], ['chatgpt', 'gpt-6'], ['openrouter', 'deepseek/v4'], ['copilot', 'claude-opus-5.6'], ['opencode-go', 'kimi-k3'], ['openrouter', 'some/new'], ['local', 'local']].map(item => ingest.makerOf(...item)), ['DeepSeek', 'OpenAI', 'DeepSeek', 'Anthropic', 'Moonshot AI', 'Other', 'Local models']);
  check('A price is found under any spelling of the name', [['anthropic', 'claude-haiku-5-5-20261001'], ['openrouter', 'anthropic/claude-haiku-5.5'], ['copilot', 'claude-haiku-5.5'], ['deepseek', 'deepseek-v4.1-flash']].map(item => !!ingest.priceOf(prices, ...item)), [true, true, true, true]);
+ check('Grok counts for xAI, by a plan and by a key', [['grok', 'grok-9'], ['xai', 'grok-9'], ['grok', 'other']].map(item => ingest.makerOf(...item)), ['xAI', 'xAI', 'xAI']);
+ check('and is taken in by both', ['grok', 'xai'].map(provider => clean({ tokens: [{ ...spent, provider, model: 'grok-9' }] })?.tokens[0].provider), ['grok', 'xai']);
+ check('One model under several names of xAI’s has the one price', (list => ['grok-9.10', 'grok-9.10-reasoning', 'grok-9.10-0309-non-reasoning', 'grok-9.10-other'].map(model => ingest.priceOf(list, 'xai', model)?.[0] ?? null))(ingest.parsePrices([{ id: 'x-ai/grok-9.10', pricing: { prompt: '0.5', completion: '1' } }])), [0.5, 0.5, 0.5, null]);
  check('A model with no list price is counted as such', [ingest.priceOf(prices, 'openrouter', 'some/new'), ingest.priceOf(prices, 'local', 'local')], [null, null]);
 
  // ---- What everyone sees
@@ -88,6 +91,11 @@ function d1() {
  const before = reads;
  await get('/api/stats'); await get('/api/stats?maker=<b>&x=1'); await get(`/api/stats?to=${today}&from=nonsense`);
  check('Asked again, also in other words, the numbers come without the base', reads, before);
+ // Every country stands on its own: the page folds the later ones by itself (page.js, countries).
+ const LANDS = ['US', 'PL', 'FR', 'IT', 'NL', 'FI', 'LV', 'ES', 'BR', 'CA', 'JP'];
+ for (const [k, land] of LANDS.entries()) await send({ ...base, id: uuid(40 + k), active: [{ day: today, age: 3 }], tokens: [spent] }, { country: land });
+ const lands = (await (await get(`/api/stats?from=${today}`)).json()).countries;
+ check('No country is lost among others', [LANDS.every(land => lands.some(row => row.key === land)), lands.some(row => row.key === 'other'), Math.round(lands.reduce((sum, row) => sum + row.share, 0) * 1000)], [true, false, 1000]);
  open = false;
  check('One who asks for ever new numbers is held back, the kept ones still come', [(await get('/api/stats?maker=Google')).status, (await get('/api/stats')).status], [429, 200]);
  open = true;

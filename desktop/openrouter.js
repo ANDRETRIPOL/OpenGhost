@@ -12,10 +12,14 @@ const LEVELS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 // What a model that thinks is taken to accept when OpenRouter does not list its levels.
 const UNLISTED = ['low', 'medium', 'high'];
 // Claude keeps a request in its cache only up to the places marked for it; every other company's models cache by
-// themselves, with no marks.
+// themselves, with no marks. The marks last an hour, those of a helper's own steps five minutes: see
+// anthropic.js. An upstream that rejects `ttl` gets the 5m marks.
 const MARKED = /^~?anthropic\//;
-const CACHE = { type: 'ephemeral' };
+const CACHE_1H = { type: 'ephemeral', ttl: '1h' };
+const CACHE_5M = { type: 'ephemeral' };
 const THINKING_ROOM = 2048;
+// The list says which models take a video; the kinds of file are the same for all of them, as OpenRouter's guide gives them.
+const VIDEO = { types: ['video/mp4', 'video/mpeg', 'video/mov', 'video/webm'] };
 
 // The token counts at which a model's price goes up for the whole request, lowest first (`pricing.overrides`, each with
 // the count it starts at). An override set by the time of day (`utc_start`) is no step of length. Read by prices.js too.
@@ -145,6 +149,7 @@ function described(list) {
    context: Number(model.context_length) || Number(model.top_provider?.context_length) || 0,
    output: Number(model.top_provider?.max_completion_tokens) || 0,
    vision: input.includes('image'),
+   ...(input.includes('video') ? { video: VIDEO } : {}),
    // A model that calls no tools is talked to as a plain chat.
    tools: !params || params.includes('tools'),
    // Resolve only a selected model's endpoints; the catalogue's `endpoints` are API paths, not service tiers.
@@ -204,7 +209,7 @@ const text = content => typeof content === 'string' ? content : (content || []).
 
 function parts(content, vision) {
  if (!Array.isArray(content)) return content || '';
- return content.map(part => part.type !== 'image_url' ? { type: 'text', text: part.text || '' }
+ return content.map(part => part.type === 'video_url' ? { type: 'video_url', video_url: { url: part.video_url.url } } : part.type !== 'image_url' ? { type: 'text', text: part.text || '' }
   : vision ? { type: 'image_url', image_url: { url: part.image_url.url } } : { type: 'text', text: NO_VISION });
 }
 
@@ -221,13 +226,38 @@ function turn(message, { vision, model }) {
  return out;
 }
 
+function markMessage(entry, cache) {
+ if (!entry || entry.role === 'system') return false;
+ if (typeof entry.content === 'string') {
+  if (!entry.content.trim()) return false;
+  entry.content = [{ type: 'text', text: entry.content, cache_control: cache }];
+  return true;
+ }
+ if (Array.isArray(entry.content)) {
+  const at = entry.content.findLastIndex(part => (part.type === 'text' && part.text?.trim()) || part.type === 'image_url' || part.type === 'video_url');
+  if (at < 0) return false;
+  entry.content = entry.content.with(at, { ...entry.content[at], cache_control: cache });
+  return true;
+ }
+ return false;
+}
+
 // The system prompt's parts open the request as one message. For Claude each part ends with a mark: the first part is
-// the same in every chat, the second in every request of one chat.
-function convert(messages, { vision = true, model = '', marks = false } = {}) {
+// the same in every chat, the second in every request of one chat. The seam message (`cache: true`) also carries a mark
+// so `aside` requests (Predictions, Chat.digest) read the whole conversation history from cache without paying to write their tail.
+function convert(messages, { vision = true, model = '', marks = false, cache = CACHE_1H, steps = cache } = {}) {
  const lead = messages.findIndex(message => message.role !== 'system'), count = lead < 0 ? messages.length : lead;
  const system = messages.slice(0, count).map(message => text(message.content)).filter(Boolean), out = [];
- if (system.length) out.push({ role: 'system', content: marks ? system.map(part => ({ type: 'text', text: part, cache_control: CACHE })) : system.join('\n\n') });
- for (const message of messages.slice(count)) out.push(turn(message, { vision, model }));
+ if (system.length) out.push({ role: 'system', content: marks ? system.map((part, k) => ({ type: 'text', text: part, ...(k === 0 || k === system.length - 1 ? { cache_control: cache } : {}) })) : system.join('\n\n') });
+ for (const message of messages.slice(count)) {
+  const item = turn(message, { vision, model });
+  out.push(item);
+  if (marks && message.cache) {
+   for (let k = out.length - 1; k >= 0 && out[k].role !== 'system'; k--) {
+    if (markMessage(out[k], steps)) break;
+   }
+  }
+ }
  return out;
 }
 
@@ -238,24 +268,25 @@ function thinking({ thinking: mode, effort }) {
 }
 
 // A request nothing follows (`once`: a summary, a chat's name) asks for no cache: writing one costs more than plain
-// input, and nobody would read it. `extras`: what the request asks for beyond the chat itself, Claude's cache marks and
-// a word about thinking; either can be left out. The tokens used, the cached ones among them, come with the answer's
-// last event by themselves.
-function build(request, extras = { marks: true, thinking: true }) {
- const { model, vision = true, messages, tools, maxTokens, output, once = false } = request;
+// input, and nobody would read it. `extras`: what the request asks for beyond the chat itself, Claude's cache marks,
+// 1h cache TTL and a word about thinking; any of them can be left out. The tokens used, the cached ones among them,
+// come with the answer's last event by themselves.
+function build(request, extras = { marks: true, ttl: true, thinking: true }) {
+ const { model, vision = true, messages, tools, maxTokens, output, once = false, nonstop = false } = request;
  const marks = extras.marks && !once && MARKED.test(model);
+ const cache = extras.ttl !== false ? CACHE_1H : CACHE_5M, steps = nonstop ? CACHE_5M : cache;
  const body = {
   // A chat's side request goes to the model that answered the chat, where a router chose it: left to choose again for a
   // request with no tools in it, a router may hand it to a model that is no chat model at all.
   model: once ? routes.get(model) || model : model,
-  messages: convert(messages, { vision, model, marks }),
+  messages: convert(messages, { vision, model, marks, cache, steps }),
   stream: true,
   ...(extras.thinking ? thinking(request) : {}),
  };
  if (request.fast === true && ['standard', 'fast'].includes(request.speed)) body.service_tier = request.speed === 'fast' ? 'priority' : 'default';
  // The mark at the end of the request: OpenRouter puts it on the last block and moves it on as the chat grows.
- // A request beside the chat (`aside`) reads the chat's cache and leaves no mark at its own end.
- if (marks && !request.aside) body.cache_control = CACHE;
+ // A request beside the chat (`aside`) reads the chat's cache (via system + seam marks) and leaves no mark at its own end.
+ if (marks && !request.aside) body.cache_control = steps;
  // A model that could not be told not to think spends its room on thinking first, so a side request gets room for both.
  const room = maxTokens && once && !extras.thinking ? Math.max(maxTokens, THINKING_ROOM) : maxTokens;
  if (room) body.max_tokens = output ? Math.min(room, output) : room;
@@ -320,8 +351,8 @@ const FINISH = new Set(['stop', 'tool_calls', 'length', 'content_filter']);
 const routes = new Map();
 
 // The extras a model turned down, remembered while the app runs, and the words a refusal names each by.
-const refused = { marks: new Set(), thinking: new Set() };
-const NAMED = { marks: /cache/i, thinking: /reason|think|effort/i };
+const refused = { marks: new Set(), ttl: new Set(), thinking: new Set() };
+const NAMED = { ttl: /\bttl\b|cache_control|ephemeral/i, marks: /cache/i, thinking: /reason|think|effort/i };
 
 async function post(request, body, { signal, apiUrl }) {
  try {
@@ -341,15 +372,21 @@ async function stream(request, { signal, onEvent = () => {}, apiUrl = API_URL } 
  // was answered, it goes again without that one; the extra dropped last before it went through is the one the model
  // doesn't take.
  const strictSpeed = request.fast === true && ['standard', 'fast'].includes(request.speed);
- const model = request.model, extras = { marks: !refused.marks.has(model), thinking: strictSpeed || !refused.thinking.has(model) };
+ const model = request.model, extras = { marks: !refused.marks.has(model), ttl: !refused.ttl.has(model), thinking: strictSpeed || !refused.thinking.has(model) };
  let response, dropped = '';
  for (;;) {
   const body = build(request, extras);
   response = await post(request, body, { signal, apiUrl });
   if (response.ok) break;
   const problem = await failure(response);
+  const usedMarks = extras.marks && !request.once && MARKED.test(model);
+  if (problem.status === 400 && usedMarks && extras.ttl && NAMED.ttl.test(problem.message) && (!strictSpeed || !/speed|tier|fast|priority/i.test(problem.message))) {
+   extras.ttl = false;
+   refused.ttl.add(model);
+   continue;
+  }
   if (strictSpeed) throw problem; // A tier refusal must not disable reasoning or change the selected speed.
-  const asked = { marks: !!body.cache_control, thinking: !!body.reasoning };
+  const asked = { marks: usedMarks, thinking: !!body.reasoning };
   const extra = problem.status !== 400 ? '' : ['marks', 'thinking'].find(name => asked[name] && NAMED[name].test(problem.message)) || '';
   if (!extra) throw problem;
   extras[extra] = false;

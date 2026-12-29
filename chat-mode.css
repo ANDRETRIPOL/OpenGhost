@@ -91,27 +91,85 @@
   text-box: trim-both cap alphabetic;
 }
 
-/* Calm breathing activity dot at the shoulder of the inactive word while a chat in that space is still working. */
-.workspace-tab-dot {
-  display: none;
+/* A chat of the other mode is at work: the same word, brighter, seen through a soft band that runs along it, as over the
+   steps of an agent (agent-line.js). */
+.workspace-tab-wave {
   position: absolute;
-  top: 4px;
-  right: -6px;
-  width: 4.5px;
-  height: 4.5px;
-  border-radius: 50%;
-  background: rgb(var(--success-rgb));
-  box-shadow: 0 0 5px rgba(var(--success-rgb), 0.5);
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(var(--fg-rgb), 0.95);
+  mask-image: linear-gradient(100deg, transparent 32%, #000 50%, transparent 68%);
+  mask-size: 260% 100%;
+  mask-position: 115% 0;
+  mask-repeat: no-repeat;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease;
 }
 
-.workspace-tab.has-activity .workspace-tab-dot {
+.workspace-tab.has-activity .workspace-tab-wave {
+  opacity: 1;
+  animation: workspace-wave 2.4s infinite;
+}
+
+@keyframes workspace-wave {
+  0% {
+    mask-position: 115% 0;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.35, 1);
+  }
+
+  76%,
+  100% {
+    mask-position: -15% 0;
+  }
+}
+
+/* An answer has come there: the word is lit, and a small cloud gathers at its shoulder with two lines written in it. */
+.workspace-tab.has-answer {
+  color: rgba(var(--fg-rgb), 0.92);
+}
+
+.workspace-tab-answer {
+  position: absolute;
+  top: -1px;
+  right: -13px;
+  width: 13px;
+  height: 13px;
+  color: rgb(var(--fg-rgb));
+  opacity: 0;
+  filter: blur(3px);
+  transform: scale(0.6);
+  pointer-events: none;
+  transition: opacity 0.35s ease, filter 0.35s ease, transform 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.workspace-tab-answer svg {
   display: block;
-  animation: workspace-dot-pulse 1.8s ease-in-out infinite;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
-@keyframes workspace-dot-pulse {
-  0%, 100% { opacity: 0.45; transform: scale(0.85); }
-  50% { opacity: 1; transform: scale(1.15); }
+.workspace-tab.has-answer .workspace-tab-answer {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+
+.answer-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.workspace-tab.has-answer .answer-line {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.5s cubic-bezier(0.32, 0.72, 0, 1) 0.34s;
+}
+
+.workspace-tab.has-answer .answer-line + .answer-line {
+  transition-delay: 0.58s;
 }
 
 @container sidebar-header (max-width: 195px) {
@@ -285,11 +343,17 @@ html[data-workspace="chat"]:not(.is-quick) .composer.is-chat-multiline:not(.is-a
   grid-row: 3;
 }
 
+html[data-workspace="chat"]:not(.is-quick) .composer.is-chat-multiline:not(.is-asking) > .media-bar {
+  grid-row: 4;
+}
+
 /* ---- Reduced Motion ---------------------------------------------------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
   .workspace-tab,
-  .workspace-tab-dot,
+  .workspace-tab-wave,
+  .workspace-tab-answer,
+  .answer-line,
   html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking) .composer-pair,
   html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking):has(.composer-send[working]) .composer-pair,
   html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking):has(.composer-actions.is-suggesting) .composer-pair {

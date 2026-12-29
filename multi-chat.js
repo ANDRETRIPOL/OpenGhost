@@ -97,6 +97,7 @@ function makeSlotId(existing = []) {
 function providerMark(provider) {
  const marks = window.ProviderMarks || {};
  if (provider === 'chatgpt') return marks.openai || ICONS.custom;
+ if (provider === 'grok') return marks.xai || ICONS.custom;
  if (provider === 'opencode-go') return marks.opencode || ICONS.custom;
  if (marks[provider]) return marks[provider];
  if (provider === 'local') return ICONS.local;
@@ -105,7 +106,7 @@ function providerMark(provider) {
 
 // Whose model it is, as the service that offers it says: the company it stands under in a list of many companies, the
 // author in an id of the form author/model, else the service itself. No model is known here by its name.
-const COMPANY = { chatgpt: 'openai' };
+const COMPANY = { chatgpt: 'openai', grok: 'xai' };
 const plainKey = text => String(text || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 function makerOf(model) {
  if (model?.group) return plainKey(model.group);
@@ -1174,8 +1175,8 @@ class MultiTurnView {
   const list = [...this.cards.values()];
   list.forEach((view, i) => {
    view.el.animate([
-    { opacity: 0, transform: 'translateY(16px) scale(0.975)' },
-    { opacity: 1, transform: 'none' },
+    { opacity: 0, transform: 'translateY(16px) scale(0.975)', filter: 'blur(4px)' },
+    { opacity: 1, transform: 'none', filter: 'blur(0px)' },
    ], { duration: 520, delay: i * 70, easing: EASE.out, fill: 'backwards' });
   });
  }
@@ -1206,7 +1207,10 @@ class MultiTurnView {
    view.extra.replaceChildren();
    view.status.hidden = false;
    view.status.classList.remove('is-gone');
-   if (!view.status.querySelector('ghost-thinking')) {
+   // An answer asked for again waits with a ghost once more, not with the last line of the work before (agent-line.js).
+   if (!view.status.querySelector('ghost-thinking') || view.status.classList.contains('is-told')) {
+    view.status.classList.remove('is-told');
+    view.status.style.animation = '';
     view.status.innerHTML = '<ghost-thinking></ghost-thinking><span class="agent-line"></span>';
    }
   }

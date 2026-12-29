@@ -66,9 +66,13 @@ html[data-workspace="chat"]:not(.is-quick) .composer.is-unconnected:not(.is-aski
   margin-top: 14px;
 }
 
+/* Where the plate is narrow (the quick chat, a chat in a split) the marks draw in, so the button stays on it. */
 .connect-services {
   display: flex;
+  flex: 0 1 auto;
+  align-items: center;
   gap: 6px;
+  min-width: 0;
   margin-left: -4px;
 }
 
@@ -90,9 +94,11 @@ html[data-workspace="chat"]:not(.is-quick) .composer.is-unconnected:not(.is-aski
 
 .connect-service {
   display: grid;
-  place-items: center;
+  flex: 0 1 auto;
   width: 36px;
-  height: 36px;
+  place-items: center;
+  min-width: 24px;
+  aspect-ratio: 1;
   padding: 0;
   border-radius: 50%;
   background: rgba(var(--fg-rgb), 0.06);

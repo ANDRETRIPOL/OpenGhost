@@ -1,6 +1,6 @@
 // A report of the app (app-stats.js), checked and turned into sums. Whatever does not look like the app's own numbers
 // is left out, so nobody's made-up report can move the totals far.
-export const PROVIDERS = new Set(['chatgpt', 'openai', 'anthropic', 'deepseek', 'openrouter', 'opencode-go', 'opencode', 'copilot', 'local', 'custom']);
+export const PROVIDERS = new Set(['chatgpt', 'openai', 'anthropic', 'grok', 'xai', 'deepseek', 'openrouter', 'opencode-go', 'opencode', 'copilot', 'local', 'custom']);
 const SYSTEMS = new Set(['windows', 'macos', 'linux']);
 const MOST = { active: 40, tokens: 300, hours: 400, back: 40, requests: 5000, request: 2_100_000 };
 const DAY = 86400000;
@@ -18,7 +18,7 @@ const list = (value, most) => Array.isArray(value) ? value.slice(0, most) : [];
 export const norm = id => String(id || '').toLowerCase().replace(/^~/, '').split(':')[0].replace(/\./g, '-').replace(/-20\d{6}$/, '');
 
 // Who made the model, whichever way it was reached: DeepSeek's own API, OpenRouter, OpenCode...
-const OWN = { deepseek: 'DeepSeek', openai: 'OpenAI', chatgpt: 'OpenAI', anthropic: 'Anthropic' };
+const OWN = { deepseek: 'DeepSeek', openai: 'OpenAI', chatgpt: 'OpenAI', anthropic: 'Anthropic', grok: 'xAI', xai: 'xAI' };
 const MAKERS = [
  ['DeepSeek', /deepseek/], ['Anthropic', /anthropic|claude/], ['OpenAI', /openai|gpt|codex|(^|\/)o[1-9]\b/], ['Google', /google|gemini|gemma/],
  ['Alibaba', /qwen|alibaba/], ['Moonshot AI', /moonshot|kimi/], ['Z.ai', /z-ai|zhipu|glm/], ['xAI', /x-ai|grok/],
@@ -43,7 +43,9 @@ export function modelOf(provider, model) {
 }
 
 // The price list: { 'anthropic/claude-haiku-5-5': [input, cached, written, output] }, dollars a token.
-const VENDOR = { deepseek: 'deepseek', openai: 'openai', chatgpt: 'openai', anthropic: 'anthropic' };
+const VENDOR = { deepseek: 'deepseek', openai: 'openai', chatgpt: 'openai', anthropic: 'anthropic', grok: 'x-ai', xai: 'x-ai' };
+// xAI sells one model under several names, with a date and with thinking on or off; the list has it once.
+const plain = name => name.replace(/-\d{4}(?=-|$)/, '').replace(/-(non-)?reasoning$/, '');
 export function parsePrices(models) {
  const out = {};
  for (const model of Array.isArray(models) ? models : []) {
@@ -60,6 +62,7 @@ export function priceOf(prices, provider, model) {
  if (provider === 'local' || provider === 'custom') return null;
  const name = norm(model), vendor = VENDOR[provider], bare = name.slice(name.lastIndexOf('/') + 1);
  if (vendor && prices[`${vendor}/${bare}`]) return prices[`${vendor}/${bare}`];
+ if (vendor === 'x-ai' && prices[`${vendor}/${plain(bare)}`]) return prices[`${vendor}/${plain(bare)}`];
  if (prices[name]) return prices[name];
  // A list may name a model with its date after it (`deepseek-v4-1-flash-1214`), or the way there may leave the maker out.
  const same = Object.keys(prices).filter(id => { const own = id.slice(id.indexOf('/') + 1); return (!vendor || id.startsWith(`${vendor}/`)) && (own === bare || (own.startsWith(`${bare}-`) && /^-\d{4,8}$/.test(own.slice(bare.length)))); }).sort();

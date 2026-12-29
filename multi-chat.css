@@ -685,7 +685,7 @@ html[data-workspace="chat"]:not(.is-quick) .composer:not(.is-asking):not(.has-mu
 
 .model-row-add.is-cap {
   opacity: 0.22 !important;
-  cursor: not-allowed;
+  cursor: not-allowed !important;
 }
 
 .model-row.is-multi-picked:not(.is-focus) {

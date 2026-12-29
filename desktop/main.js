@@ -26,6 +26,7 @@ const MCP = require('./mcp');
 const Plugins = require('./plugins');
 const Identity = require('./identity');
 const Telemetry = require('./telemetry');
+const Search = require('./search');
 
 const APP_ID = 'com.openghost.app';
 const ROOT = path.join(__dirname, '..');
@@ -239,8 +240,8 @@ ipcMain.handle('folder:release', (event, folder) => fromApp(event) && Tools.rele
 ipcMain.handle('store:read', (event, key) => readStore(key));
 // With the quick chat there are two windows over one store: each is told what the other has written.
 const told = (event, key) => { for (const other of BrowserWindow.getAllWindows()) if (other.webContents !== event.sender && !other.isDestroyed()) other.webContents.send('store:changed', key); };
-ipcMain.handle('store:write', (event, key, value) => writeStore(key, value).then(() => told(event, key)));
-ipcMain.handle('store:remove', (event, key) => removeStore(key).then(() => told(event, key)));
+ipcMain.handle('store:write', (event, key, value) => writeStore(key, value).then(() => { told(event, key); Search.written(key); }));
+ipcMain.handle('store:remove', (event, key) => removeStore(key).then(() => { told(event, key); Search.written(key); }));
 // The page sends its background once it opens and whenever the theme changes: the title bar buttons sit on it,
 // and the window shows it wherever the page has not painted yet, as while resizing.
 ipcMain.on('window:titlebar', (event, color, symbols) => {
@@ -524,6 +525,8 @@ if (process.argv.includes('--create-shortcut')) {
   // The app's name in the requests its page makes, and its statistics (desktop/telemetry.js).
   Identity.setup(session.defaultSession);
   Telemetry.setup({ fromApp });
+  // The search in the chats, by words and by meaning (desktop/search.js).
+  Search.register(fromApp);
   // A new version of the app (desktop/update.js), put in only while no agent works, here or in the quick chat.
   Update.setup({ fromApp, window: () => win, busy: () => working || Quick.working });
   if (!Quick.startHidden) showMain();

@@ -69,7 +69,23 @@ class SelectionMenu {
    this.hide();
    document.getSelection().removeAllRanges();
   }, true);
+  // Copied by the keys (or any other way the system has), the words are answered as a press on Copy is. The page's own copy
+  // is left to do it, so bold, lists and links go along; words in a field are the field's own business.
+  document.addEventListener('copy', event => {
+   if (!this.shown || !this.box || event.defaultPrevented) return;
+   if (event.target instanceof Element && event.target.closest('input, textarea, [contenteditable]:not([contenteditable="false"])')) return;
+   setTimeout(() => this.copied(), 0);
+  });
   window.addEventListener('resize', () => this.hide());
+ }
+
+ // Copied: the selection is let go, the sign turns into a tick, and the menu goes a moment later.
+ copied() {
+  if (!this.box) return;
+  this.copy.classList.add('is-copied');
+  clearTimeout(this.copying);
+  this.copying = setTimeout(() => this.hide(), COPIED);
+  document.getSelection().removeAllRanges();
  }
 
  get shown() {
@@ -121,7 +137,13 @@ class SelectionMenu {
  update() {
   if (this.down) return;
   const selection = document.getSelection();
-  if (!selection.rangeCount || selection.isCollapsed) { this.hide(); return; }
+  if (!selection.rangeCount || selection.isCollapsed) {
+   // Let go by the copy itself: the tick is still to be seen.
+   if (!this.copying) this.hide();
+   return;
+  }
+  // Other words selected meanwhile: the sign is the copy's own again.
+  if (this.copying) { clearTimeout(this.copying); this.copying = 0; this.copy.classList.remove('is-copied'); }
   const whole = selection.getRangeAt(0), found = this.source(whole), trimmed = found && found.range !== whole;
   // The selection itself shrinks back to the reply, so the highlight shows just what the menu will quote;
   // the change it makes brings this back round with the trimmed selection. Should it not take, the reply's part is used as it is.
@@ -182,6 +204,7 @@ class SelectionMenu {
 
  hide() {
   clearTimeout(this.copying);
+  this.copying = 0;
   this.copy.classList.remove('is-copied');
   this.el.classList.remove('is-shown');
   this.range = null;
@@ -193,13 +216,9 @@ class SelectionMenu {
   const button = event.target.closest('[data-action]');
   if (!button || !this.box) return;
   const { text, box } = this;
-  // Copied: the words stay selected, the sign turns into a tick, and the menu goes a moment later.
   if (button.dataset.action === 'copy') {
    navigator.clipboard.writeText(text).then(() => {
-    if (this.box !== box) return;
-    this.copy.classList.add('is-copied');
-    clearTimeout(this.copying);
-    this.copying = setTimeout(() => this.hide(), COPIED);
+    if (this.box === box) this.copied();
    }, () => {});
    return;
   }

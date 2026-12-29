@@ -5,7 +5,7 @@ const FOLLOW_DISTANCE = 48;
 // How long a user scroll gesture (wheel, touch, scrollbar drag, PageUp) stays armed so layout-shrink clamps during
 // streaming cannot be mistaken for the user scrolling up.
 const USER_SCROLL_TIME = 700;
-// The least time between two thoughts beside the ghost while the model thinks (Chat.think), in ms.
+// The least time between two thoughts in the ghost's place while the model thinks (Chat.think), in ms.
 const THINK = 2500;
 const FOLLOW_SPRING = [130, 23];
 const BOTTOM_SHOW = 120;
@@ -38,7 +38,9 @@ let useSeq = 0;
 const TITLE_PROMPT = 'Name this conversation in 2 to 5 words in the language of the user message. Reply with the name only, without quotes, emoji or a final period.';
 // `words`, `long`: a reply with more words than that, or that long, is the model talking, not a name.
 const TITLE_INPUT = { user: 1500, reply: 800, max: 60, words: 8, long: 120 };
-const CONTEXT = { reserve: 0.1, chars: 3.2, image: 1200 };
+// `video`: tokens a second of video takes with its sound, as Google counts it at a frame a second; corrected, as the rest
+// is, by what the provider really counted.
+const CONTEXT = { reserve: 0.1, chars: 3.2, image: 1200, video: 300 };
 // How many pages of PDFs go along with one message as pictures, at most.
 const PDF_PICTURES = 16;
 const COMPACT = {
@@ -53,6 +55,8 @@ const COMPACT = {
  part: 0.15,
  // How much a model can write when it never said: a summary longer than this could be cut off or refused.
  output: 8000,
+ // Between these shares of the limit the provider is asked for the exact size, where it tells it for nothing.
+ ask: [0.85, 1.25],
  // The last turns stay word for word as text: this many of the user's messages and this many replies.
  turns: { user: 2, assistant: 2 },
  // ...within this share of the window, so a pasted log or a long report can't fill the chat again at once.
@@ -590,10 +594,12 @@ const samePath = (a, b) => Library.samePath(a, b);
 
 // A video goes to the model as its place on the disk: the agent watches it with video_frames, as many frames and
 // wherever in it it needs.
-function videoBlock(head, item, video, agent) {
+// `shown`: the chat's model watches videos itself, and this one goes along whole.
+function videoBlock(head, item, video, agent, shown) {
  const facts = [`size="${FileKinds.formatSize(item.size)}"`];
  if (video.duration) facts.push(`duration="${video.duration.toFixed(1)} s"`);
  if (video.width) facts.push(`resolution="${video.width}×${video.height}"`);
+ if (shown) return `${head}${agent ? ` path="${attr(video.path)}"` : ''} ${facts.join(' ')}>A video, with this message as it is: watch it yourself.${agent ? ' Take single frames of it with video_frames at this path only for a close look, or to show or save them.' : ''}</file>`;
  if (!video.path || !agent) return `${head} ${facts.join(' ')}>A video the app can't show you; only its name and these details are known.</file>`;
  const say = video.duration && !video.width ? 'A video file with sound only, no picture.' : 'A video. Watch it with video_frames at this path.';
  return `${head} path="${attr(video.path)}" ${facts.join(' ')}>${say}</file>`;
@@ -614,13 +620,13 @@ function pdfNote(item, payload, shown, agent) {
 
 // A file the agent may have to open itself comes with its place on the disk: a PDF, a file read only in part, and one
 // the app could not read at all. `shown` is the pages of a PDF that go along as pictures.
-function fileBlock(item, payload, agent, shown = []) {
+function fileBlock(item, payload, agent, shown = [], watched = false) {
  let head = `<file name="${attr(item.name)}"`;
  if (item.note) head += ` note="${attr(item.note)}"`;
  const place = agent && payload.path ? ` path="${attr(payload.path)}"` : '';
  const pages = payload.pdf && payload.pages ? ` pages="${payload.pages}"` : '';
  if (payload.type === 'text') return `${head}${place}${pages}${payload.truncated ? ' truncated="true"' : ''}>\n${payload.text}\n</file>${payload.pdf ? pdfNote(item, payload, shown, agent) : ''}`;
- if (payload.type === 'video') return videoBlock(head, item, payload, agent);
+ if (payload.type === 'video') return videoBlock(head, item, payload, agent, watched);
  const open = place ? ' Open it from its path with your tools if you need what is in it.' : '';
  head += `${place}${pages} size="${FileKinds.formatSize(item.size)}"`;
  if (payload.pdf && shown.length) {
@@ -635,10 +641,12 @@ function fileBlock(item, payload, agent, shown = []) {
 // `agent`: the chat's model has the agent's tools, so a video can be watched and any page of a PDF looked at.
 // The pictures of a message's own images come first, in the order of its attachments (a chat opened again counts on
 // that); the pages of its PDFs follow them, PDF_PICTURES of them at most in one message.
-async function userContent({ text, attachments }, agent) {
+// `watches`: whether the chat's model takes this video as it is (Providers.watches). Only its place on the disk is kept in
+// the message: the bytes are read for each request (desktop/videos.js).
+async function userContent({ text, attachments }, agent, watches = () => false) {
  if (!attachments.length) return text;
  const payloads = await Promise.all(attachments.map(item => item.ready));
- const parts = [], files = [], pages = [];
+ const parts = [], files = [], pages = [], films = [];
  let room = PDF_PICTURES;
  attachments.forEach((item, k) => {
   const payload = payloads[k];
@@ -646,7 +654,10 @@ async function userContent({ text, attachments }, agent) {
    const shown = (payload.pictures || []).slice(0, room);
    room -= shown.length;
    for (const picture of shown) pages.push({ type: 'text', text: `Page ${picture.page} of ${item.name}` }, { type: 'image_url', image_url: { url: picture.url } });
-   files.push(fileBlock(item, payload, agent, shown));
+   // One the app's own player can't open (a phone's HEVC) goes too: the model may read what the app can't. Sound alone doesn't.
+   const watched = payload.type === 'video' && !(payload.duration && !payload.width) && watches({ path: payload.path, size: item.size });
+   if (watched) films.push({ type: 'text', text: `Video ${item.name}:` }, { type: 'video_url', video_url: { path: payload.path, name: item.name, size: item.size, duration: payload.duration || 0 } });
+   files.push(fileBlock(item, payload, agent, shown, watched));
    return;
   }
   const annText = item.annotations?.length
@@ -660,7 +671,7 @@ async function userContent({ text, attachments }, agent) {
   const label = [`Image ${item.name}${originHint}${item.note ? `. The user's note: ${item.note}` : ''}`, annText].filter(Boolean).join('\n');
   parts.push({ type: 'text', text: label }, { type: 'image_url', image_url: { url: payload.url } });
  });
- parts.push(...pages);
+ parts.push(...pages, ...films);
  const body = [...files, text].filter(Boolean).join('\n\n');
  if (!parts.length) return body;
  if (body) parts.push({ type: 'text', text: body });
@@ -784,18 +795,23 @@ function assistantStep({ content, reasoning, toolCalls = [], native }) {
 }
 
 function estimate(messages) {
- let chars = 0, images = 0;
+ let chars = 0, images = 0, seconds = 0;
  const add = value => {
   if (typeof value === 'string') chars += value.length;
-  else if (Array.isArray(value)) for (const part of value) part.type === 'image_url' ? images++ : add(part.text);
+  else if (Array.isArray(value)) for (const part of value) part.type === 'image_url' ? images++ : part.type === 'video_url' ? seconds += part.video_url?.duration || 0 : add(part.text);
  };
  for (const message of messages) {
   add(message.content);
   add(message.reasoning_content);
   for (const call of message.tool_calls || []) add(call.function.arguments);
  }
- return Math.ceil(chars / CONTEXT.chars) + images * CONTEXT.image;
+ return Math.ceil(chars / CONTEXT.chars) + images * CONTEXT.image + Math.ceil(seconds * CONTEXT.video);
 }
+
+// The whole of a request as the app counts it: its messages and the tools that go with them.
+const weigh = (messages, tools) => estimate(messages) + Math.ceil(JSON.stringify(tools || []).length / CONTEXT.chars);
+// How a provider's count of a request compares with the app's own of the same one: the app's next counts are corrected by it.
+const ratioOf = (real, counted) => real > 0 && counted > 0 ? Math.min(3, Math.max(0.8, real / counted)) : 0;
 
 const textOf = content => typeof content === 'string' ? content : (content || []).filter(part => part.type === 'text').map(part => part.text).join('\n');
 
@@ -946,6 +962,12 @@ const MODE_MOVE_NOTES = {
  head: 'Workspace mode change:',
  toChat: 'Workspace mode change:\nThis chat was moved from Ghost agent mode to Chat mode. Earlier Ghost tool work (files, terminal, browser, MCP, plugins, helpers) is provided above as plain text for context only. Those agent tools are NOT available in Chat mode — do not claim to run commands, read/edit local files, drive the browser, or call MCP tools; discuss, research, and analyze using the context above (and web search if available).',
  toGhost: 'Workspace mode change:\nThis chat was moved from Chat mode to Ghost agent mode. You now have full agent tools (files, terminal, browser, MCP, helpers) and can act directly on the earlier discussion and research.',
+};
+
+// Told to the agent of a chat the user took to another folder: what was said before still speaks of the old one.
+const FOLDER_MOVE_NOTE = {
+ head: 'Project folder change:',
+ text: (from, to) => `Project folder change:\nThe user moved this chat to another folder. You now work in ${to}; before that it was ${from}. Relative paths, file contents and command results from before the move belong to the old folder, and no files were moved with the chat. Look at the new folder before you rely on what you know of the old one.`,
 };
 
 // The messages some entries of a chat go to the model as. `reader` is the model that will read them: a step another
@@ -1255,6 +1277,10 @@ class Chat {
    else window.open(url, '_blank', 'noopener');
   });
   thread.addEventListener('diagram-edit', event => this.onDiagramEdit(event));
+  thread.addEventListener('mode-switch-card', event => this.onModeSwitchCard(event));
+  thread.addEventListener('mode-card-state', event => {
+   event.detail.state = this.modeCardState(event.target.closest?.('.thread-list')?.__conversation || this.active, event.detail.to);
+  });
   thread.addEventListener('stats-remove', event => this.onStatsRemove(event));
   bottom.addEventListener('scroll-bottom', () => this.scrollToBottom());
   this.rowGlide = new RowGlide(thread);
@@ -1327,6 +1353,7 @@ class Chat {
    if (item?.role === 'assistant' && item.chosen && item.context > 0 && (!config || item.model === config.id)) {
     const after = msgs.slice(k + 1).filter(m => m.role === 'user');
     state.real = item.context;
+    state.known = k + 1;
     state.tokens = item.context + (after.length ? estimate(after) : 0);
     return;
    }
@@ -1335,6 +1362,7 @@ class Chat {
     if (resp && (!config || resp.model === config.id)) {
      const after = msgs.slice(k + 1).filter(m => m.role === 'user');
      state.real = resp.context;
+     state.known = k + 1;
      state.tokens = resp.context + (after.length ? estimate(after) : 0);
      return;
     }
@@ -1809,6 +1837,31 @@ class Chat {
   return Math.ceil(used + guessed * ((conv.ratio || 1) - 1));
  }
 
+ // A chat just opened has the provider's own size of its latest request (kept with it) but not how the app's counts
+ // compare with it. Both are there to be compared again: the same messages are counted once more, so what is added now
+ // is already corrected by this chat's own measure, before anything is sent.
+ async recall(conv) {
+  const known = conv.known || 0;
+  conv.known = 0;
+  if (conv.ratio || !known || !(conv.real > 0) || conv.messages.length < known) return;
+  const past = Object.create(conv, { messages: { value: conv.messages.slice(0, known) } });
+  const system = (await this.system(conv)).map(content => ({ role: 'system', content }));
+  conv.ratio = ratioOf(conv.real, weigh([...system, ...withPictures(this.history(past), UserContext.pictures())], this.activeTools(conv)));
+  conv.base = this.countBase(conv, system);
+ }
+
+ // The size of the next request from the provider itself, where it tells one for nothing (Providers.count). Asked only
+ // near the limit, where the app's guess of what was added could be wrong either way. → the size, or 0.
+ async asked(conv, turn, guess, plan) {
+  if (!plan.on || !Providers.count || guess < plan.limit * COMPACT.ask[0] || guess > plan.limit * COMPACT.ask[1] || (conv.tokens || 0) <= (conv.real || 0)) return 0;
+  const messages = [...(await this.system(conv)).map(content => ({ role: 'system', content })), ...withPictures(this.history(conv), UserContext.pictures())];
+  const tools = this.activeTools(conv), size = await Providers.count(turn.config, { messages, tools, signal: turn.controller.signal });
+  if (!(size > 0)) return 0;
+  conv.tokens = conv.real = size;
+  conv.ratio = ratioOf(size, weigh(messages, tools)) || conv.ratio;
+  return size;
+ }
+
  // Whether the chat has turns no summary covers yet: a new model would need them compacted first.
  hasHistory(conv = this.active) {
   const messages = conv?.messages || [], last = messages.findLastIndex(entry => entry.role === 'compact' && !entry.slot);
@@ -1931,12 +1984,16 @@ class Chat {
 
  // True while anything in this chat is actively running: main turn (single or multi-model), helpers, background jobs, or mini chat.
  isChatActive(id) {
+  // An agent at work in the chat, its mini chat's too: that one goes by the same id.
+  if ([...Desk.seats.values()].some(seat => seat.conv.id === id)) return true;
+  // Or in the quick chat's window, which tells of it (quick-chat.js).
+  if (Chat.elsewhere?.has(id)) return true;
   const conv = this.conversations.get(id);
   if (!conv) return false;
   if (conv.turn || conv.loading) return true;
   if ((window.Helpers?.working?.(conv)?.length || 0) > 0) return true;
   if (this.jobsRunning?.(conv)) return true;
-  if (conv.mini?.turn) return true;
+  if (window.MiniChat?.all?.().some(mini => mini.origin === conv && mini.chat.busy)) return true;
   return false;
  }
 
@@ -1959,6 +2016,8 @@ class Chat {
   const next = target === 'chat' || target === 'ghost' ? target : check.target;
   const toPlain = next === 'chat';
   if ((record.kind === 'chat') === toPlain) return false;
+  // The mini chat over it was opened with the tools of the old mode. Opened again, it takes those of the new one.
+  for (const mini of window.MiniChat?.all?.() || []) if (mini.origin.id === id) mini.open ? mini.close({ stop: true }) : mini.destroy();
 
   const conv = this.conversations.get(id) || null;
   const patch = { kind: toPlain ? 'chat' : '' };
@@ -2037,7 +2096,80 @@ class Chat {
    this.onPlan?.(conv);
    this.onChange?.();
   }
+  window.ModeSwitchCard?.syncAll?.(conv?.list || this.thread);
   return true;
+ }
+
+ // What a card that offers to move the chat (mode-switch-card.js) can do now: ready, done, or what stands in its way.
+ modeCardState(conv, to) {
+  if (window.openghost?.quick) return 'elsewhere';
+  const record = conv?.id ? this.library.chat(conv.id) : null;
+  if (!record) return 'busy';
+  if ((record.kind === 'chat' ? 'chat' : 'ghost') === to) return 'done';
+  const check = this.canMoveWorkspace(conv.id);
+  return check.ok ? 'ready' : check.reason === 'routine' ? 'routine' : 'busy';
+ }
+
+ onModeSwitchCard(event) {
+  const conv = event.target?.closest?.('.thread-list')?.__conversation || this.active;
+  return this.moveByCard(conv, event.detail || {});
+ }
+
+ moveByCard(conv, { to, text = '', from = null }) {
+  // In a split view the move closes the second half, so the main chat makes it.
+  const main = this.workspace?.chat || this;
+  if (main !== this) return main.moveByCard(conv, { to, text, from });
+  if ((to !== 'ghost' && to !== 'chat') || this.modeCardState(conv, to) !== 'ready' || !this.moveWorkspace(conv.id, to)) {
+   window.ModeSwitchCard?.syncAll?.(conv?.list || this.thread);
+   return false;
+  }
+  if (to === 'ghost' && text.trim()) this.suggest(conv.id, text.trim(), from);
+  return true;
+ }
+
+ // Puts a message the model wrote into the field of the chat, once that chat is on screen. Never sends it.
+ async suggest(id, text, from = null) {
+  for (let k = 0; k < 60 && this.active?.id !== id; k++) await new Promise(done => setTimeout(done, 50));
+  if (this.active?.id !== id) return false;
+  await this.flyToField(text, from);
+  if (this.active?.id !== id) return false;
+  this.onRecall?.({ rest: text, quotes: [], attachments: [] });
+  return true;
+ }
+
+ // The words leave the card and come down into the field.
+ async flyToField(text, from) {
+  const field = this.main?.querySelector?.('.composer-field');
+  if (!from || !field || !document.body.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const el = document.createElement('p');
+  el.className = 'msc-flight';
+  el.textContent = text;
+  Object.assign(el.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
+  document.body.append(el);
+  // The field changes its shape on the way to the other mode, so the words follow where it is by now.
+  const TIME = 560, start = performance.now();
+  await new Promise(done => {
+   // A window out of sight draws no frames, and the words must reach the field all the same.
+   setTimeout(done, TIME * 2);
+   const step = now => {
+    const part = Math.min(1, Math.max(0, now - start) / TIME), k = part < 0.5 ? 4 * part ** 3 : 1 - (2 - 2 * part) ** 3 / 2;
+    const to = field.getBoundingClientRect();
+    el.style.transform = `translate(${(to.left - from.left) * k}px, ${(to.top - from.top) * k}px)`;
+    // Gone just before they land, or they would lie over the words the empty field shows.
+    el.style.opacity = String(Math.min(1, Math.max(0, (0.8 - part) / 0.3)));
+    if (part < 1 && field.isConnected) requestAnimationFrame(step);
+    else done();
+   };
+   requestAnimationFrame(step);
+  });
+  el.remove();
+ }
+
+ // An idle Ghost chat can go to another folder, or with none to the chats without one. While something in it is at work it
+ // stays: the folder would change under a running agent.
+ moveFolder(id, folder) {
+  if (this.library.chat(id)?.kind === 'chat' || !this.canMoveWorkspace(id).ok) return false;
+  return !!this.library.move(id, folder);
  }
 
  // A reply came while the chat was not on screen. Kept with the chat in the list too, so it is still marked after a restart.
@@ -2094,6 +2226,7 @@ class Chat {
     conv.loading = true;
     conv.ready = Promise.resolve(this.load(conv)).finally(() => {
      conv.loading = false;
+     window.ModeSwitchCard?.syncAll?.(conv.list);
      if (!this.viewOf(conv)) this.scheduleTrim();
     });
    }
@@ -2162,6 +2295,7 @@ class Chat {
    conv.messages = messages;
    conv.tokens = tokens;
    conv.real = tokens;
+   conv.known = messages.length;
    conv.pad = pad || null;
    conv.brief = plain ? '' : (brief || '');
    // Freeze the old application-wide preference once for a legacy chat. Never replace another chat's choice.
@@ -2744,8 +2878,10 @@ class Chat {
   if (back) { this.open(back.dataset.chat); return; }
   const button = event.target.closest('.md-copy');
   if (!button) return;
-  const own = button.classList.contains('message-copy');
-  const text = own ? this.copyText(button.closest('.message')) : button.closest('.md-code, .md-calc').querySelector('pre').textContent;
+  const own = button.classList.contains('message-copy'), block = button.closest('.md-code, .md-calc');
+  // The tools of an answer's card (multi-chat.js) look like this button and do their own work.
+  if (!own && !block) return;
+  const text = own ? this.copyText(button.closest('.message')) : block.querySelector('pre').textContent;
   try {
    await navigator.clipboard.writeText(text);
   } catch {
@@ -2875,7 +3011,9 @@ class Chat {
 
  // The message as the model gets it, once every attachment is read; a video's place and frame are known only then.
  async compose(conv, entry, prompt) {
-  const base = await userContent(prompt, this.agent(conv));
+  // With several models answering at once, a video goes along if one of them watches it; the others are told of it in words.
+  const slots = this.slotsOf(conv), takers = slots.length >= 2 ? slots.map(slot => this.slotConfig(conv, slot)) : [this.config(conv)];
+  const base = await userContent(prompt, this.agent(conv), file => takers.some(config => Providers.watches?.(config, file)));
   entry.content = this.isPlainChat(conv) ? base : await this.withSkills(conv, base, prompt.text);
   entry.attachments = prompt.attachments.map(slim);
  }
@@ -3267,9 +3405,11 @@ class Chat {
    let told = false;
    if (calls.length && this.prepareHelperBatch) await this.prepareHelperBatch(conv, turn, calls);
    for (const call of calls) {
-    const result = turn.controller.signal.aborted ? TOOL_NOTES.cancelled
+    const before = turn.deed, result = turn.controller.signal.aborted ? TOOL_NOTES.cancelled
      : this.heldForMessage(turn, call.function.name) ? TOOL_NOTES.notDone
      : await this.useTool(conv, turn, part.view, call);
+    // Only a step that was told of: a quiet one that failed is not laid to the step before it.
+    if (turn.deed !== before) this.sayFailed(turn, part.view, typeof result === 'string' ? result : result.text);
     const output = await this.ruleAfter(conv, turn, turn.ruleSteps?.get(call.id), typeof result === 'string' ? result : result.text);
     part.entry.steps.push({ role: 'tool', tool_call_id: call.id, content: output });
     conv.tokens += Math.ceil(output.length / CONTEXT.chars);
@@ -3399,6 +3539,12 @@ class Chat {
   if (state !== told(TOOL_NOTES.state)) out.push({ role: 'user', content: state });
   if ((conv.messages || []).some(e => e?.role === 'mode-move' && e.to === 'ghost') && told(MODE_MOVE_NOTES.head) !== MODE_MOVE_NOTES.toGhost) {
    out.push({ role: 'user', content: MODE_MOVE_NOTES.toGhost });
+  }
+  // The folder the chat worked in before the user took it to this one.
+  const from = (this instanceof SideChat ? this.origin : conv).record?.moved?.from;
+  if (from) {
+   const note = FOLDER_MOVE_NOTE.text(from, this.cwd(conv));
+   if (note !== told(FOLDER_MOVE_NOTE.head)) out.push({ role: 'user', content: note });
   }
   // A browser that holds nothing gets no note, unless an earlier note says it held something.
   const held = this.browserOf(conv)?.context(this.seat(conv)) || '', before = told(TOOL_NOTES.browser);
@@ -3742,10 +3888,11 @@ class Chat {
     finish = stopReason || 'stop';
     const images = [];
     for (const call of calls) {
-     const res = controller.signal.aborted
+     const before = lane.deed, res = controller.signal.aborted
       ? TOOL_NOTES.cancelled
       : await this.useSlotTool(conv, turn, lane, call);
      const output = typeof res === 'string' ? res : res.text;
+     if (lane.deed !== before && lane.deed?.sort && AgentLine.failed?.(output)) this.sayLane(lane, { ...lane.deed, failed: lane.failures = (lane.failures || 0) + 1 });
      resp.steps.push({ role: 'tool', tool_call_id: call.id, content: output });
      state.tokens += Math.ceil(output.length / CONTEXT.chars);
      if (res?.images?.length) images.push(...res.images);
@@ -3800,6 +3947,12 @@ class Chat {
   const allowAsk = !lane.fuse && !turn.second;
   const system = (await this.systemFor(conv, config, { ask: allowAsk })).map(content => ({ role: 'system', content }));
   const tools = this.chatToolsFor(conv, config, { ask: allowAsk });
+  // A chat just opened: as in recall(), for this model's own lane.
+  if (!state.ratio && state.known && state.real > 0 && conv.messages.length >= state.known) {
+   const past = Object.create(conv, { messages: { value: conv.messages.slice(0, state.known) } });
+   state.ratio = ratioOf(state.real, weigh([...system, ...withPictures(this.historyForSlot(past, slot.id, config.id), UserContext.pictures())], tools));
+  }
+  state.known = 0;
   const rawBase = estimate(system) + estimate(this.notes(conv, [])) + Math.ceil(JSON.stringify(tools || []).length / CONTEXT.chars) + UserContext.pictures().length * CONTEXT.image;
   state.base = Math.ceil(rawBase * (state.ratio || 1));
   const plan = this.spanForSlot(conv, config, state);
@@ -3963,7 +4116,7 @@ class Chat {
   const seamAt = (state.sent || 0) - 1;
   if (seamAt >= 0 && messages[seamAt]) messages[seamAt] = { ...messages[seamAt], cache: true };
   messages.push(...notes);
-  const counted = estimate(messages);
+  const counted = weigh(messages, tools);
   const keep = step => {
    resp.steps.push(...notes, ...(step ? [step] : []));
    state.sent = messages.length;
@@ -4024,7 +4177,7 @@ class Chat {
   state.tokens = usage ? (usage.total_tokens || usage.prompt_tokens + usage.completion_tokens) : estimate(messages) + estimate([resp.steps.at(-1)]);
   state.real = usage ? state.tokens : 0;
   resp.context = state.tokens;
-  if (usage?.prompt_tokens > 0 && counted > 0) state.ratio = Math.min(3, Math.max(0.8, usage.prompt_tokens / counted));
+  state.ratio = ratioOf(usage?.prompt_tokens, counted) || state.ratio;
   const calls = resp.steps.at(-1).tool_calls || [];
   if (calls.length) {
    view?.stream?.checkpoint?.();
@@ -4189,6 +4342,7 @@ class Chat {
    if (conv.record && this.library.chat(conv.id)) this.library.update(conv.id, { unread: true });
   }
   window.MessageDates?.sync(conv.list);
+  window.ModeSwitchCard?.syncAll?.(conv.list);
   this.onChange();
   this.viewOf(conv)?.followBottom();
 
@@ -4486,7 +4640,7 @@ class Chat {
   const notes = [...this.notes(conv, messages), ...this.backgroundNotes(conv), ...this.browserControlNotes(conv)], at = this.seam(conv, messages);
   if (messages[at]) messages[at] = { ...messages[at], cache: true };
   messages.push(...notes);
-  const counted = estimate(messages);
+  const tools = this.activeTools(conv), counted = weigh(messages, tools);
   // What was sent stays in the chat with the reply to it, the notes included, and the next request is told where this one ended.
   const keep = step => {
    part.entry.steps.push(...notes, ...(step ? [step] : []));
@@ -4496,11 +4650,11 @@ class Chat {
   try {
    result = await Providers.stream(turn.config, {
     messages,
-    tools: this.activeTools(conv),
+    tools,
     signal: this.stepSignal(turn),
     session: this.session(conv),
     retryBudget: turn.retryBudget ||= { used: 0 },
-    // The model thinks before it acts: said beside the ghost, where the last step's words would stay otherwise, with
+    // The model thinks before it acts: said in the ghost's place, where the last step's words would stay otherwise, with
     // what it thinks about (agent-line.js).
     onReasoning: (delta, stream) => { this.connected(turn); this.think(turn, view, stream.reasoning); },
     onContent: (delta, stream) => {
@@ -4558,8 +4712,7 @@ class Chat {
   conv.real = usage ? conv.tokens : 0;
   // Whether the provider read this request from its cache, for a summary that would be read from there too (digest).
   conv.warm = usage?.prompt_tokens > 0 ? { model: turn.config.id, effort: turn.config.effort, speed: turn.config.speed, share: this.cachedOf(usage) / usage.prompt_tokens, at: Date.now() } : null;
-  // How the provider's count of this request compares with the app's own: the app's next counts are corrected by it.
-  if (usage?.prompt_tokens > 0 && counted > 0) conv.ratio = Math.min(3, Math.max(0.8, usage.prompt_tokens / counted));
+  conv.ratio = ratioOf(usage?.prompt_tokens, counted) || conv.ratio;
   const calls = part.entry.steps.at(-1).tool_calls || [];
   if (calls.length) {
    view.stream.checkpoint?.();
@@ -4900,7 +5053,7 @@ class Chat {
   else if (ruled?.asks === false) asks = false;
   if (asks && this.modeOf(conv) === 'auto' && ruled?.asks !== true && !turn.queue.length && window.AutoJudge?.enabled?.()) {
    if (!window.AutoJudge.isHardRedLine(name, args, { cwd, apart, panel: browserPanel })) {
-    this.say(turn, view, { verb: I18n.t('deed.checking'), what: '' });
+    this.say(turn, view, { verb: I18n.t('deed.checking'), what: '', sort: 'check' });
     const judged = await window.AutoJudge.evaluate({ conv, turn, settings: this.settings, name, args, cwd, apart, panel: browserPanel, signal: turn.controller.signal });
     if (judged?.usage) this.owe(conv, judged.usage);
     if (judged?.verdict === 'allow' && !turn.controller.signal.aborted && !turn.queue.length) asks = false;
@@ -4921,7 +5074,7 @@ class Chat {
   if (name === 'mcp_manage') return this.useMcp(conv, turn, view, args);
   if (name === 'plugin_manage') return this.usePlugin(conv, turn, view, args);
   if (name === 'show_pictures') return this.usePictures(conv, turn, view, args, { cwd, apart });
-  // What the step does, in the line beside the ghost; the next step's words take its place (agent-line.js).
+  // What the step does, in the line in the ghost's place; the next step's words take its place (agent-line.js).
   this.say(turn, view, AgentLine.deed(name, args, cwd, apart));
   const panel = name.startsWith('browser_') ? browserPanel : null;
   // While the user has the browser the agent waits for it: the note to answer with if the wait ended some other way
@@ -5248,8 +5401,10 @@ class Chat {
    if (conv.record && this.library.chat(conv.id)) this.library.update(conv.id, { unread: true });
   }
   this.dismissGhost(view);
+  window.ModeSwitchCard?.syncAll?.(conv.list);
   this.onChange();
   await view.stream.finish();
+  window.ModeSwitchCard?.syncAll?.(conv.list);
   view.el.classList.remove('is-streaming');
   const text = !!entry.content.trim();
   let noted = true;
@@ -5348,8 +5503,9 @@ class Chat {
  }
 
  async compactIfNeeded(conv, turn) {
-  const used = conv.tokens || estimate(this.history(conv)), plan = this.span(conv, turn.config);
-  if (this.ahead(conv, used, plan) < plan.limit) return;
+  await this.recall(conv);
+  const used = conv.tokens || estimate(this.history(conv)), plan = this.span(conv, turn.config), guess = this.ahead(conv, used, plan);
+  if ((await this.asked(conv, turn, guess, plan) || guess) < plan.limit) return;
   // In economy a turn makes so many summaries at most; past them it goes on over the limit, and the agent is told once
   // (COMPACT.perTurn). Outside economy the window itself is the limit, and the summary always comes.
   if (plan.on && (turn.compacts || 0) >= COMPACT.perTurn) {
@@ -5851,7 +6007,7 @@ class Chat {
    conv = new Conversation(record);
    this.conversations.set(item.chat, conv);
    conv.loading = true;
-   conv.ready = Promise.resolve(this.load(conv)).finally(() => { conv.loading = false; });
+   conv.ready = Promise.resolve(this.load(conv)).finally(() => { conv.loading = false; window.ModeSwitchCard?.syncAll?.(conv.list); });
   }
   if (conv.locked) return;
   conv.pinnedByRoutine = (conv.pinnedByRoutine || 0) + 1;
@@ -6770,10 +6926,13 @@ class Chat {
   // What went at the full price: new tokens and the model's own words; what the provider read from its cache costs a
   // fraction.
   const slots = this.slotsOf(conv);
-  let ctxUsed = conv.tokens || 0, ctxWindow = this.settings.windowOf(this.modelOf(conv));
+  // The chat is as full as its limit says, not the window: where a longer request would cost more it is summarized long
+  // before the window ends (economy.js), and that is where it ends for the user.
+  const plan = this.span(conv);
+  let ctxUsed = conv.tokens || 0, ctxWindow = this.settings.windowOf(this.modelOf(conv)), ctxLimit = plan.on ? plan.limit : 0;
   if (slots.length >= 2) {
    const top = slots.map(s => this.slotContextInfo(conv, s)).sort((a, b) => b.fill - a.fill)[0];
-   if (top) { ctxUsed = top.used; ctxWindow = top.window; }
+   if (top) { ctxUsed = top.used; ctxWindow = top.window; ctxLimit = top.economyOn ? top.limit : 0; }
   }
   return {
    version: 1,
@@ -6783,7 +6942,7 @@ class Chat {
    }),
    turns: [...turns.values()].map(({ model, spent }) => ({ m: order.indexOf(model), t: spent.input + spent.output, c: spent.cached })),
    mini,
-   context: { used: ctxUsed, window: ctxWindow },
+   context: { used: ctxUsed, window: ctxWindow, ...(ctxLimit && ctxLimit < ctxWindow ? { limit: ctxLimit } : {}) },
    uncounted: uncounted.size,
   };
  }
@@ -6820,6 +6979,33 @@ class Chat {
   if (conv.record && this.library.chat(conv.id)) this.library.saveMessages(conv.id, conv.messages, conv.tokens);
  }
 
+ // One shared path for naming a chat or a routine: keeps the chat unmarked until the model actually answers, so a
+ // failed request (rate limit, lost network, app closed in flight) is tried again on the next reply, while `naming`
+ // stops two requests from running for the same chat at once.
+ async askName(id, config, content) {
+  const record = this.library.chat(id);
+  if (!record || record.named || record.renamed) return;
+  const pending = this.naming ||= new Set();
+  if (pending.has(id)) return;
+  pending.add(id);
+  try {
+   const title = await Providers.complete(config, {
+    messages: [{ role: 'system', content: TITLE_PROMPT }, { role: 'user', content }],
+   });
+   const said = String(title || '').replace(/^[\s"'«“„]+|[\s"'»”.!]+$/g, '').replace(/\s+/g, ' ');
+   if (!said) return;
+   // Asked for two to five words, some models think aloud instead: the chat then keeps the name it had.
+   const clean = said.length > TITLE_INPUT.long || said.split(' ').length > TITLE_INPUT.words ? '' : said.slice(0, TITLE_INPUT.max);
+   const current = this.library.chat(id);
+   if (!current || current.named) return;
+   if (current.lock && this.library.keys && !this.library.keys.has(id)) return;
+   // A chat renamed by hand while the name was on its way keeps the user's name.
+   this.library.update(id, clean && !current.renamed ? { title: clean, named: true } : { named: true });
+  } catch {} finally {
+   pending.delete(id);
+  }
+ }
+
  async name(conv, config) {
   // A fork is named by where it went from its mark on, not by what it shares with its chat.
   const after = conv.messages.slice(conv.messages.findLastIndex(entry => entry.role === 'fork') + 1);
@@ -6827,21 +7013,8 @@ class Chat {
   const replyEntry = after.find(entry => (entry.role === 'assistant' && entry.content?.trim()) || (entry.role === 'multi' && (entry.responses || []).some(r => r.content?.trim())));
   const reply = replyEntry?.role === 'multi' ? (window.MultiChat?.pickedResponse?.(replyEntry) || replyEntry.responses.find(r => r.content?.trim())) : replyEntry;
   if (!user || !reply?.content?.trim()) return;
-  this.library.update(id, { named: true });
   const asked = user.text || (user.attachments || []).map(item => item.name).join(', ');
-  try {
-   const title = await Providers.complete(config, {
-    messages: [
-     { role: 'system', content: TITLE_PROMPT },
-     { role: 'user', content: `${asked.slice(0, TITLE_INPUT.user)}\n\n${reply.content.slice(0, TITLE_INPUT.reply)}` },
-    ],
-   });
-   const said = title.replace(/^[\s"'«“„]+|[\s"'»”.!]+$/g, '').replace(/\s+/g, ' ');
-   // Asked for two to five words, some models think aloud instead: the chat then keeps the name it had.
-   const clean = said.length > TITLE_INPUT.long || said.split(' ').length > TITLE_INPUT.words ? '' : said.slice(0, TITLE_INPUT.max);
-   // A chat renamed by hand while the name was on its way keeps the user's name.
-   if (clean && this.library.chat(id) && !this.library.chat(id).renamed) this.library.update(id, { title: clean });
-  } catch {}
+  return this.askName(id, config, `${asked.slice(0, TITLE_INPUT.user)}\n\n${reply.content.slice(0, TITLE_INPUT.reply)}`);
  }
 
  // A routine's own chat is named from its task at once, as a chat is from its first exchange, so the sidebar shows a
@@ -6849,13 +7022,7 @@ class Chat {
  async nameRoutine(id, text) {
   const record = this.library.chat(id), config = record && this.config({ record });
   if (!config?.ready) return;
-  this.library.update(id, { named: true });
-  try {
-   const said = (await Providers.complete(config, { messages: [{ role: 'system', content: TITLE_PROMPT }, { role: 'user', content: text.slice(0, TITLE_INPUT.user) }] }))
-    .replace(/^[\s"'«“„]+|[\s"'»”.!]+$/g, '').replace(/\s+/g, ' ');
-   const clean = said.length > TITLE_INPUT.long || said.split(' ').length > TITLE_INPUT.words ? '' : said.slice(0, TITLE_INPUT.max);
-   if (clean && this.library.chat(id) && !this.library.chat(id).renamed) this.library.update(id, { title: clean });
-  } catch {}
+  return this.askName(id, config, text.slice(0, TITLE_INPUT.user));
  }
 
  restore(conv) {
@@ -6884,6 +7051,43 @@ class Chat {
   window.MessageDates?.sync(conv.list);
   MessageFold.settle(conv.list);
   settle(conv.list);
+ }
+
+ // The place in the chat the search found: `m`, the message; `text` and `marks`, the words as the search showed them.
+ // The chat stands with it in its upper middle, and the words are lit for a moment.
+ async showSaid({ m, text, marks = [] }) {
+  const conv = this.active, entry = conv?.messages[m], node = entry && this.nodes.get(entry);
+  if (!node?.isConnected) return;
+  this.follow = false;
+  node.__fill?.();
+  const want = new Set((text.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter(word => word.length > 2));
+  let place = node, best = 0;
+  for (const block of node.querySelectorAll('p, li, td, th, h1, h2, h3, h4, h5, h6, pre, blockquote, .message-bubble')) {
+   if (block.closest('.message-work') || block.querySelector('p, li')) continue;
+   const words = new Set(block.textContent.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []), held = [...want].filter(word => words.has(word)).length;
+   if (held > best) { best = held; place = block; }
+  }
+  // What stands above is drawn as it comes near, and moves the place while it is: it is gone to until it stays.
+  for (let k = 0, was = NaN; k < 12; k++) {
+   const box = this.thread.getBoundingClientRect(), at = place.getBoundingClientRect(), goal = this.thread.scrollTop + at.top - box.top - Math.max(24, Math.min(box.height * 0.3, box.height - at.height - 120));
+   if (Math.abs(goal - was) < 1 && Math.abs(this.thread.scrollTop - Math.max(0, Math.min(goal, this.thread.scrollHeight - this.thread.clientHeight))) < 2) break;
+   was = goal;
+   this.thread.scrollTop = goal;
+   await new Promise(resolve => requestAnimationFrame(resolve));
+   if (this.active !== conv || !place.isConnected) return;
+  }
+  place.classList.remove('is-found');
+  void place.offsetWidth;
+  place.classList.add('is-found');
+  setTimeout(() => place.classList.remove('is-found'), 2600);
+  const found = new Set(marks.map(([from, to]) => text.slice(from, to).toLowerCase()));
+  const Mark = window.MarkHighlight;
+  if (!found.size || !Mark || !CSS.highlights) return;
+  const ranges = [], walk = document.createTreeWalker(place, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) for (const hit of walk.currentNode.data.matchAll(/[\p{L}\p{M}\p{N}]+(?:['’][\p{L}]+)?/gu)) if (found.has(hit[0].toLowerCase())) { const range = document.createRange(); range.setStart(walk.currentNode, hit.index); range.setEnd(walk.currentNode, hit.index + hit[0].length); ranges.push(range); }
+  const own = new Mark(...ranges);
+  CSS.highlights.set('search-said', own);
+  setTimeout(() => { if (CSS.highlights.get('search-said') === own) CSS.highlights.delete('search-said'); }, 4200);
  }
 
  // How tall a reply will about stand, told from its words alone.
@@ -7104,7 +7308,7 @@ class Chat {
   }
  }
 
- // What the agent does now, in the line beside its ghost: under the reply, or under the user's message that waits for
+ // What the agent does now, in the line in its ghost's place: under the reply, or under the user's message that waits for
  // it. Kept with the turn, so the line goes along when the ghost moves under a message the user sends meanwhile.
  say(turn, view, words) {
   const place = turn.next || view;
@@ -7115,7 +7319,14 @@ class Chat {
   AgentLine.show(place.status, words);
  }
 
- // What the model thinks about, from its thinking so far (agent-line.js), in the line beside the ghost where a step's
+ // The step just told of came to nothing: its line says so, with how many have in this answer.
+ sayFailed(turn, view, output) {
+  if (!turn.deed?.sort || turn.deed.failed || !AgentLine.failed?.(output)) return;
+  turn.failures = (turn.failures || 0) + 1;
+  this.say(turn, view, { ...turn.deed, failed: turn.failures });
+ }
+
+ // What the model thinks about, from its thinking so far (agent-line.js), in the line in the ghost's place where a step's
  // words stand: a new thought rolls in at a calm pace, at most one every THINK ms, so a model that thinks aloud does not
  // make the line flicker; the latest one waits its turn. Until there is a thought to tell, the line stays as it is.
  think(turn, view, text) {
@@ -7156,7 +7367,10 @@ class Chat {
   status.innerHTML = '<ghost-thinking></ghost-thinking>';
   view.el.insertBefore(status, glance);
   view.status = status;
-  view.el.closest('.thread-list')?.__conversation?.browserCard?.trackLayout?.();
+  const conv = view.el.closest('.thread-list')?.__conversation;
+  // The ghost waits with the user until the agent begins; after that the place belongs to the line of its work.
+  if (conv?.turn?.deed || conv?.turn?.text) AgentLine.begin(status);
+  conv?.browserCard?.trackLayout?.();
   if (view.el.closest('.thread-list') === this.active?.list) this.followBottom();
  }
 
@@ -7212,10 +7426,11 @@ class Chat {
   status.classList.add('is-leaving');
   const card = view.el.closest('.thread-list')?.__conversation?.browserCard;
   if (reducedMotion()) { status.remove(); card?.trackLayout?.(); return; }
-  const style = getComputedStyle(status);
+  const style = getComputedStyle(status), told = status.classList.contains('is-told');
   status.animate([
-   { height: `${status.offsetHeight}px`, paddingTop: style.paddingTop, opacity: 1, transform: 'none' },
-   { height: '0px', paddingTop: '0px', opacity: 0, transform: 'scale(0.7)' },
+   { height: `${status.offsetHeight}px`, paddingTop: style.paddingTop, opacity: 1, transform: 'none', filter: 'blur(0px)' },
+   // The ghost shrinks away; words only melt.
+   { height: '0px', paddingTop: '0px', opacity: 0, transform: told ? 'none' : 'scale(0.7)', filter: told ? 'blur(4px)' : 'blur(0px)' },
   ], LEAVE).finished.then(() => { status.remove(); card?.trackLayout?.(); });
  }
 
@@ -7443,7 +7658,6 @@ class SideChat extends Chat {
  constructor({ library, origin, model, effort = '', ...options }) {
   const state = { seen: 0 };
   const record = { id: origin.id, title: '', folder: origin.record.folder, kind: origin.record.kind || '', created: 0, updated: 0, pinned: false, named: true, model, economy: origin.record.economy, ghost: origin.record.ghost, effort: effort || origin.record.effort || origin.effort || '', speed: origin.record.speed || origin.speed || 'standard', mode: origin.record.mode || origin.mode || options.settings.mode };
-  if (library.isHome(origin.record)) record.space = origin.record.space;
   if (origin.record.session) record.session = origin.record.session;
   super({ ...options, library: {
    folders: [],
@@ -7458,8 +7672,9 @@ class SideChat extends Chat {
    guarded: () => library.isProtected(origin.id),
    isLocked: () => false,
    relock() {},
-   isHome: chat => library.isHome(chat),
-   cwdOf: chat => library.cwdOf(chat),
+   // It works where its chat does, also after the chat has gone to another folder.
+   isHome: () => library.isHome(origin.record),
+   cwdOf: () => library.cwdOf(origin.record),
    // The same private record as the chat this mini chat belongs to. Another chat's mini chat has its own origin, so it never reaches this one.
    record: () => library.record(origin.id),
    saveRecord: (_id, text) => library.saveRecord(origin.id, text),
@@ -7473,6 +7688,15 @@ class SideChat extends Chat {
   this.origin = origin;
   this.waiting = null;
   this.driving = null;
+ }
+
+ // A card in the mini chat speaks of the chat it is opened over: that one moves.
+ modeCardState(conv, to) {
+  return this.host ? this.host.source.modeCardState(this.origin, to) : 'elsewhere';
+ }
+
+ moveByCard(conv, detail) {
+  return this.host ? this.host.source.moveByCard(this.origin, detail) : false;
  }
 
  setMode(value) {
@@ -7505,9 +7729,15 @@ class SideChat extends Chat {
   return false;
  }
 
- // A plan is shown at the top of its chat: the mini chat's agent, asked things on the side, keeps none.
+ // Its tools are the chat's own, every one: a provider's cache begins with them, and with one left out the whole chat was
+ // read anew for the first question, at the full price. Those that are the chat's alone are refused when called.
  toolSchemas(conv = null) {
-  return super.toolSchemas(conv && this.origin).filter(tool => tool.function.name !== 'plan');
+  return super.toolSchemas(conv && this.origin);
+ }
+
+ // A plan is shown at the top of its chat: the mini chat's agent, asked things on the side, keeps none.
+ async usePlan() {
+  return 'Error: the plan belongs to the main conversation, and a mini chat keeps none. Answer without it.';
  }
 
  replied(conv, text) {

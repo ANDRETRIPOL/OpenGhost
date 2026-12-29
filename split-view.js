@@ -268,34 +268,7 @@ class SplitView {
   }
   const drop = this.dropZone = Object.assign(document.createElement('div'), { className: 'split-drop-zone', hidden: true });
   drop.setAttribute('aria-hidden', 'true');
-  drop.innerHTML = `<div class="split-drop-card"><span class="split-drop-icon">${Glyphs.split}</span><span class="split-drop-label">${I18n.t('split.open')}</span></div>`;
   app.append(drop);
-  app.addEventListener('dragover', event => {
-   if (!this.dragChatId || !this.canFit()) return;
-   const workspace = this.opened ? this.root : this.main;
-   const rect = workspace.getBoundingClientRect();
-   if (event.clientX >= rect.left + rect.width * 0.35 && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom) {
-    event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-    this.dropZone.classList.add('is-over');
-   } else {
-    this.dropZone.classList.remove('is-over');
-   }
-  });
-  app.addEventListener('dragleave', event => {
-   if (!this.dragChatId) return;
-   if (!event.relatedTarget || !this.app.contains(event.relatedTarget)) this.dropZone.classList.remove('is-over');
-  });
-  app.addEventListener('drop', event => {
-   if (!this.dragChatId) return;
-   const id = this.dragChatId;
-   const over = this.dropZone.classList.contains('is-over');
-   this.endDrag();
-   if (over && id) {
-    event.preventDefault();
-    this.open(id);
-   }
-  });
   document.addEventListener('keydown', event => {
    if (event.code !== 'Backslash' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
    if (document.querySelector('dialog[open]')) return;
@@ -410,10 +383,17 @@ class SplitView {
  beginDrag(id) {
   if (!id || !this.canFit() || this.viewOfId(id)) return;
   this.dragChatId = id;
-  this.dropZone.querySelector('.split-drop-label').textContent = I18n.t('split.open');
   this.dropZone.hidden = false;
   this.dropZone.classList.remove('is-over');
   this.app.classList.add('is-split-dragging');
+ }
+ // The chat carried (chat-drag.js) is held over x, y. → whether it would open beside the one on screen there.
+ overDrag(x, y) {
+  if (!this.dragChatId || !this.canFit()) return false;
+  const rect = (this.opened ? this.root : this.main).getBoundingClientRect();
+  const over = x >= rect.left + rect.width * 0.35 && x <= rect.right && y >= rect.top && y <= rect.bottom;
+  this.dropZone.classList.toggle('is-over', over);
+  return over;
  }
  endDrag() {
   this.dragChatId = '';

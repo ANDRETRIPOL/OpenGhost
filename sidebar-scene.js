@@ -8,17 +8,14 @@
 //
 // Every frame is drawn by the graphics card: a net of some thousand knots, each lifted to the height of the cloth there,
 // seen at a low angle. (Found point by point along the line of sight, the same picture took a weak card 23 ms a frame
-// and slowed the whole app down.) Only what is not covered by the chat is drawn, thirty times a second, and nothing at
-// all while the window is out of sight or another one is in front: the folds come to rest and move on when it is back.
+// and slowed the whole app down.) Only what is not covered by the chat is drawn, and nothing at all while the window is
+// out of sight or another one is in front: the folds come to rest and move on when it is back. It is drawn sixty times
+// a second at the screen's own sharpness on every computer alike: it looks the same for everyone.
 const KEY = 'openghost.scene';
 const root = document.documentElement;
-const FRAME = 1000 / 30;
+const FRAME = 1000 / 60;
 // How long one wallpaper takes to turn into another, and how fast the folds come to rest and set off again (ms).
 const TURN = 800, REST = 700;
-// Points of the picture to a point of the page, and the time of a frame: where the page itself cannot keep up (SLOW ms
-// from frame to frame over LOOK of them), the next, cheaper one is taken for the rest of the sitting.
-const LEVELS = [[1.5, FRAME], [1, FRAME], [0.7, FRAME * 2]];
-const SLOW = 27, LOOK = 120;
 // The corners of the chat are round, so the picture reaches a little under it.
 const UNDER = 18;
 const THUMB = 96;
@@ -204,7 +201,7 @@ function read() {
 }
 let picks = read(), picked = now();
 
-let canvas = null, paint = null, scene = null, was = null, goal = null, turned = 0, time = 40, pace = 1, before = 0, frame = 0, leaving = 0, seen = '', level = 0, late = [0, 0], last = 0;
+let canvas = null, paint = null, scene = null, was = null, goal = null, turned = 0, time = 40, pace = 1, before = 0, frame = 0, leaving = 0, seen = '';
 
 const awake = () => !document.hidden && document.hasFocus() && !calm.matches;
 
@@ -230,7 +227,7 @@ function open(width, height, scale) {
 }
 
 function draw(now) {
- const scale = Math.min(LEVELS[level][0], devicePixelRatio || 1), width = Math.round(innerWidth * scale), height = Math.round(innerHeight * scale);
+ const scale = devicePixelRatio || 1, width = Math.round(innerWidth * scale), height = Math.round(innerHeight * scale);
  if (!width || !height) return;
  if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; seen = ''; }
  if (was) {
@@ -246,13 +243,8 @@ function tick(now) {
  frame = 0;
  if (!paint) return;
  frame = requestAnimationFrame(tick);
- // How the page keeps up: a long pause is no slowness, the window was away.
- const gap = now - last;
- last = now;
- if (gap < 200) { late[0] += gap; late[1]++; }
- if (late[1] >= LOOK) { if (late[0] / late[1] > SLOW && level < LEVELS.length - 1) level++; late = [0, 0]; }
  const past = now - before;
- if (past < LEVELS[level][1] - 2) return;
+ if (past < FRAME - 4) return;
  before = now;
  // The folds slow down to a stand when nobody looks and gather way again; once they stand nothing is drawn.
  const step = Math.min(past, 100);

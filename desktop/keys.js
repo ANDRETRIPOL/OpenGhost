@@ -9,7 +9,7 @@ const path = require('node:path');
 const { app, ipcMain, safeStorage } = require('electron');
 
 const PROVIDERS = new Set([
- 'openai', 'anthropic', 'deepseek', 'openrouter', 'opencode-go', 'opencode', 'copilot', 'local', 'custom',
+ 'openai', 'anthropic', 'xai', 'deepseek', 'openrouter', 'opencode-go', 'opencode', 'copilot', 'local', 'custom',
  'huggingface', 'fal', 'replicate', 'gemini', 'elevenlabs', 'suno',
 ]);
 const isProvider = provider => PROVIDERS.has(provider) || /^custom-[a-z0-9_-]{1,32}$/.test(String(provider || ''));

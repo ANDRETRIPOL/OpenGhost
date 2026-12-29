@@ -27,7 +27,7 @@ const GLIDE = { duration: 560, step: 28, easing: 'cubic-bezier(0.32, 0.72, 0, 1)
 // The plate flying into the field as its capsule, and the row of plates folding away under it.
 const TOKEN = { duration: 420, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
 const PLACE = { share: 0.2, least: 64, most: 190, width: 540, side: 28 };
-const LENS = '<svg viewBox="30 30 60 60" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" aria-hidden="true"><circle cx="54.5" cy="54.5" r="15.5"/><path d="M65.5 65.5 81 81"/></svg>';
+const LENS = '<svg viewBox="30 30 60 60" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" aria-hidden="true"><circle cx="54.5" cy="54.5" r="15.5"/><path d="M65.5 65.5 81 81"/><g class="spotlight-lens-stars" stroke-width="1.8"><path d="M48.5 57.5 54 49.5 61 55"/><circle cx="48.5" cy="57.5" r="1.6"/><circle cx="54" cy="49.5" r="2"/><circle cx="61" cy="55" r="1.5"/></g></svg>';
 const FOLDER = '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 5.6a1.8 1.8 0 0 1 1.8-1.8h2.5l1.7 1.9h5a1.8 1.8 0 0 1 1.8 1.8v5a1.8 1.8 0 0 1-1.8 1.8H4.4a1.8 1.8 0 0 1-1.8-1.8z"/></svg>';
 const BAR = 52;
 const BUBBLE = '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3.2c3.5 0 6.1 2.2 6.1 5.1s-2.6 5.1-6.1 5.1c-.7 0-1.4-.1-2-.3L3.6 14.6l.8-2.6C3.500 11 2.900 9.700 2.900 8.300 2.900 5.400 5.500 3.200 9 3.200z"/></svg>';
@@ -44,9 +44,14 @@ function ago(time, now = Date.now()) {
  return new Date(time).toLocaleDateString(I18n.lang, { month: 'short', day: 'numeric' });
 }
 
+// A pause this long in the typing, and the question is looked for by its meaning as well.
+const THINK = 140;
+// An answer that takes longer than this is not waited for with an empty list: what the titles say stands there meanwhile.
+const HOLD = 90;
+
 class Spotlight {
- constructor({ button, anchor, library, chat, onSkill = null, onChat = null }) {
-  Object.assign(this, { button, anchor, library, chat, onSkill, onChat });
+ constructor({ button, anchor, library, chat, ghost = null, onSkill = null, onChat = null }) {
+  Object.assign(this, { button, anchor, library, chat, ghost, onSkill, onChat });
   this.open = false;
   // 'chats', or 'skills' once the Skills plate is in the field; `locked`: opened for skills alone, from the sidebar.
   this.mode = 'chats';
@@ -76,6 +81,7 @@ class Spotlight {
      </div>
      <div class="scrollbar spotlight-scrollbar" aria-hidden="true"><div class="scrollbar-thumb"></div></div>
     </div>
+    <div class="spotlight-mind" hidden></div>
    </div>`;
   document.body.append(root);
   this.panel = root.querySelector('.spotlight-panel');
@@ -86,6 +92,7 @@ class Spotlight {
   this.none = root.querySelector('.spotlight-none');
   this.glider = root.querySelector('.spotlight-glide');
   this.bar = root.querySelector('.spotlight-bar');
+  this.lens = root.querySelector('.spotlight-lens');
   this.token = root.querySelector('.spotlight-token');
   this.chips = root.querySelector('.spotlight-chips');
   this.skillChip = root.querySelector('.spotlight-chip');
@@ -105,13 +112,19 @@ class Spotlight {
   new ResizeObserver(() => this.settle()).observe(this.panel);
   this.scroll = new Scrollbar(this.results, root.querySelector('.spotlight-scrollbar'));
 
+  // The chats themselves are looked through in a process of their own (desktop/search.js), by words and by meaning.
+  this.bridge = window.openghost?.search || null;
+  this.mind = new SearchMind(root.querySelector('.spotlight-mind'), { panel: root.querySelector('.spotlight-panel'), lens: root.querySelector('.spotlight-lens'), titleOf: id => { const chat = library.chat(id); return chat ? library.titleOf(chat) || '' : ''; }, ghost, onOver: () => this.arrive(), onProgress: share => { button.progress = share; } });
+  this.words = new SearchWords({ panel: this.panel, input: this.input, lens: this.lens, results: this.results });
+  this.turn = 0;
+  this.hits = new Map();
   button.addEventListener('search-open', () => this.toggle());
   this.input.addEventListener('input', () => this.search());
   this.input.addEventListener('keydown', event => this.onKey(event));
   this.list.addEventListener('pointermove', event => {
    const row = event.target.closest('.spotlight-row');
    const at = row ? this.found.findIndex(chat => chat.id === row.dataset.id) : -1;
-   if (at >= 0) this.select(at, false);
+   if (at >= 0) { if (at !== this.at) this.moved = true; this.select(at, false); }
   });
   this.skillChip.addEventListener('click', () => this.setMode('skills', { from: this.skillChip }));
   // Skills put in or taken out while the search is open show at once.
@@ -125,7 +138,7 @@ class Spotlight {
   document.addEventListener('pointerdown', event => {
    if (this.open && !this.panel.contains(event.target) && !event.composedPath().includes(this.button)) this.close();
   }, true);
-  window.addEventListener('resize', () => { if (this.open) this.place(); });
+  window.addEventListener('resize', () => { if (this.open) { this.place(); this.sit(); } });
   new ResizeObserver(() => { if (this.open) this.place(); }).observe(anchor);
  }
 
@@ -133,6 +146,17 @@ class Spotlight {
  settle() {
   clearTimeout(this.restTimer);
   this.restTimer = setTimeout(() => this.scroll.update(), 170);
+ }
+
+ // After the reading: the names of the chats used last come out of the magnifier.
+ arrive() {
+  this.words.named([...this.rows.values()].filter(el => el.dataset.id));
+ }
+
+ // The ghost of an empty chat comes and sits on the panel, towards its right end.
+ sit() {
+  const style = this.root.style, value = name => parseFloat(style.getPropertyValue(name)) || 0;
+  if (this.ghost?.perch({ x: value('--spot-x') + value('--spot-width') - 78, y: value('--spot-y') }) && this.mind.inside) this.ghost.dive(true);
  }
 
  toggle() {
@@ -173,6 +197,10 @@ class Spotlight {
   this.open = true;
   this.root.classList.add('is-open');
   this.button.classList.add('is-away');
+  this.mind.look(true);
+  this.sit();
+  // What was said since the last look is read now; a question typed meanwhile is asked again once it is.
+  this.bridge?.wake().then(() => { if (this.open && this.mode === 'chats' && this.input.value.trim()) this.search(); }, () => {});
   this.input.focus({ preventScroll: true });
   for (const animation of this.panel.getAnimations()) animation.cancel();
   this.panel.animate(reducedMotion() ? [{ opacity: 0 }, { opacity: 1 }] : [FROM, REST], OPEN);
@@ -183,6 +211,12 @@ class Spotlight {
   this.open = false;
   this.root.classList.remove('is-open');
   this.input.setAttribute('aria-expanded', 'false');
+  clearTimeout(this.think);
+  this.turn++;
+  this.words.clear();
+  this.lens.classList.remove('is-thinking');
+  this.mind.look(false);
+  this.ghost?.perch(null);
   const done = () => {
    if (this.open) return;
    this.button.classList.remove('is-away');
@@ -212,6 +246,7 @@ class Spotlight {
    event.preventDefault();
    if (last < 0) return;
    const step = key === 'ArrowDown' ? 1 : -1;
+   this.moved = true;
    this.select(this.at < 0 ? (step > 0 ? 0 : last) : (this.at + step + last + 1) % (last + 1), true);
   } else if (key === 'Enter') {
    event.preventDefault();
@@ -224,12 +259,15 @@ class Spotlight {
  // comes first, then one where a word begins with it, then the rest; among equals the chat used last. A locked chat's
  // title is sealed, so a search never finds it.
  search() {
+  const turn = ++this.turn;
+  clearTimeout(this.think);
+  this.moved = false;
   if (this.mode === 'skills') { this.searchSkills(); return; }
   this.gap.remove();
   const lib = this.library, words = this.input.value.toLowerCase().split(/\s+/).filter(Boolean);
   const plain = document.documentElement.dataset.workspace === 'chat';
   const pool = lib.chats.filter(chat => !lib.isLocked?.(chat.id) && (plain ? chat.kind === 'chat' : chat.kind !== 'chat'));
-  if (!words.length) { this.render(this.grouped(pool.sort((a, b) => b.updated - a.updated).slice(0, RECENT))); return; }
+  if (!words.length) { this.hits.clear(); this.render(this.grouped(pool.sort((a, b) => b.updated - a.updated).slice(0, this.mind.offers ? RECENT - 2 : RECENT))); this.mind.ask(false); return; }
   const whole = words.join(' '), found = [];
   for (const chat of pool) {
    const title = (lib.titleOf(chat) || '').toLowerCase(), folder = this.folderOf(chat).toLowerCase();
@@ -239,7 +277,26 @@ class Spotlight {
    found.push({ chat, rank });
   }
   found.sort((a, b) => a.rank - b.rank || b.chat.updated - a.chat.updated);
-  this.render(this.grouped(found.slice(0, SHOWN).map(item => item.chat)), words);
+  const titles = found.slice(0, SHOWN).map(item => item.chat);
+  if (!this.bridge) { this.render(this.grouped(titles), words); return; }
+  // Words come in a blink; meaning after a pause in the typing. Whatever is late for a newer question is let go.
+  const query = this.input.value, kind = plain ? 'chat' : '', known = new Map(pool.map(chat => [chat.id, chat]));
+  const show = answer => {
+   if (turn !== this.turn || !this.open) return false;
+   if (answer?.sense || !this.mind.state?.on) this.lens.classList.remove('is-thinking');
+   clearTimeout(hold);
+   const items = (answer?.items || []).filter(item => known.has(item.chat));
+   this.hits = new Map(items.map(item => [item.chat, item.hits]));
+   // The title of a protected chat that is open now is known here alone.
+   const all = [...items.map(item => known.get(item.chat)), ...titles.filter(chat => !this.hits.has(chat.id))];
+   this.render(all.slice(0, SHOWN).map(chat => ({ chat, said: this.hits.get(chat.id)?.[0] || null, place: lib.isHome(chat) ? '' : this.folderOf(chat) })), words);
+   this.mind.ask(true, !all.length);
+   return true;
+  };
+  const hold = setTimeout(() => { if (turn === this.turn) { this.hits.clear(); this.render(titles.map(chat => ({ chat, said: null, place: lib.isHome(chat) ? '' : this.folderOf(chat) })), words); } }, HOLD);
+  this.bridge.find({ query, kind }).then(show, () => {});
+  this.lens.classList.toggle('is-thinking', !!this.mind.state?.on && query.trim().length > 2);
+  if (this.mind.state?.on && query.trim().length > 2) this.think = setTimeout(() => this.bridge.find({ query, kind, sense: true }).then(show, () => this.lens.classList.remove('is-thinking')), THINK);
  }
 
  // Chats of one folder stand together under its name, where the best of them stands; chats with no folder stand alone.
@@ -264,11 +321,22 @@ class Spotlight {
   return lib.folders.find(folder => Library.samePath(folder.path, chat.folder))?.name || String(chat.folder || '').split(/[\\/]/).filter(Boolean).pop() || '';
  }
 
+ // Where the typed words stand in a title. A word of a letter or two ("in", "a") is no part of other words: it is marked
+ // only where it stands by itself, or, typed alone, where a word begins with it. Chinese has no such gaps.
+ static marksIn(text, words) {
+  const lower = text.toLowerCase(), letter = /[\p{L}\p{N}]/u, marks = [];
+  for (const word of words) for (let at = lower.indexOf(word); at >= 0; at = lower.indexOf(word, at + word.length)) {
+   const end = at + word.length, small = word.length < 3 && !/\p{Script=Han}/u.test(word);
+   if (small && (letter.test(lower[at - 1] || ' ') || words.length > 1 && letter.test(lower[end] || ' '))) continue;
+   marks.push([at, end]);
+  }
+  return marks;
+ }
+
  // The title with what was typed marked in it.
  title(el, text, words) {
   el.textContent = '';
-  const lower = text.toLowerCase(), marks = [];
-  for (const word of words) for (let at = lower.indexOf(word); at >= 0; at = lower.indexOf(word, at + word.length)) marks.push([at, at + word.length]);
+  const marks = Spotlight.marksIn(text, words);
   marks.sort((a, b) => a[0] - b[0]);
   let pos = 0;
   for (const [from, to] of marks) {
@@ -288,7 +356,7 @@ class Spotlight {
   el.setAttribute('role', 'option');
   el.id = `spotlight-${chat.id}`;
   el.dataset.id = chat.id;
-  el.innerHTML = `<span class="spotlight-row-sign">${BUBBLE}</span><span class="spotlight-row-title"></span><span class="spotlight-row-time"></span>`;
+  el.innerHTML = `<span class="spotlight-row-sign">${BUBBLE}${SearchMind.SIGN}</span><span class="spotlight-row-text"><span class="spotlight-row-title"></span><span class="spotlight-row-said" hidden></span></span><span class="spotlight-row-time"></span>`;
   return el;
  }
 
@@ -306,30 +374,62 @@ class Spotlight {
  render(items, words = []) {
   const asked = words.length > 0, motion = this.open && !reducedMotion();
   const keyOf = item => item.chat ? item.chat.id : `folder ${item.folder}`, keep = new Set(items.map(keyOf));
+  const chosen = this.moved ? this.found[this.at]?.id : '', stood = new Map(motion ? [...this.rows].map(([key, el]) => [key, el.offsetTop]) : []);
   this.found = items.filter(item => item.chat).map(item => item.chat);
   for (const [key, el] of this.rows) if (!keep.has(key)) { el.remove(); this.rows.delete(key); }
   let before = this.list.firstElementChild, fresh = 0;
+  const come = [];
   for (const item of items) {
    const key = keyOf(item);
    let el = this.rows.get(key);
    const isNew = !el;
    if (isNew) this.rows.set(key, el = item.chat ? this.row(item.chat) : this.head(item.name));
    if (item.chat) {
-    this.title(el.children[1], this.library.titleOf(item.chat) || I18n.t('chat.new'), words);
-    el.children[2].textContent = ago(item.chat.updated);
-    el.classList.toggle('is-nested', item.nested);
+    const title = el.querySelector('.spotlight-row-title'), said = el.querySelector('.spotlight-row-said'), own = item.said;
+    // A line that says what it said is left alone: a word may be on its way to it.
+    const name = this.library.titleOf(item.chat) || I18n.t('chat.new'), says = JSON.stringify([name, item.place, words, own?.text, own?.marks]);
+    if (el.__says !== says) {
+     el.__says = says;
+     this.title(title, name, words);
+     if (item.place) title.append(Object.assign(document.createElement('span'), { className: 'spotlight-row-place', textContent: item.place }));
+     said.hidden = !own;
+     if (own) this.said(said, own);
+    }
+    el.querySelector('.spotlight-row-time').textContent = ago(own?.at || item.chat.updated);
+    el.classList.toggle('has-said', !!own);
+    el.classList.toggle('is-sense', own?.how === 'sense');
+    el.classList.toggle('is-nested', !!item.nested);
    }
    if (el !== before) this.list.insertBefore(el, before);
    else before = el.nextElementSibling;
-   if (isNew && motion) el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { ...ROW, delay: Math.min(fresh++, 8) * 22, fill: 'backwards' });
+   if (!isNew || !motion) continue;
+   if (asked && item.chat) come.push(el);
+   el.animate([{ opacity: 0, transform: asked ? 'none' : 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { ...ROW, delay: Math.min(fresh++, 8) * 22, fill: 'backwards' });
   }
+  // A better answer moves the ones there are: each glides from where it stood.
+  if (motion) for (const [key, el] of this.rows) { const from = stood.get(key), by = from === undefined ? 0 : from - el.offsetTop; if (by) el.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], ROW); }
   this.none.textContent = I18n.t('search.none');
   this.none.hidden = !asked || items.length > 0;
   this.root.classList.toggle('has-results', asked || items.length > 0);
   this.input.setAttribute('aria-expanded', String(asked && items.length > 0));
-  this.results.scrollTop = 0;
+  if (!chosen) this.results.scrollTop = 0;
+  this.words.again();
+  if (come.length && words.join('').length > 1) this.words.found(come);
   this.at = -1;
-  this.select(this.found.length ? 0 : -1, false, true);
+  this.select(this.found.length ? Math.max(0, chosen ? this.found.findIndex(chat => chat.id === chosen) : 0) : -1, false, true);
+ }
+
+ // What was said there, with the words found in it marked; the user's own words say so.
+ said(el, { text, marks, w }) {
+  el.textContent = '';
+  if (w === 'u') el.append(Object.assign(document.createElement('b'), { textContent: `${I18n.t('search.you')}: ` }));
+  let pos = 0;
+  for (const [from, to] of marks) {
+   if (from < pos) continue;
+   el.append(text.slice(pos, from), Object.assign(document.createElement('mark'), { textContent: text.slice(from, to) }));
+   pos = to;
+  }
+  el.append(text.slice(pos));
  }
 
  // The chat that Enter opens: one plate glides from row to row.
@@ -345,15 +445,17 @@ class Spotlight {
   if (!el) { style.opacity = '0'; style.transform = 'none'; return; }
   if (instant || style.opacity !== '1') { style.transition = 'none'; requestAnimationFrame(() => { style.transition = ''; }); }
   style.transform = `translateY(${el.offsetTop}px)`;
+  style.height = `${el.offsetHeight}px`;
   style.opacity = '1';
   if (reveal) el.scrollIntoView({ block: 'nearest' });
  }
 
  go(id) {
+  const hit = this.hits.get(id)?.[0] || null;
   this.close({ focus: false });
   if (id.startsWith('skill:')) this.onSkill?.(id.slice(6));
   // The chat found is open and its message field has the keys, as if it had been pressed in the list.
-  else Promise.resolve(this.chat.open(id)).then(() => this.onChat?.(), () => {});
+  else Promise.resolve(this.chat.open(id)).then(() => this.onChat?.(hit), () => {});
  }
 
  // The plates under the field: Skills, while there are any and the field holds no capsule yet.
@@ -373,6 +475,7 @@ class Spotlight {
   this.mode = mode;
   this.root.classList.toggle('is-skills', skills);
   this.token.hidden = !skills;
+  this.mind.hide(skills);
   this.input.placeholder = I18n.t(skills ? 'skills.search' : 'search.label');
   this.syncChips();
   this.input.value = '';

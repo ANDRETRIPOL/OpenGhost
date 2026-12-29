@@ -561,13 +561,13 @@
 
 .rules-block.is-cond,
 .rules-block.is-act {
-  cursor: grab;
+  cursor: grab !important;
   touch-action: none;
 }
 
 .rules-block.is-lifted {
   z-index: 3;
-  cursor: grabbing;
+  cursor: grabbing !important;
   transition: none;
   box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.1), 0 14px 34px rgba(0, 0, 0, 0.28);
 }

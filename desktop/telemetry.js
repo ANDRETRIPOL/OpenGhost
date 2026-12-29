@@ -15,7 +15,7 @@ const URL = 'https://stats.openghost.tech/v1/report';
 const TIMES = { first: 60 * 1000, every: 3 * 60 * 60 * 1000, look: 5 * 60 * 1000, save: 2000, wait: 20000 };
 const KEEP_DAYS = 35;
 const SYSTEMS = { win32: 'windows', darwin: 'macos', linux: 'linux' };
-const PROVIDERS = new Set(['chatgpt', 'openai', 'anthropic', 'deepseek', 'openrouter', 'opencode-go', 'opencode', 'copilot', 'local', 'custom']);
+const PROVIDERS = new Set(['chatgpt', 'openai', 'anthropic', 'grok', 'xai', 'deepseek', 'openrouter', 'opencode-go', 'opencode', 'copilot', 'local', 'custom']);
 
 const pad = n => String(n).padStart(2, '0');
 const dayOf = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;

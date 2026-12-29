@@ -132,7 +132,7 @@ og-block > .bk-tabs { margin: 0 0 12px; }
 .bk-dot { position: absolute; top: 50%; left: 0; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px #0b0b0d; transition: left 0.6s var(--bk-ease); }
 
 /* Bars of a day, a tip over the one picked. */
-.bk-chart { position: relative; height: 96px; display: flex; align-items: flex-end; gap: 3px; padding-top: 28px; cursor: ew-resize; touch-action: none; }
+.bk-chart { position: relative; height: 96px; display: flex; align-items: flex-end; gap: 3px; padding-top: 28px; cursor: ew-resize !important; touch-action: none; }
 .bk-bar { flex: 1; height: 4px; border-radius: 3px; background: rgba(255, 255, 255, 0.2); filter: brightness(0.68) saturate(0.85); transition: height 0.62s var(--bk-ease), background-color 0.4s, filter 0.2s; }
 .bk-bar.is-on { filter: none; }
 og-block.is-fresh .bk-bar { height: 4px !important; }
@@ -192,7 +192,7 @@ og-block[kind="timer"].is-done .bk-t-left { color: #fff; }
 .bk-unit b { font-size: 16px; font-weight: 600; }
 
 /* Area charts. */
-.bk-plot { position: relative; height: 120px; margin: 12px 0 10px; cursor: ew-resize; touch-action: none; }
+.bk-plot { position: relative; height: 120px; margin: 12px 0 10px; cursor: ew-resize !important; touch-action: none; }
 .bk-svg { position: absolute; left: 0; right: 0; bottom: 0; top: 26px; width: 100%; height: calc(100% - 26px); overflow: visible; }
 .bk-plot .bk-tip { top: 0; }
 .bk-stroke { fill: none; stroke: rgb(var(--bk-good)); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: 0; vector-effect: non-scaling-stroke; }
@@ -324,7 +324,7 @@ og-block[kind="workout"] { --bk-accent: 255, 214, 90; }
 
 /* Vitals. */
 og-block[kind="vitals"] { --bk-accent: 255, 110, 160; }
-.bk-dots { position: relative; height: 120px; margin: 14px 8px 4px; cursor: ew-resize; touch-action: none; }
+.bk-dots { position: relative; height: 120px; margin: 14px 8px 4px; cursor: ew-resize !important; touch-action: none; }
 .bk-band { position: absolute; left: -8px; right: -8px; border-radius: 8px; background: rgba(var(--bk-good), 0.08); box-shadow: inset 0 0.5px 0 rgba(var(--bk-good), 0.35), inset 0 -0.5px 0 rgba(var(--bk-good), 0.35); }
 .bk-vp { position: absolute; width: 3px; margin-left: -1.5px; border-radius: 3px; background: rgba(var(--bk-accent), 0.35); transition: top 0.6s var(--bk-ease), height 0.6s var(--bk-ease), background-color 0.2s; }
 .bk-vp::before, .bk-vp::after { content: ""; position: absolute; left: 50%; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: rgb(var(--bk-accent)); }

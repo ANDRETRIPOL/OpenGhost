@@ -15,10 +15,10 @@ mediaBridge?.onEvent(data => mediaListeners.get(data.id)?.(data));
 // as GPT-6 Luna did), the chat's private record once full (about 12,000) and the app's notes (tests/model-window.cjs). Above it the work needs room of its own (economy.js, ROOM),
 // and a chat is summarized at 90% of its window. A model with less would summarize every few steps and forget its
 // work: it is not offered at all (settings.js), as the agent's work matters more than the number of models.
-const AGENT = 48000, ROOM = 48000;
+const AGENT = 49000, ROOM = 48000;
 const NEED = Math.ceil((AGENT + ROOM) / 0.9 / 1000) * 1000;
 const NAMES = {
- deepseek: 'DeepSeek', openai: 'OpenAI', chatgpt: 'ChatGPT', anthropic: 'Anthropic', openrouter: 'OpenRouter',
+ deepseek: 'DeepSeek', openai: 'OpenAI', chatgpt: 'ChatGPT', anthropic: 'Anthropic', grok: 'Grok', xai: 'xAI', openrouter: 'OpenRouter',
  'opencode-go': 'OpenCode Go', opencode: 'OpenCode', copilot: 'GitHub Copilot', local: 'Local', custom: 'Custom API',
  huggingface: 'Hugging Face', fal: 'fal.ai', replicate: 'Replicate', gemini: 'Google Gemini', elevenlabs: 'ElevenLabs', suno: 'Suno',
 };
@@ -45,10 +45,12 @@ function explain(provider, { status = 0, code = '', message = '' }) {
  if (isCustom(provider) && status !== 401 && status !== 402) return code === 'network' ? I18n.t('error.custom') : message || I18n.t('error.statusOf', { provider: name, status });
  if (provider === 'copilot' && code === 'copilot_cli_missing') return I18n.t('error.copilot.cli');
  if (provider === 'copilot' && code === 'copilot_not_logged_in') return I18n.t('error.copilot.login');
+ // The plan is signed in, but xAI does not let it into other apps: its own words go along, as only it knows why.
+ if (code === 'grok_plan') return I18n.t('error.grok.plan', { words: message ? ` xAI: “${message.replace(/\s+/g, ' ').slice(0, 300)}”` : '' }).trim();
  if (code === 'network') return I18n.t('error.connect', { provider: name });
- if (status === 401) return I18n.t(provider === 'chatgpt' ? 'error.signin' : 'error.key', { provider: name });
+ if (status === 401) return I18n.t(provider === 'chatgpt' ? 'error.signin' : provider === 'grok' ? 'error.grok.signin' : 'error.key', { provider: name });
  // A plan has limits rather than money: "payment required" is an empty balance only where one pays as one goes.
- if (status === 402 && provider !== 'copilot' && provider !== 'chatgpt') return I18n.t('error.balance', { provider: name });
+ if (status === 402 && provider !== 'copilot' && provider !== 'chatgpt' && provider !== 'grok') return I18n.t('error.balance', { provider: name });
  if (status === 402 || QUOTA.has(code)) return I18n.t('error.quota', { provider: name });
  if (status === 429) return I18n.t('error.rate', { provider: name });
  if (status >= 500) return I18n.t('error.server', { provider: name });
@@ -88,7 +90,7 @@ function trouble({ status = 0, code = '' } = {}) {
  status = Number(status) || 0;
  code = String(code || '').trim().toLowerCase();
  if (status === 402 || QUOTA.has(code)) return 'money';
- if (status === 401 || code === 'unready' || code.startsWith('copilot_')) return 'key';
+ if (status === 401 || code === 'unready' || code.startsWith('copilot_') || code === 'grok_plan') return 'key';
  if (code === 'network') return 'net';
  if (status === 429 || code.startsWith('rate_limit')) return 'rate';
  if (status >= 500 || TRANSIENT_CODES.has(code)) return 'server';
@@ -134,13 +136,38 @@ async function endure(config, run, { signal, onRetry, retryBudget = { used: 0 } 
  }
 }
 
+// The kinds of file a video can be, by the names services call them (as in desktop/videos.js, which reads the file), and
+// how large the videos of one request may be together.
+const FILMS = { mp4: ['video/mp4'], m4v: ['video/mp4', 'video/x-m4v'], webm: ['video/webm'], mov: ['video/quicktime', 'video/mov'], mkv: ['video/x-matroska', 'video/matroska'], mpeg: ['video/mpeg', 'video/mpg'], mpg: ['video/mpeg', 'video/mpg'], avi: ['video/x-msvideo', 'video/avi'], wmv: ['video/x-ms-wmv', 'video/wmv'], flv: ['video/x-flv'], '3gp': ['video/3gpp'] };
+const FILM_MOST = 20 * 1024 * 1024;
+
+// Whether the model watches this video itself: its service names it as one that does, takes files of this kind, and the
+// file goes into a request whole. Any other video is looked at by its frames (video_frames).
+function watches(config, { path = '', size = 0 } = {}) {
+ const types = bridge && config?.video?.types;
+ return !!types && !!path && size > 0 && size <= FILM_MOST && (FILMS[String(path).split('.').pop().toLowerCase()] || []).some(kind => types.includes(kind) || types.includes('*'));
+}
+
+// A chat with a video in it goes on with a model that takes none: the place of the video says so in words.
+const filmless = messages => messages.map(message => !Array.isArray(message.content) || !message.content.some(part => part.type === 'video_url') ? message
+ : { ...message, content: message.content.map(part => part.type !== 'video_url' ? part : { type: 'text', text: `[The video ${part.video_url.name || ''} can't be shown to the selected model. Look at its frames with video_frames where you have that tool.]` }) });
+
+// How large a request is, from the provider itself, where it tells one free of charge; 0 anywhere else, and after a
+// failure, when the app goes by its own count.
+async function count(config, { messages, tools, signal }) {
+ if (config.provider !== 'anthropic' || !bridge?.count || signal?.aborted) return 0;
+ const { provider, key, model, effort, vision, thinking, output } = config;
+ return Number(await bridge.count({ provider, key, model, effort, vision, thinking, output, messages: filmless(messages), tools }).catch(() => 0)) || 0;
+}
+
 // `once`: a request nothing will follow, so there is no point in paying a provider to keep its start in a cache.
-function viaMain(config, { messages, tools, signal, onReasoning, onContent, onActivity, maxTokens, session, once = false, aside = false }) {
+// `nonstop`: a helper's step, which the next one follows at once, so its cache need not outlive a pause.
+function viaMain(config, { messages, tools, signal, onReasoning, onContent, onActivity, maxTokens, session, once = false, aside = false, nonstop = false }) {
  if (!bridge) return Promise.reject(new ProviderError(I18n.t('error.desktop', { provider: isCustom(config.provider) ? customName(config.provider) : NAMES[config.provider] })));
  const id = `llm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
  const request = {
   provider: config.provider, key: config.key, address: config.address, window: config.window, model: config.model, effort: config.effort, vision: config.vision,
-  thinking: config.thinking, output: config.output, route: config.route, fast: config.fast === true, ultraEffort: config.ultraEffort, fastBeta: config.fastBeta || '', speed: config.speed || 'standard', messages, tools, maxTokens, session, once, aside,
+  thinking: config.thinking, output: config.output, route: config.route, fast: config.fast === true, ultraEffort: config.ultraEffort, fastBeta: config.fastBeta || '', speed: config.speed || 'standard', video: config.video || undefined, messages: config.video ? messages : filmless(messages), tools, maxTokens, session, once, aside, nonstop,
  };
  return new Promise((resolve, reject) => {
   const partial = { content: '', reasoning: '', toolCalls: [], finishReason: null, usage: null };
@@ -331,5 +358,5 @@ function generateMedia(config, { prompt, options = {}, images = [], chatId = '',
  });
 }
 
-window.Providers = { stream, complete, predict, digest, models, account, speed, retry, trouble, generateMedia, isCustom, customName, NAMES, NEED, AGENT, available: !!bridge };
+window.Providers = { stream, complete, predict, digest, watches, count, models, account, speed, retry, trouble, generateMedia, isCustom, customName, NAMES, NEED, AGENT, available: !!bridge };
 })();

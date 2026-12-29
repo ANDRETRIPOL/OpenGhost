@@ -25,12 +25,9 @@ class SettingsButton extends IconButton {
       <circle cx="60" cy="60" r="7"/>
      </g>
     </g>
-   </svg><span class="label"><slot></slot></span>`,{turn:[170,22]},`
-   :host{width:auto}
-   button{display:flex;align-items:center;gap:6px;padding:0 12px 0 5px;border-radius:calc(var(--icon-button-size,32px)/2);font:inherit;font-size:var(--sidebar-font-size,14px);white-space:nowrap}
-   .gear{stroke-width:var(--icon-stroke,6)}
-   .label{opacity:var(--icon-opacity,.55);transition:opacity .2s ease}
-   button:hover .label,button:focus-visible .label{opacity:var(--icon-hover-opacity,.85)}`);
+   </svg>`,{turn:[170,22]},`
+   .gear{stroke-width:var(--icon-stroke,6)}`);
+  this.button.title=I18n.t('settings');
   this.gear=this.shadowRoot.querySelector('.gear');
  }
  defaultLabel(){return I18n.t('settings')}

@@ -116,14 +116,18 @@ async function main() {
  convC1._runningJobs = true;
  check('Chat with running background jobs cannot be moved', !chat.canMoveWorkspace('c1').ok && chat.canMoveWorkspace('c1').reason === 'busy');
  convC1._runningJobs = false;
- convC1.mini = { turn: { id: 'm1' } };
+ const closed = [], mini = { origin: convC1, open: true, chat: { busy: true }, close: how => closed.push(how) };
+ win.MiniChat = { all: () => [mini] };
  check('Chat with active mini-chat cannot be moved', !chat.canMoveWorkspace('c1').ok && chat.canMoveWorkspace('c1').reason === 'busy');
- convC1.mini = null;
+ mini.chat.busy = false;
+ check('A quiet mini chat does not stand in the way', chat.canMoveWorkspace('c1').ok);
 
  // 2. Move Chat -> Ghost (with multi-model unpicked research + media model)
  check('Idle Chat conversation can move to Ghost', chat.canMoveWorkspace('c1').ok && chat.canMoveWorkspace('c1').target === 'ghost');
  check('Before moving to Ghost, unpicked multi turn still blocks Chat send via pendingMulti', !!chat.pendingMulti(convC1));
  const movedToGhost = chat.moveWorkspace('c1');
+ check('The mini chat of the old mode closes with the move', closed.length === 1 && closed[0]?.stop === true);
+ win.MiniChat = null;
  check('moveWorkspace(c1) succeeds and flips kind to Ghost',
   movedToGhost === true &&
   records.get('c1').kind === '' &&

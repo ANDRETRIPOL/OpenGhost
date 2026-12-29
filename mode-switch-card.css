@@ -1,0 +1,218 @@
+/* The card in a reply that offers to move the chat to the other mode (mode-switch-card.js): why, the message to go on
+   with, and one button. Moved, it is a single quiet line. */
+
+og-mode-card {
+  display: block;
+  max-width: 520px;
+  margin: 14px 0 16px;
+  white-space: normal;
+}
+
+.md-mode-wait {
+  max-width: 520px;
+  height: 104px;
+  margin: 14px 0 16px;
+  border-radius: 20px;
+  background: linear-gradient(90deg, rgba(var(--fg-rgb), 0.04), rgba(var(--fg-rgb), 0.075), rgba(var(--fg-rgb), 0.04)) 0 0 / 200% 100%;
+  animation: msc-wait 1.4s linear infinite;
+}
+
+@keyframes msc-wait {
+  to { background-position: -200% 0; }
+}
+
+.msc-card {
+  display: flex;
+  gap: 13px;
+  box-sizing: border-box;
+  padding: 18px 18px 16px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--composer-bg);
+  box-shadow: inset 0 0 0 1px var(--composer-border);
+}
+
+.msc-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 22px;
+  color: var(--fg-primary);
+}
+
+.msc-icon svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+.msc-icon .glyph-ghost-eye {
+  fill: var(--composer-bg);
+}
+
+.msc-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.msc-card p {
+  margin: 0;
+}
+
+.msc-reason {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 22px;
+  color: var(--fg-primary);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+/* The message waits here before it goes to the field, so it looks like text to be sent, not like part of the reply. */
+.msc-draft {
+  margin-top: 14px;
+  padding: 11px 14px 12px;
+  border-radius: 14px;
+  background: rgba(var(--fg-rgb), 0.05);
+}
+
+.msc-draft-label {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 18px;
+  color: rgba(var(--fg-rgb), 0.5);
+}
+
+.msc-draft-text {
+  max-height: 168px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  font-size: 14px;
+  font-weight: 450;
+  line-height: 21px;
+  color: rgba(var(--fg-rgb), 0.86);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.msc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 16px;
+}
+
+.msc-go {
+  flex: none;
+  height: 34px;
+  padding: 0 17px;
+  border: 0;
+  border-radius: 17px;
+  outline: none;
+  background: rgb(var(--composer-accent-rgb));
+  color: rgb(var(--composer-on-accent-rgb));
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1;
+  transition: transform 0.2s var(--motion-easing), opacity 0.2s ease;
+}
+
+.msc-go:hover:not(:disabled) {
+  opacity: 0.86;
+}
+
+.msc-go:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.msc-go:disabled {
+  opacity: 0.36;
+}
+
+.msc-go:focus-visible {
+  box-shadow: 0 0 0 2px var(--composer-bg), 0 0 0 4px var(--focus-ring);
+}
+
+.msc-note {
+  flex: 1 1 170px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 18px;
+  color: rgba(var(--fg-rgb), 0.55);
+  text-wrap: balance;
+}
+
+.msc-note:empty {
+  display: none;
+}
+
+.msc-done {
+  display: none;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: rgba(var(--fg-rgb), 0.6);
+}
+
+.msc-check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+og-mode-card[data-state="done"] .msc-card {
+  width: fit-content;
+  padding: 11px 16px 11px 14px;
+}
+
+og-mode-card[data-state="done"] :is(.msc-icon, .msc-body) {
+  display: none;
+}
+
+og-mode-card[data-state="done"] .msc-done {
+  display: flex;
+}
+
+og-mode-card[data-state="elsewhere"] .msc-go,
+og-mode-card[data-state="routine"] .msc-go {
+  display: none;
+}
+
+/* In narrow places: the mini chat and the columns of several models. */
+:is(.mini, .multi-card) .msc-card {
+  gap: 11px;
+  padding: 15px 15px 14px;
+  border-radius: 18px;
+}
+
+:is(.mini, .multi-card) .msc-reason {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+:is(.mini, .multi-card) .msc-icon {
+  height: 20px;
+}
+
+/* The message on its way from the card to the field. */
+.msc-flight {
+  position: fixed;
+  z-index: 60;
+  margin: 0;
+  pointer-events: none;
+  font-size: 14px;
+  font-weight: 450;
+  line-height: 21px;
+  color: var(--fg-primary);
+  white-space: pre-wrap;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}

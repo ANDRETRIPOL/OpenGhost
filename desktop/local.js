@@ -133,7 +133,7 @@ async function ask(url, init = {}, wait = ASK) {
 }
 
 const number = value => Number.isFinite(Number(value)) && Number(value) > 0 ? Math.round(Number(value)) : 0;
-const refusedTools = new Set(), refusedPictures = new Set(), refusedThinking = new Set();
+const refusedTools = new Set(), refusedPictures = new Set(), refusedThinking = new Set(), refusedReasoningEcho = new Set();
 // Models that took named efforts and turned down only "none": they keep their levels and lose the answer without
 // thinking.
 const refusedQuiet = new Set();
@@ -225,6 +225,9 @@ async function lmstudioOld(root) {
  return list.filter(item => typeof item?.id === 'string' && item.id).map(item => ({ id: item.id, chat: item.type ? item.type !== 'embeddings' : undefined, context: 0, limit: number(item.max_context_length), vision: item.type ? item.type === 'vlm' : undefined }));
 }
 
+// It reads a video with ffmpeg, so a file of any kind will do.
+const OWN_VIDEO = { types: ['*'], own: true };
+
 // llama.cpp serves one model: /props tells the window the server was started with (`default_generation_settings.n_ctx`)
 // and whether the model sees pictures (`modalities.vision`).
 async function llamacpp(root) {
@@ -233,7 +236,7 @@ async function llamacpp(root) {
  if (!context && !props.modalities) throw error('not llama.cpp');
  // Whether the model thinks is not told, so the choice is between what it does by itself and no thinking at all.
  const levels = props.chat_template_caps?.supports_reasoning_effort ? ['low', 'medium', 'high'] : [];
- return [{ id: '*', context, limit: context, vision: props.modalities ? !!props.modalities.vision : undefined, think: { efforts: sorted(['none', 'auto', ...levels]), defaultEffort: 'auto', thinking: 'levels' } }];
+ return [{ id: '*', context, limit: context, vision: props.modalities ? !!props.modalities.vision : undefined, video: props.modalities?.video ? OWN_VIDEO : null, think: { efforts: sorted(['none', 'auto', ...levels]), defaultEffort: 'auto', thinking: 'levels' } }];
 }
 
 async function look(root) {
@@ -254,7 +257,7 @@ function kindOf(root) {
 const windowOf = item => number(item.context_length ?? item.context_window ?? item.max_context_length ?? item.max_model_len);
 
 // `at`: the server the model lives on. What a model turned down is remembered for that server alone.
-const described = (provider, at, { id, name = id, context = 0, limit = 0, vision, tools, think }) => {
+const described = (provider, at, { id, name = id, context = 0, limit = 0, vision, video, tools, think }) => {
  const custom = isCustom(provider);
  return {
   id: `${provider}:${id}`,
@@ -270,6 +273,7 @@ const described = (provider, at, { id, name = id, context = 0, limit = 0, vision
   // (vLLM, KoboldCpp, llama.cpp with several models, one too busy to answer), the model is sent them, and is known not
   // to see them once it has turned one down.
   vision: vision !== false && !refusedPictures.has(`${at} ${id}`),
+  ...(video ? { video } : {}),
   tools: tools !== false && !refusedTools.has(`${at} ${id}`),
   // A service does not say how its model thinks: the effort the OpenAI API takes is offered, "none" (an answer with no
   // thinking) among it, and a model that turns it down is left to itself from then on. A local server that says
@@ -334,6 +338,8 @@ async function models(request) {
    // A service's own number is the most its model takes.
    limit: told.limit || number(model.meta?.n_ctx_train) || (custom ? windowOf(model) : 0),
    vision: told.vision,
+   // A list in the shape OpenRouter gave it names what each model takes in.
+   video: told.video || (custom && [model.architecture?.input_modalities, model.input_modalities, model.modalities?.input].some(list => Array.isArray(list) && list.includes('video')) ? { types: ['video/mp4', 'video/mpeg', 'video/mov', 'video/webm'] } : null),
    tools: told.tools,
    think: told.think,
   });
@@ -342,20 +348,29 @@ async function models(request) {
 
 const text = content => typeof content === 'string' ? content : (content || []).filter(part => part.type === 'text').map(part => part.text).join('\n');
 
-function parts(content, vision) {
+// llama.cpp has a shape of its own for a video; a service with OpenAI's API takes the one the others do.
+const film = (url, video) => video?.own ? { type: 'input_video', input_video: { data: url.slice(url.indexOf(',') + 1) } } : { type: 'video_url', video_url: { url } };
+
+function parts(content, vision, video) {
  if (!Array.isArray(content)) return content || '';
  // A message of text alone goes as plain text: not every server takes a message in parts.
- if (content.every(part => part.type !== 'image_url')) return text(content);
- return content.map(part => part.type !== 'image_url' ? { type: 'text', text: part.text || '' }
+ if (content.every(part => part.type !== 'image_url' && part.type !== 'video_url')) return text(content);
+ return content.map(part => part.type === 'video_url' ? film(part.video_url.url, video) : part.type !== 'image_url' ? { type: 'text', text: part.text || '' }
   : vision ? { type: 'image_url', image_url: { url: part.image_url.url } } : { type: 'text', text: NO_VISION });
 }
 
-function turn(message, vision) {
+// Reasoning returned by this exact server and model goes back with its assistant turn (interleaved thinking + KV cache).
+function sameOrigin(native, echo) {
+ return !!(echo && native && native.provider === echo.provider && native.at === echo.at && native.model === echo.model && native.reasoning);
+}
+
+function turn(message, vision, video, echo = null) {
  if (message.role === 'tool') return { role: 'tool', tool_call_id: message.tool_call_id, content: message.content || '' };
- if (message.role !== 'assistant') return { role: message.role === 'system' ? 'system' : 'user', content: parts(message.content, vision) };
+ if (message.role !== 'assistant') return { role: message.role === 'system' ? 'system' : 'user', content: parts(message.content, vision, video) };
  const calls = (message.tool_calls || []).map(call => ({ id: call.id, type: 'function', function: { name: call.function.name, arguments: call.function.arguments || '{}' } }));
  const out = { role: 'assistant', content: message.content || '' };
  if (calls.length) out.tool_calls = calls;
+ if (sameOrigin(message.native, echo)) out[message.native.field || 'reasoning_content'] = message.native.reasoning;
  return out;
 }
 
@@ -365,18 +380,18 @@ function lead(messages) {
  return { system: messages.slice(0, count).map(message => text(message.content)).filter(Boolean).join('\n\n'), rest: messages.slice(count) };
 }
 
-function convert(messages, { vision = false } = {}) {
+function convert(messages, { vision = false, video = null, echo = null } = {}) {
  const { system, rest } = lead(messages), out = [];
  if (system) out.push({ role: 'system', content: system });
- for (const message of rest) out.push(turn(message, vision));
+ for (const message of rest) out.push(turn(message, vision, video, echo));
  return out;
 }
 
 const functions = tools => tools.map(tool => ({ type: 'function', function: { name: tool.function.name, description: tool.function.description, parameters: tool.function.parameters } }));
 
 // `effort`: the word about thinking to send, in the server's own terms; nothing when there is none to send.
-function build(request, { tools = true, effort = '' } = {}) {
- const body = { model: request.model, messages: convert(request.messages, { vision: request.vision === true }), stream: true, stream_options: { include_usage: true } };
+function build(request, { tools = true, effort = '', echo = null } = {}) {
+ const body = { model: request.model, messages: convert(request.messages, { vision: request.vision === true, video: request.video, echo }), stream: true, stream_options: { include_usage: true } };
  if (request.maxTokens) body.max_tokens = request.maxTokens;
  if (effort) body.reasoning_effort = effort;
  if (tools && request.tools?.length) body.tools = functions(request.tools);
@@ -425,15 +440,26 @@ function finished(result, calls, stale) {
 // remembered apart: the model may still take its named levels.
 async function asking(request, at, send, thinking = false) {
  const model = `${at} ${request.model}`, quiet = thinking === 'none';
+ const echoScope = { provider: request.provider, at, model: request.model };
  const pictured = request.vision === true && request.messages.some(message => Array.isArray(message.content) && message.content.some(part => part.type === 'image_url'));
+ const echoed = request.messages.some(message => message.role === 'assistant' && sameOrigin(message.native, echoScope));
  const loud = !!thinking && !refusedThinking.has(model);
  // `least`: "none" is not taken, so the least thinking is asked for in its place; silence would leave it to think at will.
- const asked = { tools: !refusedTools.has(model) && !!request.tools?.length, pictures: pictured && !refusedPictures.has(model), thinking: loud && !(quiet && refusedQuiet.has(model)), least: loud && quiet && refusedQuiet.has(model) };
+ const asked = { tools: !refusedTools.has(model) && !!request.tools?.length, pictures: pictured && !refusedPictures.has(model), thinking: loud && !(quiet && refusedQuiet.has(model)), least: loud && quiet && refusedQuiet.has(model), echo: echoed && !refusedReasoningEcho.has(model) };
  let stale = false;
  for (;;) {
   const response = await send(asked);
   if (response.ok) return { response, stale };
   const problem = await failure(response);
+  // Strict proxies may stream reasoning_content in responses yet reject it on incoming assistant messages.
+  const noEcho = asked.echo && (problem.status === 400 || problem.status === 422)
+   && /reasoning_content|messages[\[\].\d]+reasoning|extra[_ ]forbidden|extra inputs are not permitted|unrecognized|unknown field|additional properties/i.test(problem.message)
+   && !/\b(reasoning_effort|tools?|functions?|images?|vision|video)\b/i.test(problem.message);
+  if (noEcho) {
+   refusedReasoningEcho.add(model);
+   asked.echo = false;
+   continue;
+  }
   // llama.cpp turns a picture down with 500, others with 415 or 422: the words tell it from a server that failed.
   const blind = asked.pictures && /(image|vision|multimodal|multi-modal|mmproj).*(support|provide|accept|allow|capab)|(support|accept|allow).*(image|vision|multimodal|multi-modal)/is.test(problem.message);
   const turned = blind ? 'pictures' : problem.status !== 400 ? '' : asked.tools && /tool|function/i.test(problem.message) ? 'tools' : asked.pictures && /image|vision|multimodal|multi-modal/i.test(problem.message) ? 'pictures' : (asked.thinking || asked.least) && /think|reason|effort/i.test(problem.message) ? 'thinking' : '';
@@ -459,7 +485,7 @@ const sent = async (url, body, signal, headers = {}) => {
 // "data:" before it; a tool call's arguments are an object, and it has no id, so a tool's result names the tool it
 // answers (`tool_name`). `options.num_ctx` is the window: sent with every request, so the model works in the window
 // the app counts on, whatever Ollama would have started it with.
-function ollamaMessages(messages, vision) {
+function ollamaMessages(messages, vision, echo = null) {
  const { system, rest } = lead(messages), out = [], names = new Map();
  if (system) out.push({ role: 'system', content: system });
  for (const message of rest) {
@@ -471,7 +497,8 @@ function ollamaMessages(messages, vision) {
     try { given = JSON.parse(call.function.arguments || '{}'); } catch {}
     return { function: { name: call.function.name, arguments: given } };
    });
-   out.push({ role: 'assistant', content: message.content || '', ...(calls.length ? { tool_calls: calls } : {}) });
+   const thinking = sameOrigin(message.native, echo) ? message.native.reasoning : '';
+   out.push({ role: 'assistant', content: message.content || '', ...(thinking ? { thinking } : {}), ...(calls.length ? { tool_calls: calls } : {}) });
    continue;
   }
   const pictures = Array.isArray(message.content) ? message.content.filter(part => part.type === 'image_url').map(part => String(part.image_url.url)) : [];
@@ -482,11 +509,12 @@ function ollamaMessages(messages, vision) {
  return out;
 }
 
-function ollamaBody(request, asked) {
+function ollamaBody(request, asked, root = '') {
  const options = {};
  if (number(request.window)) options.num_ctx = number(request.window);
  if (request.maxTokens) options.num_predict = request.maxTokens;
- const body = { model: request.model, messages: ollamaMessages(request.messages, asked.pictures), stream: true, options };
+ const echo = asked?.echo && root ? { provider: request.provider, at: root, model: request.model } : null;
+ const body = { model: request.model, messages: ollamaMessages(request.messages, asked.pictures, echo), stream: true, options };
  // `think`: false and true for off and on, a model's own word for a level. Sent only to a model that takes a choice.
  if (asked.thinking) body.think = request.effort === 'none' ? false : request.effort === 'on' ? true : request.effort;
  if (asked.tools) body.tools = functions(request.tools);
@@ -494,7 +522,7 @@ function ollamaBody(request, asked) {
 }
 
 async function chatOllama(request, root, { signal, onEvent }) {
- const { response, stale } = await asking(request, root, asked => sent(`${root}/api/chat`, ollamaBody(request, asked), signal), request.thinking === 'levels' && !!request.effort);
+ const { response, stale } = await asking(request, root, asked => sent(`${root}/api/chat`, ollamaBody(request, asked, root), signal), request.thinking === 'levels' && !!request.effort);
  const calls = [], result = { content: '', reasoning: '', toolCalls: [], finishReason: null, usage: null };
  try {
   for await (const line of lines(response.body)) {
@@ -521,6 +549,7 @@ async function chatOllama(request, root, { signal, onEvent }) {
     if (event.done_reason) result.finishReason = event.done_reason;
     const prompt = number(event.prompt_eval_count), completion = number(event.eval_count);
     if (prompt || completion) result.usage = { prompt_tokens: prompt, completion_tokens: completion, total_tokens: prompt + completion, cached_tokens: 0, written_tokens: 0 };
+    if (result.reasoning) result.native = { provider: request.provider, at: root, model: request.model, field: 'thinking', reasoning: result.reasoning };
     return finished(result, calls, stale);
    }
   }
@@ -539,34 +568,44 @@ async function stream(request, { signal, onEvent = () => {} } = {}) {
  // is the model left to itself, which is said by saying nothing.
  const level = request.thinking !== 'levels' || !request.effort || request.effort === 'auto' ? '' : kind === 'lmstudio' && request.effort === 'none' ? 'off' : request.effort;
  const { response, stale } = await asking(request, where.id, async asked => {
+  const echo = asked.echo ? { provider: request.provider, at: where.id, model: request.model } : null;
   try {
-   return await reach(where, '/chat/completions', { method: 'POST', signal, headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' }, body: JSON.stringify(build({ ...request, vision: asked.pictures }, { tools: asked.tools, effort: asked.thinking ? level : asked.least ? 'low' : '' })) }, patient);
+   return await reach(where, '/chat/completions', { method: 'POST', signal, headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' }, body: JSON.stringify(build({ ...request, vision: asked.pictures }, { tools: asked.tools, effort: asked.thinking ? level : asked.least ? 'low' : '', echo })) }, patient);
   } catch (cause) {
    if (cause.name === 'AbortError') throw cause;
    throw error('network', 0, 'network');
   }
  }, level && (request.effort === 'none' ? 'none' : true));
  const calls = [], result = { content: '', reasoning: '', toolCalls: [], finishReason: null, usage: null };
- let ended = false;
+ let ended = false, reasoningField = '';
  try {
   for await (const event of events(response.body)) {
    if (event === STREAM_DONE) { ended = true; break; }
    if (event.error || event.type === 'error') throw serverProblem(event);
    if (event.usage) {
-    const usage = event.usage;
+    const usage = event.usage, sentDetails = usage.prompt_tokens_details || {};
+    const prompt = usage.prompt_tokens || 0;
+    const rawCached = sentDetails.cached_tokens ?? usage.prompt_cache_hit_tokens ?? (Number.isFinite(Number(event.timings?.cache_n)) ? Math.round(Number(event.timings.cache_n)) : 0);
     result.usage = {
-     prompt_tokens: usage.prompt_tokens || 0,
+     prompt_tokens: prompt,
      completion_tokens: usage.completion_tokens || 0,
-     total_tokens: usage.total_tokens || (usage.prompt_tokens || 0) + (usage.completion_tokens || 0),
-     cached_tokens: usage.prompt_tokens_details?.cached_tokens || 0,
-     written_tokens: 0,
+     total_tokens: usage.total_tokens || prompt + (usage.completion_tokens || 0),
+     cached_tokens: Math.max(0, Math.min(prompt || Infinity, Number(rawCached) || 0)),
+     written_tokens: sentDetails.cache_write_tokens || 0,
     };
    }
    const choice = event.choices?.[0];
    if (!choice) continue;
    const delta = choice.delta || {};
-   // LM Studio and llama.cpp name a model's thinking `reasoning_content`; some services name it `reasoning`.
-   const thought = typeof delta.reasoning_content === 'string' && delta.reasoning_content ? delta.reasoning_content : typeof delta.reasoning === 'string' ? delta.reasoning : '';
+   // LM Studio, DeepSeek, vLLM and llama.cpp name a model's thinking `reasoning_content`; some services name it `reasoning`.
+   let thought = '';
+   if (typeof delta.reasoning_content === 'string' && delta.reasoning_content) {
+    thought = delta.reasoning_content;
+    reasoningField ||= 'reasoning_content';
+   } else if (typeof delta.reasoning === 'string' && delta.reasoning) {
+    thought = delta.reasoning;
+    reasoningField ||= 'reasoning';
+   }
    if (thought) {
     result.reasoning += thought;
     onEvent({ type: 'reasoning', delta: thought });
@@ -592,6 +631,9 @@ async function stream(request, { signal, onEvent = () => {} } = {}) {
  } catch (cause) {
   if (cause.name === 'AbortError' || cause.status !== undefined) throw cause;
   if (!result.finishReason) throw error('network', 0, 'network');
+ }
+ if (result.reasoning) {
+  result.native = { provider: request.provider, at: where.id, model: request.model, field: reasoningField || 'reasoning_content', reasoning: result.reasoning };
  }
  return finished(result, calls, stale);
 }

@@ -44,7 +44,7 @@ check('With none picked nothing is made', [p.state.canvas ?? null, p.root.datase
 p.scene.pick('ocean');
 check('A pick is kept, shown and wears the dark theme over it', [JSON.parse(p.kept.get('openghost.scene')).dark, p.root.dataset.scene, p.side.dataset.theme, p.bar.dataset.theme, !!p.state.canvas, p.state.titles], ['ocean', 'ocean', 'dark', 'dark', true, 1]);
 const second = p.run(1000);
-check('It is drawn some thirty times a second', second >= 28 && second <= 32);
+check('It is drawn some sixty times a second', second >= 57 && second <= 61);
 check('Beside the chat only: four stretches, a good third of the window at most', p.state.parts.slice(-4).reduce((sum, [, , width, height]) => sum + width * height, 0) < 0.4 * 1200 * 860);
 p.state.boxes = [{ left: 240, top: 36, right: 700, bottom: 852 }, { left: 708, top: 36, right: 1192, bottom: 852 }]; p.run(100); p.state.parts.length = 0; p.run(34);
 check('With two chats the seam between them is drawn too', p.state.parts.some(([x, , width, height]) => x < 704 && x + width > 704 && height === 860 && width < 60));
@@ -82,7 +82,7 @@ p = page({ saved: 'silk', quick: true });
 check('The quick chat has none', p.root.dataset.scene ?? null, null);
 p = page({ saved: 'ocean' });
 p.run(14000, 45);
-check('Where the page cannot keep up it takes less: smaller and half as often', [p.state.canvas.width, p.run(1000) < 18], [840, true]);
+check('On a slow computer it is the same picture, as sharp, at every frame the page has', [p.state.canvas.width, p.state.canvas.height, p.run(900, 45)], [1200, 860, 20]);
 
 // ---- Each theme its own
 p = page({ saved: 'ocean', theme: 'light' });

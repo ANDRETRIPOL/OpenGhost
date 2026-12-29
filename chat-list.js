@@ -8,6 +8,8 @@ const ENTER = { duration: 420, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' };
 const REMOVE = { duration: 320, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' };
 const GHOST = { enter: 420, leave: 220, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' };
 const COLLAPSE_TIME = 480;
+// How long the ghost of a chat whose work is over waits for word of its answer.
+const ANSWER_WAIT = 1500;
 // The chats without a folder and the routines' chats show this many at first; a row under them shows the rest. The
 // rows the rest are shown with come out one after another.
 const SHOWN = 5;
@@ -24,6 +26,11 @@ const MINUTE = 60000, HOUR = 60 * MINUTE, DAY = 24 * HOUR, WEEK = 7 * DAY;
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const key = path => Library.pathKey(path);
+// Whether a chat of a list can go to a folder at all: only a Ghost chat has one, and a routine's or a locked one stays.
+function folderBound(list, id) {
+ const record = list.library.chat?.(id);
+ return !!(list.onMoveFolder && record && record.kind !== 'chat' && !record.routine && !list.library.isLocked(id));
+}
 // Where a new chat without a folder waits: among the chats.
 const HOME = Symbol('home');
 // A title blurs away before its stand-in takes its place.
@@ -148,7 +155,7 @@ function place(parent, children) {
 }
 
 class ChatList {
- constructor({ root, library, chat, onNewFolder, onNewChat, onLock, onNewRoutine = null, onSkills = null, onMcp = null, onCalendar = null, onFork = null, onSplit = null, onMoveWorkspace = null }) {
+ constructor({ root, library, chat, onNewFolder, onNewChat, onLock, onNewRoutine = null, onSkills = null, onMcp = null, onCalendar = null, onFork = null, onSplit = null, onMoveWorkspace = null, onMoveFolder = null }) {
   this.root = root;
   this.list = root.querySelector('.chats-list');
   this.library = library;
@@ -171,6 +178,7 @@ class ChatList {
   this.onFork = onFork;
   this.onSplit = onSplit;
   this.onMoveWorkspace = onMoveWorkspace;
+  this.onMoveFolder = onMoveFolder;
   this.depths = new Map();
   // The groups whose chats all show (see `trim`), and the one whose rest is coming out now.
   this.opened = new Set();
@@ -179,11 +187,13 @@ class ChatList {
   this.menu = new RowMenu({
    scroller: root.querySelector('.chats-scroll') || root,
    items: id => this.menuItems(id),
-   act: (name, id, row, from) => {
+   act: (name, id, row, from, value) => {
     if (name === 'rename') this.rename(id);
     else if (name === 'split') this.onSplit?.(id);
     else if (name === 'fork') this.onFork?.(id);
     else if (name === 'move-workspace') this.onMoveWorkspace?.(id);
+    else if (name === 'to-folder') this.moveTo(id, value);
+    else if (name === 'to-new-folder') this.library.pick().then(folder => { if (folder) this.moveTo(id, folder); });
     else if (name === 'lock') this.onLock?.(id, row, from);
     else if (name === 'permissions') return this.library.resetPermissions(id);
     else if (name === 'reset-helpers') {
@@ -219,8 +229,8 @@ class ChatList {
   this.list.addEventListener('keydown', event => this.onKey(event));
   this.list.addEventListener('pointerover', event => this.hover(event.target.closest('.chat-row, .chats-folder-head, .chats-more, .chats-all-trigger')));
   this.list.addEventListener('pointerleave', () => this.hover(null));
-  this.list.addEventListener('dragstart', event => this.onDragStart(event));
-  this.list.addEventListener('dragend', () => this.onDragEnd());
+  // A row can be carried into another folder, or over the chat to open beside it (chat-drag.js).
+  this.drag = window.ChatDrag ? new ChatDrag(this) : null;
   this.plainSidebarIds = new Set();
   this.archive = null;
   setInterval(() => this.clock(), CLOCK);
@@ -241,16 +251,31 @@ class ChatList {
   const resetHelpers = !plain && !this.library.isLocked(id) && !!this.library.chat?.(id)?.helperDefault;
   const record = this.library.chat?.(id);
   const canMove = !!(this.onMoveWorkspace && record && !record.routine && !this.library.isLocked(id));
-  const moveBusy = canMove && !!this.chat.isChatActive?.(id);
+  const canMoveFolder = !plain && folderBound(this, id);
+  const moveBusy = (canMove || canMoveFolder) && !!this.chat.isChatActive?.(id);
+  const wait = moveBusy ? I18n.t('chat.moveBusy') : '';
   return [
    { name: 'rename', label: I18n.t('chat.rename'), icon: Glyphs.pencil, disabled: item.rename.disabled },
    ...(this.onSplit && this.chat.activeId !== id && !this.chat.workspace?.viewOfId(id) ? [{ name: 'split', label: I18n.t('split.open'), icon: Glyphs.split, disabled: this.chat.workspace && !this.chat.workspace.canFit() }] : []),
    ...(this.onFork ? [{ name: 'fork', label: I18n.t('chat.fork'), icon: Glyphs.fork, disabled: this.library.isLocked(id) }] : []),
-   ...(canMove ? [{ name: 'move-workspace', label: I18n.t(plain ? 'chat.moveToGhost' : 'chat.moveToChat'), icon: plain ? Glyphs.ghost : Glyphs.bubble, disabled: moveBusy }] : []),
+   ...(canMove ? [{ name: 'move-workspace', label: I18n.t(plain ? 'chat.moveToGhost' : 'chat.moveToChat'), icon: plain ? Glyphs.ghost : Glyphs.bubble, disabled: moveBusy, title: wait }] : []),
+   ...(canMoveFolder ? [{ name: 'move-folder', label: I18n.t('chat.moveToFolder'), icon: Glyphs.folder, disabled: moveBusy, title: wait, lines: () => this.folderLines(id) }] : []),
    { name: 'lock', label: item.lock.getAttribute('aria-label') || I18n.t('chat.lock'), icon: Glyphs.padlock, disabled: item.lock.disabled },
    ...(reset ? [{ name: 'permissions', label: I18n.t('approve.reset'), icon: Glyphs.shield }] : []),
    ...(resetHelpers ? [{ name: 'reset-helpers', label: I18n.t('helpers.resetChoice'), icon: Glyphs.ghost }] : []),
    { name: 'delete', label: I18n.t('chat.delete'), icon: Glyphs.trash },
+  ];
+ }
+
+ // Where a chat can go from where it is: the chats without a folder, the folders in the order of the list, a new one.
+ folderLines(id) {
+  const lib = this.library, chat = lib.chat(id);
+  if (!chat) return [];
+  const folders = lib.folders.filter(folder => !lib.within(chat, folder.path)).sort((a, b) => lib.activity(b) - lib.activity(a));
+  return [
+   ...(lib.isHome(chat) ? [] : [{ name: 'to-folder', label: I18n.t('chats.home'), icon: Glyphs.bubble, value: null }]),
+   ...folders.map(({ path, name }) => ({ name: 'to-folder', label: name, title: path, icon: Glyphs.folder, value: { path, name } })),
+   { name: 'to-new-folder', label: I18n.t('folder.new'), icon: Glyphs.folderAdd },
   ];
  }
 
@@ -396,7 +421,7 @@ class ChatList {
   line.append(time, said);
   body.append(title, line);
   meta.append(photo, actions);
-  row.append(mark, body, meta);
+  row.append(element('span', 'chat-stroke'), mark, body, meta);
   return { row, mark, title, time, said, photo, shown: null, rename, split, lock, pin, remove, ghost: null, pinned: null, guarded: null, locked: null, veil: 0, confirm: false, timer: 0, editing: null };
  }
 
@@ -406,7 +431,6 @@ class ChatList {
   const canSplit = !!this.onSplit && !active && !splitShown;
   item.split.hidden = !canSplit;
   item.split.disabled = !!(this.chat.workspace && !this.chat.workspace.canFit());
-  item.row.draggable = !!chat.id && canSplit && !item.split.disabled;
   item.row.classList.toggle('is-split-active', splitShown && !active);
   this.guard(item, chat);
   item.time.textContent = this.timeOf(chat);
@@ -420,7 +444,8 @@ class ChatList {
   item.row.classList.toggle('is-forked', !!chat.fork && !!this.library.chat(chat.fork));
   item.row.classList.toggle('is-fork-1', depth === 1);
   item.row.classList.toggle('is-fork-2', depth >= 2);
-  item.row.classList.toggle('is-unread', !active && this.chat.isUnread(chat.id));
+  const unread = !active && this.chat.isUnread(chat.id);
+  item.row.classList.toggle('is-unread', unread);
   if (active) item.row.setAttribute('aria-current', 'page');
   else item.row.removeAttribute('aria-current');
   if (item.pinned !== chat.pinned) {
@@ -429,7 +454,7 @@ class ChatList {
    label(item.pin, I18n.t(chat.pinned ? 'chat.unpin' : 'chat.pin'));
   }
   const busy = this.chat.isBusy(chat.id);
-  this.busy(item, busy);
+  this.busy(item, busy, unread, active || splitShown);
   // Locking waits for the reply to finish, the same as changing the model.
   item.lock.disabled = busy;
  }
@@ -517,8 +542,30 @@ class ChatList {
   document.addEventListener('pointerdown', outside, true);
  }
 
- busy(item, on) {
-  item.row.classList.toggle('is-busy', on);
+ // The ghost of a chat at work. Done, with the chat on screen (`seen`), it goes; otherwise it turns into the stroke that
+ // says an answer waits (answer-sign.js). That there is one is known a moment after the work is over: until then the
+ // ghost stays.
+ busy(item, on, unread = false, seen = true) {
+  item.row.classList.toggle('is-busy', on || !!item.ghost && !unread && !seen);
+  if (on || unread || seen) { clearTimeout(item.waits); item.waits = 0; }
+  if (on) { item.turned?.(); item.turned = null; }
+  if (!on && item.ghost && !seen) {
+   if (unread) {
+    const ghost = item.ghost, row = item.row;
+    item.ghost = null;
+    row.classList.add('is-turning');
+    item.turned = AnswerSign.turn(row, ghost, () => {
+     // The stroke stands there at once, in the place of the one drawn.
+     const stroke = row.querySelector('.chat-stroke');
+     stroke.style.transition = 'none';
+     row.classList.remove('is-turning');
+     void stroke.offsetWidth;
+     stroke.style.transition = '';
+     item.turned = null;
+    });
+   } else item.waits ||= setTimeout(() => { item.waits = 0; this.busy(item, false); }, ANSWER_WAIT);
+   return;
+  }
   if (on && !item.ghost) {
    const ghost = item.ghost = document.createElement('ghost-thinking');
    item.mark.append(ghost);
@@ -591,7 +638,7 @@ class ChatList {
 
  isShown(chat) {
   const pair = this.pairItems?.get(chat.id), chats = pair?.rows || pair?.chats || [chat];
-  return chats.some(one => one.id === this.chat.activeId || this.chat.workspace?.viewOfId?.(one.id));
+  return chats.some(one => one.id === this.chat.activeId || one.id === this.arrived || this.chat.workspace?.viewOfId?.(one.id));
  }
 
  item(chat, seen) {
@@ -860,15 +907,14 @@ class ChatList {
 
  // A group of more than SHOWN chats shows the first of them and, under them, a row that shows all (or, once all show,
  // one that shows fewer again). A chat counts with its forks, and is never parted from them. The chat on screen always
- // shows, with its own. A search shows all that were found.
+ // shows, with its own, and so does the one last moved here. A search shows all that were found.
  trim(group, chats, searching) {
   if (searching || this.heads(chats, SHOWN).length === chats.length) return chats;
   const open = this.opened.has(group);
   let shown = chats;
   if (!open) {
    shown = this.heads(chats, SHOWN);
-   const active = chats.find(chat => this.isShown(chat));
-   if (active && !shown.includes(active)) shown.push(...this.family(chats, active).filter(chat => !shown.includes(chat)));
+   for (const chat of chats) if (this.isShown(chat) && !shown.includes(chat)) shown.push(...this.family(chats, chat).filter(one => !shown.includes(one)));
   }
   const row = group.moreRow ||= this.moreRow(group);
   row.dataset.open = String(open);
@@ -906,8 +952,7 @@ class ChatList {
   this.opened.delete(group);
   const rows = [...group.inner.children].filter(row => row.matches('.chat-row:not(.is-draft), .chat-pair')), depth = row => this.depths.get(row.dataset.id) || 0;
   const keep = new Set(this.heads(rows, SHOWN, depth));
-  const active = rows.find(row => this.isShown({ id: row.dataset.id }));
-  if (active) for (const row of this.family(rows, active, depth)) keep.add(row);
+  for (const shown of rows.filter(row => this.isShown({ id: row.dataset.id }))) for (const row of this.family(rows, shown, depth)) keep.add(row);
   const going = rows.filter(row => !keep.has(row));
   if (reducedMotion() || !going.length) { this.render(); return; }
   // The rows that go fold away, the last first; then the list closes up.
@@ -1017,22 +1062,27 @@ class ChatList {
   this.menu.open(id, row, button);
  }
 
- onDragStart(event) {
-  const row = event.target.closest('.chat-row');
-  const id = row?.dataset.id;
-  if (!id || !this.onSplit || this.chat.activeId === id || this.chat.workspace?.viewOfId(id) || (this.chat.workspace && !this.chat.workspace.canFit())) {
-   event.preventDefault();
-   return;
-  }
-  event.dataTransfer?.setData('text/plain', id);
-  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-  row.classList.add('is-dragging');
-  this.chat.workspace?.beginDrag?.(id);
+ // Where a chat can be carried: to a folder (`busy`: only not now), and beside the chat on screen.
+ canCarry(id) {
+  const workspace = this.chat.workspace, folder = folderBound(this, id) && this.workspace !== 'chat';
+  return { folder, busy: folder && !!this.chat.isChatActive?.(id), split: !!(this.onSplit && workspace && this.chat.activeId !== id && !workspace.viewOfId(id) && workspace.canFit()) };
  }
 
- onDragEnd() {
-  for (const item of this.rows.values()) item.row.classList.remove('is-dragging');
-  this.chat.workspace?.endDrag?.();
+ // Whether a group of the list is a place this chat can go to: another folder than its own, or the chats without one.
+ takesChat(group, id) {
+  const chat = this.library.chat(id);
+  if (!chat || group.routines || group.skills || group.mcp || group.calendar) return false;
+  if (group.home) return group === this.homeGroup && !this.library.isHome(chat);
+  return !this.library.within(chat, group.path) && this.library.folders.some(folder => key(folder.path) === key(group.path));
+ }
+
+ // Takes a chat to a folder, or with none to the chats without one. It shows where it went, however old it is (trim).
+ moveTo(id, folder) {
+  const was = this.arrived;
+  this.arrived = id;
+  if (this.onMoveFolder?.(id, folder)) return true;
+  this.arrived = was;
+  return false;
  }
 
  onKey(event) {
@@ -1175,7 +1225,9 @@ class ChatList {
   this.wake(REMOVE.duration);
  }
 
- hover(target) {
+ // `carried`: a chat is being carried, and only what it is held over is lit (chat-drag.js).
+ hover(target, carried = false) {
+  if (this.drag?.on && !carried) return;
   const next = target && !target.closest('[inert]') ? target : null;
   if (next === this.hovered) return;
   const left = this.hovered && this.rows.get(this.hovered.dataset.id);

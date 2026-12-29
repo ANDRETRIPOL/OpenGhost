@@ -93,7 +93,10 @@ function build(stats) {
  // The total in two parts, keyed to the chart's colours: what went at the full price, and what the provider read again
  // from its cache, for a fraction of it.
  const key = (n, label, kind) => `<span class="stats-key${kind}" style="--c: ${tone(0)}"><i></i>${I18n.t(label, { n: `<b>${escapeHtml(compact(n))}</b>` })}</span>`;
- const sub = spent && fresh != null ? `<div class="stats-sub" title="${escapeHtml(I18n.t('stats.fresh.hint'))}">${key(fresh, 'stats.fresh', '')}${key(Math.max(0, spent - fresh), 'stats.cached', ' is-cached')}</div>` : '';
+ // What the model wrote itself is told apart from what it read for the first time: both go at the full price, and one
+ // number for the two read as if the model had written it all.
+ const wrote = models.reduce((sum, model) => sum + (model.output || 0), 0) + (stats.mini?.output || 0);
+ const sub = spent && fresh != null ? `<div class="stats-sub" title="${escapeHtml(I18n.t('stats.fresh.hint'))}">${key(Math.max(0, fresh - wrote), 'stats.fresh', '')}${key(wrote, 'stats.wrote', '')}${key(Math.max(0, spent - fresh), 'stats.cached', ' is-cached')}</div>` : '';
  const bars = columns(turns), { step, top } = scale(Math.max(0, ...bars.map(bar => bar.t)));
  const chart = bars.length ? `<div class="stats-chart">
    <div class="stats-y" aria-hidden="true">${[3, 2, 1].map(k => `<span>${compact(step * k)}</span>`).join('')}<span>0</span></div>
@@ -108,7 +111,9 @@ function build(stats) {
   ...models.map((model, k) => row({ name: model.name, usage: model, color: tone(k), k })),
   stats.mini ? row({ name: I18n.t('stats.mini'), usage: stats.mini, color: 'var(--stats-neutral)' }) : '',
  ].join('');
- const limit = context.window ? I18n.t('stats.of', { n: compact(context.window) }) : '';
+ const end = context.limit || context.window;
+ const limit = end ? I18n.t(context.limit ? 'stats.ofLimit' : 'stats.of', { n: compact(end) }) : '';
+ const hint = context.limit ? I18n.t('stats.limit.hint', { n: compact(context.limit), window: compact(context.window) }) : I18n.t('stats.tokens', { n: full(context.used) });
  const note = stats.uncounted ? I18n.t(spent ? 'stats.uncounted' : 'stats.none') : '';
  item.innerHTML = `<div class="stats">
   <div class="stats-card">
@@ -122,15 +127,15 @@ function build(stats) {
    ${chart}
    <div class="stats-rows">
     ${rows}
-    <div class="stats-row is-context${context.window && context.used / context.window > 0.75 ? ' is-high' : ''}">
+    <div class="stats-row is-context${end && context.used / end > 0.75 ? ' is-high' : ''}">
      ${spent
       ? `<span class="stats-row-name">${escapeHtml(I18n.t('stats.context'))}</span>
-     <span class="stats-row-value" title="${escapeHtml(I18n.t('stats.tokens', { n: full(context.used) }))}">${compact(context.used)}${limit ? ` <em>${escapeHtml(limit)}</em>` : ''}</span>`
+     <span class="stats-row-value" title="${escapeHtml(hint)}">${compact(context.used)}${limit ? ` <em>${escapeHtml(limit)}</em>` : ''}</span>`
       // With nothing counted the big number already tells what the context holds; this row tells what it can hold.
       : `<span class="stats-row-name">${escapeHtml(I18n.t('stats.window'))}</span>
      <span class="stats-row-value" title="${escapeHtml(I18n.t('stats.tokens', { n: full(context.window) }))}">${compact(context.window)}</span>`}
-     <span class="stats-meter"><b style="--p: ${context.window ? Math.min(1, context.used / context.window) : 0}"></b></span>
-     <span class="stats-row-meta">${escapeHtml(I18n.t('stats.fill', { n: share(context.used, context.window) }))}</span>
+     <span class="stats-meter"><b style="--p: ${end ? Math.min(1, context.used / end) : 0}"></b></span>
+     <span class="stats-row-meta">${escapeHtml(I18n.t('stats.fill', { n: share(context.used, end) }))}</span>
     </div>
    </div>
    ${note ? `<p class="stats-note">${escapeHtml(note)}</p>` : ''}

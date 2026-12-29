@@ -18,7 +18,7 @@ function veil() {
 }
 
 const GROUPS = {
- chatgpt: 'ChatGPT', openai: 'OpenAI API', anthropic: 'Anthropic', deepseek: 'DeepSeek', openrouter: 'OpenRouter',
+ chatgpt: 'ChatGPT', openai: 'OpenAI API', anthropic: 'Anthropic', grok: 'Grok', xai: 'xAI API', deepseek: 'DeepSeek', openrouter: 'OpenRouter',
  'opencode-go': 'OpenCode Go', opencode: 'OpenCode', copilot: 'GitHub Copilot', local: 'Local', custom: 'Custom API',
  huggingface: 'Hugging Face', fal: 'fal.ai', replicate: 'Replicate', gemini: 'Google Gemini', elevenlabs: 'ElevenLabs', suno: 'Suno',
 };
@@ -40,6 +40,11 @@ const FALLBACK_GLYPHS = {
 
 const ARROW_RIGHT = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10h12M11 5.2 15.8 10 11 14.8"/></svg>';
 const CHEVRON = '<svg class="model-chevron" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg>';
+
+// The models kept at hand stand over the services, as one more of them.
+const FAVORITES = '*';
+const STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.7l2.55 5.17 5.7.83-4.13 4.02.98 5.68L12 16.72 6.9 19.4l.98-5.68L3.75 9.7l5.7-.83z"/></svg>';
+const FLIGHT = { star: 620, make: 460 };
 
 const COMPANY = { from: 16, settle: 360 };
 const TYPING = 850;
@@ -75,7 +80,7 @@ function meta(model) {
  }
  return [
   model.context ? I18n.t('model.context', { size: size(model.context) }) : '',
-  I18n.t(model.vision === false ? 'model.text' : 'model.vision'),
+  I18n.t(model.video ? 'model.video' : model.vision === false ? 'model.text' : 'model.vision'),
   model.tools === false ? I18n.t('model.plain') : '',
  ].filter(Boolean).join(' · ');
 }
@@ -96,7 +101,7 @@ function nameLenScale(name) {
 
 function providerMarkHtml(provider) {
  const marks = window.ProviderMarks || {};
- const key = provider === 'chatgpt' ? 'openai' : provider === 'opencode-go' ? 'opencode' : provider;
+ const key = provider === 'chatgpt' ? 'openai' : provider === 'grok' ? 'xai' : provider === 'opencode-go' ? 'opencode' : provider;
  const isCust = provider === 'custom' || String(provider || '').startsWith('custom:');
  const svg = marks[key] || (provider === 'local' ? FALLBACK_GLYPHS.local : isCust ? FALLBACK_GLYPHS.custom : FALLBACK_GLYPHS.custom);
  const color = BRAND_COLORS[provider] || '';
@@ -118,12 +123,14 @@ class ModelStage {
   this.activeColumn = 'models'; // 'providers' | 'models'
   this.compact = false;
   this.typed = { text: '', at: 0 };
+  this.kept = new Set();
   this.focused = null;
   this.marked = null;
   this.choice = null;
   this.flyer = null;
   this.carrier = null;
   this.carried = null;
+  this.wheelScrollRaf = 0;
   this.keyboard = false;
   this.pickMode = 'single'; // 'single' | 'add' | 'replace' | 'second'
   this.targetSlot = '';
@@ -170,12 +177,14 @@ class ModelStage {
    if (provider) this.selectProvider(provider, { animate: true });
   });
   this.provWheel.addEventListener('wheel', event => {
+   this.stopWheelScroll();
    if (!this.compact) return;
    if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
     event.preventDefault();
     this.provWheel.scrollLeft += event.deltaY;
    }
   }, { passive: false });
+  this.provWheel.addEventListener('pointerdown', () => this.stopWheelScroll());
   this.provWheel.addEventListener('scroll', () => this.syncScrollFades(), { passive: true });
 
   // Models column: clean straight list for active provider; selected model shifts right with left arrow.
@@ -186,6 +195,12 @@ class ModelStage {
    this.focus(row);
   });
   this.list.addEventListener('click', event => {
+   const star = event.target.closest('.model-row-star');
+   if (star && this.state === 'open') {
+    event.stopPropagation();
+    this.toggleFavorite(star.closest('.model-row'));
+    return;
+   }
    const add = event.target.closest('.model-row-add');
    if (add && this.state === 'open') {
     event.stopPropagation();
@@ -210,6 +225,7 @@ class ModelStage {
  }
 
  providerLabel(provider) {
+  if (provider === FAVORITES) return I18n.t('model.favorites');
   return this.settings.providerName?.(provider)
    || GROUPS[provider]
    || (window.Providers?.isCustom?.(provider) ? GROUPS.custom : provider);
@@ -253,7 +269,7 @@ class ModelStage {
  }
 
  modelRow(model, company = null) {
-  const name = model.name || model.id, info = meta(model);
+  const name = model.name || model.id, info = meta(model), kept = this.kept.has(model.id), among = this.activeProvider === FAVORITES;
   const row = document.createElement('button');
   row.type = 'button';
   row.className = company ? 'model-row is-sub' : 'model-row';
@@ -270,13 +286,19 @@ class ModelStage {
   const selected = this.pickMode === 'add' ? inMulti : isSelected;
   row.classList.toggle('is-multi-picked', inMulti && (this.pickMode === 'add' || (this.chat.slotsOf?.().length || 0) >= 2));
   row.classList.toggle('is-selected', isSelected);
+  row.classList.toggle('is-favorite', kept);
+  row.classList.toggle('is-among', among);
   row.setAttribute('role', 'option');
-  row.setAttribute('aria-label', `${name}, ${info}`);
+  row.setAttribute('aria-label', [name, among && this.providerLabel(model.provider), info].filter(Boolean).join(', '));
   row.setAttribute('aria-selected', String(selected));
   const toggleBtn = multi
    ? `<span class="model-row-add${inMulti ? ' is-picked' : ''}" role="button" tabindex="-1" title="${escapeHtml(I18n.t(inMulti ? 'multi.remove' : 'multi.add.row'))}" aria-label="${escapeHtml(I18n.t(inMulti ? 'multi.remove' : 'multi.add.row'))}">${inMulti ? window.MultiChat.ICONS.check : window.MultiChat.ICONS.plus}</span>`
    : '';
-  row.innerHTML = `<span class="model-text"><span class="model-head"><span class="model-name" aria-hidden="true">${escapeHtml(name)}</span>${toggleBtn}<span class="model-mark" aria-hidden="true"></span></span><span class="model-meta" aria-hidden="true">${escapeHtml(info)}</span></span>`;
+  const starLabel = escapeHtml(I18n.t(kept ? 'model.favorite.remove' : 'model.favorite.add'));
+  const starBtn = `<span class="model-row-star" role="button" tabindex="-1" aria-pressed="${kept}" title="${starLabel}" aria-label="${starLabel}">${STAR}</span>`;
+  // Among the favorites each says whose it is; in the list of a service that goes without saying.
+  const from = among ? `<span class="model-from">${providerMarkHtml(model.provider)}${escapeHtml(this.providerLabel(model.provider))}</span> · ` : '';
+  row.innerHTML = `<span class="model-text"><span class="model-head"><span class="model-name" aria-hidden="true">${escapeHtml(name)}</span>${starBtn}${toggleBtn}<span class="model-mark" aria-hidden="true"></span></span><span class="model-meta" aria-hidden="true">${from}${escapeHtml(info)}</span></span>`;
   return row;
  }
 
@@ -300,14 +322,14 @@ class ModelStage {
   const label = this.providerLabel(provider);
   const row = document.createElement('button');
   row.type = 'button';
-  row.className = 'model-prov-row';
+  row.className = provider === FAVORITES ? 'model-prov-row is-favorites' : 'model-prov-row';
   row.dataset.provider = provider;
   row.classList.toggle('is-active', provider === this.activeProvider);
   row.setAttribute('role', 'option');
   row.setAttribute('aria-selected', String(provider === this.activeProvider));
   row.setAttribute('aria-label', `${label}, ${counted(count)}`);
   row.title = label;
-  row.innerHTML = `${providerMarkHtml(provider)}<span class="model-prov-name">${escapeHtml(label)}</span>`;
+  row.innerHTML = `${provider === FAVORITES ? `<span class="model-prov-ico" aria-hidden="true">${STAR}</span>` : providerMarkHtml(provider)}<span class="model-prov-name">${escapeHtml(label)}</span>`;
   return row;
  }
 
@@ -321,9 +343,12 @@ class ModelStage {
   for (const provider of this.providerList) {
    this.providerModels.set(provider, models.filter(m => m.provider === provider));
   }
+  const own = this.settings.favorites.filter(model => models.includes(model));
+  this.kept = new Set(own.map(model => model.id));
+  if (own.length) { this.providerList.unshift(FAVORITES); this.providerModels.set(FAVORITES, own); }
   const chosen = this.settings.find(this.activeModelId());
-  this.activeProvider = (chosen && this.providerModels.has(chosen.provider))
-   ? chosen.provider
+  this.activeProvider = chosen && this.kept.has(chosen.id) ? FAVORITES
+   : chosen && this.providerModels.has(chosen.provider) ? chosen.provider
    : (this.providerList[0] || '');
 
   this.providerRows = this.providerList.map(provider => this.providerRow(provider, this.providerModels.get(provider).length));
@@ -341,7 +366,7 @@ class ModelStage {
   this.companies = new Map();
   const add = row => { this.rows.push(row); slots.push(slot(row)); };
 
-  if (!grouped(own)) {
+  if (provider === FAVORITES || !grouped(own)) {
    for (const model of own) add(this.modelRow(model));
   } else {
    for (const name of [...new Set(own.map(model => model.group))].sort(byName)) {
@@ -447,8 +472,45 @@ class ModelStage {
   this.modelArrow.classList.remove('is-hidden');
  }
 
+ stopWheelScroll() {
+  if (this.wheelScrollRaf) {
+   cancelAnimationFrame(this.wheelScrollRaf);
+   this.wheelScrollRaf = 0;
+  }
+ }
+
+ scrollWheelTo(targetLeft, targetTop, duration = 340) {
+  this.stopWheelScroll();
+  const wheel = this.provWheel;
+  if (!wheel) return;
+  const maxLeft = Math.max(0, wheel.scrollWidth - wheel.clientWidth);
+  const maxTop = Math.max(0, wheel.scrollHeight - wheel.clientHeight);
+  const toLeft = Math.max(0, Math.min(maxLeft, targetLeft));
+  const toTop = Math.max(0, Math.min(maxTop, targetTop));
+  const fromLeft = wheel.scrollLeft, fromTop = wheel.scrollTop;
+  if (Math.abs(toLeft - fromLeft) < 0.5 && Math.abs(toTop - fromTop) < 0.5) return;
+  if (!duration || reducedMotion()) {
+   wheel.scrollLeft = toLeft;
+   wheel.scrollTop = toTop;
+   this.syncScrollFades();
+   return;
+  }
+  const start = performance.now();
+  const step = now => {
+   const t = Math.min(1, (now - start) / duration);
+   const e = 1 - (1 - t) ** 3;
+   wheel.scrollLeft = fromLeft + (toLeft - fromLeft) * e;
+   wheel.scrollTop = fromTop + (toTop - fromTop) * e;
+   this.syncScrollFades();
+   if (t < 1 && this.state === 'open') this.wheelScrollRaf = requestAnimationFrame(step);
+   else this.wheelScrollRaf = 0;
+  };
+  this.wheelScrollRaf = requestAnimationFrame(step);
+ }
+
  scrollProviderIntoView(row, smooth = false) {
   if (!row) return;
+  this.stopWheelScroll();
   if (this.compact) {
    const target = Math.max(0, row.offsetLeft + row.offsetWidth / 2 - this.provWheel.clientWidth / 2);
    this.provWheel.scrollTo({ left: target, behavior: smooth ? 'smooth' : 'auto' });
@@ -659,6 +721,146 @@ class ModelStage {
   }
  }
 
+ // ---- The models kept at hand
+
+ // A star pressed: kept, the model's star flies over to Favorites, which makes room for itself at the first one; let go,
+ // it leaves that list, and with the last of them the list goes too.
+ toggleFavorite(row) {
+  const id = row?.dataset.model, model = id && this.settings.find(id);
+  if (!model) return;
+  const on = !this.kept.has(id), star = row.querySelector('.model-row-star');
+  this.settings.setFavorite(id, on);
+  if (on) this.kept.add(id); else this.kept.delete(id);
+  this.dressStar(row, on);
+  if (!reducedMotion()) star?.querySelector('svg').animate(on
+   ? [{ transform: 'scale(0.6) rotate(-24deg)' }, { transform: 'scale(1.28) rotate(6deg)', offset: 0.45 }, { transform: 'none' }]
+   : [{ transform: 'none' }, { transform: 'scale(0.78)', offset: 0.4 }, { transform: 'none' }], { duration: on ? 420 : 260, easing: EASE.out });
+  const list = this.providerModels.get(FAVORITES) || [];
+  if (on) {
+   if (!list.length) {
+    this.providerModels.set(FAVORITES, [model]);
+    this.providerList.unshift(FAVORITES);
+    const made = this.providerRow(FAVORITES, 1);
+    this.shiftProviders(() => { this.providerRows.unshift(made); this.provArrow.after(made); });
+   } else list.push(model);
+   this.sendStar(star);
+   return;
+  }
+  const left = list.filter(other => other.id !== id);
+  this.providerModels.set(FAVORITES, left);
+  if (this.activeProvider === FAVORITES && left.length) this.leaveFavorites(row);
+  if (left.length) return;
+  // The last one gone: back to the service of the model in use, and the list closes.
+  this.providerModels.delete(FAVORITES);
+  this.providerList = this.providerList.filter(provider => provider !== FAVORITES);
+  const gone = this.providerRows.find(item => item.dataset.provider === FAVORITES);
+  this.providerRows = this.providerRows.filter(item => item !== gone);
+  const wasFavorites = this.activeProvider === FAVORITES;
+  this.shiftProviders(() => gone?.remove());
+  if (wasFavorites) this.selectProvider(this.providerModels.has(model.provider) ? model.provider : this.providerList[0], { animate: true });
+ }
+
+ dressStar(row, on) {
+  row.classList.toggle('is-favorite', on);
+  const star = row.querySelector('.model-row-star'), label = I18n.t(on ? 'model.favorite.remove' : 'model.favorite.add');
+  if (!star) return;
+  star.setAttribute('aria-pressed', String(on));
+  star.setAttribute('aria-label', label);
+  star.title = label;
+ }
+
+ // A model let go while its list is looked at: its row closes, and the ones under it come up.
+ leaveFavorites(row) {
+  const box = row.closest('.model-slot'), next = this.rows[this.rows.indexOf(row) + 1] || this.rows[this.rows.indexOf(row) - 1];
+  this.rows = this.rows.filter(other => other !== row);
+  if (this.focused === row) this.focus(next);
+  if (this.marked === row) this.positionModelArrow(null);
+  box.inert = true;
+  box.classList.add('is-shut');
+  const drop = () => { box.remove(); this.positionModelArrow(this.rows.find(other => other.classList.contains('is-selected')), true); this.syncScrollFades(); };
+  if (reducedMotion()) drop(); else setTimeout(drop, COMPANY.settle);
+ }
+
+ // The services give way as one comes among them or leaves: each glides from where it stood.
+ shiftProviders(change) {
+  const place = row => ({ x: row.offsetLeft, y: row.offsetTop }), before = new Map(this.providerRows.map(row => [row, place(row)]));
+  const scrollTop = this.provWheel.scrollTop, scrollLeft = this.provWheel.scrollLeft;
+  change();
+  this.provWheel.scrollTop = scrollTop;
+  this.provWheel.scrollLeft = scrollLeft;
+  this.positionProviderArrow(this.providerRows.find(row => row.dataset.provider === this.activeProvider), true);
+  this.syncScrollFades();
+  if (reducedMotion()) return;
+  const how = { duration: FLIGHT.make, easing: EASE.motion };
+  for (const row of this.providerRows) {
+   const was = before.get(row), now = place(row);
+   if (was) { if (was.x !== now.x || was.y !== now.y) row.animate([{ translate: `${was.x - now.x}px ${was.y - now.y}px` }, { translate: '0 0' }], how); }
+   else row.animate([{ opacity: 0, translate: '-12px 0', filter: 'blur(5px)' }, { opacity: getComputedStyle(row).opacity, translate: '0 0', filter: 'blur(0)' }], { ...how, delay: 120, easing: EASE.out, fill: 'backwards' });
+  }
+ }
+
+ // The star goes over in a bow and is caught by the one of the list.
+ sendStar(star) {
+  const row = this.providerRows.find(item => item.dataset.provider === FAVORITES);
+  const goal = row?.querySelector('svg');
+  if (!star || !row || !goal) return;
+  const wheelEl = this.provWheel, cs = getComputedStyle(wheelEl);
+  let goalLeft = wheelEl.scrollLeft, goalTop = wheelEl.scrollTop;
+  if (this.compact) {
+   const padLeft = parseFloat(cs.paddingLeft) || 0, padRight = parseFloat(cs.paddingRight) || 0;
+   if (row.offsetLeft < goalLeft + padLeft) {
+    goalLeft = Math.max(0, row.offsetLeft - padLeft);
+   } else if (row.offsetLeft + row.offsetWidth > goalLeft + wheelEl.clientWidth - padRight) {
+    goalLeft = Math.max(0, row.offsetLeft + row.offsetWidth - wheelEl.clientWidth + padRight);
+   }
+  } else {
+   const padTop = parseFloat(cs.paddingTop) || 0, padBottom = parseFloat(cs.paddingBottom) || 0;
+   if (row.offsetTop < goalTop + padTop) {
+    goalTop = Math.max(0, row.offsetTop - padTop);
+   } else if (row.offsetTop + row.offsetHeight > goalTop + wheelEl.clientHeight - padBottom) {
+    goalTop = Math.max(0, row.offsetTop + row.offsetHeight - wheelEl.clientHeight + padBottom);
+   }
+  }
+  goalLeft = Math.max(0, Math.min(Math.max(0, wheelEl.scrollWidth - wheelEl.clientWidth), goalLeft));
+  goalTop = Math.max(0, Math.min(Math.max(0, wheelEl.scrollHeight - wheelEl.clientHeight), goalTop));
+  const needScroll = Math.abs(goalLeft - wheelEl.scrollLeft) >= 0.5 || Math.abs(goalTop - wheelEl.scrollTop) >= 0.5;
+  if (needScroll) this.scrollWheelTo(goalLeft, goalTop, reducedMotion() ? 0 : 340);
+  if (reducedMotion()) return;
+
+  const from = star.getBoundingClientRect(), wheel = wheelEl.getBoundingClientRect();
+  const ico = row.querySelector('.model-prov-ico');
+  const icoX = ico && ico.offsetParent === wheelEl ? ico.offsetLeft + ico.offsetWidth / 2 : row.offsetLeft + (this.compact ? 22 : 18);
+  const icoY = ico && ico.offsetParent === wheelEl ? ico.offsetTop + ico.offsetHeight / 2 : row.offsetTop + row.offsetHeight / 2;
+  // Where it will stand once the services have moved and scrolled, not where it is on its way there.
+  const x1 = wheel.left + icoX - goalLeft, y1 = wheel.top + icoY - goalTop;
+  const x0 = from.left + from.width / 2, y0 = from.top + from.height / 2, copy = document.createElement('span');
+  copy.className = 'model-star-flight';
+  copy.innerHTML = STAR;
+  this.root.append(copy);
+
+  const room = this.room?.() || null;
+  const ceiling = (room ? room.top : 0) + 18;
+  const steps = 24;
+  let high = Math.min(120, 40 + Math.hypot(x1 - x0, y1 - y0) * 0.16);
+  for (let k = 1; k < steps; k++) {
+   const p = k / steps, e = p * p * (3 - 2 * p), s = Math.sin(Math.PI * e);
+   if (s > 0.01) high = Math.min(high, (y0 + (y1 - y0) * e - ceiling) / s);
+  }
+  high = Math.max(0, high);
+
+  const frames = Array.from({ length: steps + 1 }, (_, k) => {
+   const p = k / steps, e = p * p * (3 - 2 * p);
+   return {
+    transform: `translate(${(x0 + (x1 - x0) * e).toFixed(1)}px, ${(y0 + (y1 - y0) * e - Math.sin(Math.PI * e) * high).toFixed(1)}px) rotate(${(-150 * e).toFixed(1)}deg) scale(${(1 + Math.sin(Math.PI * e) * 0.35).toFixed(3)})`,
+    opacity: p > 0.92 ? (1 - p) / 0.08 : 1,
+   };
+  });
+  copy.animate(frames, { duration: FLIGHT.star, easing: 'linear', fill: 'forwards' }).finished.catch(() => {}).then(() => {
+   copy.remove();
+   if (goal.isConnected) goal.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.34)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 380, easing: EASE.out });
+  });
+ }
+
  openAdd(anchorEl = null) {
   if (!this.canMulti()) return;
   this.pickMode = 'add';
@@ -782,6 +984,7 @@ class ModelStage {
   if (activeProvRow) {
    this.scrollProviderIntoView(activeProvRow, false);
    this.positionProviderArrow(activeProvRow, false);
+   this.syncScrollFades();
   }
   const selectedRow = this.rows.find(r => r.classList.contains('is-selected')) || null;
   const focusRow = selectedRow || this.current();
@@ -1011,6 +1214,7 @@ class ModelStage {
   document.documentElement.classList.remove('is-staging');
   this.shell.classList.remove('is-confirming');
   this.accepting = false;
+  this.stopWheelScroll();
   this.dropFlyer();
   this.dropCarrier();
   this.sync();
@@ -1124,6 +1328,7 @@ class ModelStage {
    return true;
   }
   for (const [provider, models] of this.providerModels.entries()) {
+   if (provider === FAVORITES) continue;
    const hit = models.find(m => (m.name || m.id).toLowerCase().includes(text));
    if (!hit) continue;
    this.selectProvider(provider, { animate: true });

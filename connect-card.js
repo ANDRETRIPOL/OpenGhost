@@ -9,7 +9,7 @@ const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const t = key => I18n.t(key);
 // Those a newcomer is likeliest to have something of, a subscription first; the button leads to all of them.
-const SERVICES = [['openai', 'ChatGPT, OpenAI'], ['copilot', 'GitHub Copilot'], ['anthropic', 'Claude, Anthropic'], ['deepseek', 'DeepSeek'], ['openrouter', 'OpenRouter']];
+const SERVICES = [['openai', 'ChatGPT, OpenAI'], ['copilot', 'GitHub Copilot'], ['anthropic', 'Claude, Anthropic'], ['xai', 'Grok'], ['deepseek', 'DeepSeek'], ['openrouter', 'OpenRouter']];
 
 class ConnectCard {
  // `busy`: work that runs still needs the button that ends it, whatever has become of the model.

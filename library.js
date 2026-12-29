@@ -3,6 +3,8 @@
 
 const INDEX = 'index';
 const SAVE_DELAY = 250;
+// What says where a chat stands: its folder, or its own folder among the chats, and what its last move left (move).
+const PLACE = ['folder', 'space', 'own', 'moved', 'placed'];
 const TITLE_MAX = 60;
 const SPACE_MAX = 32;
 
@@ -81,17 +83,28 @@ class Library {
   await this.ready;
   const index = await this.store.read(INDEX).catch(() => null);
   if (!index) return;
+  let late = false;
+  const time = chat => Math.max(chat.touched || 0, chat.updated || 0);
   const dirty = !!this.timer, mine = new Map(this.chats.map(chat => [chat.id, chat]));
   const theirs = (Array.isArray(index.chats) ? index.chats : []).filter(chat => chat?.id && typeof chat.folder === 'string' && !this.gone.has(chat.id));
   const chats = theirs.map(chat => {
    const own = mine.get(chat.id);
    if (!own) return chat;
-   if (!dirty || (chat.updated || 0) > (own.updated || 0)) {
+   // Where a chat stands is settled by its last move, whichever window's record is the newer: both windows write the
+   // whole list, and one that had not heard of the move yet must not take it back.
+   const last = (own.placed || 0) > (chat.placed || 0) ? own : chat, stands = Object.fromEntries(PLACE.filter(key => key in last).map(key => [key, last[key]]));
+   // For the rest the record changed last is the right one; of two as old as each other, the one on the disk, unless
+   // something here waits to be written.
+   const newer = time(chat) - time(own);
+   if (last === own || newer < 0) late = true;
+   if (newer > 0 || !newer && !dirty) {
     for (const key of Object.keys(own)) delete own[key];
     Object.assign(own, chat);
    }
-   return own;
+   for (const key of PLACE) delete own[key];
+   return Object.assign(own, stands);
   });
+  if (late) this.save();
   const listed = new Set(chats.map(chat => chat.id));
   for (const chat of this.chats) if (!listed.has(chat.id) && this.fresh.has(chat.id)) chats.push(chat);
   this.chats = chats;
@@ -120,7 +133,7 @@ class Library {
  }
 
  space(title) {
-  const taken = new Set(this.chats.filter(chat => this.isHome(chat)).map(chat => pathKey(chat.space)));
+  const taken = new Set(this.chats.map(chat => chat.space ?? chat.own).filter(name => typeof name === 'string').map(pathKey));
   const base = spaceName(title);
   let name = base;
   for (let n = 2; taken.has(pathKey(name)); n++) name = `${base} ${n}`;
@@ -231,8 +244,42 @@ class Library {
    this.retitle(chat, title);
    changes = rest;
   }
-  Object.assign(chat, changes);
+  // When its last unread answer came: the other mode's name tells of those come since the user left it (workspace-mode.js).
+  if (changes.unread) changes = { ...changes, unreadAt: Date.now() };
+  Object.assign(chat, changes, { touched: Date.now() });
   if (soon) this.changedSoon(); else this.changed();
+  return chat;
+ }
+
+ // Takes a chat to another folder of the list, or with none to the chats without one. Only the chat goes: the files stay
+ // on the disk where they are. A chat that had a folder of its own among the chats keeps its name (`own`) and gets it
+ // back when it returns. `moved` says where it worked until then, for its agent to be told (chat.js, notes); moved again
+ // before a word was said, it still counts from there, and taken back it has not moved at all.
+ move(id, folder) {
+  const chat = this.chat(id);
+  if (!chat || (folder ? this.within(chat, folder.path) : this.isHome(chat))) return null;
+  const cwd = this.cwdOf(chat), from = chat.moved?.at >= chat.updated ? chat.moved.from : cwd;
+  if (folder) {
+   const place = this.folder(folder);
+   // The folder opens, so the chat is seen where it went.
+   place.collapsed = false;
+   chat.folder = place.path;
+   if (this.isHome(chat)) {
+    chat.own = chat.space;
+    delete chat.space;
+    window.openghost?.releaseFolder?.(cwd).catch(() => {});
+   }
+  } else {
+   this.home.collapsed = false;
+   chat.folder = this.home.path;
+   // The title of a protected chat is sealed, and a folder named after it would tell it.
+   chat.space = chat.own ?? this.space(chat.lock ? '' : chat.title);
+   delete chat.own;
+  }
+  if (samePath(from, this.cwdOf(chat))) delete chat.moved;
+  else chat.moved = { from, at: Date.now() };
+  chat.placed = Date.now();
+  this.changed();
   return chat;
  }
 
@@ -242,6 +289,7 @@ class Library {
   if (!key) return;
   this.titles.set(chat.id, title);
   chat.lock.title = await ChatLock.seal(key, { title });
+  chat.touched = Date.now();
   this.changed();
  }
 
@@ -470,6 +518,7 @@ class Library {
   const copy = { id: uid(), title, folder: chat.folder, created: now, updated: now, pinned: false, named: false, fork: id, session: chat.session || id };
   // A chat without a project folder: the fork works in the same folder of its own, with what the agent made there.
   if (chat.space) copy.space = chat.space;
+  if (chat.moved) copy.moved = { ...chat.moved };
   if (chat.kind) copy.kind = chat.kind;
   const model = override?.model ?? chat.model;
   const effort = override?.effort ?? chat.effort;
@@ -575,6 +624,7 @@ class Library {
     chat.title = '';
     // What the row showed of the chat (its last words and picture) is not kept in the clear either.
     chat.preview = null;
+    chat.touched = Date.now();
     await this.persist();
     published = true;
     for (const file of files) { await this.store.write(file.name, file.after); applied.push(file); }
@@ -586,6 +636,7 @@ class Library {
     if (lock && (!published || restored)) {
      delete chat.lock;
      chat.title = title;
+     chat.touched = Date.now();
      if (published) {
       try { await this.persist(); }
       catch { chat.lock = lock; chat.title = ''; }
@@ -637,12 +688,14 @@ class Library {
     if (lock.pictures && window.openghost?.pictures) await window.openghost.pictures.reseal(id, (await ChatLock.open(this.keys.get(id), lock.pictures)).key, false);
     chat.title = this.titles.get(id) ?? '';
     delete chat.lock;
+    chat.touched = Date.now();
     await this.persist();
     this.forget(id);
     done = true;
    } catch {
     chat.lock = lock;
     chat.title = title;
+    chat.touched = Date.now();
     await this.restorePasswordFiles(applied);
    }
   });

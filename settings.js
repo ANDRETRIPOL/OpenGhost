@@ -1,14 +1,14 @@
 (() => {
 'use strict';
 
-const STORAGE = { effort: 'deepseek.effort', mode: 'openghost.mode', model: 'openghost.model', catalog: 'openghost.catalog', copilot: 'copilot.enabled', customProviders: 'openghost.customProviders' };
+const STORAGE = { effort: 'deepseek.effort', mode: 'openghost.mode', model: 'openghost.model', favorites: 'openghost.models.favorites', catalog: 'openghost.catalog', copilot: 'copilot.enabled', customProviders: 'openghost.customProviders' };
 const KEYS = {
- openai: 'openai.apiKey', anthropic: 'anthropic.apiKey', deepseek: 'deepseek.apiKey', openrouter: 'openrouter.apiKey',
+ openai: 'openai.apiKey', anthropic: 'anthropic.apiKey', xai: 'xai.apiKey', deepseek: 'deepseek.apiKey', openrouter: 'openrouter.apiKey',
  'opencode-go': 'opencode-go.apiKey', opencode: 'opencode.apiKey', copilot: 'copilot.token', local: 'local.address',
  huggingface: 'huggingface.apiKey', fal: 'fal.apiKey', replicate: 'replicate.apiKey', gemini: 'gemini.apiKey', elevenlabs: 'elevenlabs.apiKey', suno: 'suno.apiKey',
 };
 // The order built-in providers appear in, in the settings and in the model picker. Custom API providers follow them.
-const ORDER = ['chatgpt', 'openai', 'anthropic', 'deepseek', 'openrouter', 'opencode-go', 'opencode', 'copilot', 'local', 'huggingface', 'fal', 'replicate', 'gemini', 'elevenlabs', 'suno'];
+const ORDER = ['chatgpt', 'openai', 'anthropic', 'grok', 'xai', 'deepseek', 'openrouter', 'opencode-go', 'opencode', 'copilot', 'local', 'huggingface', 'fal', 'replicate', 'gemini', 'elevenlabs', 'suno'];
 // The provider the app starts with: the settings ask for its key when nothing is connected, and new chats take its first
 // model until the user picks another.
 const FIRST_PROVIDER = 'deepseek';
@@ -20,6 +20,7 @@ const FRESH = 10 * 60 * 1000;
 const LINKS = {
  openai: ['https://platform.openai.com/api-keys', 'platform.openai.com'],
  anthropic: ['https://console.anthropic.com/settings/keys', 'console.anthropic.com'],
+ xai: ['https://console.x.ai', 'console.x.ai'],
  deepseek: ['https://platform.deepseek.com/api_keys', 'platform.deepseek.com'],
  openrouter: ['https://openrouter.ai/keys', 'openrouter.ai'],
  'opencode-go': ['https://opencode.ai/console', 'opencode.ai'],
@@ -56,15 +57,16 @@ const handKeys = provider => isCustom(provider)
  : HAND[provider];
 const customService = id => ({ id, label: 'settings.custom.short', glyph: 'globe' });
 const PLACEHOLDERS = {
- anthropic: 'sk-ant-…', openrouter: 'sk-or-…', 'opencode-go': 'oc_sk_…', opencode: 'oc_sk_…', copilot: 'github_pat_…',
+ anthropic: 'sk-ant-…', xai: 'xai-…', openrouter: 'sk-or-…', 'opencode-go': 'oc_sk_…', opencode: 'oc_sk_…', copilot: 'github_pat_…',
  huggingface: 'hf_…', fal: 'key_id:key_secret', replicate: 'r8_…', gemini: 'AIza…', elevenlabs: 'sk_…', suno: 'sk-…',
 };
 // The services of the Providers page as its grid shows them: the section each opens, its mark (provider-marks.js, or a
 // glyph of the app's own where no brand has one), the colour of a mark that has one, a tag where two share a mark, and
-// the sources whose models it gives (OpenAI gives those of ChatGPT and of its API key).
+// the sources whose models it gives (OpenAI gives those of ChatGPT and of its API key, Grok those of a plan and of a key).
 const SERVICES = [
  { id: 'openai', name: 'OpenAI', mark: 'openai', sources: ['chatgpt', 'openai'] },
  { id: 'anthropic', name: 'Anthropic', mark: 'anthropic', color: '#D97757' },
+ { id: 'xai', name: 'Grok', mark: 'xai', sources: ['grok', 'xai'] },
  { id: 'deepseek', name: 'DeepSeek', mark: 'deepseek', color: '#5786FE' },
  { id: 'openrouter', name: 'OpenRouter', mark: 'openrouter', color: '#94A3B8' },
  { id: 'opencode-go', name: 'OpenCode Go', mark: 'opencode', tag: 'Go' },
@@ -196,6 +198,28 @@ function accountRow() {
   </div>`;
 }
 
+// The sign-in to Grok: as with ChatGPT, and while the user is at xAI's page, the code it shows to compare.
+function grokRow() {
+ const t = name => escapeHtml(I18n.t(`settings.grok.${name}`));
+ return `
+  <div class="settings-row">
+   <div class="settings-text">
+    <span class="settings-label">${t('label')} <span class="settings-beta">${t('beta')}</span></span>
+    <p class="settings-hint">${t('hint')}</p>
+   </div>
+   <div class="settings-control settings-account" data-account="grok">
+    <div class="settings-account-row">
+     <span class="settings-account-who"></span>
+     <button type="button" class="settings-button is-primary" data-action="login">${t('login')}</button>
+     <button type="button" class="settings-button" data-action="cancel">${escapeHtml(I18n.t('settings.chatgpt.cancel'))}</button>
+     <button type="button" class="settings-button" data-action="logout">${escapeHtml(I18n.t('settings.chatgpt.logout'))}</button>
+    </div>
+    <p class="settings-code" hidden>${t('code')} <b></b></p>
+    <p class="settings-status" data-provider="grok" role="status"></p>
+   </div>
+  </div>`;
+}
+
 // GitHub Copilot connects through the user's installed official Copilot CLI (`copilot login`), or with an optional
 // fine-grained GitHub personal access token carrying the Copilot Requests permission.
 function copilotRows() {
@@ -323,6 +347,7 @@ class Settings {
   this.keys = this.readKeys();
   this.hand = this.readHand();
   this.account = { connected: false };
+  this.grok = { connected: false };
   this.hfAccount = null;
   this.copilotEnabled = localStorage.getItem(STORAGE.copilot) === '1';
   this.copilot = { connected: this.copilotEnabled && !!window.openghost?.copilot, login: '' };
@@ -572,6 +597,7 @@ class Settings {
 
  connected(provider) {
   if (provider === 'chatgpt') return !!this.account.connected;
+  if (provider === 'grok') return !!this.grok.connected && !this.grok.refused;
   if (provider === 'copilot') return !!this.copilot.connected || this.has('copilot');
   return this.has(provider);
  }
@@ -579,7 +605,7 @@ class Settings {
  // The badge turns green only once the provider has taken the key, so a mistyped key never looks connected.
  working(provider) {
   if (provider === 'copilot') return !!this.copilot.connected || (this.has('copilot') && this.accepted.has('copilot'));
-  return this.connected(provider) && (provider === 'chatgpt' || this.accepted.has(provider));
+  return this.connected(provider) && (provider === 'chatgpt' || provider === 'grok' || this.accepted.has(provider));
  }
 
  // The picker offers the models of every connected provider, as each provider lists them. No model is known to the app
@@ -589,6 +615,22 @@ class Settings {
  collect() {
   this.models = this.allProviders().filter(provider => this.connected(provider)).flatMap(provider => this.catalog[provider] || []).filter(model => !(model.context > 0 && model.context < Providers.NEED));
   this.paint();
+ }
+
+ // The models a person keeps at hand, in the order they were chosen. One whose service is not connected now is kept and
+ // left out, so it is there again when the service is. Read anew each time: another window may have changed them.
+ favoriteIds() {
+  try { const list = JSON.parse(localStorage.getItem(STORAGE.favorites)); return Array.isArray(list) ? [...new Set(list.filter(id => typeof id === 'string'))] : []; } catch { return []; }
+ }
+
+ get favorites() {
+  return this.favoriteIds().map(id => this.find(id)).filter(Boolean);
+ }
+
+ setFavorite(id, on) {
+  const list = this.favoriteIds().filter(other => other !== id);
+  if (on) list.push(id);
+  try { localStorage.setItem(STORAGE.favorites, JSON.stringify(list)); } catch {}
  }
 
  find(id) {
@@ -633,6 +675,8 @@ class Settings {
    fastLookup: model?.fastLookup === true && typeof model.fast !== 'boolean',
    speed: 'standard',
    vision: model?.vision !== false,
+   // The kinds of video the model takes as they are, where its service names it as one that does (providers.js).
+   video: model?.video || null,
    // A model that calls no tools is talked to as a plain chat.
    tools: model?.tools !== false,
    thinking: model?.thinking,
@@ -728,15 +772,16 @@ class Settings {
   if (MODES.includes(mode)) this.mode = mode;
   this.syncCustomDom();
   this.changed();
-  await Promise.all([this.syncAccount(), this.syncCopilot()]);
+  await Promise.all([this.syncAccount(), this.syncGrok(), this.syncCopilot()]);
  }
 
  async refreshAll() {
   this.read = Date.now();
-  await Promise.all([this.syncAccount(), this.syncCopilot()]);
+  await Promise.all([this.syncAccount(), this.syncGrok(), this.syncCopilot()]);
   await Promise.all([
    ...this.keyedProviders().filter(provider => this.has(provider)).map(provider => this.checkKey(provider)),
    this.account.connected ? this.refresh('chatgpt').catch(() => {}) : null,
+   this.grok.connected ? this.readGrok() : null,
    this.copilot.connected && !this.has('copilot') ? this.refresh('copilot').catch(() => {}) : null,
   ]);
  }
@@ -755,6 +800,57 @@ class Settings {
   if (!auth || this.account.waiting) return;
   const account = await auth.status().catch(() => null);
   if (account && !this.account.waiting) this.setAccount(account);
+ }
+
+ async syncGrok() {
+  const api = window.openghost?.grok;
+  if (!api || this.grok.waiting) return;
+  const account = await api.status().catch(() => null);
+  if (account && !this.grok.waiting) this.setGrok(account);
+ }
+
+ setGrok(account) {
+  const was = this.grok.connected;
+  this.grok = { connected: !!account?.connected, email: account?.email || '', refused: !!account?.connected && !!this.grok.refused };
+  // A sign-in the user has given up needs no words.
+  if (account?.error && account.code !== 'cancelled') {
+   const said = `settings.grok.${account.code}`;
+   this.setStatus('grok', account.code === 'network' ? I18n.t('error.connect', { provider: 'xAI' }) : I18n.has(said) ? I18n.t(said) : account.error, 'error');
+  }
+  if (this.grok.connected && !this.catalog.grok.length) this.readGrok();
+  if (was !== this.grok.connected) this.changed();
+  else this.paint();
+ }
+
+ async loginGrok() {
+  const api = window.openghost?.grok;
+  if (!api || this.grok.waiting) return;
+  this.setStatus('grok', '');
+  this.grok = { waiting: true, code: '' };
+  this.paint();
+  this.setGrok(await api.login());
+ }
+
+ // Signed in is not yet let in: whether the plan works here is known once its models have been asked for. One that xAI
+ // turns down is not called connected, whatever the sign-in says.
+ async readGrok() {
+  const was = this.grok.refused;
+  try {
+   await this.refresh('grok');
+   this.grok.refused = false;
+   this.setStatus('grok', '');
+  } catch (error) {
+   if (error.status === 403) this.grok.refused = true;
+   this.setStatus('grok', error.message, 'error');
+  }
+  if (was !== this.grok.refused) this.changed();
+ }
+
+ async logoutGrok() {
+  const api = window.openghost?.grok;
+  if (!api) return;
+  this.setGrok(await api.logout());
+  this.setStatus('grok', '');
  }
 
  // Only probes the Copilot CLI when the user explicitly connected Copilot, so startup stays fast for everyone else.
@@ -1039,6 +1135,7 @@ class Settings {
   const rows = {
    openai: accountRow() + keyRow('openai') + handRow('openai', 'models', 'gpt-…'),
    anthropic: keyRow('anthropic') + handRow('anthropic', 'models', 'claude-…'),
+   xai: grokRow() + keyRow('xai'),
    deepseek: keyRow('deepseek'),
    openrouter: keyRow('openrouter'),
    'opencode-go': keyRow('opencode-go'),
@@ -1089,6 +1186,15 @@ class Settings {
    else if (action === 'logout') this.logout();
   });
   if (!window.openghost?.auth) this.accountBox.closest('.settings-row').hidden = true;
+  this.grokBox = this.list.querySelector('[data-account="grok"]');
+  this.grokBox.addEventListener('click', event => {
+   const action = event.target.closest('[data-action]')?.dataset.action;
+   if (action === 'login') this.loginGrok();
+   else if (action === 'cancel') window.openghost?.grok?.cancel();
+   else if (action === 'logout') this.logoutGrok();
+  });
+  window.openghost?.grok?.onCode(code => { if (this.grok.waiting) { this.grok.code = code; this.paint(); } });
+  if (!window.openghost?.grok) this.grokBox.closest('.settings-row').hidden = true;
   this.copilotBox = this.list.querySelector('[data-account="copilot"]');
   this.copilotBox.addEventListener('click', event => {
    const action = event.target.closest('[data-action]')?.dataset.action;
@@ -1237,6 +1343,14 @@ class Settings {
    const who = [this.account.email, this.account.plan && I18n.t('settings.chatgpt.plan', { plan: this.account.plan.charAt(0).toUpperCase() + this.account.plan.slice(1) })].filter(Boolean).join(' · ');
    box.querySelector('.settings-account-who').textContent = this.account.waiting ? I18n.t('settings.chatgpt.waiting') : who;
   }
+  const gbox = this.grokBox;
+  if (gbox) {
+   gbox.dataset.state = this.grok.waiting ? 'waiting' : this.grok.connected ? 'connected' : 'idle';
+   gbox.querySelector('.settings-account-who').textContent = this.grok.waiting ? I18n.t('settings.chatgpt.waiting') : this.grok.email || I18n.t('settings.connected');
+   const code = gbox.querySelector('.settings-code');
+   code.hidden = !this.grok.waiting || !this.grok.code;
+   code.querySelector('b').textContent = this.grok.code || '';
+  }
   const cbox = this.copilotBox;
   if (cbox) {
    cbox.dataset.state = this.copilot.waiting ? 'waiting' : this.copilot.connected ? 'connected' : 'idle';
@@ -1281,6 +1395,7 @@ class Settings {
    this.grounded = window.GlassGround?.hold(this.dialog);
    this.dialog.focus();
    this.syncAccount();
+   this.syncGrok();
    this.syncCopilot();
   }
   // A missing key opens straight on Providers; otherwise the settings always open on General.
@@ -1288,10 +1403,11 @@ class Settings {
   else if (opening) this.page('general', true);
   if (reason) {
    const target = provider || FIRST_PROVIDER;
-   this.service(target === 'chatgpt' ? 'openai' : isCustom(target) ? 'custom' : target, true);
+   this.service(target === 'chatgpt' ? 'openai' : target === 'grok' ? 'xai' : isCustom(target) ? 'custom' : target, true);
    if (isCustom(target)) this.toggleCustomCard(target, true);
    this.setStatus(target, reason, 'error');
    const field = target === 'chatgpt' ? this.accountBox.querySelector('[data-action="login"]')
+    : target === 'grok' ? this.grokBox.querySelector(this.grok.connected ? '[data-action="logout"]' : '[data-action="login"]')
     : target === 'copilot' ? this.copilotBox?.querySelector('[data-action="login"]')
     : this.inputs[target];
    field?.scrollIntoView({ block: 'center' });

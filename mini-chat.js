@@ -147,6 +147,8 @@ class MiniChat {
     this.sync();
    },
   });
+  this.chat.host = this;
+  this.chat.helpersListed = !!source.helpersOn;
   this.chat.browser = source.browserOf(origin);
   // Until its messages are read the mini chat shows neither them nor the words of an empty one.
   this.main.classList.add('is-loading');

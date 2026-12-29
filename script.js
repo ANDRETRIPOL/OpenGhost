@@ -62,7 +62,7 @@ new AppearanceSettings(document.querySelector('#settings-appearance'));
 new AboutSettings(document.querySelector('#settings-about'));
 new UsageSettings({ root: document.querySelector('#settings-usage'), settings, dialog: settings.dialog });
 // Usage at a glance: the button beside Settings in the sidebar grows into a small panel.
-new UsagePeek({ button: document.querySelector('.sidebar-usage'), settings });
+const usagePeek = new UsagePeek({ button: document.querySelector('.sidebar-usage'), settings });
 const settingsScrollbar = new Scrollbar(document.querySelector('.settings-page'), document.querySelector('.settings-scrollbar'));
 for (const panel of document.querySelectorAll('.settings-panel')) settingsScrollbar.observe(panel);
 // The chat's own buttons (the capsule at the top, the notes, the browser, down to the end, the folder) are clear glass
@@ -117,7 +117,7 @@ if (MAIN_WINDOW) library.ready.then(() => setTimeout(() => chat.fillPreviews().c
 if (MAIN_WINDOW && window.openghost?.update) updatePill = new UpdatePill({ main, bridge: window.openghost.update, onMove: () => planIsland?.fit() });
 const lockScreen = new LockScreen({ main, chat, composer, onOpen: () => composerInput.focus({ preventScroll: true }) });
 const lockCard = new LockCard({ chat, library, scroller: document.querySelector('.chats-scroll'), screen: lockScreen });
-new WelcomeGhost({ main, root: document.querySelector('.welcome'), input: composerInput });
+const welcomeGhost = new WelcomeGhost({ main, root: document.querySelector('.welcome'), input: composerInput });
 // After an update, what the new version brings, once (whats-new.js).
 if (MAIN_WINDOW) WhatsNew.start({ library, onDone: () => composerInput.focus({ preventScroll: true }) });
 folderPill = new FolderPill({ button: document.querySelector('.composer-folder'), library, chat });
@@ -149,6 +149,8 @@ chatList = new ChatList({
   onFork: MAIN_WINDOW ? id => chat.forkChat(id) : null,
   onSplit: MAIN_WINDOW ? id => splitView?.open(id) : null,
   onMoveWorkspace: MAIN_WINDOW ? id => chat.moveWorkspace(id) : null,
+  // A chat taken to another folder, from the same menu.
+  onMoveFolder: MAIN_WINDOW ? (id, folder) => chat.moveFolder(id, folder) : null,
 });
 // What is connected and installed is known from the start, not only once the settings open.
 if (MAIN_WINDOW) {
@@ -377,10 +379,12 @@ if (MAIN_WINDOW) {
 }
 
 // Search opens over the middle of the chat; the sidebar's list stays as it is.
-const spotlight = new Spotlight({ button: searchButton, anchor: main, library, chat: chatList.chat, onSkill: name => {
+const spotlight = new Spotlight({ button: searchButton, anchor: main, library, ghost: welcomeGhost, chat: chatList.chat, onSkill: name => {
   if (splitView?.currentChat !== chat && splitView?.pane) { splitView.pane.text.insertSkill(name); splitView.pane.sync(); }
   else { composerText.insertSkill(name); syncComposer(); }
-}, onChat: () => {
+}, onChat: hit => {
+  // Found by what was said in it, the chat stands open at those words.
+  if (hit) (splitView?.currentChat || chat).showSaid(hit);
   // The search is going and leaves the keys nowhere; a field pressed meanwhile keeps them.
   const active = document.activeElement;
   if (active && active !== document.body && !spotlight.root.contains(active)) return;
@@ -567,6 +571,7 @@ function syncAll() {
   chat.syncAsk();
   syncComposer();
   settings.show(chat.model);
+  usagePeek.follow(settings.find(focused.model)?.provider);
   effortSlider?.follow();
   modelStage?.sync();
   economyArc?.sync();

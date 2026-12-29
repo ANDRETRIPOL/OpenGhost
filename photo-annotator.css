@@ -280,7 +280,7 @@ dialog.viewer.is-annotating .viewer-img {
   width: 100%;
   height: 100%;
   z-index: 3;
-  cursor: crosshair;
+  cursor: crosshair !important;
   touch-action: none;
 }
 

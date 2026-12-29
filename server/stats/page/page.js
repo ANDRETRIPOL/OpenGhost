@@ -11,7 +11,7 @@ const compact = n => new Intl.NumberFormat('en-US', { notation: 'compact', maxim
 const money = n => n >= 1000 ? `$${whole(n)}` : `$${n.toFixed(2)}`;
 const percent = n => n > 0 && n < 0.01 ? '<1%' : `${Math.round(n * 100)}%`;
 const escapeHtml = text => String(text ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const ROUTES = { chatgpt: 'ChatGPT subscription', openai: 'OpenAI API', anthropic: 'Anthropic API', deepseek: 'DeepSeek API', openrouter: 'OpenRouter', 'opencode-go': 'OpenCode Go subscription', opencode: 'OpenCode', copilot: 'GitHub Copilot subscription', local: 'On the user’s computer', custom: 'The user’s own endpoint' };
+const ROUTES = { chatgpt: 'ChatGPT subscription', openai: 'OpenAI API', anthropic: 'Anthropic API', grok: 'Grok subscription', xai: 'xAI API', deepseek: 'DeepSeek API', openrouter: 'OpenRouter', 'opencode-go': 'OpenCode Go subscription', opencode: 'OpenCode', copilot: 'GitHub Copilot subscription', local: 'On the user’s computer', custom: 'The user’s own endpoint' };
 const NAMES = { windows: 'Windows', macos: 'macOS', linux: 'Linux', other: 'Other', local: 'Local models', custom: 'Custom API', 'fine-tuned': 'Fine-tuned models', '??': 'Unknown' };
 const regions = new Intl.DisplayNames('en', { type: 'region' });
 // Fewer than ten a day are told to a tenth: 0 would say nobody.
@@ -20,7 +20,7 @@ const nameOf = key => NAMES[key] || key, country = key => NAMES[key] || (() => {
 
 // Whose models the page is about: '' for all. A provider can be sent the address with its own name in it.
 let maker = new URLSearchParams(location.search).get('maker') || '';
-let data = null, growthBy = 'weeks', asked = 0;
+let data = null, growthBy = 'weeks', asked = 0, allCountries = false;
 
 const quick = () => {
  const today = data?.today || iso(Date.now()), first = `${today.slice(0, 7)}-01`, before = addDays(first, -1);
@@ -90,7 +90,7 @@ function paint() {
  for (const row of data.models) routes.set(row.provider, (routes.get(row.provider) || 0) + row.input + row.output);
  const parted = data.maker ? [...routes].map(([key, sum]) => [ROUTES[key] || key, sum]).sort((a, b) => b[1] - a[1]) : data.makers.slice(0, 9).map(row => [nameOf(row.maker), row.input + row.output]);
  bars('makers', parted.map(([name, sum]) => [name, all ? sum / all : 0]));
- bars('countries', data.countries.map(row => [country(row.key), row.share]));
+ countries();
  bars('systems', data.systems.map(row => [nameOf(row.key), row.share]));
  bars('versions', data.versions.map(row => [nameOf(row.key), row.share]));
  bars('returning', data.returning.map(row => [row.age === 1 ? 'Next day' : `After ${row.age} days`, row.share]));
@@ -151,6 +151,27 @@ function bars(id, rows) {
  $(id).innerHTML = rows.length ? rows.map(([name, share]) => `<div><span title="${escapeHtml(name)}">${escapeHtml(name)}</span><span>${share === null ? '' : `<div class="bar" data-width="${share / most}"></div>`}</span><span>${share === null ? 'soon' : percent(share)}</span></div>`).join('') : '<p class="empty">Nothing in this period yet.</p>';
  size($(id));
 }
+// The first countries, and the rest behind one line that opens: a choice of other days leaves it as it was.
+const FIRST = 9;
+function countries() {
+ const rows = data.countries.map(row => [country(row.key), row.share]), rest = rows.slice(FIRST), sum = rest.reduce((all, row) => all + row[1], 0);
+ // One country left over is shown as itself.
+ if (rest.length < 2) { bars('countries', rows); return; }
+ bars('countries', [...rows.slice(0, FIRST), ['', sum], ...rest]);
+ const lines = [...$('countries').children], line = lines[FIRST], more = Object.assign(document.createElement('button'), { type: 'button', className: 'more' });
+ more.append(...line.childNodes);
+ more.firstElementChild.textContent = `Other (${rest.length})`;
+ more.firstElementChild.title = '';
+ line.replaceWith(more);
+ const show = () => {
+  more.setAttribute('aria-expanded', String(allCountries));
+  for (const row of lines.slice(FIRST + 1)) row.hidden = !allCountries;
+ };
+ more.addEventListener('click', () => { allCountries = !allCountries; show(); });
+ for (const row of lines.slice(FIRST + 1)) row.classList.add('is-rest');
+ show();
+}
+
 // Styles in the markup are not allowed on this page (its security policy), only those set from here.
 const size = root => { for (const bar of root.querySelectorAll('[data-width]')) bar.style.width = `${Math.round(Number(bar.dataset.width) * 1000) / 10}%`; };
 

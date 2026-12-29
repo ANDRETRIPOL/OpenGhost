@@ -145,6 +145,28 @@ class TelemetrySettings {
  }
 }
 
+// The search in the chats by meaning (desktop/search.js): switched on here as from the search itself, and off, which
+// takes its model from the disk.
+class SenseSettings {
+ constructor(root) {
+  this.bridge = window.openghost?.search;
+  if (!this.bridge) return;
+  this.toggle = root.querySelector('.sense-switch');
+  this.hint = root.querySelector('.sense-hint');
+  this.toggle.addEventListener('click', () => (this.busy || this.on ? this.bridge.off() : this.bridge.on()));
+  this.bridge.watch(state => this.paint(state));
+  this.bridge.state().then(state => { if (!state) return; root.hidden = false; this.paint(state); }, () => {});
+ }
+
+ paint({ on, stage, got, size, reading, deep, share }) {
+  const mb = bytes => Math.round(bytes / 1e6), t = (key, values) => I18n.t(`search.sense.${key}`, values);
+  this.on = on;
+  this.busy = stage === 'loading';
+  this.toggle.setAttribute('aria-checked', String(on || this.busy));
+  this.hint.textContent = this.busy ? `${t('loading')}: ${t('got', { got: mb(got), size: mb(size) })}` : stage === 'reading' && reading ? `${t('reading')}: ${t('read', reading)}` : deep ? t('deep', { percent: Math.floor(share * 100) }) : stage === 'failed' ? t('failed') : stage === 'error' ? t('stopped') : t('hint', { size: mb(size) });
+ }
+}
+
 class AutoJudgeSettings {
  constructor(root) {
   this.root = root;
@@ -231,6 +253,13 @@ class GeneralSettings {
     </div>
     <p class="settings-hint general-access-note">${t('settings.access.restart.hint')}</p>
    </section>
+   <section class="general-block general-sense" hidden>
+    <div class="general-head quick-head">
+     <span class="settings-label" id="settings-sense-label">${t('search.sense')}</span>
+     <button type="button" class="memory-switch sense-switch" role="switch" aria-labelledby="settings-sense-label"><span class="memory-switch-knob"></span></button>
+    </div>
+    <p class="settings-hint sense-hint"></p>
+   </section>
    <section class="general-block general-telemetry" hidden>
     <div class="general-head quick-head">
      <span class="settings-label" id="settings-telemetry-label">${t('settings.telemetry')}</span>
@@ -242,6 +271,7 @@ class GeneralSettings {
   this.quick = new QuickSettings(root.querySelector('.general-quick'));
   this.awake = new AwakeSettings(root.querySelector('.general-awake'));
   this.autoJudge = new AutoJudgeSettings(root.querySelector('.general-auto-judge'));
+  this.sense = new SenseSettings(root.querySelector('.general-sense'));
   this.telemetry = new TelemetrySettings(root.querySelector('.general-telemetry'));
   // A Mac asks the user itself before the app first opens some folders. The block is there only on a Mac.
   this.access = root.querySelector('.general-access');

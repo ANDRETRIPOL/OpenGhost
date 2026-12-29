@@ -7,8 +7,8 @@ og-block[kind="pitch"] > .pt-tabs { margin: 0 0 12px; max-width: 100%; overflow-
 
 .pt-field { margin: 0 -6px; touch-action: none; }
 .pt-svg { display: block; width: 100%; overflow: visible; font-family: var(--font); user-select: none; }
-.pt-svg.is-over { cursor: grab; }
-.pt-svg.is-dragging { cursor: grabbing; }
+.pt-svg.is-over { cursor: grab !important; }
+.pt-svg.is-dragging { cursor: grabbing !important; }
 .pt-stripe { fill: rgba(255, 255, 255, 0.022); }
 .pt-mark { fill: none; stroke: rgba(255, 255, 255, 0.2); stroke-width: 1; }
 .pt-spot { fill: rgba(255, 255, 255, 0.3); }

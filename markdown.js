@@ -588,7 +588,17 @@ function renderCode(block, state, live) {
   if (!block.closed && live) return '<div class="md-widget-wait" data-static aria-hidden="true"></div>';
   let data = null;
   data = Blocks.parse ? Blocks.parse(block.body) : (() => { try { return JSON.parse(block.body); } catch { return null; } })();
+  if (data && typeof data === 'object' && /^(switch|mode[_-]?switch|switch[_-]?mode)$/i.test(String(data.kind || '')) && window.ModeSwitchCard) {
+   const card = ModeSwitchCard.parse(data);
+   if (card) return `<og-mode-card data-to="${escapeHtml(card.to)}" data-json="${escapeHtml(JSON.stringify(card))}" data-static data-nowave></og-mode-card>`;
+  }
   if (data && typeof data === 'object' && Blocks.known(data.kind)) return `<og-block kind="${escapeHtml(data.kind)}" data-json="${escapeHtml(JSON.stringify(data))}" data-static data-nowave></og-block>`;
+ }
+ // A mode-switch recommendation card (mode-switch-card.js): Chat <-> Ghost one-click move inside a reply.
+ if ((lang === 'switch' || lang === 'mode-switch' || lang === 'mode') && window.ModeSwitchCard) {
+  if (!block.closed && live) return '<div class="md-mode-wait" data-static aria-hidden="true"></div>';
+  const card = ModeSwitchCard.parse(block.body);
+  if (card) return `<og-mode-card data-to="${escapeHtml(card.to)}" data-json="${escapeHtml(JSON.stringify(card))}" data-static data-nowave></og-mode-card>`;
  }
  // A widget the agent wrote as a mermaid block by mistake (its kind, then its fields) is drawn as the widget once closed.
  if (lang === 'mermaid' && block.closed && window.Blocks?.fromFields) {

@@ -12,7 +12,7 @@ const today = dayOf(Date.now()), start = addDays(today, -88);
 const MODELS = [
  ['deepseek', 'deepseek-v4.1-flash', 34, 0.8], ['anthropic', 'claude-sonnet-5-6', 13, 0.86], ['anthropic', 'claude-opus-5-6', 8, 0.88], ['openai', 'gpt-6.2-sol', 9, 0.74],
  ['chatgpt', 'gpt-6.2-sol', 12, 0.76], ['openrouter', 'deepseek/deepseek-v4.1-flash', 7, 0.7], ['openrouter', 'qwen/qwen4-35b-a3b', 4, 0.4], ['openrouter', 'google/gemini-3.5-flash', 5, 0.55],
- ['opencode-go', 'kimi-k3', 4, 0.6], ['copilot', 'claude-sonnet-5.6', 3, 0.7], ['local', 'local', 5, 0], ['custom', 'custom', 3, 0.2],
+ ['grok', 'grok-4.6', 5, 0.8], ['xai', 'grok-4.20-reasoning', 2, 0.7], ['opencode-go', 'kimi-k3', 4, 0.6], ['copilot', 'claude-sonnet-5.6', 3, 0.7], ['local', 'local', 5, 0], ['custom', 'custom', 3, 0.2],
 ];
 const HOURS = [3, 2, 2, 1, 1, 2, 3, 5, 8, 11, 12, 12, 11, 13, 14, 14, 13, 12, 12, 13, 12, 10, 7, 5];
 const active = new Map(), ages = new Map(), tokens = new Map(), hours = new Map();

@@ -1,13 +1,23 @@
 {
   "name": "openghost",
   "productName": "OpenGhost",
-  "version": "1.6.4",
+  "version": "1.6.5",
   "private": true,
   "description": "OpenGhost",
   "main": "desktop/main.js",
   "scripts": {
-    "test": "node tests/local-servers.cjs && node tests/ctrl-enter-send-now.cjs && node tests/economy.cjs && node tests/thinking-binding.cjs && node tests/model-window.cjs && node tests/whats-new.cjs && node tests/widgets.cjs && node tests/markdown-flow.cjs && node tests/model-fast.cjs && node tests/side-speed.cjs && node tests/gpt-ultra.cjs && node tests/helpers.cjs && node tests/openai-effort-errors.cjs && node tests/message-dates.cjs && node tests/split-sidebar-visuals.cjs && node tests/split-isolation.cjs && node tests/split-sizing.cjs && node tests/compact-record-retry.cjs && node tests/agents-queue.cjs && node tests/agent-plan.cjs && node tests/plan-proof.cjs && node tests/fact-keeper.cjs && node tests/language.cjs && node tests/update.cjs && node tests/approval-permissions.cjs && node tests/chat-effort.cjs && node tests/overload-retry.cjs && node tests/native-visuals.cjs && node tests/composer-photo-preview.cjs && node tests/photo-annotator.cjs && node tests/agent-end-button.cjs && node tests/ask-reset-visibility.cjs && node tests/auto-resume-transient.cjs && node tests/custom-error-metadata.cjs && node tests/browser-peek-tabs.cjs && node tests/compact-model-recovery.cjs && node tests/browser-file-transfer.cjs && node tests/sidebar-scrollbar.cjs && node tests/rules.cjs && node tests/calendar.cjs && node tests/calendar-keeper.cjs && node tests/chat-eviction.cjs && node tests/opencode.cjs && node tests/opencode-usage.cjs && node tests/copilot.cjs && node tests/browser-live-card.cjs && node tests/chat-multi-model.cjs && node tests/chat-mini-and-ask.cjs && node tests/autofollow-shrink.cjs && node tests/mcp.cjs && node tests/extensions.cjs && node tests/notes-pill.cjs && node tests/work-fold.cjs && node tests/answer-stands-alone.cjs && node tests/send-now-mcp.cjs && node tests/sidebar-scene.cjs && node tests/look.cjs && node tests/font.cjs && node tests/media-generation.cjs && node tests/chat-archive.cjs && node tests/office.cjs && node tests/auto-classifier.cjs && node tests/workspace-move.cjs && node tests/stats-server.cjs && node tests/telemetry.cjs && node tests/identity.cjs && node tests/compact-cached.cjs && node tests/notice-line.cjs && node tests/background-command.cjs && node tests/theme-first.cjs && node tests/scenarios.cjs && node tests/scenarios-own.cjs",
+    "test": "node tests/local-servers.cjs && node tests/ctrl-enter-send-now.cjs && node tests/economy.cjs && node tests/size-and-video.cjs && node tests/thinking-binding.cjs && node tests/model-window.cjs && node tests/whats-new.cjs && node tests/widgets.cjs && node tests/chat-search.cjs && node tests/markdown-flow.cjs && node tests/model-fast.cjs && node tests/side-speed.cjs && node tests/gpt-ultra.cjs && node tests/helpers.cjs && node tests/openai-effort-errors.cjs && node tests/message-dates.cjs && node tests/split-sidebar-visuals.cjs && node tests/split-isolation.cjs && node tests/split-sizing.cjs && node tests/compact-record-retry.cjs && node tests/agents-queue.cjs && node tests/agent-plan.cjs && node tests/plan-proof.cjs && node tests/fact-keeper.cjs && node tests/language.cjs && node tests/update.cjs && node tests/approval-permissions.cjs && node tests/chat-effort.cjs && node tests/overload-retry.cjs && node tests/native-visuals.cjs && node tests/composer-photo-preview.cjs && node tests/photo-annotator.cjs && node tests/agent-end-button.cjs && node tests/ask-reset-visibility.cjs && node tests/auto-resume-transient.cjs && node tests/custom-error-metadata.cjs && node tests/browser-peek-tabs.cjs && node tests/compact-model-recovery.cjs && node tests/browser-file-transfer.cjs && node tests/sidebar-scrollbar.cjs && node tests/rules.cjs && node tests/calendar.cjs && node tests/calendar-keeper.cjs && node tests/chat-eviction.cjs && node tests/opencode.cjs && node tests/opencode-usage.cjs && node tests/copilot.cjs && node tests/browser-live-card.cjs && node tests/chat-multi-model.cjs && node tests/chat-mini-and-ask.cjs && node tests/autofollow-shrink.cjs && node tests/mcp.cjs && node tests/extensions.cjs && node tests/notes-pill.cjs && node tests/work-fold.cjs && node tests/answer-stands-alone.cjs && node tests/send-now-mcp.cjs && node tests/sidebar-scene.cjs && node tests/look.cjs && node tests/font.cjs && node tests/media-generation.cjs && node tests/chat-archive.cjs && node tests/office.cjs && node tests/auto-classifier.cjs && node tests/workspace-move.cjs && node tests/folder-move.cjs && node tests/library-windows.cjs && node tests/grok.cjs && node tests/stats-server.cjs && node tests/telemetry.cjs && node tests/identity.cjs && node tests/compact-cached.cjs && node tests/notice-line.cjs && node tests/background-command.cjs && node tests/theme-first.cjs && node tests/scenarios.cjs && node tests/scenarios-own.cjs && node tests/cache-improvements.cjs && node tests/files-path-and-name-retry.cjs && node tests/mode-switch-card.cjs && node tests/cursor-meaning.cjs",
+    "test:cursor-ui": "electron tests/custom-cursor-ui.cjs",
+    "test:mode-switch-card-ui": "electron tests/mode-switch-card-ui.cjs",
+    "test:composer-lines-ui": "electron tests/chat-composer-multiline-ui.cjs",
     "test:approvals-ui": "electron tests/approval-permissions-ui.cjs",
+    "test:favorites-ui": "electron tests/favorite-models-ui.cjs",
+    "test:step-signs-ui": "electron tests/step-signs-ui.cjs",
+    "test:agent-line-ui": "electron tests/agent-line-ui.cjs",
+    "test:tips-ui": "electron tests/tips-ui.cjs",
+    "test:usage-strip-ui": "electron tests/usage-strip-ui.cjs",
+    "test:mini-cache-video-ui": "electron tests/mini-cache-video-ui.cjs",
+    "test:select-copy-ui": "electron tests/select-copy-ui.cjs",
     "test:effort-ui": "electron tests/chat-effort-ui.cjs",
     "test:effort-errors-ui": "electron tests/openai-effort-errors-ui.cjs",
     "test:fast-ui": "electron tests/model-fast-ui.cjs",
@@ -15,6 +25,10 @@
     "test:photos-ui": "electron tests/composer-photo-preview-ui.cjs",
     "test:send-now-ui": "electron tests/ctrl-enter-send-now-ui.cjs",
     "test:files-open-ui": "electron tests/files-open-ui.cjs",
+    "test:folder-move-ui": "electron tests/folder-move-ui.cjs",
+    "test:chat-drag-ui": "electron tests/chat-drag-ui.cjs",
+    "test:answer-signs-ui": "electron tests/answer-signs-ui.cjs",
+    "test:grok-ui": "electron tests/grok-ui.cjs",
     "test:end-ui": "electron tests/agent-end-button-ui.cjs",
     "test:figures-ui": "electron tests/figures-ui.cjs",
     "test:settings-fit-ui": "electron tests/settings-fit-ui.cjs",
@@ -69,9 +83,26 @@
       "!server/**",
       "!tests/**",
       "!.github/**",
-      "!**/*.md"
+      "!**/*.md",
+      "!node_modules/onnxruntime-web/{lib,docs,types}/**",
+      "!node_modules/onnxruntime-web/dist/*",
+      "node_modules/onnxruntime-web/dist/ort.node.min.mjs",
+      "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.{mjs,wasm}",
+      "!node_modules/onnxruntime-node/bin/**",
+      "node_modules/onnxruntime-node/bin/*/${platform}/${arch}/**",
+      "!node_modules/onnxruntime-node/bin/**/{DirectML,dxcompiler,dxil}.dll",
+      "!node_modules/onnxruntime-node/bin/**/libonnxruntime_providers_*.so",
+      "!node_modules/onnxruntime-node/bin/**/libonnxruntime.1.*.*.dylib",
+      "!node_modules/onnxruntime-node/{lib,script}/**/*.ts",
+      "!node_modules/{protobufjs,@protobufjs,flatbuffers,guid-typescript,long,platform,@types,undici-types}/**",
+      "!node_modules/**/*.map"
     ],
     "asar": true,
+    "asarUnpack": [
+      "node_modules/onnxruntime-web/**",
+      "node_modules/onnxruntime-common/**",
+      "node_modules/onnxruntime-node/**"
+    ],
     "win": {
       "target": "nsis",
       "icon": "desktop/icon.ico"
@@ -93,6 +124,14 @@
       "artifactName": "OpenGhost-${version}-mac.${ext}",
       "identity": "-",
       "hardenedRuntime": false,
+      "files": [
+        {
+          "filter": [
+            "node_modules/onnxruntime-node/bin/*/darwin/arm64/{onnxruntime_binding.node,libonnxruntime.1.dylib}"
+          ]
+        }
+      ],
+      "x64ArchFiles": "**/node_modules/onnxruntime-node/bin/**",
       "extendInfo": {
         "NSDesktopFolderUsageDescription": "The agent works with the files in this place when you ask it to.",
         "NSDocumentsFolderUsageDescription": "The agent works with the files in this place when you ask it to.",
@@ -110,6 +149,9 @@
     }
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.128.0"
+    "@anthropic-ai/sdk": "^0.128.0",
+    "@huggingface/tokenizers": "0.3.0",
+    "onnxruntime-node": "1.31.1",
+    "onnxruntime-web": "1.31.1"
   }
 }

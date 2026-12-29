@@ -7,6 +7,8 @@
 // leans subtly toward hover, and coordinates sidebar, thread and composer shape transitions.
 const STORAGE = 'openghost.workspace';
 const MODES = ['chat', 'ghost'];
+// When each of the two was last left, for the answers that have come there since.
+const LEFT = 'openghost.workspace.left';
 const BAR_SPRING = [440, 30];
 const MAGNET_SPRING = [320, 28];
 const PRESS_SPRING = [520, 34];
@@ -24,6 +26,12 @@ const readStored = () => {
  } catch {
   return 'ghost';
  }
+};
+
+const readLeft = () => {
+ let saved = null;
+ try { saved = JSON.parse(localStorage.getItem(LEFT)); } catch {}
+ return Object.fromEntries(MODES.map(name => [name, Number(saved?.[name]) || Date.now()]));
 };
 
 function stepSpring(state, goal, [k, c], dt) {
@@ -50,9 +58,13 @@ class WorkspaceMode {
   const input = composer.querySelector('.composer-input');
   const mirror = composer.querySelector('.composer-mirror');
   const placeholder = composer.querySelector('.composer-placeholder');
+  const add = composer.querySelector('.composer-add');
   const pair = composer.querySelector('.composer-pair');
+  const actions = composer.querySelector('.composer-actions');
   const model = composer.querySelector('.composer-model');
   if (!field || !input) return;
+  const COLLAPSE_HYSTERESIS = 24;
+  let ruler = null;
   let morph = [];
   let lastValue = input.value;
 
@@ -119,6 +131,80 @@ class WorkspaceMode {
    if (mirror) mirror.scrollTop = input.scrollTop;
   };
 
+  // Measure the real single-row slot width from live chrome (add, ECO leaf, Compare, model name, effort, send)
+  // rather than a static guess, so long model names or the Compare label never cause expand/collapse oscillation.
+  const outerWidth = el => {
+   if (!el || !el.offsetWidth) return 0;
+   const s = getComputedStyle(el);
+   return el.offsetWidth + (parseFloat(s.marginLeft) || 0) + (parseFloat(s.marginRight) || 0);
+  };
+
+  const singleTextBudget = () => {
+   const boxW = composer.clientWidth;
+   if (!boxW) return 0;
+   const csBox = getComputedStyle(composer);
+   const padBox = (parseFloat(csBox.paddingLeft) || 0) + (parseFloat(csBox.paddingRight) || 0);
+   const gap = parseFloat(csBox.columnGap) || 0;
+   const mini = !!composer.closest('.mini');
+   const gaps = gap * (mini ? 2 : 3);
+   const taken = outerWidth(add) + (mini ? 0 : outerWidth(pair)) + outerWidth(actions);
+   const slotW = Math.max(0, boxW - padBox - gaps - taken);
+   const csIn = getComputedStyle(input);
+   const padIn = (parseFloat(csIn.paddingLeft) || 0) + (parseFloat(csIn.paddingRight) || 0);
+   return Math.max(0, slotW - padIn);
+  };
+
+  const measureCanvas = text => {
+   if (!text) return 0;
+   if (ruler === null) {
+    const canvas = document.createElement?.('canvas');
+    ruler = canvas?.getContext?.('2d') || false;
+   }
+   if (!ruler) return text.length * 10;
+   const cs = getComputedStyle(input);
+   ruler.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+   return ruler.measureText(text).width;
+  };
+
+  const measureRange = (node, lineH) => {
+   if (!node || !node.firstChild || !document.createRange) return 0;
+   const range = document.createRange();
+   range.selectNodeContents(node);
+   const rect = range.getBoundingClientRect();
+   if (rect.height > lineH * 1.45) return Infinity;
+   return rect.width;
+  };
+
+  const singleLineWidth = (value, lineH) => {
+   let w = measureCanvas(value);
+   const line = mirror && !field.classList.contains('is-plain') ? mirror.querySelector('.composer-mirror-lines > div') : null;
+   if (line && line.textContent === value) {
+    const domW = measureRange(line, lineH);
+    if (domW > w) w = domW;
+   }
+   return w;
+  };
+
+  const fitsSingleRow = (value, lineH) => {
+   const budget = singleTextBudget();
+   if (budget <= 0) return false;
+   const limit = Math.max(0, budget - COLLAPSE_HYSTERESIS);
+   if (!value) {
+    if (!field.classList.contains('is-predicted') || !placeholder) return true;
+    if (placeholder.offsetHeight > lineH * 1.45) return false;
+    return measureRange(placeholder, lineH) <= limit;
+   }
+   if (value.includes('\n')) return false;
+   if (input.scrollHeight > lineH * 1.35) return false;
+   return singleLineWidth(value, lineH) <= limit;
+  };
+
+  const wrappedNow = () => {
+   const lineH = parseFloat(getComputedStyle(input).lineHeight) || 24;
+   if (input.value) return input.scrollHeight > lineH * 1.45;
+   return field.classList.contains('is-predicted') && !!placeholder && placeholder.offsetHeight > lineH * 1.45;
+  };
+
   const applyState = (next, animate, info = null) => {
    const was = composer.classList.contains('is-chat-multiline');
    if (was === next) return;
@@ -126,6 +212,7 @@ class WorkspaceMode {
    if (!animate || reducedMotion() || !composer.isConnected || !composer.offsetHeight) {
     stopMorph();
     composer.classList.toggle('is-chat-multiline', next);
+    if (!next && !info?.force && wrappedNow()) composer.classList.add('is-chat-multiline');
     sh?.snapTo?.();
     syncMirrorScroll();
     return;
@@ -134,15 +221,15 @@ class WorkspaceMode {
    // Expanding 1-row pill -> 2-row capsule: let SmoothHeight's spring drive the field's height directly (identical
    // physics to Ghost mode, zero fighting or empty gaps) while WAAPI smoothly opens the structural chrome.
    if (next) {
+    stopMorph();
     const csBoxBefore = getComputedStyle(composer);
     const csFieldBefore = getComputedStyle(field);
     const padBefore = parseFloat(csBoxBefore.paddingTop) || 8;
     const mtBefore = parseFloat(csFieldBefore.marginTop) || 5;
     const lineH = parseFloat(getComputedStyle(input).lineHeight) || 24;
-    const startFieldH = sh && sh.h !== null ? sh.h : lineH;
+    const btnH = add?.offsetHeight || parseFloat(csBoxBefore.getPropertyValue('--composer-button-size')) || 34;
     const boxBefore = composer.getBoundingClientRect();
     const fieldBefore = field.getBoundingClientRect();
-    stopMorph();
 
     composer.classList.add('is-chat-multiline');
     syncMirrorScroll();
@@ -151,6 +238,8 @@ class WorkspaceMode {
     const padAfter = parseFloat(getComputedStyle(composer).paddingTop) || 15;
     const mbAfter = parseFloat(getComputedStyle(field).marginBottom) || 12;
     const targetFieldH = input.getBoundingClientRect().height;
+    const rawStartH = sh && sh.h !== null ? sh.h : lineH;
+    const startFieldH = Math.min(rawStartH, Math.max(lineH, targetFieldH));
     const timing = { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
     const active = [];
 
@@ -172,7 +261,8 @@ class WorkspaceMode {
      const boxAfter = composer.getBoundingClientRect();
      const fieldAfter = field.getBoundingClientRect();
      const dx = (fieldBefore.left - boxBefore.left) - (fieldAfter.left - boxAfter.left);
-     const mbStart = -(mtBefore + startFieldH);
+     const rowBefore = Math.max(btnH, mtBefore + startFieldH);
+     const mbStart = rowBefore - btnH - (mtBefore + startFieldH);
      const rightClip = Math.max(0, fieldAfter.width - fieldBefore.width);
      if (Math.abs(padBefore - padAfter) > 0.5) {
       active.push(composer.animate([{ paddingTop: `${padBefore}px` }, { paddingTop: `${padAfter}px` }], timing));
@@ -205,13 +295,21 @@ class WorkspaceMode {
 
    // Collapsing 2-row capsule -> 1-row pill: measure using SmoothHeight's live pre-edit height so clearing 6-8 lines
    // collapses smoothly from the full capsule height without snapping first.
+   stopMorph();
    const liveFieldH = sh && sh.h !== null ? sh.h : null;
    if (liveFieldH !== null) field.style.height = `${liveFieldH}px`;
    const boxBefore = composer.getBoundingClientRect();
    const fieldBefore = field.getBoundingClientRect();
-   stopMorph();
 
    composer.classList.remove('is-chat-multiline');
+   if (!info?.force && wrappedNow()) {
+    // Safety net: if the single-row slot still wraps (e.g. font fallback or zoom rounding), stay expanded rather than oscillate.
+    composer.classList.add('is-chat-multiline');
+    field.style.height = '';
+    sh?.snapTo?.();
+    syncMirrorScroll();
+    return;
+   }
    sh?.snapTo?.();
    syncMirrorScroll();
 
@@ -221,7 +319,6 @@ class WorkspaceMode {
    const active = [];
 
    if (Math.abs(boxBefore.height - boxAfter.height) > 0.5) {
-    composer.style.overflow = 'clip';
     active.push(composer.animate([
      { height: `${boxBefore.height.toFixed(1)}px` },
      { height: `${boxAfter.height.toFixed(1)}px` },
@@ -255,24 +352,21 @@ class WorkspaceMode {
    const prev = lastValue;
    lastValue = value;
    const plain = document.documentElement.dataset.workspace === 'chat' && !document.documentElement.classList.contains('is-quick');
-   if (!plain) { applyState(false, false); return; }
-   if (composer.classList.contains('is-asking')) return;
+   if (!plain) { applyState(false, false, { force: true }); return; }
+   if (composer.classList.contains('is-asking') || composer.classList.contains('is-unconnected')) return;
    const lineH = parseFloat(getComputedStyle(input).lineHeight) || 24;
-   const predictedMulti = !value && field.classList.contains('is-predicted') && placeholder && placeholder.offsetHeight > lineH * 1.45;
    const already = composer.classList.contains('is-chat-multiline');
    let next = already;
    if (!value) {
     // Let ComposerText's ghost-letter clear dissolve in place before collapsing the capsule back into a pill.
     if (already && animate && field.classList.contains('is-clearing')) return;
-    next = !!predictedMulti;
+    next = already ? !fitsSingleRow('', lineH) : (field.classList.contains('is-predicted') && !!placeholder && placeholder.offsetHeight > lineH * 1.45);
    } else if (value.includes('\n')) {
     next = true;
    } else if (!already) {
     if (input.scrollHeight > lineH * 1.45) next = true;
-   } else {
-    const chrome = composer.closest('.mini') ? 104 : 360;
-    const safeChars = Math.max(10, Math.floor(((composer.clientWidth || 680) - chrome) / 10));
-    if (value.length <= safeChars && input.scrollHeight <= lineH * 1.35) next = false;
+   } else if (fitsSingleRow(value, lineH)) {
+    next = false;
    }
    const info = fromInput ? { wasEmpty: !prev, inserted: Math.max(0, value.length - prev.length) } : { wasEmpty: !prev, inserted: 0 };
    applyState(next, animate, info);
@@ -295,6 +389,7 @@ class WorkspaceMode {
   this.mode = readStored();
   this.ready = false;
   this.last = { chat: '', ghost: '' };
+  this.left = readLeft();
   this.hoverMode = '';
   this.pressed = false;
   this.raf = 0;
@@ -323,11 +418,13 @@ class WorkspaceMode {
   root.innerHTML = `
    <button type="button" class="workspace-tab" data-mode="chat" role="tab" aria-selected="false" title="${I18n.t('workspace.chat.hint')}">
     <span class="workspace-tab-label">${I18n.t('workspace.chat')}</span>
-    <span class="workspace-tab-dot" aria-hidden="true"></span>
+    <span class="workspace-tab-wave" aria-hidden="true"><span class="workspace-tab-label">${I18n.t('workspace.chat')}</span></span>
+    <span class="workspace-tab-answer" aria-hidden="true">${AnswerSign.cloud('chat')}</span>
    </button>
    <button type="button" class="workspace-tab" data-mode="ghost" role="tab" aria-selected="false" title="${I18n.t('workspace.ghost.hint')}">
     <span class="workspace-tab-label">${I18n.t('workspace.ghost')}</span>
-    <span class="workspace-tab-dot" aria-hidden="true"></span>
+    <span class="workspace-tab-wave" aria-hidden="true"><span class="workspace-tab-label">${I18n.t('workspace.ghost')}</span></span>
+    <span class="workspace-tab-answer" aria-hidden="true">${AnswerSign.cloud('ghost')}</span>
    </button>
    <span class="workspace-indicator" aria-hidden="true"></span>`;
   this.bar = root.querySelector('.workspace-indicator');
@@ -474,6 +571,8 @@ class WorkspaceMode {
   const motion = animate && changed && !reducedMotion();
 
   if (this.ready && changed) {
+   this.left[prev] = Date.now();
+   try { localStorage.setItem(LEFT, JSON.stringify(this.left)); } catch {}
    this.last[prev] = this.chat.activeId || '';
    this.onBeforeSwitch?.(prev, next);
   }
@@ -607,8 +706,14 @@ class WorkspaceMode {
    if (conv.record?.kind === 'chat' || conv.kind === 'chat') chatBusy = true;
    else ghostBusy = true;
   }
-  this.tabs.chat.classList.toggle('has-activity', chatBusy && this.mode !== 'chat');
-  this.tabs.ghost.classList.toggle('has-activity', ghostBusy && this.mode !== 'ghost');
+  // The other mode's name: a soft light runs along it while something works there, and a cloud stands over it when an
+  // answer has come there since the user left it. What was already waiting then has been seen in its list.
+  const other = this.mode === 'chat' ? 'ghost' : 'chat', since = this.left[other];
+  const answer = this.library.chats.some(chat => chat.unread && (chat.kind === 'chat' ? 'chat' : 'ghost') === other && (chat.unreadAt || 0) > since);
+  for (const name of MODES) {
+   this.tabs[name].classList.toggle('has-activity', name === other && (name === 'chat' ? chatBusy : ghostBusy));
+   this.tabs[name].classList.toggle('has-answer', name === other && answer);
+  }
   this.composer?.__syncChatMultiline?.(false);
   if (!this.placed) requestAnimationFrame(() => this.snapBar());
  }

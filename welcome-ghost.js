@@ -33,6 +33,34 @@ class WelcomeGhost {
   this.sync();
  }
 
+ // The search has opened over the chat, and the ghost would only shine through its glass: it flies up and sits on the
+ // panel's upper edge (`edge`: { x, y }), looking down at what is typed. With no edge it goes back to its place.
+ perch(edge) {
+  const el = this.flight, { ghost } = this;
+  if (!this.shown || !ghost) return false;
+  const was = this.sits, now = getComputedStyle(el), from = { translate: now.translate, scale: now.scale, opacity: now.opacity };
+  if (!edge && !was) return false;
+  const base = this.root.getBoundingClientRect(), size = 0.6, to = edge
+   ? { translate: `${(edge.x - base.left - base.width / 2).toFixed(1)}px ${(edge.y - base.bottom + 3 + base.height * (1 - size) / 2 * 0).toFixed(1)}px`, scale: String(size), opacity: '1' }
+   : { translate: '0px 0px', scale: '1', opacity: '1' };
+  this.sits = !!edge;
+  el.style.transformOrigin = '50% 100%';
+  this.hop?.cancel();
+  const frames = reducedMotion() ? [to, to] : [from, to];
+  this.hop = el.animate(frames, { duration: reducedMotion() ? 0 : edge ? 620 : 520, easing: edge ? 'cubic-bezier(0.34, 1.28, 0.5, 1)' : 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' });
+  if (!edge) { const own = this.hop; own.finished.then(() => { if (this.hop === own) { own.cancel(); this.hop = null; } }, () => {}); }
+  ghost.look(edge ? -EYES.x : 0, edge ? EYES.down : 0, edge ? 60000 : 400);
+  return true;
+ }
+
+ // Off the edge and into the panel, where it goes on in the picture (search-sky.js), or back out of it.
+ dive(on) {
+  if (!this.sits || !this.hop) return;
+  const el = this.flight, now = getComputedStyle(el), [x, y] = now.translate.split(' ').map(parseFloat);
+  const seat = this.seat ||= y || 0;
+  this.hop = (old => { const next = el.animate([{ translate: now.translate, scale: now.scale, opacity: now.opacity }, { translate: `${x || 0}px ${seat + (on ? 64 : 0)}px`, scale: '0.6', opacity: on ? '0' : '1' }], { duration: reducedMotion() ? 0 : 380, easing: on ? 'cubic-bezier(0.5, 0, 0.8, 0.5)' : 'cubic-bezier(0.34, 1.4, 0.5, 1)', fill: 'forwards' }); old.cancel(); return next; })(this.hop);
+ }
+
  sync() {
   const empty = this.main.classList.contains('is-empty');
   if (empty === this.shown) return;
@@ -78,11 +106,17 @@ class WelcomeGhost {
   this.follow(generation, target, to, flight, fall);
   flight.finished.then(() => {
    if (generation !== this.generation) return;
-   status.classList.remove('is-arriving');
+   this.landed(status);
    return this.root.animate({ opacity: [1, 0] }, HANDOFF).finished.then(() => {
     if (generation === this.generation) this.reset();
    });
   }).catch(() => {});
+ }
+
+ // The agent's ghost shows in its place; the line of the work waits for that (agent-line.js).
+ landed(status) {
+  status.classList.remove('is-arriving');
+  status.dispatchEvent(new Event('ghost-landed'));
  }
 
  // How far the agent's ghost has moved since the flight set off, added in step with the flight along each axis, so the
@@ -104,18 +138,22 @@ class WelcomeGhost {
  }
 
  reset() {
+  this.hop?.cancel();
+  this.hop = null;
+  this.sits = false;
   this.generation++;
   clearTimeout(this.timer);
   cancelAnimationFrame(this.frame);
   this.root.style.top = this.root.style.left = this.root.style.transform = '';
   for (const animation of this.root.getAnimations({ subtree: true })) animation.cancel();
-  for (const status of this.main.querySelectorAll('.message-status.is-arriving')) status.classList.remove('is-arriving');
+  for (const status of this.main.querySelectorAll('.message-status.is-arriving')) this.landed(status);
   this.root.classList.remove('is-shown', 'is-leaving', 'is-flying');
   this.ghost?.remove();
   this.ghost = null;
  }
 
  lookAt(x, y) {
+  if (this.sits) return;
   if (!this.shown || !this.ghost) return;
   const box = this.root.getBoundingClientRect();
   const dx = x - (box.left + box.width / 2), dy = y - (box.top + box.height * EYES.center);

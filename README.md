@@ -6,22 +6,22 @@
 
 [![Discord](https://img.shields.io/badge/Discord-join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/FPfeqjEDNA) [![Website](https://img.shields.io/badge/Website-try%20it%20in%20your%20browser-171717)](https://openghost.tech/)
 
-**v1.6.4 beta**
+**v1.6.5 beta**
 
-[Windows version 1.6.4](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.4/OpenGhost-1.6.4-Setup.exe)
+[Windows version 1.6.5](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.5/OpenGhost-1.6.5-Setup.exe)
 
-[Linux version 1.6.4](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.4/OpenGhost-1.6.4-linux.tar.gz)
+[Linux version 1.6.5](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.5/OpenGhost-1.6.5-linux.tar.gz)
 
-[macOS version 1.6.4](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.4/OpenGhost-1.6.4-mac.dmg)
+[macOS version 1.6.5](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.5/OpenGhost-1.6.5-mac.dmg)
 
 What's new:
-- **Ghost, a theme of its own:** light by day and dark by night with your computer, its ground, texture and wallpaper chosen for each other. Whatever you change, Ghost itself stays whole.
-- **Something to begin with:** an empty chat offers a few ideas, other ones in Chat than in Ghost; type your own over the example and send it.
-- **One answer out of several:** ask up to four models at once and combine the best. The answers turn to dust, the dust gathers into a ghost, and one answer is written in its place.
-- **The agent's files open in the app,** Ctrl+Enter sends a message at once while it works, and its work folds away softly when the answer is done.
-- **A quicker chat,** pictures for local models that can see, and Electron 44.9.1 with a serious security fix.
+- **Search inside your chats:** by the words said there or by what a chat was about, even if you put it differently. Everything is read on your own computer.
+- **Grok, by a plan or by a key:** sign in with SuperGrok, X Plus or X Premium (in beta), or add an xAI API key.
+- **A chat goes where you carry it:** take it by its row and drop it into another folder. Only the chat moves, the files stay.
+- **Usage at a glance:** the button under the list of chats shows your service, its nearest limit and when it starts over.
+- **The agent's work in plain words,** favorite models, video for the models that watch it, and fewer tokens paid for twice in long chats.
 
-The whole list is in the [release notes](https://github.com/ANDRETRIPOL/OpenGhost/releases/tag/v1.6.4).
+The whole list is in the [release notes](https://github.com/ANDRETRIPOL/OpenGhost/releases/tag/v1.6.5).
 
 Older versions are on the [Releases](https://github.com/ANDRETRIPOL/OpenGhost/releases) page.
 
@@ -43,7 +43,7 @@ Nothing in OpenGhost is assembled from ready parts. There is no UI framework ins
 - **The text.** The Markdown renderer that draws a reply while it is still being written, the code highlighter and the math.
 - **The interface.** Every control, its motion and its glass, in plain JavaScript and CSS.
 
-The app stands on two things only: Electron, which gives it a window, and Anthropic's official SDK, which talks to Claude.
+The app stands on three things only: Electron, which gives it a window, Anthropic's official SDK, which talks to Claude, and ONNX Runtime with a tokenizer from Hugging Face, which run the small model that finds your chats by their meaning.
 
 ## It shows what it explains
 
@@ -107,11 +107,15 @@ OpenGhost understands the open Agent Skills format. Send a link to a skill and a
 
 ## Find or fork a chat
 
-The magnifier, or Ctrl+K, opens a search in the middle of the chat. Type, and the chats it finds come out under it, each under its folder.
+The magnifier, or Ctrl+K, opens a search in the middle of the chat. Type what you remember, and it looks at the names of the chats and inside them. What it finds opens at its place.
 
-![Chat search showing recent conversations grouped by folder](images/readme-search.webp)
+Search by meaning is switched on right there: a chat where you "took the late train back" is found by "driving home". The small model for it, [Granite Embedding 97M Multilingual R2](https://huggingface.co/ibm-granite/granite-embedding-97m-multilingual-r2), is downloaded once, 124 MB, and works on your computer. Nothing of your chats is sent anywhere, and a chat locked with a password is never read.
+
+![Chat search showing the lines a word was found in](images/readme-search.webp)
 
 To explore another direction, fork a conversation from any message or from its menu. The new chat continues from that point without changing the original; its notes, mini chat, folder and password come along.
+
+A chat can also change its folder: carry it there by its row, or press "To folder…" in its menu. Only the chat goes; the files stay where they are, and its agent is told which folder it works in now.
 
 ## Quick chat, from anywhere
 
@@ -127,11 +131,11 @@ Open Mini chat over the conversation and ask the second question you have in min
 
 ## What a chat costs
 
-Chat stats, in the plus menu, show what a chat has spent: the tokens of every reply, the share of each model, how much of it came from the cache and how full the context is. Compact chat, next to it, frees the context of a long conversation, and the app does the same by itself before the model's window fills.
+The button under the list of chats shows the service your chat uses, how much of its limit is gone and when it starts over; press it for the other services and the last seven days. Chat stats, in the plus menu, show what a chat has spent: the tokens of every reply, the share of each model, how much of it came from the cache and how full the context is. Compact chat, next to it, frees the context of a long conversation, and the app does the same by itself before the model's window fills.
 
 ## Show it a photo, a video, a PDF
 
-Photos, videos and files attach from the plus menu or by a drop. A video comes in like a photo, and the agent watches it frame by frame. A PDF is read as text, and its pages with photos, charts, formulas or scans are looked at as pictures.
+Photos, videos and files attach from the plus menu or by a drop. A video comes in like a photo: a model that takes video gets the file itself, up to 20 MB, and with any other the agent watches it frame by frame. A PDF is read as text, and its pages with photos, charts, formulas or scans are looked at as pictures.
 
 ## Tell it once, for every chat
 
@@ -165,7 +169,7 @@ Choose from the models available through your connected providers. You can also 
 
 ## The key stays on this computer
 
-OpenGhost works with ChatGPT, OpenAI, Claude, DeepSeek and OpenRouter: sign in with your ChatGPT account, or connect OpenAI, Claude, DeepSeek and OpenRouter with an API key. Keys and sign-ins are stored only on your machine, encrypted by the operating system, and the list of models comes from each provider itself. Any chat can also be locked with a password: it is real encryption on your computer, not a lock screen.
+OpenGhost works with ChatGPT, OpenAI, Claude, Grok, DeepSeek and OpenRouter: sign in with your ChatGPT or Grok account, or connect OpenAI, Claude, xAI, DeepSeek and OpenRouter with an API key. The Grok sign-in is in beta, and xAI decides which plans work in other apps. Keys and sign-ins are stored only on your machine, encrypted by the operating system, and the list of models comes from each provider itself. Any chat can also be locked with a password: it is real encryption on your computer, not a lock screen.
 
 ## What OpenGhost counts
 

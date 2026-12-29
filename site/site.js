@@ -4,7 +4,7 @@
 // The website's page: the headline that comes out of a blur and lets marks in between its words, the real app under it
 // and a short tour through it, and what moves further down. What is out of sight stands still.
 const REPO = 'ANDRETRIPOL/OpenGhost';
-const FALLBACK = '1.6.4';
+const FALLBACK = '1.6.5';
 // How many stars there were when the page was made; the present number comes with stars.json (worker.mjs).
 const STARS = 607;
 

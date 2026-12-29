@@ -19,6 +19,11 @@ if (!bridge.quick) {
   if (library.chat(id)?.quick && await quick.claim(id).catch(() => false)) return;
   return open(id, options);
  };
+ // What is at work there is known here too, so that such a chat is not moved from under its agent (chat.js).
+ let told = false;
+ const atWork = ids => { Chat.elsewhere = new Set(Array.isArray(ids) ? ids : []); };
+ quick.onAtWork(ids => { told = true; atWork(ids); });
+ quick.atWork().then(ids => { if (!told) atWork(ids); }, () => {});
  // A chat sent on from the quick window: the list is read anew, and the chat as the disk has it.
  // If `browserUrl` is passed (user clicked the inline browser preview card in Quick Chat), also open the full browser panel on that URL.
  quick.onOpen(async (id, browserUrl = '') => {
@@ -540,9 +545,24 @@ class QuickChat {
   }
   // A chat left for a new one while its agent worked goes on to its end here; done and saved, it is the list's.
   for (const conv of [...chat.conversations.values()]) if (conv !== chat.active && !conv.turn) chat.remove(conv.id);
-  // The window is told whether an agent is at work in it: out of sight it stays awake only for that.
-  const working = [...chat.conversations.values()].some(conv => conv.turn);
-  if (working !== this.working) quick.working(this.working = working);
+  this.tellWork();
+ }
+
+ // The window is told whether an agent is at work in it: out of sight it stays awake only for that. The main window is
+ // told in which chats something is: it lets those be. A chat is given back only once all it brought to the list is on
+ // the disk. A helper or a command left in the background ends without a word, so while something is at work it is
+ // looked at every second.
+ tellWork() {
+  const chat = this.chat, working = [...chat.conversations.values()].some(conv => conv.turn);
+  const ids = [...chat.conversations.values()].filter(conv => conv.record && chat.isChatActive(conv.id)).map(conv => conv.id).sort();
+  if (ids.length) this.watching ||= setInterval(() => this.tellWork(), 1000);
+  else { clearInterval(this.watching); this.watching = 0; }
+  const said = JSON.stringify([working, ids]), before = this.said || '[false,[]]';
+  if (said === before) return;
+  this.said = said;
+  const tell = () => { if (this.said === said) quick.working(working, ids); };
+  if (library.timer && JSON.parse(before)[1].some(id => !ids.includes(id))) library.persist().then(tell, tell);
+  else tell();
  }
 
  submit(now = false) {

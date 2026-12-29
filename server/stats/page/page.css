@@ -71,10 +71,20 @@ td small { display: block; color: var(--ink-2); font-size: 12px; }
 td .bar { max-width: 220px; }
 .bar { height: 6px; margin-top: 5px; border-radius: 0 3px 3px 0; background: var(--one); min-width: 2px; }
 .bars { display: grid; gap: 9px; }
-.bars div { display: grid; grid-template-columns: minmax(84px, 38%) 1fr 48px; align-items: center; gap: 10px; font-size: 13.5px; }
-.bars div span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bars .bar { height: 10px; margin: 0; } .bars div > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
+/* Only the lines are laid out so, not the bar drawn in one, which would ask for the room of a whole line. */
+.bars > div { display: grid; grid-template-columns: minmax(84px, 38%) minmax(0, 1fr) 48px; align-items: center; gap: 10px; font-size: 13.5px; }
+.bars > div span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bars .bar { height: 10px; margin: 0; } .bars > div > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
 .bars + .note { margin-top: 12px; }
+.bars .more { display: grid; grid-template-columns: minmax(84px, 38%) minmax(0, 1fr) 48px; align-items: center; gap: 10px; width: calc(100% + 16px); height: auto; margin: -4px -8px; padding: 4px 8px; border: 0; background: none; font-size: 13.5px; font-weight: 400; text-align: left; }
+.bars .more:hover { background: var(--hover); }
+.bars .more > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.bars .more span:first-child::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 0 2px 8px; border: solid var(--ink-2); border-width: 0 1.5px 1.5px 0; rotate: 45deg; transition: rotate 0.25s ease; }
+.bars .more[aria-expanded="true"] span:first-child::after { margin-bottom: -1px; rotate: 225deg; }
+.bars .is-rest { animation: rest 0.28s ease both; }
+.bars .is-rest[hidden] { display: none; }
+@keyframes rest { from { opacity: 0; translate: 0 -4px; } }
+@media (prefers-reduced-motion: reduce) { .bars .is-rest { animation: none; } .bars .more span:first-child::after { transition: none; } }
 .facts { display: grid; gap: 10px; margin: 0; font-size: 13.5px; }
 .facts div { display: flex; justify-content: space-between; gap: 12px; } .facts dt { color: var(--ink-2); } .facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .method dl { display: grid; grid-template-columns: 170px 1fr; gap: 9px 20px; margin: 0; font-size: 13.5px; } .method dt { font-weight: 600; } .method dd { margin: 0; color: var(--ink-2); }
@@ -85,5 +95,5 @@ td .bar { max-width: 220px; }
  :root { color-scheme: light; --bg: #fff; --card: #fff; --line: #dddbd6; --axis: #b5b3ae; --ink: #20252f; --ink-2: #545d6d; --one: #257de0; --two: #f47230; --three: #00b894; --one-soft: rgba(37, 125, 224, 0.1); --warn-bg: #fbeed3; --warn-ink: #6a4a06; }
  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
  body { padding: 0; max-width: none; font-size: 12px; } .top-tools, .period, #growth-by, .tip { display: none !important; }
- main { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; } .tiles { grid-template-columns: repeat(3, 1fr); gap: 8px; } .card, .tile { break-inside: avoid; border-radius: 8px; padding: 10px 12px; } .tile b { font-size: 20px; } .chart { height: 170px; } table, .bars div, .facts, .method dl { font-size: 11px; } table { font-size: 10.5px; } th { font-size: 10.5px; padding: 3px 5px; } td { padding: 4px 5px; } td small { font-size: 10px; } .bar { height: 4px; margin-top: 3px; } .bars { gap: 5px; } .bars div { grid-template-columns: minmax(60px, 42%) 1fr 32px; gap: 6px; } .bars .bar { height: 8px; } .scroll { overflow: visible; } .chart { height: 150px; } .bars div span:first-child { white-space: normal; } .card:has(table) { break-inside: auto; } tr { break-inside: avoid; } .card-head { break-after: avoid; } .method dl { grid-template-columns: 110px 1fr; gap: 5px 12px; } .method dd { margin: 0; }
+ main { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; } .tiles { grid-template-columns: repeat(3, 1fr); gap: 8px; } .card, .tile { break-inside: avoid; border-radius: 8px; padding: 10px 12px; } .tile b { font-size: 20px; } .chart { height: 170px; } table, .bars > div, .facts, .method dl { font-size: 11px; } table { font-size: 10.5px; } th { font-size: 10.5px; padding: 3px 5px; } td { padding: 4px 5px; } td small { font-size: 10px; } .bar { height: 4px; margin-top: 3px; } .bars { gap: 5px; } .bars > div { grid-template-columns: minmax(60px, 42%) 1fr 32px; gap: 6px; } .bars .bar { height: 8px; } .scroll { overflow: visible; } .chart { height: 150px; } .bars > div span:first-child { white-space: normal; } .card:has(table) { break-inside: auto; } tr { break-inside: avoid; } .card-head { break-after: avoid; } .method dl { grid-template-columns: 110px 1fr; gap: 5px 12px; } .method dd { margin: 0; }
 }

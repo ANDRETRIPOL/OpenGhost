@@ -1,8 +1,8 @@
 (() => {
 'use strict';
 
-// Usage at a glance. The gauge at the foot of the sidebar calls a small panel that stands right over it, inside the
-// sidebar: a pane of glass made after the glass of a folder opened on an iPhone (its measures are in styles.css),
+// Usage at a glance. The button at the foot of the sidebar shows the numbers of the service the chat on screen works with
+// (usage-button.js, given them here) and calls a small panel that stands right over it, inside the sidebar: a pane of glass made after the glass of a folder opened on an iPhone (its measures are in styles.css),
 // clear enough for what is behind the window to colour it. It comes and goes as the search and the settings do.
 //
 // The glass has no blur of its own. The window is clear under the sidebar, and a blur laid over a clear window lays the
@@ -10,17 +10,26 @@
 // by the system already; all the page draws under the pane is the list of chats, and that steps back instead: it fades
 // out as it nears the pane and is out of sight under it for as long as the pane is there.
 //
-// It is the quick look: for each provider whose account tells something, what matters most about it — the ChatGPT
-// plan and its limits, OpenCode Go's own limits, each on a small gauge, the balance on a DeepSeek account, what an
-// OpenRouter key has left or has spent. Counts of tokens and the rest are on the whole page, which the line at the foot opens.
+// It is the quick look: today's tokens with the week's days beside them, then each service with its mark and what matters
+// most about it: the ChatGPT plan and its limits, OpenCode Go's own limits, each on a small gauge, the balance on a
+// DeepSeek account, what an OpenRouter key has left or has spent, and today's tokens where an account tells nothing.
+// The rest is on the whole page, which the line at the foot opens.
 //
 // What the providers say takes a moment to come, so nothing here waits on it. The panel opens with what they said last
 // (kept on this computer), every row already in its place; where nothing is known yet, quiet bars hold the place of the
 // words. The answer is then written into the same rows: the words come up, the gauges run to their marks, and a row
 // there was no room for opens its own. Pointing at the button asks ahead of the press.
-// The providers whose accounts tell something: a plan and limits, a balance, what a key has left. The others have
-// only counts of tokens to show, and those are on the whole page.
-const ORDER = ['chatgpt', 'opencode-go', 'deepseek', 'openrouter'];
+// The services as they stand here. The first four have accounts that tell something: a plan and limits, a balance, what a
+// key has left. The others show the tokens counted in the app, and only once there are any.
+const TELLS = ['chatgpt', 'opencode-go', 'deepseek', 'openrouter'];
+const ORDER = [...TELLS, 'anthropic', 'openai', 'grok', 'xai', 'opencode', 'copilot', 'local'];
+// The colour of each, the same as on the page of usage in the settings.
+const TONES = window.UsageTones || {};
+const DAYS = 7;
+// Beside the chat's own service the button shows this many others.
+const OTHERS = 3;
+// The accounts are asked after an answer has come, not at every one, and now and then while the window is looked at.
+const AFTER = 4000, SELDOM = 45000, EVERY = 300000;
 const PLANS = {
  free: 'Free', go: 'Go', plus: 'Plus', prolite: 'Pro 5x', pro: 'Pro 20x', team: 'Team', business: 'Business',
  self_serve_business_usage_based: 'Business', enterprise: 'Enterprise', enterprise_cbp_usage_based: 'Enterprise', edu: 'Edu',
@@ -36,22 +45,34 @@ const GO_WINDOWS = [['rolling', 5 * HOUR], ['weekly', 7 * DAY], ['monthly', 30 *
 // way, this many rows hold the limits' place.
 const LIMITS = 4;
 const WAITING = 2;
-// The panel is always this wide: as wide as a row of a narrow sidebar. As wide as the row of a wide one, it stretched
-// out with the sidebar, its few words far apart. It keeps this far from the window's edges and above the row, and
+// The panel is as wide as the row it stands over, within these, so the two read as one; over the row of a very wide
+// sidebar its few words would stand far apart. It keeps this far from the window's edges and above the row, and
 // what it holds keeps in from its sides by a share of its width.
-const WIDTH = 220;
+const WIDTH = 220, WIDEST = 320;
 const PAD = { share: 0.065, least: 16, most: 20 };
 const EDGE = 8;
 const LIFT = 6;
-// It comes and goes as the search's panel does: in from a little wider and flatter and out of a slight blur, away a
-// little larger into a deeper one, quicker.
-const OPEN = { duration: 133, easing: 'cubic-bezier(0.37, 0, 0.63, 1)' };
-const CLOSE = { duration: 110, easing: 'ease-out', fill: 'forwards' };
-const FROM = { opacity: 0, transform: 'scale(1.09, 0.96)', filter: 'blur(4px)' };
-const REST = { opacity: 1, transform: 'none', filter: 'blur(0px)' };
-const AWAY = { opacity: 0, transform: 'scale(1.06)', filter: 'blur(12px)' };
-// Once it is in, the gauges run to their marks.
-const FILL = 90;
+// It grows out of its button: the pane lies on the button at first, no larger than it, and rises to its place while its
+// top runs up. The marks of the services leave the button and fly each to its own row, by an arc; the rows come up from
+// the lowest, the numbers run to what they are, the gauges to their marks, and the days of the week rise last, one after
+// another. It goes back into the button by the same way, quicker. Only transforms, opacity and the pane's outline move.
+// The pace is of a spring that comes to rest without going past its place: past it and back, the last frames twitched.
+const spring = pull => {
+ const at = t => 1 - (1 + pull * t) * Math.exp(-pull * t);
+ return `linear(${Array.from({ length: 41 }, (_, k) => (at(k / 40) / at(1)).toFixed(4)).join(', ')})`;
+};
+const OPEN = { duration: 720, easing: spring(9) };
+const CLOSE = { duration: 230, easing: 'cubic-bezier(0.5, 0, 0.2, 1)', fill: 'forwards' };
+const FADE = { duration: 133, easing: 'ease-out' };
+const ROW = { duration: 460, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1)', fill: 'backwards', first: 50, step: 36 };
+const FLIGHT = { duration: 560, step: 46, x: 'cubic-bezier(0.3, 0, 0.15, 1)', y: 'cubic-bezier(0.5, -0.12, 0.2, 1)' };
+const ROLL = 760;
+// The days come up from under their line whole: drawn taller frame by frame, their parts jumped from pixel to pixel.
+const DAY_UP = { duration: 640, easing: 'cubic-bezier(0.16, 0.84, 0.3, 1)', fill: 'backwards', first: 230, step: 46 };
+// The outline cuts the pane's shade off, so the shade comes once the pane is in its place.
+const SHADE = { duration: 320, easing: 'ease-out' };
+// A moment after the pane sets out the gauges run to their marks; all of it has come to rest by the end of the entrance.
+const FILL = 130, ENTRANCE = 1500;
 // A row that comes or goes after the panel is open makes or gives up its own room.
 const ROOM = { duration: 460, easing: 'cubic-bezier(0.45, 0, 0.2, 1)' };
 const WORDS = { duration: 380, easing: 'ease-out' };
@@ -64,6 +85,20 @@ const CHEVRON = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stro
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const escapeHtml = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const money = (value, currency) => new Intl.NumberFormat(I18n.lang, { style: 'currency', currency }).format(value);
+const compact = n => new Intl.NumberFormat(I18n.lang, { notation: 'compact', maximumFractionDigits: n < 1000 ? 0 : n < 1e5 || n >= 1e6 && n < 1e8 ? 1 : 0 }).format(n);
+const isCustom = provider => !!window.Providers?.isCustom?.(provider);
+const nameOf = provider => isCustom(provider) ? Providers.customName(provider) : I18n.t(`usage.name.${provider}`);
+const toneOf = provider => TONES[provider] || TONES.custom || 'neutral';
+const GLOBE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.5 12h17M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3Z"/></svg>';
+const SCREEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12.5" rx="2.5"/><path d="M9 20.5h6"/></svg>';
+const MARKS = { chatgpt: 'openai', grok: 'xai', 'opencode-go': 'opencode' };
+const logoOf = provider => window.ProviderMarks?.[MARKS[provider] || provider] || (provider === 'local' ? SCREEN : GLOBE);
+// How long is left, in the shortest words of the app's language: "2 h 14 min", "3 d".
+function leftText(at) {
+ const minutes = Math.max(1, Math.round((at - Date.now()) / 60000));
+ const time = minutes < 60 ? { minutes } : minutes < 24 * 60 ? { hours: Math.floor(minutes / 60), ...(minutes % 60 ? { minutes: minutes % 60 } : {}) } : { days: Math.round(minutes / 1440) };
+ return new Intl.DurationFormat(I18n.lang, { style: 'narrow' }).format(time).replace(/, /g, ' ');
+}
 const element = (tag, className, html = '') => Object.assign(document.createElement(tag), { className, innerHTML: html });
 
 // A limit's window named by how long it runs: 5 hours, week, month.
@@ -112,7 +147,7 @@ function kept() {
  let saved = {};
  try { saved = JSON.parse(localStorage.getItem(KEEP)) || {}; } catch {}
  const part = data => ({ data: data || null, asking: false, failed: false });
- return { limits: part(saved.limits), go: part(saved.go), balance: part(Array.isArray(saved.balance) ? saved.balance : null), credits: part(saved.credits) };
+ return { limits: part(saved.limits), grok: part(saved.grok), go: part(saved.go), balance: part(Array.isArray(saved.balance) ? saved.balance : null), credits: part(saved.credits) };
 }
 
 class UsagePeek {
@@ -133,6 +168,7 @@ class UsagePeek {
     <button type="button" class="peek-close" aria-label="${t('usage.peek.close')}">${CROSS}</button>
    </header>
    <div class="peek-body">
+    <div class="peek-day"><span class="peek-day-say"><b></b><span>${t('usage.today')}</span></span><span class="peek-week" aria-hidden="true"></span></div>
     <div class="peek-list"></div>
     <p class="peek-note is-alone" hidden>${t('usage.peek.empty')}</p>
     <div class="peek-foot"><button type="button" class="peek-all"><span>${t('usage.peek.all')}</span>${CHEVRON}</button></div>
@@ -141,13 +177,15 @@ class UsagePeek {
   const $ = selector => root.querySelector(selector);
   this.cross = $('.peek-close');
   this.list = $('.peek-list');
+  this.day = $('.peek-day');
   this.hint = $('.peek-note.is-alone');
   button.setAttribute('aria-haspopup', 'dialog');
   button.setAttribute('aria-expanded', 'false');
 
   button.addEventListener('usage-open', event => this.toggle(!!event.detail?.keyboard));
   // The pointer over the button is a press about to come: the providers are asked now, and their answer is there sooner.
-  button.addEventListener('pointerenter', () => this.refresh());
+  // The rows are made then as well, so the pane has only to move.
+  button.addEventListener('pointerenter', () => { this.refresh(); if (this.state === 'closed') this.paint(true); });
   this.cross.addEventListener('click', event => this.close({ focusButton: event.detail === 0 }));
   $('.peek-all').addEventListener('click', () => {
    this.close({ instant: true });
@@ -171,6 +209,67 @@ class UsagePeek {
   window.addEventListener('resize', () => this.close({ instant: true }));
   // A row that comes after the pane is open makes it taller: the list steps back as far as the pane now reaches.
   new ResizeObserver(() => { if (this.state === 'open') this.cut(); }).observe(root);
+
+  // The button keeps up by itself: with every answer counted, with the chat on screen (follow), and with the clock.
+  this.provider = '';
+  let wait = 0;
+  Usage.onChange(() => {
+   this.sum();
+   this.repaint();
+   clearTimeout(wait);
+   wait = setTimeout(() => { if (Date.now() - this.asked > SELDOM) this.refresh(true); }, AFTER);
+  });
+  Usage.ready.then(() => this.sum());
+  setTimeout(() => this.refresh(), AFTER);
+  setInterval(() => {
+   if (document.hidden) return;
+   if (Date.now() - this.asked > EVERY) this.refresh(true);
+   this.sum();
+  }, REFRESH);
+  this.sum();
+ }
+
+ // The chat on screen works with this service: its numbers are the ones on the button.
+ follow(provider) {
+  if (provider) this.provider = provider;
+  this.sum();
+ }
+
+ // The services worth a place: connected, and with something to tell.
+ services() {
+  const week = Usage.totals(DAYS), own = [...ORDER, ...(this.settings.customProviders || [])];
+  for (const provider of Object.keys(week)) if (!own.includes(provider) && isCustom(provider)) own.push(provider);
+  return own.filter(provider => this.connected(provider) && (TELLS.includes(provider) || (provider === 'grok' && this.grok.data) || week[provider]?.tokens));
+ }
+
+ // The limit that will run out first, of those that have not started over since they were read.
+ nearest(provider) {
+  const windows = (provider === 'chatgpt' ? this.limits : provider === 'grok' ? this.grok : provider === 'opencode-go' ? this.go : null)?.data?.windows || [];
+  return windows.filter(span => !span.resets || span.resets > Date.now()).sort((a, b) => b.used - a.used || a.seconds - b.seconds)[0] || null;
+ }
+
+ // One service in the fewest words: how much of its limit is used and when it starts over, or its money, or its tokens.
+ glance(provider) {
+  const base = { provider, logo: logoOf(provider), tone: toneOf(provider), used: null }, name = nameOf(provider), span = this.nearest(provider);
+  if (span) {
+   const used = Math.round(span.used), about = span.resets ? leftText(span.resets) : windowName(span.seconds);
+   return { ...base, used: span.used, value: `${used}%`, about, label: `${name}: ${windowName(span.seconds)}, ${used}%. ${resetText(span.resets)}`.trim() };
+  }
+  const fact = ['deepseek', 'openrouter'].includes(provider) ? this.fact(provider, true) : {};
+  if (fact.value && fact.value !== '—' && fact.label) return { ...base, value: fact.value, about: fact.label, label: `${name}: ${fact.label} ${fact.value}` };
+  const tokens = Usage.totals(1)[provider]?.tokens || 0, today = I18n.t('usage.today');
+  return { ...base, value: compact(tokens), about: today, label: `${name}: ${today.toLowerCase()} ${I18n.t('usage.tokens', { n: compact(tokens) })}` };
+ }
+
+ // What the button says. Written only when something in it is new.
+ sum() {
+  const services = this.services(), first = services.includes(this.provider) || (this.provider && this.connected(this.provider)) ? this.provider : services[0];
+  const plain = { provider: '', logo: '', used: null, value: I18n.t('settings.usage'), about: '', label: I18n.t('settings.usage'), others: [] };
+  const state = first ? { ...this.glance(first), others: services.filter(provider => provider !== first).slice(0, OTHERS).map(provider => { const { logo, tone, used } = this.glance(provider); return { provider, logo, tone, used }; }) } : plain;
+  const key = JSON.stringify([state.provider, state.used, state.value, state.about, state.label, state.others.map(({ provider, used }) => [provider, used])]);
+  if (key === this.said) return;
+  this.said = key;
+  this.button.show(state);
  }
 
  toggle(keyboard = false) {
@@ -194,12 +293,82 @@ class UsagePeek {
   this.under(true);
   this.button.setAttribute('aria-expanded', 'true');
   this.button.setAttribute('active', '');
-  // While the panel is out its button is away, as the magnifier is while the search is open.
-  this.button.classList.add('is-away');
   this.cross.focus({ preventScroll: true });
-  this.root.animate(still ? [{ opacity: 0 }, { opacity: 1 }] : [FROM, REST], OPEN);
-  if (!still) setTimeout(() => this.repaint(), FILL);
+  if (still) this.root.animate([{ opacity: 0 }, { opacity: 1 }], FADE);
+  else this.enter();
   this.timer = setInterval(() => this.refresh(true), REFRESH);
+ }
+
+ // The pane as it lies on its button: how far down, and what of it is seen there.
+ folded() {
+  const pane = { bottom: innerHeight - parseFloat(this.root.style.bottom), left: parseFloat(this.root.style.left), width: this.root.offsetWidth, height: this.root.offsetHeight };
+  const strip = this.button.getBoundingClientRect();
+  const sides = [Math.max(0, pane.height - strip.height), Math.max(0, pane.left + pane.width - strip.right), 0, Math.max(0, strip.left - pane.left)];
+  return { transform: `translateY(${Math.round(strip.bottom - pane.bottom)}px)`, clipPath: `inset(${sides.map(side => `${Math.round(side)}px`).join(' ')} round ${Math.round(strip.height / 2)}px)` };
+ }
+
+ enter() {
+  const root = this.root, look = getComputedStyle(root), open = { transform: 'translateY(0)', clipPath: `inset(0px round ${look.borderTopLeftRadius})` }, shade = look.boxShadow;
+  // Where the marks stand and where they are to land is read before anything moves.
+  const marks = [...this.button.querySelectorAll('.usage-ring')].filter(ring => ring.offsetParent).map(ring => ({ ring, from: ring.querySelector('.usage-ring-logo svg'), to: this.list.querySelector(`[data-provider="${CSS.escape(ring.dataset.provider || '')}"] .peek-logo`) }))
+   .filter(mark => mark.from && mark.to).map(mark => ({ ...mark, a: mark.from.getBoundingClientRect(), b: mark.to.getBoundingClientRect() })), edge = root.getBoundingClientRect();
+  root.classList.add('is-entering');
+  root.animate([this.folded(), open], OPEN);
+  root.animate([{ boxShadow: shade.replace(/rgba?\([^)]*\)(?=[^,]*36px)/, 'rgba(0, 0, 0, 0)') }, { boxShadow: shade }], { ...SHADE, delay: OPEN.duration, fill: 'backwards' });
+  root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
+  const rows = [...this.list.querySelectorAll('.peek-provider')], rising = [root.querySelector('.peek-top'), this.day, ...rows, this.hint, root.querySelector('.peek-foot')].filter(el => el && !el.hidden).reverse();
+  rising.forEach((el, k) => {
+   el.style.setProperty('--wait', `${ROW.first + k * ROW.step}ms`);
+   el.animate([{ opacity: 0, transform: 'translateY(26px)' }, { opacity: 1, transform: 'none' }], { ...ROW, delay: ROW.first + k * ROW.step });
+  });
+  this.day.querySelectorAll('.peek-bar u').forEach((el, k) => el.animate([{ transform: 'translateY(102%)' }, { transform: 'none' }], { ...DAY_UP, delay: DAY_UP.first + k * DAY_UP.step }));
+  // A mark whose row is out of the pane's sight, in a low window, does not set out.
+  marks.filter(({ b }) => b.bottom < edge.bottom && b.top > edge.top).forEach((mark, k) => this.fly(mark, k * FLIGHT.step));
+  this.entering = true;
+  setTimeout(() => { this.repaint(); this.entering = false; }, FILL);
+  clearTimeout(this.settled);
+  this.settled = setTimeout(() => root.classList.remove('is-entering'), ENTRANCE);
+ }
+
+ // One mark on its way from the button to its row: a copy over everything, sideways and upwards each by its own pace, so
+ // the way is an arc. The row's own waits for it; the button's grows back where it left.
+ fly({ ring, from, to, a, b }, delay) {
+  const x = element('span', 'usage-fly'), y = element('span', ''), timing = { duration: FLIGHT.duration, delay, fill: 'both' };
+  x.setAttribute('popover', 'manual');
+  y.append(from.cloneNode(true));
+  x.append(y);
+  Object.assign(x.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px`, color: getComputedStyle(to).color });
+  document.body.append(x);
+  x.showPopover();
+  const dx = a.left + a.width / 2 - b.left - b.width / 2, dy = a.top + a.height / 2 - b.top - b.height / 2;
+  to.style.visibility = 'hidden';
+  from.animate([{ opacity: 0, transform: 'scale(0.4)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: delay + 160, easing: 'cubic-bezier(0.34, 1.5, 0.64, 1)', fill: 'backwards' });
+  x.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { ...timing, easing: FLIGHT.x });
+  y.animate([{ transform: `translateY(${dy}px) scale(${(a.width / b.width).toFixed(3)})` }, { transform: `translateY(${(dy * 0.4).toFixed(1)}px) scale(1.35)`, offset: 0.5 }, { transform: 'none' }], { ...timing, easing: FLIGHT.y }).finished.then(done, done);
+  (this.flying ||= new Set()).add(done);
+  const flying = this.flying;
+  function done() {
+   if (!flying.delete(done)) return;
+   to.style.visibility = '';
+   x.remove();
+  }
+ }
+
+ // A number runs to what it is while the panel comes in; at any other time it is simply written.
+ count(el, to, say) {
+  if (el.__to === to && el.__run) return;
+  cancelAnimationFrame(el.__run);
+  el.__run = 0;
+  el.__to = to;
+  if (!this.entering) { el.textContent = say(to); return; }
+  const start = performance.now() + (parseFloat(getComputedStyle(el).getPropertyValue('--wait')) || 0) / 2;
+  const step = now => {
+   const t = Math.min(1, Math.max(0, (now - start) / ROLL));
+   el.textContent = say(Math.round(to * (1 - (1 - t) ** 4)));
+   el.__run = t < 1 && this.state === 'open' ? requestAnimationFrame(step) : 0;
+   if (!el.__run) el.textContent = say(to);
+  };
+  el.__run = requestAnimationFrame(step);
  }
 
  // The list of chats under the pane steps back while the pane is there, and comes back as the pane goes.
@@ -224,7 +393,7 @@ class UsagePeek {
  // of chats: what stands over the list has nothing to step back.
  place() {
   const row = this.button.parentElement.getBoundingClientRect(), style = this.root.style, above = document.querySelector('.chats')?.getBoundingClientRect().top || 0;
-  const width = Math.round(Math.min(WIDTH, innerWidth - 2 * EDGE));
+  const width = Math.round(Math.min(Math.max(WIDTH, Math.min(WIDEST, row.width)), innerWidth - 2 * EDGE));
   style.width = `${width}px`;
   style.setProperty('--peek-pad', `${Math.round(Math.max(PAD.least, Math.min(PAD.most, width * PAD.share)))}px`);
   style.left = `${Math.round(Math.max(EDGE, Math.min(row.left, innerWidth - width - EDGE)))}px`;
@@ -242,6 +411,8 @@ class UsagePeek {
   if (!again && now - this.asked < FRESH) return;
   this.asked = now;
   this.ask('limits', this.settings.account.connected && window.openghost?.auth?.limits, async () => (await window.openghost.auth.limits())?.limits);
+  // xAI may keep what is left of a Grok plan to itself: then the row tells of today's tokens, as any other does.
+  this.ask('grok', this.settings.grok?.connected && window.openghost?.grok?.limits, async () => { const { limits } = await window.openghost.grok.limits() || {}; return limits?.windows?.length ? limits : null; });
   this.ask('go', this.settings.keys['opencode-go'], async () => parseGoUsage(await Providers.account('opencode-go', this.settings.keys['opencode-go'])));
   this.ask('balance', this.settings.keys.deepseek, async () => { const list = await DeepSeek.balance(this.settings.keys.deepseek); return list?.length ? list : null; });
   this.ask('credits', this.settings.keys.openrouter, () => Providers.account('openrouter', this.settings.keys.openrouter));
@@ -257,7 +428,8 @@ class UsagePeek {
   part.asking = false;
   part.failed = !data;
   if (data) part.data = data;
-  try { localStorage.setItem(KEEP, JSON.stringify({ limits: this.limits.data, go: this.go.data, balance: this.balance.data, credits: this.credits.data })); } catch {}
+  try { localStorage.setItem(KEEP, JSON.stringify({ limits: this.limits.data, grok: this.grok.data, go: this.go.data, balance: this.balance.data, credits: this.credits.data })); } catch {}
+  this.sum();
   this.repaint();
  }
 
@@ -275,6 +447,7 @@ class UsagePeek {
    if (plan) return { label: '', value: PLANS[plan] || plan.charAt(0).toUpperCase() + plan.slice(1) };
    return this.limits.asking ? { waiting: true } : plain;
   }
+  if (provider === 'grok' && this.grok.data) return { label: '', value: this.grok.data.plan || '' };
   if (provider === 'deepseek') {
    if (this.balance.data) return { label: I18n.t('usage.balance'), value: this.balance.data.map(item => money(item.total, item.currency)).join(' · ') };
    return this.balance.asking ? { waiting: true } : plain;
@@ -287,14 +460,15 @@ class UsagePeek {
    return this.credits.asking && !this.credits.data ? { waiting: true } : plain;
   }
   if (provider === 'opencode-go') return { label: '', value: '' };
-  return plain;
+  return { label: I18n.t('usage.today'), value: compact(Usage.totals(1)[provider]?.tokens || 0) };
  }
 
  // Everything the panel says, written into the rows that are there. `opening`: the panel is about to come in; nothing
  // moves yet, and the gauges start empty.
  paint(opening = false) {
-  // Every provider that is connected has its row from the start: no answer adds or takes one.
-  const providers = ORDER.filter(provider => this.connected(provider));
+  // Every service with something to tell has its row from the start: no answer of an account adds or takes one.
+  const providers = this.services();
+  this.paintDay(opening);
   const have = new Map([...this.list.children].map(el => [el.dataset.provider, el]));
   providers.forEach((provider, k) => {
    const section = have.get(provider) || this.section(provider);
@@ -306,14 +480,34 @@ class UsagePeek {
   this.hint.hidden = providers.length > 0;
  }
 
+ // Today's tokens, and the last seven days as columns, each split between the services in their colours.
+ paintDay(opening) {
+  const days = Usage.daily(DAYS), sums = days.map(day => Object.values(day.providers).reduce((sum, n) => sum + n, 0)), most = Math.max(...sums), box = this.day.querySelector('.peek-week');
+  this.day.hidden = !most;
+  if (!most) return;
+  this.count(this.day.querySelector('b'), opening ? 0 : sums.at(-1), compact);
+  const names = new Intl.DateTimeFormat(I18n.lang, { weekday: 'narrow' });
+  days.forEach((day, k) => {
+   const [y, m, d] = day.day.split('-').map(Number), el = box.children[k] || box.appendChild(element('span', 'peek-bar', '<span><u></u></span><em></em>'));
+   el.classList.toggle('is-today', k === days.length - 1);
+   el.classList.toggle('is-none', !sums[k]);
+   el.style.setProperty('--h', sums[k] ? Math.max(0.08, sums[k] / most) : 0);
+   el.firstChild.firstChild.innerHTML = Object.entries(day.providers).sort((a, b) => b[1] - a[1]).map(([provider, n]) => `<i class="t-${toneOf(provider)}" style="flex-grow:${n}"></i>`).join('');
+   el.lastChild.textContent = names.format(new Date(y, m - 1, d));
+   el.title = I18n.t('usage.tokens', { n: compact(sums[k]) });
+  });
+ }
+
  section(provider) {
   const section = element('section', 'peek-provider', `
    <header class="peek-head">
-    <span class="peek-name">${escapeHtml(I18n.t(`usage.name.${provider}`))}</span>
+    <span class="peek-logo" aria-hidden="true">${logoOf(provider)}</span>
+    <span class="peek-name">${escapeHtml(nameOf(provider))}</span>
     <span class="peek-fact"><span class="peek-fact-label"></span><b class="peek-fact-value"></b></span>
    </header>
-   ${provider === 'chatgpt' || provider === 'opencode-go' ? '<div class="peek-limits"><p class="peek-note" hidden></p></div>' : ''}`);
+   ${['chatgpt', 'grok', 'opencode-go'].includes(provider) ? '<div class="peek-limits"><p class="peek-note" hidden></p></div>' : ''}`);
   section.dataset.provider = provider;
+  section.classList.add(`t-${toneOf(provider)}`);
   return section;
  }
 
@@ -334,7 +528,7 @@ class UsagePeek {
  // what went wrong. While the first answer is on its way, quiet rows hold their place. A window that has started over
  // since it was read is unknown again until the answer comes. OpenCode Go's three meters are drawn the same way.
  paintLimits(box, on, opening, provider = 'chatgpt') {
-  const go = provider === 'opencode-go', part = go ? this.go : this.limits;
+  const go = provider === 'opencode-go', part = go ? this.go : provider === 'grok' ? this.grok : this.limits;
   const { data, asking, failed } = part, now = Date.now(), note = box.querySelector('.peek-note');
   let rows = [], words = '';
   if (!on) rows = [];
@@ -347,7 +541,8 @@ class UsagePeek {
     ];
    rows = rows.slice(0, LIMITS).map(row => ({ ...row, waiting: asking && !!row.span.resets && row.span.resets <= now }));
    if (!go) words = data.credits ? (data.credits.unlimited ? I18n.t('usage.credits.unlimited') : I18n.t('usage.credits', { n: data.credits.balance })) : rows.length ? '' : I18n.t('usage.limits.none');
-  } else if (asking) rows = Array.from({ length: WAITING }, () => ({ waiting: true }));
+  } else if (provider === 'grok') rows = [];
+  else if (asking) rows = Array.from({ length: WAITING }, () => ({ waiting: true }));
   else if (failed) words = I18n.t(go ? 'usage.opencode.error' : 'usage.limits.error');
   const have = [...box.querySelectorAll('.peek-limit:not(.is-leaving)')];
   rows.forEach((row, k) => {
@@ -383,8 +578,9 @@ class UsagePeek {
   el.classList.toggle('is-high', used >= 80 && used < 100);
   $('.peek-limit-name').textContent = name;
   $('.peek-limit-name').title = name;
-  $('.peek-limit-used').textContent = `${used}%`;
+  this.count($('.peek-limit-used'), opening ? 0 : used, n => `${n}%`);
   // Used up, the share itself says so: the line under it has room only for when it starts over.
+  $('.peek-limit-reset').title = reset;
   $('.peek-limit-reset').textContent = reset || (used >= 100 ? I18n.t('usage.reached') : '');
   // The gauge runs to its mark from where it stands: from empty as the panel opens, from the old mark after that.
   el.style.setProperty('--used', opening ? 0 : Math.min(1, Math.max(0, span.used / 100)));
@@ -408,7 +604,13 @@ class UsagePeek {
   this.under(false);
   if (instant || !this.root.matches(':popover-open')) { this.finish(focusButton); return; }
   this.root.classList.add('is-closing');
-  const gone = this.leaving = this.root.animate(reducedMotion() ? { opacity: 0 } : AWAY, CLOSE);
+  for (const done of [...this.flying || []]) done();
+  if (!reducedMotion()) {
+   // Its words go first, so they never stand over the names of the chats that come back.
+   for (const el of this.root.children) el.animate({ opacity: 0 }, { duration: 80, easing: 'ease-out', fill: 'forwards' });
+   this.root.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], CLOSE);
+  }
+  const gone = this.leaving = this.root.animate(reducedMotion() ? { opacity: 0 } : [{ transform: 'translateY(0)', clipPath: `inset(0px round ${getComputedStyle(this.root).borderTopLeftRadius})` }, this.folded()], CLOSE);
   const done = () => { if (this.leaving === gone) this.finish(focusButton); };
   gone.finished.then(done, done);
  }
@@ -417,9 +619,11 @@ class UsagePeek {
   this.state = 'closed';
   this.leaving = null;
   clearInterval(this.timer);
+  for (const done of [...this.flying || []]) done();
+  clearTimeout(this.settled);
+  this.root.classList.remove('is-entering');
   for (const animation of this.root.getAnimations({ subtree: true })) animation.cancel();
   this.button.removeAttribute('active');
-  this.button.classList.remove('is-away');
   this.listed?.classList.remove('is-peeked', 'is-under-peek');
   if (this.root.matches(':popover-open')) this.root.hidePopover();
   this.root.classList.remove('is-closing');

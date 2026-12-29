@@ -25,7 +25,7 @@ const FINISH = { end_turn: 'stop', tool_use: 'tool_calls', max_tokens: 'length',
 // Models, windows and thinking capabilities come from the Models API. Fast is the documented-version exception
 // above because that capability is not reported there yet. The optional fallback/quiet compatibility below is learned
 // from standard-speed requests; a Fast refusal must never change thinking capabilities.
-const refuses = { fallbacks: new Set(), quiet: new Set() };
+const refuses = { fallbacks: new Set(), quiet: new Set(), ttl: new Set() };
 
 // Retries of a dropped connection are the app's own, with one pause for every provider. What stays here is the second
 // ask without an extra the model turned down, further down.
@@ -98,12 +98,17 @@ function input(value) {
 // request marked. Three places are marked by hand: the end of the system prompt's first part, which every chat shares,
 // the end of the whole system prompt, and the message the request before ended with (`cache` on it). The end of the
 // request itself is marked by the API, see `stream`. Thinking blocks and empty text can't carry a mark.
-const CACHE = { type: 'ephemeral' };
+// The marks ask for an hour: writing costs 2 times the input instead of 1.25, but a chat is often left for more than five
+// minutes, and one such pause would have it all written again. A helper works without a pause and nobody comes back to
+// it (`nonstop`), so only its instructions, shared with its chat, are kept for the hour, and its own steps for five
+// minutes. Longer-lived marks must come first, and they do. An endpoint or a model that rejects `ttl` gets the 5m marks.
+const CACHE_1H = { type: 'ephemeral', ttl: '1h' };
+const CACHE_5M = { type: 'ephemeral' };
 const MARKABLE = new Set(['text', 'image', 'tool_use', 'tool_result', 'document']);
 
-function marked(blocks) {
+function marked(blocks, cache = CACHE_1H) {
  const at = blocks.findLastIndex(block => MARKABLE.has(block.type) && (block.type !== 'text' || block.text));
- return at < 0 ? blocks : blocks.with(at, { ...blocks[at], cache_control: CACHE });
+ return at < 0 ? blocks : blocks.with(at, { ...blocks[at], cache_control: cache });
 }
 
 function blocksOf(message, vision) {
@@ -117,12 +122,13 @@ function blocksOf(message, vision) {
 
 // Consecutive turns of one role merge, so tool results, pictures from tools and queued messages share one user turn, results first.
 // The system prompt comes back as its parts, in order.
-function convert(messages, vision) {
+// `cache`: the mark for a message the request before ended with.
+function convert(messages, vision, cache = CACHE_1H) {
  const system = [], out = [];
  for (const message of messages) {
   if (message.role === 'system') { system.push(text(message.content)); continue; }
   const role = message.role === 'assistant' ? 'assistant' : 'user';
-  const blocks = message.cache ? marked(blocksOf(message, vision)) : blocksOf(message, vision);
+  const blocks = message.cache ? marked(blocksOf(message, vision), cache) : blocksOf(message, vision);
   if (!blocks.length) continue;
   const last = out[out.length - 1];
   if (last?.role === role) last.content.push(...blocks);
@@ -170,9 +176,10 @@ function problem(cause) {
 // writing one costs more than plain input, and nobody would read it. A request beside the chat (`aside`: a prediction
 // of the user's next message) is the chat's own with a word added: it reads the chat's cache at the marks the chat set
 // and writes none at its own end, which no request will ever start with.
-function build(request, quiet = true) {
- const { model, vision = true, messages, tools, maxTokens, output, once = false, aside = false } = request;
- const { system, messages: history } = convert(once ? messages.map(({ cache, ...message }) => message) : messages, vision);
+function build(request, quiet = true, longCache = true) {
+ const { model, vision = true, messages, tools, maxTokens, output, once = false, aside = false, nonstop = false } = request;
+ const cache = longCache ? CACHE_1H : CACHE_5M, steps = nonstop ? CACHE_5M : cache;
+ const { system, messages: history } = convert(once ? messages.map(({ cache: _drop, ...message }) => message) : messages, vision, steps);
  const params = {
   model,
   max_tokens: Math.min(maxTokens || MAX_OUTPUT, output || MAX_OUTPUT),
@@ -180,9 +187,9 @@ function build(request, quiet = true) {
   ...thinking(request, quiet),
  };
  if (request.fast === true && request.speed === 'fast') params.speed = 'fast';
- if (system.length) params.system = system.map((part, k) => ({ type: 'text', text: part, ...(!once && (k === 0 || k === system.length - 1) ? { cache_control: CACHE } : {}) }));
+ if (system.length) params.system = system.map((part, k) => ({ type: 'text', text: part, ...(!once && (k === 0 || k === system.length - 1) ? { cache_control: cache } : {}) }));
  // The mark at the end of the request: the API puts it on the last block and moves it on as the chat grows.
- if (!once && !aside) params.cache_control = CACHE;
+ if (!once && !aside) params.cache_control = steps;
  if (tools?.length) params.tools = tools.map(tool => ({ name: tool.function.name, description: tool.function.description, input_schema: tool.function.parameters, eager_input_streaming: true }));
  return params;
 }
@@ -195,8 +202,8 @@ async function stream(request, { signal, onEvent = () => {}, baseURL, defaultHea
  const { key, model } = request;
  const api = client({ key, baseURL, defaultHeaders });
  let content = '', blocks = 0, began = false;
- const send = ({ fallbacks, quiet }) => {
-  const params = build(request, quiet);
+ const send = ({ fallbacks, quiet, ttl }) => {
+  const params = build(request, quiet, ttl);
   const betas = [...(fallbacks ? FALLBACK.betas : []), ...(params.speed === 'fast' && request.fastBeta ? [request.fastBeta] : [])];
   const live = betas.length ? api.beta.messages.stream({ ...params, ...(fallbacks ? { fallbacks: FALLBACK.fallbacks } : {}), betas: [...new Set(betas)] }, { signal }) : api.messages.stream(params, { signal });
   live.on('streamEvent', event => {
@@ -215,7 +222,8 @@ async function stream(request, { signal, onEvent = () => {}, baseURL, defaultHea
  };
  // The request goes with the extras the model is not known to turn down. Turned down, it goes again without one of them,
  // the fallback first; the extra dropped last before it went through is the one the model doesn't take.
- const extras = { fallbacks: allowFallbacks && !request.once && !refuses.fallbacks.has(model), quiet: !refuses.quiet.has(model) };
+ const ttlKey = `${baseURL || ''}\n${model}`;
+ const extras = { fallbacks: allowFallbacks && !request.once && !refuses.fallbacks.has(model), quiet: !refuses.quiet.has(model), ttl: !request.once && !refuses.ttl.has(ttlKey) };
  const asksQuiet = request.thinking === 'adaptive' && request.effort === 'none';
  let message, dropped = '', unbound = false;
  for (;;) {
@@ -230,6 +238,12 @@ async function stream(request, { signal, onEvent = () => {}, baseURL, defaultHea
    if (!began && !unbound && /bound to a different conversation/i.test(detail)) {
     unbound = true;
     request = { ...request, messages: request.messages.map(unthought) };
+    continue;
+   }
+   // If an endpoint or older model rejects the 1h cache TTL, drop only `ttl` to standard 5m ephemeral and retry once.
+   if (!began && declined(cause) && extras.ttl && /\bttl\b|cache_control|ephemeral/i.test(detail) && !/speed|fast/i.test(detail)) {
+    extras.ttl = false;
+    refuses.ttl.add(ttlKey);
     continue;
    }
    const extra = began || !declined(cause) ? '' : fastRequest
@@ -259,4 +273,12 @@ async function stream(request, { signal, onEvent = () => {}, baseURL, defaultHea
  };
 }
 
-module.exports = { models, stream, convert, build, describe, fastOf };
+// The size of a request as Anthropic itself counts it, free of charge and apart from the limits of the chat's own requests.
+// The app waits for it before a reply, so not for long.
+async function count(request, { baseURL } = {}) {
+ const { model, system, messages, tools, thinking: think } = build({ ...request, once: true });
+ const told = await client({ ...request, baseURL }).messages.countTokens({ model, messages, ...(system ? { system } : {}), ...(tools ? { tools } : {}), ...(think ? { thinking: think } : {}) }, { timeout: 5000 });
+ return Number(told.input_tokens) || 0;
+}
+
+module.exports = { models, stream, count, convert, build, describe, fastOf };

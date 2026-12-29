@@ -20,9 +20,9 @@ export function rangeOf(params, now) {
  return { from, to };
 }
 
-// The most common keys, the rest together.
-function top(rows) {
- const all = rows.reduce((sum, row) => sum + row.n, 0), first = rows.slice(0, TOP), rest = all - first.reduce((sum, row) => sum + row.n, 0);
+// The most common keys, the rest together; with `most` as many as there are, each on its own.
+function top(rows, most = TOP) {
+ const all = rows.reduce((sum, row) => sum + row.n, 0), first = rows.slice(0, most), rest = all - first.reduce((sum, row) => sum + row.n, 0);
  return [...first, ...(rest ? [{ key: 'other', n: rest }] : [])].map(row => ({ key: row.key, share: all ? row.n / all : 0 }));
 }
 
@@ -81,7 +81,7 @@ export async function report(db, { from, to, now, maker = '' }) {
   daily, weeks: growth(byWeek, day => addDays(day, 6)), months12: growth(byMonth, day => lastOf(day.slice(0, 7))),
   everyone: makers.reduce((sum, row) => sum + row.input + row.output, 0), makers, models,
   hours: Array.from({ length: 24 }, (_, hour) => hours.find(row => row.hour === hour)?.requests || 0),
-  returning, versions: top(versions), systems: top(systems), countries: top(countries),
+  returning, versions: top(versions), systems: top(systems), countries: top(countries, Infinity),
   pricesAt: Number(priced?.value) || 0,
  };
 }

@@ -3398,11 +3398,22 @@ function fvWhen({ t, timed }) {
  return new Intl.DateTimeFormat(undefined, date.getFullYear() === now.getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
 }
 
+// Strip only matching outer quotes, backticks or bold marks around a path or entry name, keeping backslashes (\n, \t)
+// and underscores (__init__.py, __pycache__) intact.
+function fvRaw(text) {
+ let out = (text || '').trim();
+ for (;;) {
+  const next = out.replace(/^(['"`])([\s\S]*)\1$/, '$2').replace(/^\*\*([\s\S]+)\*\*$/, '$1').trim();
+  if (next === out) return out;
+  out = next;
+ }
+}
+
 // One entry: the name first (a folder ends with / or \), then in any order its size, a count of what it holds,
 // the date it changed and any note, separated by |, by · or by tabs.
 function fvEntry(line) {
  const parts = line.split(/\s*\|\s*|\s+·\s+|\t+/).map(part => part.trim()).filter(Boolean);
- const raw = cleanLabel(parts.shift() || ''), folder = /[\\/]$/.test(raw);
+ const raw = fvRaw(parts.shift() || ''), folder = /[\\/]$/.test(raw);
  const entry = { name: raw.replace(/[\\/]+$/, '') || raw, folder, size: null, count: null, when: null, note: '', children: [] };
  const field = text => {
   const count = FV_COUNT.exec(text);
@@ -3430,7 +3441,7 @@ function parseFiles(lines) {
   const indent = raw.length - raw.trimStart().length, line = raw.trim().replace(/^[-*•]\s+/, '');
   const directive = !/[|·\t]/.test(line) && /^(title|path|view|more)(?:\s*:\s*|\s+)(.+)$/i.exec(line);
   if (directive) {
-   const key = directive[1].toLowerCase(), value = cleanLabel(directive[2]);
+   const key = directive[1].toLowerCase(), value = key === 'path' ? fvRaw(directive[2]) : cleanLabel(directive[2]);
    if (key === 'more') page.more = parseInt(value.replace(/\D/g, ''), 10) || 0;
    else page[key] = key === 'view' ? value.toLowerCase() : value;
    continue;

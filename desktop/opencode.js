@@ -8,6 +8,7 @@ const crypto = require('node:crypto');
 const os = require('node:os');
 const Anthropic = require('./anthropic');
 const OpenAI = require('./openai');
+const Videos = require('./videos');
 
 const ORIGIN = 'https://opencode.ai';
 const NO_VISION = '[A picture was here, but the selected model can\'t see pictures]';
@@ -131,6 +132,7 @@ function describe(provider, model) {
  const route = pickRoute(model);
  if (!route) return null;
  const inputs = Array.isArray(model.modalities?.input) ? model.modalities.input : [];
+ const videos = inputs.map(String).filter(item => item.startsWith('video/'));
  const caps = model.capabilities || {};
  const { steps, price } = isGo(provider) ? { steps: [], price: null } : pricingOf(model.cost);
  const context = Number(model.limit?.input) || Number(model.limit?.context) || 0;
@@ -145,6 +147,8 @@ function describe(provider, model) {
   context,
   output,
   vision: inputs.some(item => String(item).startsWith('image/')),
+  // The kinds of video it takes, by name. Only on the two ways of asking whose shape for a video is known.
+  ...(videos.length && ['chat-completions', 'generate-content'].includes(route.kind) ? { video: { types: videos } } : {}),
   tools: caps.tools?.supported !== false,
   fast,
   ...(steps.length ? { steps } : {}),
@@ -262,7 +266,7 @@ const textOf = content => typeof content === 'string' ? content : (content || []
 
 function chatParts(content, vision) {
  if (!Array.isArray(content)) return content || '';
- return content.map(part => part.type !== 'image_url' ? { type: 'text', text: part.text || '' }
+ return content.map(part => part.type === 'video_url' ? { type: 'video_url', video_url: { url: part.video_url.url } } : part.type !== 'image_url' ? { type: 'text', text: part.text || '' }
   : vision ? { type: 'image_url', image_url: { url: part.image_url.url } } : { type: 'text', text: NO_VISION });
 }
 
@@ -460,6 +464,9 @@ function geminiParts(content, vision) {
    const match = /^data:([^;,]+);base64,(.*)$/s.exec(part.image_url?.url || '');
    if (vision && match) parts.push({ inlineData: { mimeType: match[1], data: match[2] } });
    else parts.push({ text: NO_VISION });
+  } else if (part.type === 'video_url') {
+   const match = Videos.data(part.video_url?.url);
+   if (match) parts.push({ inlineData: { mimeType: match[1], data: match[2] } });
   } else if (part.text) {
    parts.push({ text: part.text });
   }

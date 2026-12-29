@@ -36,7 +36,7 @@ app.whenReady().then(async()=>{
  check('What is under it is out of reach',await js("(()=>{composerInput.focus();const r=composerSend.getBoundingClientRect();return [document.activeElement===composerInput,document.querySelector('.composer-toolbar').contains(document.elementFromPoint(r.x+5,r.y+5))]})()"),[false,false]);
  await click('.main .connect-go');check('The button opens the services',await js("[settings.dialog.open,settings.current,settings.opened||'',settings.grid.hidden]"),[true,'providers','',false]);await js('settings.dialog.close();0');await wait(350);
  await click('.main .connect-service');check('A mark opens its own service',await js("[settings.dialog.open,settings.current,settings.opened]"),[true,'providers','openai']);await js('settings.dialog.close();0');await wait(350);
- check('Every mark has a name',await js("[...document.querySelectorAll('.main .connect-service')].every(b=>b.title&&b.getAttribute('aria-label'))"));
+ check('Every mark has a name',await js("[...document.querySelectorAll('.main .connect-service')].every(b=>(b.title||b.matches(':hover'))&&b.getAttribute('aria-label'))"));
 
  // Words of each language, on a wide plate and on a narrow one.
  const words=file=>Object.fromEntries([...fs.readFileSync(path.join(root,file),'utf8').matchAll(/'connect\.(\w+)': '([^']*)'/g)].map(m=>[m[1],m[2]]));

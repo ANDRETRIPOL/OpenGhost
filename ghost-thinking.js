@@ -60,6 +60,7 @@ class GhostThinking extends HTMLElement {
  connectedCallback() {
   this.setAttribute('role', 'img');
   this.setAttribute('aria-label', I18n.t('chat.thinking'));
+  if (this.resting) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const now = performance.now();
   this.start = now;
@@ -75,6 +76,12 @@ class GhostThinking extends HTMLElement {
  disconnectedCallback() {
   cancelAnimationFrame(this.raf);
   this.raf = 0;
+ }
+
+ // It is not seen any more (agent-line.js): nothing of it is drawn from here on, wherever it is moved to.
+ rest() {
+  this.resting = true;
+  this.disconnectedCallback();
  }
 
  look(x, y, hold = GAZE_HOLD) {

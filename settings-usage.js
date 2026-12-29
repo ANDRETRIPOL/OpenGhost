@@ -6,8 +6,9 @@
 // limits as ChatGPT counts them, for DeepSeek the balance on the account, for OpenRouter what its key has spent or has
 // left, and for each the tokens, the cache and the models.
 const PERIODS = [['today', 1], ['week', 7], ['month', 30], ['all', 0]];
-const ORDER = ['chatgpt', 'openai', 'anthropic', 'deepseek', 'openrouter', 'opencode-go', 'opencode', 'copilot', 'local', 'custom'];
-const TONES = { chatgpt: 'turquoise', openai: 'lilac', anthropic: 'orange', deepseek: 'blue', openrouter: 'pink', 'opencode-go': 'turquoise', opencode: 'lilac', copilot: 'blue', local: 'green', custom: 'yellow' };
+const ORDER = ['chatgpt', 'openai', 'anthropic', 'grok', 'xai', 'deepseek', 'openrouter', 'opencode-go', 'opencode', 'copilot', 'local', 'custom'];
+const TONES = { chatgpt: 'turquoise', openai: 'lilac', anthropic: 'orange', grok: 'green', xai: 'yellow', deepseek: 'blue', openrouter: 'pink', 'opencode-go': 'turquoise', opencode: 'lilac', copilot: 'blue', local: 'green', custom: 'yellow' };
+window.UsageTones = TONES;
 const PLANS = {
  free: 'Free', go: 'Go', plus: 'Plus', prolite: 'Pro 5x', pro: 'Pro 20x', team: 'Team', business: 'Business',
  self_serve_business_usage_based: 'Business', enterprise: 'Enterprise', enterprise_cbp_usage_based: 'Enterprise', edu: 'Edu',
@@ -182,6 +183,7 @@ class UsageSettings {
 
  refresh() {
   this.loadLimits();
+  this.loadGrok();
   this.loadBalance();
  }
 
@@ -197,6 +199,25 @@ class UsageSettings {
   const fresh = this.limits.state !== 'ready';
   this.limits = reply?.limits ? { state: 'ready', data: reply.limits } : { state: 'error', data: this.limits.data };
   this.paintLimits(fresh);
+ }
+
+ // What is used of a Grok plan. xAI may not tell it to another app: then nothing is said of it.
+ async loadGrok() {
+  const api = window.openghost?.grok;
+  if (!api?.limits || !this.settings.grok?.connected) { this.grok = null; return; }
+  const reply = await api.limits().catch(() => null);
+  if (!this.visible || !reply?.limits?.windows?.length) return;
+  this.grok = reply.limits;
+  this.paintGrok();
+ }
+
+ paintGrok() {
+  const section = this.grok && this.root.querySelector('.usage-provider[data-provider="grok"]');
+  if (!section) return;
+  let box = section.querySelector('.usage-limits');
+  if (!box) section.querySelector('.provider-head').after(box = Object.assign(document.createElement('div'), { className: 'usage-limits' }));
+  box.innerHTML = this.grok.windows.map(span => limitRow(span)).join('');
+  if (this.grok.plan) this.account('grok', I18n.t('usage.plan'), this.grok.plan);
  }
 
  async loadBalance() {
@@ -230,6 +251,7 @@ class UsageSettings {
    ${this.summary(periods)}
    ${providers.map(provider => month ? this.monthSection(provider, month[provider]) : this.section(provider, periods)).join('')}`;
   this.paintLimits(animate);
+  this.paintGrok();
   this.paintBalance();
   // Drawn anew under the pointer, the chart gets its highlight and tip back where they were.
   if (this.pointed >= 0) {
@@ -358,7 +380,7 @@ class UsageSettings {
 
  // The subscription's limits, each window as ChatGPT counts it; while they load, two quiet rows hold their place.
  paintLimits(animate) {
-  const box = this.root.querySelector('.usage-limits');
+  const box = this.root.querySelector('.usage-provider[data-provider="chatgpt"] .usage-limits');
   if (!box) return;
   const { state, data } = this.limits;
   if (data?.plan) this.account('chatgpt', I18n.t('usage.plan'), PLANS[data.plan] || data.plan.charAt(0).toUpperCase() + data.plan.slice(1));

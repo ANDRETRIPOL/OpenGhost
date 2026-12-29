@@ -772,6 +772,7 @@ html[data-theme="dark"] .splash-mark[data-mark="plant"] {
   background: var(--row-hover-bg);
   opacity: 0;
   pointer-events: none;
+  transition: background-color 0.24s ease, box-shadow 0.24s ease;
   will-change: transform, height, opacity;
 }
 
@@ -1711,7 +1712,7 @@ html[data-theme="dark"] .splash-mark[data-mark="plant"] {
   text-overflow: clip;
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
-  transition: filter 0.42s var(--motion-easing), opacity 0.42s ease;
+  transition: filter 0.42s var(--motion-easing), opacity 0.42s ease, color 0.45s ease;
 }
 
 /* A locked chat's title hides behind a blur; unlocking brings the real one into focus. */
@@ -1782,11 +1783,58 @@ html[data-theme="dark"] .splash-mark[data-mark="plant"] {
   transition: opacity 0.2s ease, transform 0.35s var(--motion-easing), background-color 0.3s ease;
 }
 
-/* A reply that came in while another chat was on screen turns the dot blue, until the chat is opened. */
-.chat-row.is-unread .chat-dot {
-  background: rgb(var(--selection-rgb));
-  box-shadow: 0 0 6px rgba(var(--selection-rgb), 0.55);
-  transform: scale(1.2);
+/* A reply that came in while another chat was on screen: a stroke at the row's edge, until the chat is opened. The ghost
+   of the work turns into it (answer-sign.js); without one it grows from its middle. */
+.chat-stroke {
+  position: absolute;
+  top: 50%;
+  left: 1px;
+  width: 3px;
+  height: 26px;
+  margin-top: -13px;
+  border-radius: 1.5px;
+  background: rgba(var(--fg-rgb), 0.92);
+  opacity: 0;
+  transform: scaleY(0);
+  pointer-events: none;
+  transition: transform 0.5s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease 0.2s;
+}
+
+.chat-row.is-unread:not(.is-busy, .is-turning) .chat-stroke {
+  opacity: 1;
+  transform: none;
+  transition: transform 0.5s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.1s ease;
+}
+
+.chat-row.is-turning .chat-stroke {
+  transition: none;
+}
+
+.chat-turning {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  fill: rgb(var(--ghost-rgb));
+  pointer-events: none;
+}
+
+.chat-turning ellipse {
+  fill: var(--ghost-eye);
+}
+
+.chat-turning-trail {
+  filter: blur(2.5px);
+}
+
+.chat-row.is-unread .chat-dot,
+.chat-row.is-turning .chat-dot {
+  opacity: 0;
+  transform: scale(0.2);
+}
+
+.chat-row.is-unread .chat-title {
+  color: rgb(var(--fg-rgb));
 }
 
 .chat-row.is-busy .chat-dot,
@@ -1828,7 +1876,7 @@ html[data-theme="dark"] .splash-mark[data-mark="plant"] {
 }
 
 .chat-row.is-quick.is-unread .chat-bolt {
-  color: rgb(var(--selection-rgb));
+  color: rgba(var(--fg-rgb), 0.95);
 }
 
 /* A protected chat wears a small padlock in place of the dot: shut while locked, open while it is on screen. */
@@ -1858,9 +1906,9 @@ html[data-theme="dark"] .splash-mark[data-mark="plant"] {
   color: rgba(var(--fg-rgb), 0.85);
 }
 
-/* A reply that came in while the chat was locked lights the padlock up, the way it lights the dot of any other chat. */
+/* A reply that came in while the chat was locked lights the padlock up beside the stroke. */
 .chat-row.is-protected.is-unread .chat-guard {
-  color: rgb(var(--selection-rgb));
+  color: rgba(var(--fg-rgb), 0.95);
 }
 
 .chat-row.is-busy .chat-guard {
@@ -2476,6 +2524,401 @@ html[data-theme="dark"] .splash-mark[data-mark="plant"] {
   text-align: right;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+/* A chat found by what was said in it: its name, and under it those words. */
+.spotlight-row.has-said {
+  height: 60px;
+}
+
+.spotlight-row-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.spotlight-row-text .spotlight-row-title {
+  flex: none;
+}
+
+.spotlight-row-place {
+  margin-left: 8px;
+  color: rgba(var(--fg-rgb), 0.4);
+  font-size: 12.5px;
+}
+
+.spotlight-row-said {
+  overflow: hidden;
+  color: rgba(var(--fg-rgb), 0.5);
+  font-size: 13px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spotlight-row-said b {
+  font-weight: 500;
+  color: rgba(var(--fg-rgb), 0.62);
+}
+
+.spotlight-row-said mark {
+  background: none;
+  color: var(--fg-primary);
+  font-weight: 600;
+}
+
+.spotlight-row-said[hidden] {
+  display: none;
+}
+
+/* Under what was found: the search by meaning offered, the way there, and its end (search-mind.js, search-sky.js). */
+.spotlight-mind {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  border-top: 1px solid var(--spot-rule);
+}
+
+/* A picture wants a night of its own: what lies behind the panel no longer shows through. */
+.spotlight-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 90% at 50% 42%, #2b2c33, #1b1c21 72%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+
+[data-theme="light"] .spotlight-panel::before {
+  background: radial-gradient(120% 90% at 50% 42%, #fffdf7, #f0ebdf 78%);
+}
+
+.spotlight-panel.is-watching::before {
+  opacity: 1;
+}
+
+.spotlight-panel.is-watching .spotlight-results {
+  max-height: 0;
+}
+
+.spotlight-panel.is-watching .spotlight-mind {
+  border-top-color: transparent;
+}
+
+.spotlight-mind[hidden] {
+  display: none;
+}
+
+.mind-in {
+  position: relative;
+}
+
+.mind-sky {
+  display: none;
+  width: 100%;
+  height: 264px;
+}
+
+.spotlight-mind[data-stage="off"] .mind-sky {
+  height: 92px;
+}
+
+.spotlight-mind.has-sky .mind-sky {
+  display: block;
+}
+
+.mind-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  padding: 12px 16px 16px 22px;
+}
+
+.spotlight-mind[data-stage="off"].has-sky .mind-row {
+  padding-top: 0;
+}
+
+.spotlight-mind:is([data-stage="loading"], [data-stage="reading"], [data-stage="done"]) .mind-row {
+  align-items: flex-end;
+  padding: 2px 22px 18px;
+}
+
+.mind-words {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.mind-title {
+  overflow: hidden;
+  color: var(--fg-primary);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spotlight-mind:is([data-stage="reading"], [data-stage="done"], [data-stage="loading"]) .mind-title {
+  font-size: 17px;
+}
+
+.mind-hint {
+  color: rgba(var(--fg-rgb), 0.52);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.spotlight-mind[data-stage="reading"] .mind-hint {
+  order: -1;
+}
+
+.mind-hint:empty,
+.mind-count[hidden] {
+  display: none;
+}
+
+.mind-count {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: rgba(var(--fg-rgb), 0.45);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-count b {
+  display: inline-flex;
+  color: var(--fg-primary);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 0.86;
+  letter-spacing: -0.03em;
+}
+
+.mind-count i {
+  font-style: normal;
+}
+
+.mind-button {
+  flex: none;
+  height: 32px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 16px;
+  outline: none;
+  background: rgb(var(--composer-accent-rgb));
+  color: rgb(var(--composer-on-accent-rgb));
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.2s var(--motion-easing), color 0.15s ease;
+}
+
+.mind-button:active {
+  transform: scale(0.96);
+}
+
+.mind-button:hover {
+  opacity: 0.88;
+}
+
+.mind-button.is-quiet {
+  height: 26px;
+  padding: 0 4px;
+  background: none;
+  color: rgba(var(--fg-rgb), 0.5);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.mind-button.is-quiet:hover {
+  color: var(--fg-primary);
+  opacity: 1;
+}
+
+.mind-button[hidden] {
+  display: none;
+}
+
+/* With the search by meaning on, a few stars live in the magnifier; caught, they flare up once. */
+.spotlight-lens-stars {
+  color: rgb(217, 178, 122);
+  stroke: currentColor;
+  opacity: 0;
+  transform: scale(0.4);
+  transform-origin: 54.5px 54.5px;
+  transition: opacity 0.6s ease, transform 0.8s cubic-bezier(0.34, 1.5, 0.5, 1);
+}
+
+.spotlight-lens-stars circle {
+  fill: currentColor;
+  stroke: none;
+}
+
+[data-theme="light"] .sidebar-search-button {
+  --read-rgb: 168, 118, 52;
+}
+
+[data-theme="light"] .spotlight-lens-stars {
+  color: rgb(168, 118, 52);
+}
+
+.spotlight-lens.has-mind .spotlight-lens-stars {
+  opacity: 1;
+  transform: none;
+}
+
+.spotlight-lens.is-caught {
+  animation: lens-caught 1.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes lens-caught {
+  0% {
+    filter: none;
+  }
+
+  22% {
+    filter: drop-shadow(0 0 9px rgba(217, 178, 122, 0.9));
+    transform: scale(1.24) rotate(-8deg);
+  }
+
+  100% {
+    filter: none;
+    transform: none;
+  }
+}
+
+/* While the meaning is looked for, the stars in the magnifier are awake. */
+.spotlight-lens.is-thinking .spotlight-lens-stars circle {
+  animation: lens-star 0.9s ease-in-out infinite alternate;
+}
+
+.spotlight-lens.is-thinking .spotlight-lens-stars circle:nth-of-type(2) {
+  animation-delay: -0.3s;
+}
+
+.spotlight-lens.is-thinking .spotlight-lens-stars circle:nth-of-type(3) {
+  animation-delay: -0.6s;
+}
+
+@keyframes lens-star {
+  from {
+    opacity: 0.35;
+  }
+
+  to {
+    opacity: 1;
+    filter: drop-shadow(0 0 5px currentColor);
+  }
+}
+
+/* The words found, and those on their way to them from the field (search-words.js). */
+.spotlight {
+  --found: 240, 207, 157;
+}
+
+[data-theme="light"] .spotlight {
+  --found: 150, 98, 34;
+}
+
+.spotlight-row :is(.spotlight-row-title, .spotlight-row-said) mark {
+  color: rgb(var(--found));
+}
+
+.spotlight-row .is-awaited {
+  opacity: 0;
+}
+
+.spotlight-row mark.is-lit {
+  animation: word-lit 0.6s ease-out;
+}
+
+@keyframes word-lit {
+  from {
+    text-shadow: 0 0 14px rgba(var(--found), 0.9);
+  }
+
+  to {
+    text-shadow: 0 0 14px rgba(var(--found), 0);
+  }
+}
+
+.spotlight-flights {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.spotlight-flight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  color: rgb(var(--found));
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: pre;
+  transform-origin: 0 0;
+  will-change: transform, opacity;
+}
+
+/* A chat found by its meaning alone wears stars in place of the bubble. */
+.spotlight-row-sign .mind-star {
+  display: none;
+}
+
+.spotlight-row.is-sense .spotlight-row-sign svg {
+  display: none;
+}
+
+.spotlight-row.is-sense .spotlight-row-sign .mind-star {
+  display: block;
+  color: rgb(217, 178, 122);
+}
+
+[data-theme="light"] .spotlight-row.is-sense .spotlight-row-sign .mind-star {
+  color: rgb(168, 118, 52);
+}
+
+/* The place in a chat the search has led to: a wash that goes by itself, and the words found a while longer. */
+.is-found {
+  border-radius: 10px;
+  animation: said-found 2.6s ease both;
+}
+
+@keyframes said-found {
+  0%, 45% {
+    background-color: rgba(214, 172, 108, 0.2);
+    box-shadow: 0 0 0 8px rgba(214, 172, 108, 0.2);
+  }
+}
+
+/* A bubble keeps its own colour: only a rim of light goes round it. */
+.message-bubble.is-found {
+  border-radius: var(--bubble-radius, 22px);
+  animation-name: said-bubble;
+}
+
+@keyframes said-bubble {
+  0%, 45% {
+    box-shadow: 0 0 0 3px rgba(214, 172, 108, 0.55), 0 0 26px rgba(214, 172, 108, 0.25);
+  }
+}
+
+::highlight(search-said) {
+  background-color: rgba(214, 172, 108, 0.42);
 }
 
 .spotlight-none {
@@ -3285,18 +3728,29 @@ html:is([data-picture], [data-texture]):not(.is-quick) .main.is-veiled > .thread
   pointer-events: none;
 }
 
-/* What the agent is doing, beside its ghost (agent-line.js): one line at a time in the light display type of the effort
-   stage's name, each step rolling in over the last like the drum of the model picker. Set level with the ghost's middle
-   (agent-line.js); a line of waiting there (above) takes its place while it stands. */
+/* The agent has begun: its ghost has given the place to the line of its work (agent-line.js), and keeps only the room. */
+.message-status.is-told > ghost-thinking {
+  visibility: hidden;
+}
+
+.message-status.is-told > :is(.message-deed, .message-retry) {
+  left: 0;
+}
+
+/* What the agent is doing, in the place of its ghost (agent-line.js): one line at a time, each step's words coming under
+   a soft front that takes the last ones away. Set level with the ghost's middle (agent-line.js); a line of waiting there
+   (above) takes its place while it stands. */
 .message-deed {
   position: absolute;
   left: 44px;
   right: 0;
   height: 1.4em;
-  font: 300 calc(var(--font-size) * 1.46) / 1.4 var(--font-display);
-  letter-spacing: -0.01em;
+  /* The chat's own letters, a little smaller than its words: what the agent does is told beside them, not over them. */
+  font-size: calc(var(--font-size) * 0.94);
+  font-weight: 450;
+  line-height: 1.4;
+  font-family: inherit;
   transform: translateY(50%);
-  perspective: 26em;
   pointer-events: none;
   transition: opacity 0.3s var(--motion-easing);
 }
@@ -3311,17 +3765,81 @@ html:is([data-picture], [data-texture]):not(.is-quick) .main.is-veiled > .thread
   left: 0;
   top: 0;
   bottom: 0;
+  display: flex;
+  align-items: center;
   max-width: 100%;
-  overflow: hidden;
   white-space: nowrap;
-  text-overflow: ellipsis;
   color: var(--fg-primary);
-  transform-origin: 0 50% -0.6em;
-  backface-visibility: hidden;
 }
 
 .message-deed-what {
   color: var(--fg-tertiary);
+}
+
+/* The sign of what sort of step it is (SIGNS in agent-line.js): it stays as it is while the steps are of one sort. */
+.message-deed-line.has-sign {
+  padding-left: 28px;
+}
+
+.message-deed-sign {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 19px;
+  height: 19px;
+  margin-top: -9.5px;
+  color: rgba(var(--fg-rgb), 0.72);
+  transition: color 0.3s ease;
+}
+
+.message-deed-sign svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.message-deed-text {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A step that failed: the sign red, the words as they were, and after them how many have failed in this answer. */
+.is-failed > .message-deed-sign {
+  color: rgb(var(--danger-rgb));
+}
+
+.is-failed > .message-deed-wave {
+  display: none;
+}
+
+.message-deed-failed {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  margin-left: 10px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: rgba(var(--danger-rgb), 0.13);
+  color: rgb(var(--danger-rgb));
+  font-size: 12px;
+  font-weight: 600;
+  animation: deed-failed 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.message-deed-failed b {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes deed-failed {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
 }
 
 /* The wave: the same words over the line, the deed in full white and its object raised to the deed's own colour,
@@ -3337,6 +3855,26 @@ html:is([data-picture], [data-texture]):not(.is-quick) .main.is-veiled > .thread
   mask-repeat: no-repeat;
   animation: deed-wave 2.8s infinite;
   pointer-events: none;
+}
+
+.has-sign > .message-deed-wave {
+  left: 28px;
+}
+
+/* The words out of focus, seen only where the front is that brings them (agent-line.js), with room around for the blur. */
+.message-deed-mist {
+  position: absolute;
+  inset: -12px -14px;
+  padding: 12px 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: rgba(var(--fg-rgb), 0.8);
+  filter: blur(5px);
+  pointer-events: none;
+}
+
+.has-sign > .message-deed-mist {
+  left: 14px;
 }
 
 .message-deed-wave .message-deed-what {
@@ -3367,7 +3905,7 @@ html:is([data-picture], [data-texture]):not(.is-quick) .main.is-veiled > .thread
 .edit-glance {
   --glance-ice-rgb: 150, 200, 255;
   overflow: hidden;
-  padding-left: 44px;
+  padding-left: 28px;
 }
 
 [data-theme="light"] .edit-glance {
@@ -5109,7 +5647,7 @@ button.thread-fork-name:focus-visible {
 }
 
 .mini.is-moving .mini-head {
-  cursor: grabbing;
+  cursor: grabbing !important;
 }
 
 /* The arc in the corner the window is resized by. It keeps to the corner's own curve; faint until the pointer is over
@@ -5122,7 +5660,7 @@ button.thread-fork-name:focus-visible {
   width: 26px;
   height: 26px;
   color: var(--fg-primary);
-  cursor: nwse-resize;
+  cursor: nwse-resize !important;
   opacity: 0.16;
   transform-origin: 4px 4px;
   transition: opacity 0.3s ease, transform 0.45s var(--motion-easing);
@@ -7375,7 +7913,7 @@ h6.md-h {
   z-index: 2;
   background: var(--menu-bg);
   box-shadow: 0 12px 30px rgba(0, 0, 0, calc(0.35 * var(--shadow))), inset 0 0 0 1px rgba(var(--fg-rgb), 0.1);
-  cursor: grabbing;
+  cursor: grabbing !important;
 }
 
 .ds-row.is-new {
@@ -7430,7 +7968,7 @@ h6.md-h {
   background: none;
   color: rgba(var(--fg-rgb), 0.32);
   opacity: 0;
-  cursor: grab;
+  cursor: grab !important;
   touch-action: none;
   transition: opacity 0.15s ease;
 }
@@ -7447,7 +7985,7 @@ h6.md-h {
 }
 
 .ds-row.is-dragging .ds-grip {
-  cursor: grabbing;
+  cursor: grabbing !important;
 }
 
 .ds-main {
@@ -11854,7 +12392,8 @@ html[data-field="own"] .composer {
 
 .model-prov-name {
   min-width: 0;
-  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: 0.1em;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: clamp(19px, 1.85vw, 23px);
@@ -11947,12 +12486,14 @@ html[data-field="own"] .composer {
   display: block;
 }
 
+/* The column is no wider than the list, however long the name, so that a name cut short ends in dots within it. */
 .model-slot {
   position: static;
   flex: none;
   width: 100%;
   display: grid;
   grid-template-rows: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   transition: grid-template-rows 0.42s var(--motion-easing), opacity 0.25s ease, filter 0.3s ease;
 }
@@ -12036,12 +12577,15 @@ html[data-field="own"] .composer {
   max-width: 100%;
 }
 
+/* Set tight, the last letter reaches past its box, and a tail of g or y below it: the cut is made a little further out,
+   so that neither loses its edge. */
 .model-name {
   display: block;
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
-  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: 0.1em;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: calc(var(--model-name-base, 34px) * var(--name-scale, 1));
@@ -12117,13 +12661,136 @@ html[data-field="own"] .composer {
   overflow: visible;
 }
 
+/* The star of a model kept at hand (ModelStage.toggleFavorite). It shows on the row looked at and, faintly, on the model in
+   use, and stays where a model is kept; among the favorites themselves it goes without saying. A honey tone, matt on
+   either theme. */
+.model-stage {
+  --star: #d9b27a;
+}
+
+[data-theme="light"] .model-stage {
+  --star: #b07f3c;
+}
+
+.model-row-star {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin: 0 -5px 0 -4px;
+  border-radius: 50%;
+  color: rgba(var(--fg-rgb), 0.6);
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.86);
+  transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.34, 1.46, 0.64, 1), color 0.2s ease;
+}
+
+.model-row-star svg {
+  display: block;
+  width: 21px;
+  height: 21px;
+  overflow: visible;
+}
+
+.model-row-star path,
+.model-prov-row.is-favorites path,
+.model-star-flight path {
+  fill: transparent;
+  transition: fill 0.24s ease;
+}
+
+.model-row.is-selected .model-row-star {
+  opacity: 0.5;
+  transform: none;
+}
+
+.model-row:hover .model-row-star,
+.model-row.is-focus .model-row-star,
+.model-row.is-favorite:not(.is-among) .model-row-star {
+  opacity: 1;
+  transform: none;
+}
+
+.model-row-star:hover {
+  color: var(--star);
+  transform: scale(1.12) !important;
+}
+
+.model-row.is-favorite .model-row-star {
+  color: var(--star);
+}
+
+.model-row.is-favorite .model-row-star path,
+.model-prov-row.is-favorites path,
+.model-star-flight path {
+  fill: currentColor;
+}
+
+.model-prov-row.is-favorites .model-prov-ico,
+.model-star-flight {
+  color: var(--star);
+}
+
+.model-star-flight {
+  position: fixed;
+  top: -11px;
+  left: -11px;
+  z-index: 12;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.model-star-flight svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.model-picker-shell.is-compact .model-row-star {
+  width: 26px;
+  height: 26px;
+}
+
+.model-picker-shell.is-compact .model-row-star svg {
+  width: 17px;
+  height: 17px;
+}
+
+.model-from {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: bottom;
+}
+
+.model-row .model-meta .model-from .model-prov-ico,
+.model-row .model-meta .model-from .model-prov-ico svg {
+  width: 14px;
+  height: 14px;
+}
+
+.model-from .model-prov-tag {
+  display: none;
+}
+
+@media (hover: none) {
+  .model-row-star {
+    opacity: 0.55;
+  }
+}
+
 .model-flight-copy {
   position: fixed;
   top: 0;
   left: 0;
   z-index: 12;
   font-family: inherit;
-  overflow-x: clip;
+  overflow: clip;
+  overflow-clip-margin: 0.1em;
   text-overflow: ellipsis;
   line-height: 1.08;
   white-space: nowrap;
@@ -12580,12 +13247,12 @@ html[data-field="own"] .composer {
   position: absolute;
   top: 50%;
   left: 0;
-  cursor: grab;
+  cursor: grab !important;
 }
 
 .effort-panel.is-dragging,
 .effort-panel.is-dragging * {
-  cursor: grabbing;
+  cursor: grabbing !important;
 }
 
 .effort-slider:focus-visible .effort-thumb {
@@ -14058,6 +14725,40 @@ html[data-field="own"] .composer {
 .settings-account[data-state="waiting"] :is([data-action="login"], [data-action="logout"]),
 .settings-account[data-state="connected"] :is([data-action="login"], [data-action="cancel"]) {
   display: none;
+}
+
+/* A sign-in that is still being tried: said beside its name, quietly. */
+.settings-label:has(> .settings-beta) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.settings-beta {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(var(--fg-rgb), 0.08);
+  color: var(--fg-secondary);
+  font-size: 11px;
+  font-weight: 550;
+}
+
+/* The code the service's page shows too, for the user to compare. */
+.settings-code {
+  max-width: 220px;
+  margin: 6px 0 0 auto;
+  text-align: right;
+  color: var(--fg-secondary);
+  font-size: 13px;
+}
+
+.settings-code b {
+  color: var(--fg-primary);
+  font-family: var(--mono-font);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  user-select: text;
 }
 
 /* While the browser sign-in is open, the same slow band that marks a live compaction runs across the words. */
@@ -15948,7 +16649,7 @@ html[data-field="own"] .composer {
   border: 0;
   border-radius: inherit;
   background: transparent;
-  cursor: zoom-in;
+  cursor: zoom-in !important;
 }
 
 .attachment-preview:focus-visible {
@@ -16510,11 +17211,11 @@ button.attachment-text {
 
 .media.is-many {
   margin-top: 6px;
-  cursor: grab;
+  cursor: grab !important;
 }
 
 .media.is-dragging {
-  cursor: grabbing;
+  cursor: grabbing !important;
 }
 
 .media:focus-visible {
@@ -16723,11 +17424,11 @@ button.attachment-text {
 
 /* A stack whose photos open large (media-slider.js, photo-viewer.js): the user's own and the agent's. */
 .media.is-openable {
-  cursor: zoom-in;
+  cursor: zoom-in !important;
 }
 
 .media.is-openable.is-dragging {
-  cursor: grabbing;
+  cursor: grabbing !important;
 }
 
 /* The photo viewer (photo-viewer.js): the photo large over the chat gone dim and soft, the controls quiet round it. */
@@ -17242,7 +17943,7 @@ button.attachment-text {
   bottom: 12px;
   left: calc(var(--chat-gap) * -1 - 3px);
   width: calc(var(--chat-gap) + 6px);
-  cursor: col-resize;
+  cursor: col-resize !important;
 }
 
 .browser-resize::after {
@@ -18817,11 +19518,226 @@ html.is-quick .viewer {
   display: none;
 }
 
-/* Usage at a glance (usage-peek.js). Its button, a gauge, stands at the far end of the sidebar's foot; the panel it
+/* The app's own hint, in place of the system's (tips.js). */
+.tip {
+  position: fixed;
+  inset: auto;
+  max-width: min(340px, calc(100vw - 16px));
+  margin: 0;
+  padding: 6px 11px 7px;
+  overflow: visible;
+  border: 0;
+  border-radius: 11px;
+  background: rgb(44, 44, 51);
+  box-shadow: inset 0 0 0 0.6px rgba(255, 255, 255, 0.14), 0 6px 22px rgba(0, 0, 0, 0.3);
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 17px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  user-select: none;
+}
+
+.tip span,
+.tip small {
+  display: block;
+  white-space: pre-line;
+}
+
+.tip small {
+  margin-top: 1px;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 12px;
+  font-weight: 450;
+}
+
+[data-theme="light"] .tip {
+  background: rgb(253, 252, 249);
+  box-shadow: inset 0 0 0 0.6px rgba(20, 24, 36, 0.13), 0 6px 22px rgba(30, 26, 18, 0.16);
+  color: rgba(20, 22, 28, 0.94);
+}
+
+[data-theme="light"] .tip small {
+  color: rgba(20, 22, 28, 0.6);
+}
+
+/* Usage at a glance (usage-peek.js). Its button takes the sidebar's foot from the gear to the far end; the panel it
    calls stands right over that row, inside the sidebar. */
 .sidebar-footer {
   align-items: center;
-  justify-content: space-between;
+  gap: 6px;
+  container-type: inline-size;
+}
+
+.sidebar-settings {
+  flex: none;
+}
+
+.sidebar-usage {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.usage-strip {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 44px;
+  padding: 0 9px 0 6px;
+  border: 0;
+  border-radius: 22px;
+  outline: none;
+  background: rgba(var(--fg-rgb), 0.055);
+  color: var(--fg-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.35s cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+
+.usage-strip:hover,
+.sidebar-usage[active] .usage-strip {
+  background: rgba(var(--fg-rgb), 0.1);
+}
+
+.usage-strip:active {
+  transform: scale(0.975);
+}
+
+.usage-strip:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+
+/* The mark of a service in its gauge: the ring is drawn as far as the nearest limit is used. */
+.usage-ring {
+  --ring: rgb(var(--tone, var(--fg-rgb)));
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: rgba(var(--fg-rgb), 0.72);
+}
+
+.usage-ring.is-main {
+  width: 32px;
+  height: 32px;
+  color: var(--fg-primary);
+}
+
+.usage-ring.is-high {
+  --ring: rgb(255, 196, 77);
+}
+
+[data-theme="light"] .usage-ring.is-high {
+  --ring: rgb(214, 142, 0);
+}
+
+.usage-ring.is-full {
+  --ring: rgb(var(--danger-rgb));
+}
+
+.usage-ring > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.usage-ring path[class^="usage-ring-"] {
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.usage-rest .usage-ring path[class^="usage-ring-"] {
+  stroke-width: 3;
+}
+
+.usage-ring-track {
+  stroke: rgba(var(--fg-rgb), 0.13);
+}
+
+.usage-ring-mark {
+  stroke: var(--ring);
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: calc(1 - var(--used, 0));
+  opacity: clamp(0, calc(var(--used, 0) * 200), 1);
+  transition: stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease;
+}
+
+.usage-ring-logo {
+  display: grid;
+  place-items: center;
+}
+
+.usage-ring-logo svg {
+  display: block;
+  width: 10px;
+  height: 10px;
+}
+
+.is-main .usage-ring-logo svg {
+  width: 15px;
+  height: 15px;
+}
+
+.usage-say {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 15px;
+}
+
+.usage-say > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usage-say b {
+  font-size: 13.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.usage-say span {
+  color: rgba(var(--fg-rgb), 0.58);
+  font-size: 11px;
+  line-height: 13px;
+}
+
+.usage-say span[hidden] {
+  display: none;
+}
+
+.usage-rest {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.usage-rest:empty {
+  display: none;
+}
+
+/* A narrow sidebar has room for fewer of the others: the numbers of the chat's own service come first. */
+@container (max-width: 268px) {
+  .usage-rest .usage-ring:nth-child(3) {
+    display: none;
+  }
+}
+
+@container (max-width: 212px) {
+  .usage-rest .usage-ring:nth-child(2) {
+    display: none;
+  }
 }
 
 /* The pane is the settings' glass (html .settings): the same veil of white a fifth thick, the same blur, the same
@@ -18844,7 +19760,8 @@ html.is-quick .viewer {
   border-radius: calc(var(--chat-radius) + var(--chat-gap));
   -webkit-backdrop-filter: blur(34px) saturate(1.9) brightness(1.08);
   backdrop-filter: blur(34px) saturate(1.9) brightness(1.08);
-  box-shadow: inset 0 0 0 0.6px rgba(255, 255, 255, 0.16), 0 24px 64px rgba(0, 0, 0, calc(0.45 * var(--shadow)));
+  /* Its shade stays above: right under the pane stands its button, which has to be read. */
+  box-shadow: inset 0 0 0 0.6px rgba(255, 255, 255, 0.16), 0 -4px 36px -6px rgba(0, 0, 0, calc(0.4 * var(--shadow)));
   color: var(--fg-primary);
 }
 
@@ -18858,7 +19775,7 @@ html.is-quick .viewer {
   --peek-over: rgba(20, 30, 60, 0.07);
   -webkit-backdrop-filter: blur(34px) saturate(1.9) brightness(0.97);
   backdrop-filter: blur(34px) saturate(1.9) brightness(0.97);
-  box-shadow: inset 0 0 0 0.6px rgba(20, 30, 60, 0.12), 0 24px 64px rgba(0, 0, 0, calc(0.45 * var(--shadow)));
+  box-shadow: inset 0 0 0 0.6px rgba(20, 30, 60, 0.12), 0 -4px 36px -6px rgba(0, 0, 0, calc(0.4 * var(--shadow)));
 }
 
 /* The list of chats steps back from the pane: it fades out as it nears the pane's top (--peek-cut, from the list's
@@ -18877,6 +19794,10 @@ html.is-quick .viewer {
 
 .chats.is-under-peek {
   --peek-hide: 1;
+}
+
+.chats.is-peeked:not(.is-under-peek) {
+  transition: --peek-hide 0.15s ease-in 0.08s;
 }
 
 .usage-peek:popover-open {
@@ -18951,15 +19872,135 @@ html.is-quick .viewer {
   flex-direction: column;
 }
 
-/* A provider: its name and, at the right, what its account says; a fine line parts it from what is above. */
+/* A service's mark on its way from the button to its row, over everything (usage-peek.js, fly). */
+.usage-fly {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+  pointer-events: none;
+}
+
+.usage-fly span,
+.usage-fly svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* While the panel comes in, its gauges wait for their rows. */
+.usage-peek.is-entering .peek-gauge-mark {
+  transition-delay: calc(var(--wait, 0ms) - 60ms);
+}
+
+/* Today's tokens and the week they stand in: seven columns, each split between the services in their colours. */
+.peek-day {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 2px 0 14px;
+}
+
+.peek-day[hidden] {
+  display: none;
+}
+
+.peek-day-say {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: rgba(var(--fg-rgb), 0.55);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.peek-day-say b {
+  color: var(--fg-primary);
+  font-size: 21px;
+  font-weight: 650;
+  line-height: 26px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.peek-week {
+  display: flex;
+  flex: none;
+  gap: 3px;
+}
+
+.peek-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 9px;
+}
+
+.peek-bar > span {
+  display: flex;
+  align-items: flex-end;
+  width: 8px;
+  height: 34px;
+  border-radius: 3px;
+  background: rgba(var(--fg-rgb), 0.07);
+  overflow: hidden;
+}
+
+.peek-bar u {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 1px;
+  width: 100%;
+  height: calc(var(--h, 0) * 100%);
+  border-radius: 3px;
+  overflow: hidden;
+  transition: height 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.peek-bar i {
+  flex: 1 1 0;
+  background: rgb(var(--tone));
+}
+
+.peek-bar em {
+  color: rgba(var(--fg-rgb), 0.42);
+  font-size: 9.5px;
+  font-style: normal;
+  line-height: 11px;
+}
+
+.peek-bar.is-today em {
+  color: var(--fg-primary);
+  font-weight: 650;
+}
+
+/* A service: its mark, its name and, at the right, what its account says; a fine line parts it from what is above. */
 .peek-provider {
   padding: 12px 0;
   border-top: 1px solid var(--peek-rule);
 }
 
-.peek-provider:first-child {
+.peek-day[hidden] + .peek-list .peek-provider:first-child {
   padding-top: 2px;
   border-top: 0;
+}
+
+.peek-logo {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.peek-logo svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .peek-provider.is-off {
@@ -18968,35 +20009,38 @@ html.is-quick .viewer {
 
 .peek-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2px 10px;
+  align-items: center;
+  gap: 9px;
   min-height: 19px;
   font-size: 13.5px;
   line-height: 19px;
 }
 
 .peek-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
   font-weight: 600;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* The value, with a quiet word of what it is under it. */
 .peek-fact {
   position: relative;
   display: flex;
-  align-items: baseline;
-  gap: 6px;
+  flex: none;
+  flex-direction: column-reverse;
+  align-items: flex-end;
   min-height: 19px;
-  margin-left: auto;
-  font-size: 12.5px;
+  font-size: 11.5px;
+  line-height: 14px;
   white-space: nowrap;
 }
 
 /* With no words in it yet it has no line of its own to stand on: it keeps to the middle of the row, so the row is as
    tall as it will be. */
 .peek-fact.is-waiting {
-  align-self: center;
   min-width: 58px;
 }
 
@@ -19010,6 +20054,7 @@ html.is-quick .viewer {
 
 .peek-fact-value {
   font-size: 13.5px;
+  line-height: 18px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -19022,13 +20067,13 @@ html.is-quick .viewer {
 /* A limit: a small gauge drawn as far as the limit is used, its name and its share beside it, and under them when it
    starts over. A row is as tall with its words as it is while quiet bars hold their place. */
 .peek-limit {
-  --tone: var(--fg-rgb);
   display: grid;
   flex: none;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
   grid-template-rows: 17px 15px;
   align-items: center;
-  column-gap: 10px;
+  column-gap: 9px;
+  margin-left: -5px;
   margin-top: 10px;
   font-size: 13px;
   line-height: 17px;
@@ -19048,8 +20093,8 @@ html.is-quick .viewer {
 
 .peek-gauge {
   grid-row: 1 / 3;
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   overflow: visible;
 }
 
@@ -19104,7 +20149,7 @@ html.is-quick .viewer {
   grid-column: 2 / 4;
   overflow: hidden;
   color: rgba(var(--fg-rgb), 0.55);
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 15px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -19536,6 +20581,27 @@ html:root[data-theme="light"] :is(.select-menu, .lock-card) {
   background: none;
 }
 
+/* The folders a chat can go to, in the same menu: as many as there are, so past a few they scroll
+   (the last line in sight is half a line, which says so), and a long name is cut. */
+.row-menu-list {
+  position: relative;
+  max-width: 280px;
+  max-height: min(342px, calc(100vh - 28px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.row-menu-list .row-menu-glide {
+  right: 0;
+  left: 0;
+}
+
+.row-menu-list .row-menu-word {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* The chosen chat's row is as quiet as the one under the pointer: the same soft plate, a little denser, with no line
    round it and no shadow under it. */
 .chats-list .chat-row.is-active {
@@ -19678,21 +20744,8 @@ html:root[data-theme="light"] :is(.select-menu, .lock-card) {
   }
 }
 
-/* While the usage panel is out its button is there, not here: it ducks away as the magnifier does while the search is
-   open, and springs back when the panel is gone. */
-.sidebar-usage {
-  transition: opacity 0.3s ease, transform 0.5s cubic-bezier(0.34, 1.5, 0.64, 1);
-}
-
-.sidebar-usage.is-away {
-  opacity: 0;
-  transform: scale(0.5) rotate(-30deg);
-  pointer-events: none;
-  transition: opacity 0.16s ease, transform 0.22s cubic-bezier(0.4, 0, 1, 1);
-}
-
-/* The notes' button goes the same way while the notes are out; it is a pill, so it only draws in a little, without
-   the turn. */
+/* While the notes are out their button is there, not here: it ducks away as the magnifier does while the search is open,
+   and springs back when they are gone; it is a pill, so it only draws in a little, without the turn. */
 .notes-pill {
   transition: opacity 0.3s ease, scale 0.5s cubic-bezier(0.34, 1.5, 0.64, 1), left 0.5s var(--motion-easing);
 }
@@ -19706,8 +20759,8 @@ html:root[data-theme="light"] :is(.select-menu, .lock-card) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sidebar-usage,
-  .sidebar-usage.is-away,
+  .usage-strip,
+  .usage-ring-mark,
   .notes-pill,
   .notes-pill.is-away {
     transition: opacity 0.2s ease;
@@ -21719,7 +22772,7 @@ html:root[data-theme="light"] .routine-model-menu {
 }
 
 .chat-row.is-routine.is-unread .chat-routine {
-  color: rgb(var(--selection-rgb));
+  color: rgba(var(--fg-rgb), 0.95);
 }
 
 /* A fork wears a branch in the dot's place, and stands a step in under the chat it came from, a fork of a fork another
@@ -21757,7 +22810,7 @@ html:root[data-theme="light"] .routine-model-menu {
 }
 
 .chat-row.is-forked.is-unread .chat-fork {
-  color: rgb(var(--selection-rgb));
+  color: rgba(var(--fg-rgb), 0.95);
 }
 
 .chat-row {
@@ -23287,7 +24340,7 @@ html:not([data-theme="light"]) .skill-page-key {
   bottom: 12px;
   left: calc(var(--sidebar-size) - 3px);
   width: 12px;
-  cursor: col-resize;
+  cursor: col-resize !important;
 }
 
 /* Folded away while its edge is still held (dragged far in), the edge stays under the pointer to bring it back. */
@@ -23927,7 +24980,173 @@ html:not([data-theme="light"]) .skill-page-key {
   display: none;
 }
 
-/* Frosted-glass drop preview on the right half of the workspace when dragging a chat from the sidebar. */
+/* A chat carried by its row (chat-drag.js): a card with its words, on the sidebar's own matt glass. Its second line, where
+   it would go if let go now, opens under the title. */
+.chat-carry {
+  position: fixed;
+  z-index: 4000;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  gap: 10px;
+  min-height: 38px;
+  padding: 0 12px 0 10px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--composer-bg) 90%, rgb(var(--fg-rgb)));
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.12), 0 14px 34px -8px rgba(0, 0, 0, calc(0.5 * var(--shadow))), 0 3px 8px rgba(0, 0, 0, calc(0.18 * var(--shadow)));
+  color: var(--fg-primary);
+  font-size: var(--sidebar-font-size);
+  pointer-events: none;
+  user-select: none;
+  will-change: transform, opacity;
+}
+
+[data-theme="light"] .chat-carry {
+  background: var(--composer-bg);
+}
+
+.chat-carry-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  color: rgba(var(--fg-rgb), 0.6);
+}
+
+.chat-carry .glyph {
+  display: block;
+  width: 17px;
+  height: 17px;
+}
+
+.chat-carry-body {
+  display: grid;
+  flex: 1;
+  grid-template-rows: auto 0fr;
+  min-width: 0;
+  padding: 8px 0;
+  transition: grid-template-rows 0.3s var(--motion-easing);
+}
+
+.chat-carry.is-over .chat-carry-body {
+  grid-template-rows: auto 1fr;
+}
+
+.chat-carry-title {
+  min-width: 0;
+  overflow: hidden;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-carry-to {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  color: rgba(var(--fg-rgb), 0.6);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  filter: blur(3px);
+  transition: opacity 0.24s ease, filter 0.3s ease;
+}
+
+.chat-carry.is-over .chat-carry-to {
+  opacity: 1;
+  filter: none;
+}
+
+.chat-carry-to > span {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding-top: 1px;
+}
+
+.chat-carry-to i {
+  flex: none;
+  padding-top: 2px;
+}
+
+.chat-carry-to .glyph {
+  width: 14px;
+  height: 14px;
+}
+
+.chat-carry-to b {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* It cannot go now: the reason, whole. */
+.chat-carry.is-refused .chat-carry-to {
+  color: rgb(var(--warn-rgb));
+}
+
+.chat-carry.is-refused .chat-carry-to b {
+  white-space: normal;
+}
+
+/* On its way into the row it becomes: it comes down to the list, so its shadow draws in. */
+.chat-carry.is-landing {
+  min-height: 0;
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.12), 0 2px 6px rgba(0, 0, 0, calc(0.16 * var(--shadow)));
+  transition: box-shadow 0.4s ease;
+}
+
+/* Its row stays behind as a trace. */
+.chat-row.is-carried {
+  opacity: 0.32;
+}
+
+.chat-row.is-carried .chat-actions {
+  visibility: hidden;
+}
+
+.is-carrying .chats-glide {
+  border-radius: 12px;
+  background: rgba(var(--fg-rgb), 0.1);
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.26);
+}
+
+.chats-folder-icon {
+  transition: color 0.2s ease, transform 0.35s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.chats-folder.is-taking .chats-folder-icon {
+  color: var(--fg-primary);
+  transform: scale(1.14);
+}
+
+.chats-folder.is-taking .glyph-folder .folder-front {
+  d: path("M46 60L92 60L83 74A4 4 0 0 1 79.6 76L42 76A4 4 0 0 1 38.4 71Z");
+}
+
+.chat-carry-hand {
+  position: fixed;
+  z-index: 3999;
+  inset: 0;
+  cursor: grabbing !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-carry-body,
+  .chat-carry-to,
+  .chats-folder-icon {
+    transition: none;
+  }
+}
+
+/* Frosted glass on the right half of the workspace while a chat is carried over it: here it would open. The words for it
+   are on the card in the hand (.chat-carry). */
 .split-drop-zone {
   position: absolute;
   z-index: 25;
@@ -23937,9 +25156,10 @@ html:not([data-theme="light"]) .skill-page-key {
   width: calc((100% - var(--sidebar-size) - var(--chat-gap) - 14px) / 2 - 8px);
   min-width: 380px;
   border-radius: 24px calc(var(--chat-radius) - 4px) calc(var(--chat-radius) - 4px) 24px;
-  background: linear-gradient(135deg, rgba(var(--selection-rgb), 0.12), rgba(var(--fg-rgb), 0.04));
+  /* The chat's own ground, a step off it: what is written underneath is only guessed at. */
+  background: linear-gradient(rgba(var(--fg-rgb), 0.04), rgba(var(--fg-rgb), 0.04)), color-mix(in srgb, var(--chat-bg) 82%, transparent);
   box-shadow:
-    inset 0 0 0 1.5px rgba(var(--selection-rgb), 0.35),
+    inset 0 0 0 1px rgba(var(--fg-rgb), 0.1),
     0 24px 64px rgba(0, 0, 0, calc(0.24 * var(--shadow)));
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
   backdrop-filter: blur(18px) saturate(1.4);
@@ -23969,39 +25189,15 @@ html:not([data-theme="light"]) .skill-page-key {
   pointer-events: auto;
   opacity: 1;
   transform: none;
-  background: linear-gradient(135deg, rgba(var(--selection-rgb), 0.2), rgba(var(--fg-rgb), 0.07));
   box-shadow:
-    inset 0 0 0 2px rgba(var(--selection-rgb), 0.65),
+    inset 0 0 0 1px rgba(var(--fg-rgb), 0.2),
     0 28px 72px rgba(0, 0, 0, calc(0.32 * var(--shadow)));
-}
-.split-drop-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 18px 26px;
-  border-radius: 18px;
-  background: rgba(var(--fg-rgb), 0.06);
-  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.1);
-  color: var(--fg-primary);
-  font-size: 13.5px;
-  font-weight: 500;
-  pointer-events: none;
-  transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.split-drop-zone.is-over .split-drop-card {
-  transform: scale(1.05);
-}
-.split-drop-icon .glyph {
-  width: 26px;
-  height: 26px;
-  color: rgb(var(--selection-rgb));
 }
 
 .split-divider {
   position: absolute; z-index: 20;
   top: 0; bottom: 0; left: calc(var(--split-left) - 7px); width: 28px;
-  cursor: col-resize; touch-action: none; outline: none;
+  cursor: col-resize !important; touch-action: none; outline: none;
 }
 .split-divider::after {
   content: ''; position: absolute; top: 50%; left: 50%;
@@ -24011,7 +25207,7 @@ html:not([data-theme="light"]) .skill-page-key {
 }
 .split-divider:hover::after, .split-divider:focus-visible::after { height: 54px; background: rgba(var(--fg-rgb), 0.6); }
 .split-divider:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -4px; border-radius: 14px; }
-.is-split-resizing { cursor: col-resize; user-select: none; }
+.is-split-resizing { cursor: col-resize !important; user-select: none; }
 .is-split-resizing .chat-split > .main { pointer-events: none; }
 .split-pane-name {
   position: absolute; z-index: 4; top: 18px; left: 95px; right: 95px;
@@ -24971,7 +26167,7 @@ html:not([data-theme="light"]) .skill-page-key {
   border-radius: 50%;
   transform: translate(-50%, -50%);
   pointer-events: auto;
-  cursor: grab;
+  cursor: grab !important;
   --glass-backdrop: blur(0.6px) saturate(0.7) brightness(1.35);
   --glass-fill: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.16) 46%, rgba(255, 255, 255, 0.06) 72%);
   --glass-rim: linear-gradient(170deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.25) 45%, rgba(0, 0, 0, 0.28));
@@ -24980,7 +26176,7 @@ html:not([data-theme="light"]) .skill-page-key {
 }
 
 .economy-stage:active .economy-knob {
-  cursor: grabbing;
+  cursor: grabbing !important;
 }
 
 .economy-slider:focus-visible .economy-knob {

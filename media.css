@@ -258,7 +258,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  cursor: zoom-in;
+  cursor: zoom-in !important;
 }
 
 .media-gallery.is-revealing .media-image-card img,
