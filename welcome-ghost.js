@@ -44,11 +44,13 @@ class WelcomeGhost {
    ? { translate: `${(edge.x - base.left - base.width / 2).toFixed(1)}px ${(edge.y - base.bottom + 3 + base.height * (1 - size) / 2 * 0).toFixed(1)}px`, scale: String(size), opacity: '1' }
    : { translate: '0px 0px', scale: '1', opacity: '1' };
   this.sits = !!edge;
+  // The height of this very edge: the window may have changed since the last search.
+  this.seat = edge ? edge.y - base.bottom + 3 : 0;
   el.style.transformOrigin = '50% 100%';
   this.hop?.cancel();
   const frames = reducedMotion() ? [to, to] : [from, to];
   this.hop = el.animate(frames, { duration: reducedMotion() ? 0 : edge ? 620 : 520, easing: edge ? 'cubic-bezier(0.34, 1.28, 0.5, 1)' : 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' });
-  if (!edge) { const own = this.hop; own.finished.then(() => { if (this.hop === own) { own.cancel(); this.hop = null; } }, () => {}); }
+  if (!edge) { const own = this.hop; own.finished.then(() => { if (this.hop === own) this.settle(); }, () => {}); }
   ghost.look(edge ? -EYES.x : 0, edge ? EYES.down : 0, edge ? 60000 : 400);
   return true;
  }
@@ -57,7 +59,7 @@ class WelcomeGhost {
  dive(on) {
   if (!this.sits || !this.hop) return;
   const el = this.flight, now = getComputedStyle(el), [x, y] = now.translate.split(' ').map(parseFloat);
-  const seat = this.seat ||= y || 0;
+  const seat = this.seat || y || 0;
   this.hop = (old => { const next = el.animate([{ translate: now.translate, scale: now.scale, opacity: now.opacity }, { translate: `${x || 0}px ${seat + (on ? 64 : 0)}px`, scale: '0.6', opacity: on ? '0' : '1' }], { duration: reducedMotion() ? 0 : 380, easing: on ? 'cubic-bezier(0.5, 0, 0.8, 0.5)' : 'cubic-bezier(0.34, 1.4, 0.5, 1)', fill: 'forwards' }); old.cancel(); return next; })(this.hop);
  }
 
@@ -87,6 +89,8 @@ class WelcomeGhost {
    this.timer = setTimeout(() => this.reset(), LEAVE_TIME);
    return;
   }
+  // Still on its way back from the search, it sets off from its own place.
+  this.settle();
   this.root.classList.replace('is-shown', 'is-flying');
   // The welcome stands where the composer's height puts it, and a long message leaves a shorter composer behind: its place
   // is held for the flight. Wherever the agent's ghost moves meanwhile, the flight bends to meet it (see follow).
@@ -137,10 +141,17 @@ class WelcomeGhost {
   return status && !status.classList.contains('is-leaving') && status.querySelector('ghost-thinking') ? status : null;
  }
 
- reset() {
+ // The search's seat is given up, and what it changed with it. On the edge the ghost shrinks about its feet; in flight it
+ // shrinks about its middle, or it comes down lower than its place and leaps up into it.
+ settle() {
   this.hop?.cancel();
   this.hop = null;
   this.sits = false;
+  this.flight.style.transformOrigin = '';
+ }
+
+ reset() {
+  this.settle();
   this.generation++;
   clearTimeout(this.timer);
   cancelAnimationFrame(this.frame);

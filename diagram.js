@@ -6642,7 +6642,7 @@ const TYPES = {
 
 // Files wear the icons attachments have; folders the outline folder of the sidebar. Returns how wide the icon is.
 function fvIcon(parent, { name = '', folder }, x, y, h) {
- const holder = svg('g', {}, parent), w = folder ? h : h * 0.8;
+ const holder = svg('g', {}, parent), w = h;
  if (folder) holder.setAttribute('class', 'dg-fv-folder');
  holder.innerHTML = folder ? Glyphs.folder : FileKinds.icon(FileKinds.describe(name));
  setAttrs(holder.firstElementChild, { x: f(x), y: f(y), width: f(w), height: f(h) });

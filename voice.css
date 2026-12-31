@@ -1,0 +1,841 @@
+/* The voice input (voice-input.js): the microphone in the message field, and what the field turns into while one speaks. */
+.composer-voice {
+  --icon-button-size: var(--composer-button-size);
+  --icon-size: var(--composer-icon-size);
+  --icon-stroke: 6;
+  --icon-opacity: 1;
+  --icon-hover-opacity: 1;
+  --icon-rgb: var(--composer-fg-rgb);
+  --icon-hover-rgb: var(--composer-accent-rgb);
+  flex: none;
+  transition: opacity 0.2s ease, transform 0.32s cubic-bezier(0.3, 0.7, 0.2, 1), filter 0.2s ease;
+}
+
+.composer-voice[hidden] {
+  display: none;
+}
+
+/* The send button grows into End or "Send suggestion" over the model and the effort: the microphone steps aside as far, and
+   one can speak to an agent at work. Where there is no room for both (send-button.js, makeRoom) it gives way. */
+.composer-actions:has(> .composer-send[caption]) .composer-voice {
+  transform: translateX(calc(2px - var(--send-grown, 0px)));
+}
+
+.composer-actions.is-full:has(> .composer-send[caption]) .composer-voice {
+  opacity: 0;
+  filter: blur(3px);
+  pointer-events: none;
+}
+
+/* While one speaks the field steps out with all it holds, its files too, and it is back as the dust comes home. */
+.composer.is-hearing {
+  opacity: 0;
+  filter: blur(12px);
+  transform: scale(0.965) translateY(6px);
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.24s ease, filter 0.28s ease, transform 0.34s cubic-bezier(0.4, 0, 0.7, 0.4), visibility 0s 0.34s;
+}
+
+.composer.is-gathering {
+  transition: opacity 0.36s ease 0.12s, filter 0.4s ease 0.1s, transform 0.56s cubic-bezier(0.2, 1.1, 0.34, 1) 0.08s, visibility 0s;
+}
+
+/* The microphone itself turns into the dust (voice-dust.js): its sign is gone at once, the grains stand in its shape. As
+   they come home and stand in it again, the sign is back under them. */
+.composer:is(.is-hearing, .is-dictating, .is-gathering) .composer-voice {
+  opacity: 0;
+  transition: none;
+}
+
+/* The words are in the field already, and are seen there once their dust has settled in its letters. */
+.composer.is-gathering .composer-mirror {
+  transition: opacity 0.3s ease;
+}
+
+.composer.is-landing .composer-input {
+  caret-color: transparent;
+}
+
+.composer.is-landing .composer-mirror {
+  opacity: 0;
+  transition: none;
+}
+
+.composer .composer-voice {
+  transition: opacity 0.12s ease, transform 0.44s cubic-bezier(0.22, 0.9, 0.3, 1), filter 0.2s ease;
+}
+
+/* The scene (voice-scene.js) fills the chat it is in. */
+.voice-scene {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  outline: none;
+  color: rgb(var(--composer-accent-rgb));
+  user-select: none;
+}
+
+.voice-scene[hidden] {
+  display: none;
+}
+
+.voice-scene.is-leaving {
+  pointer-events: none;
+}
+
+/* The ghost of an empty chat steps back too, so the words can be read over it. */
+:has(> .voice-scene) > .welcome {
+  transition: opacity 0.45s ease;
+}
+
+:has(> .voice-scene.is-open) > .welcome {
+  opacity: 0.28;
+}
+
+:has(> .voice-scene.is-leaving) > .welcome {
+  transition-delay: 0.3s;
+}
+
+/* What is behind goes soft, as behind the names of the effort and of the models: the same veil (styles.css). It is as
+   strong as it gets from the first and fades in: a blur that grows is made anew for every frame, and frames were lost. */
+.voice-veil {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  -webkit-backdrop-filter: var(--stage-veil);
+  backdrop-filter: var(--stage-veil);
+  transition: opacity 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.voice-scene.is-open .voice-veil {
+  opacity: 1;
+  transition-duration: 0.46s;
+}
+
+/* Where the words come, what is behind steps back further, into the chat's own ground. */
+.voice-veil::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--chat-bg) 74%, transparent) 58%);
+}
+
+.voice-air {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* The foot: the ribbon's place and under it the time between the two buttons. */
+.voice-foot {
+  position: absolute;
+  right: 0;
+  bottom: var(--foot);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.voice-line {
+  width: min(720px, 100% - 40px);
+  height: 104px;
+}
+
+.voice-tools {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 44px;
+  pointer-events: auto;
+}
+
+.mini .voice-line {
+  height: 76px;
+}
+
+.voice-tools > * {
+  opacity: 0;
+  transform: translateY(10px) scale(0.8);
+  filter: blur(4px);
+  transition: opacity 0.18s ease, transform 0.24s ease, filter 0.18s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.voice-scene.is-open .voice-tools > * {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  transition: opacity 0.34s ease 0.34s, transform 0.6s cubic-bezier(0.2, 1.3, 0.36, 1) 0.34s, filter 0.34s ease 0.34s, background-color 0.2s ease, color 0.2s ease;
+}
+
+.voice-scene.is-open .voice-hold {
+  transition-delay: 0.4s, 0.4s, 0.4s, 0s, 0s;
+}
+
+.voice-scene.is-open .voice-check {
+  transition-delay: 0.46s, 0.46s, 0.46s, 0s, 0s;
+}
+
+.voice-scene button {
+  border: 0;
+  outline: none;
+  cursor: pointer;
+}
+
+/* The pause and the time are one button. In a pause its two bars turn into the sign of going on. */
+.voice-hold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 17px 0 12px;
+  border-radius: 21px;
+  background: rgba(var(--fg-rgb), 0.1);
+  color: rgba(var(--fg-rgb), 0.8);
+  font: inherit;
+}
+
+.voice-hold:hover {
+  background: rgba(var(--fg-rgb), 0.16);
+  color: var(--fg-primary);
+}
+
+.voice-hold-sign {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.voice-hold-sign path {
+  transition: d 0.42s cubic-bezier(0.3, 1.2, 0.4, 1);
+}
+
+.voice-scene.is-paused .bar-a {
+  d: path("M8 6L13 9v6L8 18z");
+}
+
+.voice-scene.is-paused .bar-b {
+  d: path("M13 9L18.2 12 18.2 12 13 15z");
+}
+
+.voice-cross,
+.voice-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.voice-cross {
+  background: rgba(var(--fg-rgb), 0.1);
+  color: rgba(var(--fg-rgb), 0.8);
+}
+
+.voice-cross:hover {
+  background: rgba(var(--fg-rgb), 0.16);
+  color: var(--fg-primary);
+}
+
+.voice-check {
+  background: rgb(var(--composer-accent-rgb));
+  color: rgb(var(--composer-on-accent-rgb));
+}
+
+.voice-scene.is-paused .voice-clock {
+  opacity: 0.55;
+}
+
+.voice-scene.is-open :is(.voice-cross, .voice-hold, .voice-check):active {
+  transform: scale(0.92);
+  transition-delay: 0s;
+}
+
+.voice-scene :is(.voice-cross, .voice-check) svg {
+  width: 22px;
+  height: 22px;
+}
+
+.voice-scene button:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+/* The check is drawn as the button comes, and goes round once more while the last words are read. */
+.voice-check path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.voice-scene.is-open .voice-check path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.42s cubic-bezier(0.4, 0, 0.2, 1) 0.66s;
+}
+
+.voice-scene.is-reading .voice-check path {
+  animation: voice-reading 1s cubic-bezier(0.5, 0, 0.3, 1) infinite;
+}
+
+@keyframes voice-reading {
+  from { stroke-dashoffset: 1; }
+  60%, to { stroke-dashoffset: -1; }
+}
+
+.voice-clock {
+  flex: none;
+  transition: opacity 0.3s ease;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+/* The words, large, over the ribbon. The last line keeps its place; those that went up can be scrolled back to. */
+@property --voice-up { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --voice-down { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
+.voice-said {
+  position: absolute;
+  inset: var(--top) 0 calc(var(--foot) + 158px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  transition: --voice-up 0.3s ease, --voice-down 0.3s ease;
+}
+
+.voice-said::-webkit-scrollbar {
+  display: none;
+}
+
+.voice-scene:is(.has-up, .has-down) .voice-said {
+  mask: linear-gradient(transparent, #000 var(--voice-up), #000 calc(100% - var(--voice-down)), transparent);
+}
+
+.voice-scene.has-up .voice-said {
+  --voice-up: 76px;
+}
+
+.voice-scene.has-down .voice-said {
+  --voice-down: 44px;
+}
+
+.mini .voice-said {
+  bottom: calc(var(--foot) + 126px);
+}
+
+.voice-text {
+  width: min(760px, 100% - 44px);
+  flex: none;
+  margin: auto 0 0;
+  padding: 8px 0 6px;
+  font-size: var(--size);
+  font-weight: 560;
+  letter-spacing: -0.018em;
+  line-height: 1.34;
+  text-align: center;
+}
+
+.voice-past {
+  display: block;
+}
+
+/* A word is gathered from dust first, always: its ink is put down by the dust itself, once the grains lie in its letters
+   and cover it, and it is they who fade (voice-dust.js). It is faint while it may still change. */
+.voice-word {
+  display: inline-block;
+  color: transparent;
+  white-space: pre-wrap;
+}
+
+.voice-word.is-in {
+  color: rgb(var(--composer-accent-rgb));
+  transition: color 0.3s steps(5);
+}
+
+.voice-word.is-in[data-soft="1"] {
+  color: rgba(var(--composer-accent-rgb), 0.6);
+}
+
+.voice-word.is-in[data-soft="2"] {
+  color: rgba(var(--composer-accent-rgb), 0.42);
+}
+
+/* The first ink comes at once, under the dust. */
+.voice-word.is-new {
+  transition: none;
+}
+
+.voice-hint {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--foot) + 164px);
+  left: 0;
+  margin: 0;
+  color: rgba(var(--fg-rgb), 0.5);
+  font-size: var(--size);
+  font-weight: 560;
+  letter-spacing: -0.018em;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(8px);
+  filter: blur(6px);
+  transition: opacity 0.24s ease, transform 0.3s ease, filter 0.24s ease;
+  pointer-events: none;
+}
+
+.mini .voice-hint {
+  bottom: calc(var(--foot) + 132px);
+}
+
+.voice-scene.is-open:not(.has-words, .has-note) .voice-hint {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  transition: opacity 0.5s ease 0.8s, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.8s, filter 0.5s ease 0.8s;
+}
+
+/* While the agent works one speaks in the field itself: its text and the row of its buttons go, and the words and the ribbon
+   are in their places. The stage reaches a little over the field, for the dust to fly in (voice-scene.js, HEAD). */
+.composer.is-dictating :is(.composer-add, .composer-pair, .composer-tools > .composer-mode, .composer-actions) {
+  opacity: 0;
+  filter: blur(3px);
+  pointer-events: none;
+  transition: opacity 0.18s ease, filter 0.18s ease;
+}
+
+.composer.is-gathering :is(.composer-add, .composer-pair, .composer-tools > .composer-mode, .composer-actions) {
+  transition: opacity 0.34s ease 0.1s, filter 0.34s ease 0.1s;
+}
+
+.composer.is-dictating :is(.composer-mirror, .composer-scrollbar) {
+  opacity: 0;
+  transition: none;
+}
+
+/* The words stand there already as the field's own take over from them: nobody may see it. */
+.composer:has(> .voice-scene.is-inside) .composer-mirror {
+  transition: none;
+}
+
+.composer.is-dictating .composer-placeholder {
+  opacity: 0;
+}
+
+.voice-scene.is-inside {
+  inset: -64px 0 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.voice-scene.is-inside .voice-veil {
+  display: none;
+}
+
+.voice-scene.is-inside .voice-said {
+  inset: var(--field-y) auto auto var(--field-x);
+  width: var(--field-w);
+  height: var(--field-h);
+  pointer-events: auto;
+}
+
+.voice-scene.is-inside .voice-text {
+  width: 100%;
+  padding: 0 6px;
+  color: var(--fg-primary);
+  font-size: var(--composer-font-size);
+  font-weight: inherit;
+  font-feature-settings: "clig" 0, "liga" 0;
+  letter-spacing: inherit;
+  line-height: var(--composer-line-height);
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.voice-scene.is-inside .voice-word {
+  max-width: 100%;
+}
+
+.voice-scene.is-inside .voice-word.is-in {
+  color: var(--fg-primary);
+}
+
+.voice-scene.is-inside .voice-word.is-in[data-soft="1"] {
+  color: color-mix(in srgb, var(--fg-primary) 60%, transparent);
+}
+
+.voice-scene.is-inside .voice-word.is-in[data-soft="2"] {
+  color: color-mix(in srgb, var(--fg-primary) 42%, transparent);
+}
+
+.voice-scene.is-inside.has-up .voice-said {
+  --voice-up: 14px;
+}
+
+.voice-scene.is-inside.has-down .voice-said {
+  --voice-down: 14px;
+}
+
+.voice-scene.is-inside .voice-hint {
+  inset: var(--field-y) auto auto calc(var(--field-x) + 6px);
+  color: rgb(var(--composer-fg-rgb));
+  font-size: var(--composer-font-size);
+  font-weight: inherit;
+  letter-spacing: inherit;
+  line-height: var(--composer-line-height);
+  text-align: start;
+}
+
+.voice-scene.is-inside.has-old .voice-hint {
+  display: none;
+}
+
+.voice-scene.is-inside .voice-foot {
+  inset: var(--row-y) var(--row-x) auto;
+  flex-direction: row;
+  gap: 6px;
+  height: var(--row-h);
+}
+
+.voice-scene.is-inside .voice-tools {
+  display: contents;
+}
+
+.voice-scene.is-inside .voice-cross {
+  order: -1;
+  background: transparent;
+  color: rgb(var(--composer-fg-rgb));
+}
+
+.voice-scene.is-inside .voice-cross:hover {
+  background: rgba(var(--fg-rgb), 0.08);
+  color: var(--fg-primary);
+}
+
+.voice-scene.is-inside .voice-line {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: 42px;
+}
+
+.voice-scene.is-inside :is(.voice-cross, .voice-check) {
+  width: var(--composer-button-size);
+  height: var(--composer-button-size);
+}
+
+.voice-scene.is-inside :is(.voice-cross, .voice-check) svg {
+  width: 20px;
+  height: 20px;
+}
+
+.voice-scene.is-inside .voice-hold {
+  gap: 5px;
+  height: var(--composer-button-size);
+  padding: 0 11px 0 7px;
+  background: transparent;
+  color: rgb(var(--composer-fg-rgb));
+}
+
+.voice-scene.is-inside .voice-hold:hover {
+  background: rgba(var(--fg-rgb), 0.08);
+  color: var(--fg-primary);
+}
+
+.voice-scene.is-inside .voice-hold-sign {
+  width: 18px;
+  height: 18px;
+}
+
+.voice-scene.is-inside .voice-clock {
+  font-size: 14px;
+}
+
+.voice-scene.is-inside.is-open .voice-tools > * {
+  transition-delay: 0.12s, 0.12s, 0.12s, 0s, 0s;
+}
+
+/* What stands in the way is said in the words' place. */
+.voice-note {
+  position: absolute;
+  right: 24px;
+  bottom: calc(var(--foot) + 116px);
+  left: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  color: rgba(var(--fg-rgb), 0.86);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 23px;
+  text-align: center;
+  opacity: 0;
+  filter: blur(4px);
+  pointer-events: none;
+  transition: opacity 0.3s ease, filter 0.3s ease;
+}
+
+.voice-scene.has-note .voice-note {
+  opacity: 1;
+  filter: none;
+  pointer-events: auto;
+}
+
+.voice-scene.has-note :is(.voice-air, .voice-hold, .voice-said) {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+/* In the field it is said in the ribbon's place, and the text that stands there stays in sight. */
+.voice-scene.is-inside .voice-note {
+  inset: var(--row-y) calc(var(--row-x) + var(--composer-button-size) + 8px) auto;
+  flex-direction: row;
+  gap: 10px;
+  height: var(--row-h);
+  font-size: 13.5px;
+  line-height: 16px;
+  text-align: start;
+}
+
+.voice-scene.is-inside.has-note .voice-said {
+  opacity: 1;
+}
+
+.voice-scene.is-inside .voice-note button {
+  flex: none;
+  padding: 4px 11px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.voice-scene.is-leaving .voice-note {
+  opacity: 0;
+}
+
+.voice-note button {
+  padding: 8px 15px;
+  border-radius: 999px;
+  background: rgba(var(--fg-rgb), 0.1);
+  color: var(--fg-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.voice-note button:hover {
+  background: rgba(var(--fg-rgb), 0.16);
+}
+
+/* The rolling figures (rolling-clock.js): each a reel behind a window with soft edges. */
+.clock {
+  display: inline-flex;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.clock-figure {
+  display: block;
+  height: 1.6em;
+  overflow: hidden;
+  mask: linear-gradient(transparent, #000 26%, #000 74%, transparent);
+}
+
+.clock-reel {
+  display: block;
+}
+
+.clock-reel span {
+  display: grid;
+  place-items: center;
+  height: 1.6em;
+}
+
+.clock-colon {
+  padding: 0 0.06em;
+  translate: 0 -0.06em;
+}
+
+/* The glass a new routine is set up on (styles.css, .routines.is-new): the search's own veil and blur, and one even
+   hairline all the way round. */
+html:root:not([data-theme="light"]) .voice-card.glass-lens {
+  --plate: rgba(255, 255, 255, 0.13);
+  --glass-fill: rgba(255, 255, 255, 0.2);
+  --glass-backdrop: blur(34px) saturate(1.9) brightness(1.08);
+  --glass-rim: rgba(255, 255, 255, 0.16);
+}
+
+html:root[data-theme="light"] .voice-card.glass-lens {
+  --plate: rgba(60, 70, 90, 0.11);
+  --glass-fill: rgba(255, 255, 255, 0.2);
+  --glass-backdrop: blur(34px) saturate(1.9) brightness(0.97);
+  --glass-rim: rgba(20, 30, 60, 0.12);
+}
+
+.voice-card.glass-lens::after {
+  padding: 0.6px;
+}
+
+/* The language a person speaks, asked over the microphone (voice-language.js). The card grows out of the button, and so
+   does the dust of its greeting; the names come one after another. */
+.voice-card {
+  position: fixed;
+  inset: auto;
+  width: min(348px, 100vw - 24px);
+  margin: 0;
+  padding: 16px 12px 14px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 24px;
+  outline: none;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, calc(0.36 * var(--shadow))), 0 4px 14px rgba(0, 0, 0, calc(0.18 * var(--shadow)));
+  color: var(--fg-primary);
+  opacity: 0;
+  transform: scale(0.72);
+  filter: blur(10px);
+  transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.4, 0, 0.9, 0.5), filter 0.16s ease, display 0.2s allow-discrete, overlay 0.2s allow-discrete;
+}
+
+.voice-card:popover-open {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  transition: opacity 0.2s ease, transform 0.56s cubic-bezier(0.2, 1.18, 0.34, 1), filter 0.26s ease, display 0.56s allow-discrete, overlay 0.56s allow-discrete;
+}
+
+@starting-style {
+  .voice-card:popover-open {
+    opacity: 0;
+    transform: scale(0.72);
+    filter: blur(10px);
+  }
+}
+
+/* Behind the glass the ghost of an empty chat is a dark patch under the names: it steps back meanwhile. */
+body:has(> .voice-card) .welcome {
+  transition: opacity 0.4s ease;
+}
+
+body:has(> .voice-card:popover-open) .is-empty > .welcome {
+  opacity: 0.22;
+}
+
+.voice-hello {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.voice-card-title,
+.voice-card-note {
+  margin: 0;
+  color: rgba(var(--fg-rgb), 0.7);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.voice-card-stage {
+  height: 92px;
+}
+
+.voice-langs {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+}
+
+/* One light for all the names: it glides to the one pointed at. */
+.voice-light {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 14px;
+  background: var(--plate);
+  transition: transform 0.44s cubic-bezier(0.24, 1.22, 0.36, 1), width 0.3s ease, background-color 0.2s ease;
+}
+
+.voice-lang {
+  position: relative;
+  height: 40px;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 14px;
+  outline: none;
+  background: transparent;
+  color: rgba(var(--fg-rgb), 0.76);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.24s ease, opacity 0.18s ease, transform 0.2s ease;
+  animation: voice-lang-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) calc(90ms + var(--k) * 26ms) backwards;
+}
+
+@keyframes voice-lang-in {
+  from { opacity: 0; transform: translateY(12px); filter: blur(5px); }
+}
+
+.voice-lang.is-at {
+  color: var(--fg-primary);
+}
+
+.voice-lang:active {
+  transform: scale(0.96);
+}
+
+/* The keyboard's ring is on the light, which is always where the keyboard is. */
+.voice-langs:has(.voice-lang:focus-visible) .voice-light {
+  box-shadow: inset 0 0 0 1.5px var(--focus-ring);
+}
+
+.voice-card-note {
+  margin-top: 10px;
+  padding: 0 8px;
+  font-size: 12.5px;
+  text-wrap: balance;
+}
+
+/* Picked, the names go out and leave the dust to itself on its way home. */
+.voice-card.is-picked :is(.voice-lang, .voice-light, .voice-card-title, .voice-card-note) {
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.voice-card.is-picked .voice-lang.is-at {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-lang,
+  .voice-scene.is-reading .voice-check path {
+    animation: none;
+  }
+
+  .composer:is(.is-hearing, .is-gathering),
+  .voice-scene :is(.voice-veil, .voice-hint, .voice-tools > *),
+  .voice-card,
+  .voice-card:popover-open {
+    transition: none;
+  }
+}

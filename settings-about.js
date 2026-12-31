@@ -34,7 +34,7 @@ class AboutSettings {
     <img class="about-icon" src="desktop/icon.png" alt="" draggable="false">
     <div class="about-id">
      <div class="about-name">OpenGhost</div>
-     <div class="about-version"><span class="about-number"></span><span class="about-beta">${t('about.beta')}</span></div>
+     <div class="about-version"><span class="about-number"></span></div>
     </div>
    </div>
    <p class="settings-lead about-text">${t('about.text')}</p>
@@ -52,7 +52,7 @@ class AboutSettings {
      <span class="about-link-text"><span class="about-link-name">${t(`about.${name}`)}</span><span class="about-link-hint">${t(`about.${name}.hint`)}</span></span>${OUT}
     </a>`).join('')}
    </div>
-   <p class="about-licence">${t('about.licence')}</p>
+   <p class="about-licence">${t('about.licence')} <a href="https://github.com/ANDRETRIPOL/OpenGhost/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">${t('about.licence.read')}</a></p>
    <p class="about-rights">${t('about.rights')}</p>`;
   this.copy = root.querySelector('.about-copy');
   this.copy.addEventListener('click', () => this.copyDetails());
@@ -81,7 +81,7 @@ class AboutSettings {
  copyDetails() {
   const info = this.info;
   if (!info) return;
-  const text = [`OpenGhost ${info.version} beta`, `${systemName(info)} (${info.system}, ${info.arch})`, `Electron ${info.electron}, Chromium ${info.chrome}`, `Language: ${I18n.lang}`].join('\n');
+  const text = [`OpenGhost ${info.version}`, `${systemName(info)} (${info.system}, ${info.arch})`, `Electron ${info.electron}, Chromium ${info.chrome}`, `Language: ${I18n.lang}`].join('\n');
   navigator.clipboard.writeText(text).then(() => {
    clearTimeout(this.copiedTimer);
    this.copy.textContent = I18n.t('about.copied');

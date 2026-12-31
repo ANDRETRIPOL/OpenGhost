@@ -73,6 +73,11 @@ async function main() {
  const without = (change) => Update.pick([release('1.5.0', [{ ...asset('OpenGhost-1.5.0-Setup.exe', setup, { version: '1.5.0' }), ...change }])], 'win32', '1.4.9');
  check('A file still uploading, without a sum, or from elsewhere is not taken', [without({ state: 'starter' }), without({ digest: null }), without({ digest: 'md5:abc' }), without({ browser_download_url: 'https://example.com/OpenGhost-1.5.0-Setup.exe' })], [null, null, null, null]);
  check('A release whose page is elsewhere is not taken', Update.pick([release('1.5.0', [asset('OpenGhost-1.5.0-Setup.exe', setup, { version: '1.5.0' })], { html_url: 'https://example.com/x' })], 'win32', '1.4.9'), null);
+ // The owner has taken another name: GitHub answers with the new one, and the update is found all the same.
+ const renamed = JSON.parse(JSON.stringify(list).replaceAll('ANDRETRIPOL/OpenGhost', 'Another-Name/OpenGhost'));
+ check('A project that goes by another name is known', ['win32', 'darwin', 'linux'].map(p => Update.pick(renamed, p, '1.4.9')?.version), ['1.5.0', '1.5.0', '1.5.0']);
+ check('and its file is taken from the place of its page alone', without({ browser_download_url: 'https://github.com/Another-Name/OpenGhost/releases/download/v1.5.0/OpenGhost-1.5.0-Setup.exe' }), null);
+ check('The project is asked for by its number, which no renaming changes', /api\.github\.com\/repositories\/\$\{PROJECT\}\/releases/.test(fs.readFileSync(path.join(__dirname, '..', 'desktop', 'update.js'), 'utf8')) && !/api\.github\.com\/repos\//.test(fs.readFileSync(path.join(__dirname, '..', 'desktop', 'update.js'), 'utf8')), true);
  check('Odd answers are nothing', [Update.pick(null, 'win32', '1.4.9'), Update.pick([null, {}, { tag_name: 'nightly' }], 'win32', '1.4.9'), Update.pick(list, 'freebsd', '1.4.9')], [null, null, null]);
 
  // Windows: fetched, told, checked, put in.

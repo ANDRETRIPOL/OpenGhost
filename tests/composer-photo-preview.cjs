@@ -9,7 +9,7 @@ class El{
 }
 async function main(){
  const events=[],opened=[],viewer={open:options=>{opened.push(options);return {close:()=>events.push('close')}}};
- const c={window:{matchMedia:()=>({matches:true}),PhotoViewer:viewer,removeEventListener(){}},PhotoViewer:viewer,console,performance:{now:()=>1000},URL:{revokeObjectURL:url=>events.push('revoke:'+url)},I18n:{t:(key,args={})=>key+':'+(args.name||'')},FileKinds:{icon:()=>'',formatSize:()=>'',formatDuration:()=>''},document:{createElement:tag=>new El(tag),documentElement:{classList:{remove(){}},dataset:{theme:'light'}},removeEventListener(){}},setTimeout,clearTimeout};
+ const c={window:{matchMedia:()=>({matches:true}),PhotoViewer:viewer,removeEventListener(){}},PhotoViewer:viewer,console,performance:{now:()=>1000},URL:{revokeObjectURL:url=>events.push('revoke:'+url)},I18n:{t:(key,args={})=>key+':'+(args.name||'')},FileKinds: { word: info => info?.name || '',icon:()=>'',formatSize:()=>'',formatDuration:()=>''},document:{createElement:tag=>new El(tag),documentElement:{classList:{remove(){}},dataset:{theme:'light'}},removeEventListener(){}},setTimeout,clearTimeout};
  vm.createContext(c);vm.runInContext(read('attachments.js'),c);const A=c.window.Attachments;
  function item(name,extra={}){return {name,image:true,url:'blob:'+name,width:900,height:420,payload:{type:'image'},info:{},...extra}}
  function draft(items){const a=Object.create(A.prototype);Object.assign(a,{items,preview:null,previewItems:[],editing:null,panel:{hidePopover(){}},input:new El('textarea'),row:new El('div'),height:{onResize(){}},onChange(){events.push('change')},onNote:0,openNote(){this.onNote++}});for(const i of items)a.chip(i,false);return a}

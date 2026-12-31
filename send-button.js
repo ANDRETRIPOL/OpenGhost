@@ -4,6 +4,10 @@
 const HOVER_LIFT = 6;
 // The long button: room for the words before the arrow, and how far into the growth the words begin to show.
 const CAPTION_PAD = 15, CAPTION_FROM = .45;
+// The air it keeps to what stands before it, and how long what it sent away takes to come back.
+const ROOM_AIR = 6, ROOM_BACK = 420;
+// The microphone's sign has air of its own round it: it stands this much closer to its neighbours (voice.css).
+const MIC_AIR = 5;
 
 class SendButton extends IconButton {
  static get observedAttributes(){return [...super.observedAttributes,'caption','stop']}
@@ -44,9 +48,11 @@ class SendButton extends IconButton {
   super.connectedCallback();
   window.addEventListener('resize',this.refreshEnd);document.fonts?.addEventListener('loadingdone',this.refreshEnd);
   this.endObserver=new ResizeObserver(this.refreshEnd);this.endObserver.observe(this);
+  const bar=this.closest?.('.composer-toolbar');
+  if(bar){this.roomObserver=new ResizeObserver(()=>this.makeRoom());this.roomObserver.observe(bar)}
  }
  disconnectedCallback(){
-  this.endObserver?.disconnect();window.removeEventListener('resize',this.refreshEnd);document.fonts?.removeEventListener('loadingdone',this.refreshEnd);
+  this.endObserver?.disconnect();this.roomObserver?.disconnect();window.removeEventListener('resize',this.refreshEnd);document.fonts?.removeEventListener('loadingdone',this.refreshEnd);
   super.disconnectedCallback();
  }
  // The same slot sends a message or stops work. Typing during work still sends a suggestion, never a stop; `suggest`:
@@ -66,9 +72,41 @@ class SendButton extends IconButton {
  sync(){
   this.endBitmap=null;
   const caption=this.getAttribute('caption');
-  if(!caption||!this.words)return;
-  this.words.textContent=caption;
-  this.long=CAPTION_PAD+this.words.offsetWidth+(this.offsetHeight||this.offsetWidth)+2;
+  if(caption&&this.words){
+   this.words.textContent=caption;
+   this.long=CAPTION_PAD+this.words.offsetWidth+(this.offsetHeight||this.offsetWidth)+2;
+   // The microphone steps aside by as much as the button grows (voice.css).
+   this.parentElement?.style?.setProperty('--send-grown',`${Math.max(0,this.long-this.offsetWidth)}px`);
+  }
+  this.makeRoom();
+ }
+ // The long button opens over what stands before it. What it would cover gives way first, and only that: the economy's
+ // arc, the capsule closing round the shield; then the shield; in the narrowest chat the plus. As the button goes home
+ // they come back. Offsets, not boxes: a chat that is just opening is drawn smaller than it is laid out.
+ makeRoom(){
+  const tools=this.closest?.('.composer-toolbar')?.querySelector?.('.composer-tools');
+  if(!tools||(!this.hasAttribute('caption')&&!this.crowded))return;
+  const left=el=>{let x=0;for(let at=el;at;at=at.offsetParent)x+=at.offsetLeft;return x};
+  let edge=this.hasAttribute('caption')&&this.offsetWidth?left(this)+this.offsetWidth-this.long-ROOM_AIR:Infinity;const mic=this.parentElement?.querySelector?.(':scope > .composer-voice'),own=mic&&!mic.hidden?mic.offsetWidth-MIC_AIR:0;
+  this.crowded=false;
+  // Where even alone it would not fit beside the long button, the microphone gives way too.
+  if(own){const row=this.closest('.composer'),full=edge-own<left(row)+8;this.parentElement.classList.toggle('is-full',full);this.crowded||=full;if(!full)edge-=own}
+  for(const el of tools.children){
+   if(!el.offsetWidth)continue;
+   const start=left(el);let least=el.offsetWidth;
+   if(el.classList.contains('composer-pair')){
+    // As laid out in full, whatever of it is away now or on its way: two signs of one size with a gap between.
+    const signs=[...el.children].filter(one=>!one.hidden&&getComputedStyle(one).display!=='none').length,style=getComputedStyle(el),sign=el.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom),pad=parseFloat(style.paddingLeft)+parseFloat(style.paddingRight);
+    least=pad+sign;this.giveWay(el,'is-brief',signs>1&&start+pad+signs*sign+(signs-1)*2>edge);
+   }
+   this.giveWay(el,'is-yielding',start+least>edge);
+  }
+ }
+ giveWay(el,how,on){
+  this.crowded||=on;
+  if(el.classList.contains(how)===on)return;
+  el.classList.toggle(how,on);el.classList.add('is-making-room');clearTimeout(el.roomTimer);
+  el.roomTimer=setTimeout(()=>el.classList.remove('is-making-room'),ROOM_BACK);
  }
  // CSS cap-height and font hinting round independently at fractional DPI. Rasterize once at the current
  // device scale, then give the square the very same alpha rows as E. Both share one composited layer.

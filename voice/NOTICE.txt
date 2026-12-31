@@ -1,0 +1,7 @@
+The speech recognition of OpenGhost runs on this computer with TinyASR by Telegram
+(https://github.com/dkaraush/tinyasr, version c2e03f26), licensed under the Apache License 2.0, see LICENSE.txt.
+desktop/tinyasr.wasm is its program (web/tinyasr-mt-relaxed.wasm there), and the packs beside this file are its models,
+unchanged.
+
+The models were trained primarily on YODAS v3 (ESPnet, CC BY 3.0, https://huggingface.co/datasets/espnet/yodas3).
+silero_vad.onnx is Silero VAD (https://github.com/snakers4/silero-vad), licensed under the MIT License.

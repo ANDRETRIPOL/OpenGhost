@@ -4,7 +4,7 @@
 // The website's page: the headline that comes out of a blur and lets marks in between its words, the real app under it
 // and a short tour through it, and what moves further down. What is out of sight stands still.
 const REPO = 'ANDRETRIPOL/OpenGhost';
-const FALLBACK = '1.6.5';
+const FALLBACK = '2.0.0';
 // How many stars there were when the page was made; the present number comes with stars.json (worker.mjs).
 const STARS = 607;
 
@@ -492,7 +492,7 @@ function pickRelease(data) {
 }
 
 async function loadRelease() {
- for (const url of ['release.json', `https://api.github.com/repos/${REPO}/releases?per_page=20`]) {
+ for (const url of ['release.json', 'https://api.github.com/repositories/1387462962/releases?per_page=20']) {
   try {
    const res = await fetch(url, { cache: 'no-store', headers: url.startsWith('http') ? { Accept: 'application/vnd.github+json' } : {} });
    if (!res.ok) continue;

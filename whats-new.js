@@ -9,6 +9,19 @@
 // A version's entry: `features` with a picture of each (whats-new/<version>/<picture>-<theme>.png), `changes` with the
 // sign of each. Their words are in the languages' files, as news.<version>.<key>.title and .text.
 const RELEASES = {
+ '2.0.0': {
+  features: [
+   { key: 'voice', picture: 'voice' },
+   { key: 'artifacts', picture: 'artifacts' },
+   { key: 'files', picture: 'files' },
+  ],
+  changes: [
+   { key: 'signs', icon: 'look' },
+   { key: 'words', icon: 'agent' },
+   { key: 'queue', icon: 'speed' },
+   { key: 'fixes', icon: 'fix' },
+  ],
+ },
  '1.6.5': {
   features: [
    { key: 'search', picture: 'search' },

@@ -121,8 +121,9 @@ function routineState(chat) {
  return items.some(item => Routines.live(item)) ? 'on' : 'off';
 }
 
-const FOLD = 'openghost.routines.collapsed';
-const folded = () => { try { return localStorage.getItem(FOLD) === '1'; } catch { return false; } };
+const FOLD = 'openghost.routines.collapsed', NEW_ROUTINE = 10000;
+// Shut until the person opens it: empty, it would only explain itself at the head of the chats.
+const folded = () => { try { return localStorage.getItem(FOLD) !== '0'; } catch { return true; } };
 
 function ago(time, now = Date.now()) {
  const d = Math.max(0, now - time);
@@ -155,7 +156,7 @@ function place(parent, children) {
 }
 
 class ChatList {
- constructor({ root, library, chat, onNewFolder, onNewChat, onLock, onNewRoutine = null, onSkills = null, onMcp = null, onCalendar = null, onFork = null, onSplit = null, onMoveWorkspace = null, onMoveFolder = null }) {
+ constructor({ root, library, chat, onNewFolder, onNewChat, onLock, onNewRoutine = null, onSkills = null, onMcp = null, onCalendar = null, onArtifacts = null, onFork = null, onSplit = null, onMoveWorkspace = null, onMoveFolder = null }) {
   this.root = root;
   this.list = root.querySelector('.chats-list');
   this.library = library;
@@ -173,6 +174,7 @@ class ChatList {
   // The Calendar row under it opens the calendar's page in the chat's place (calendar.js); while it is open no chat's
   // row is the active one.
   this.onCalendar = onCalendar;
+  this.onArtifacts = onArtifacts;
   this.calendarOpen = false;
   // Fork a whole chat (chat.js), from the dots' menu; how far in each chat's row stands, as `tree` put it.
   this.onFork = onFork;
@@ -435,7 +437,7 @@ class ChatList {
   this.guard(item, chat);
   item.time.textContent = this.timeOf(chat);
   this.preview(item, chat);
-  item.row.classList.toggle('is-active', active && !this.calendarOpen);
+  item.row.classList.toggle('is-active', active && !this.calendarOpen && !this.artifactsOpen);
   item.row.classList.toggle('is-quick', !!chat.quick);
   item.row.classList.toggle('is-routine', !!routine);
   item.row.classList.toggle('is-routine-off', routine === 'off');
@@ -689,6 +691,7 @@ class ChatList {
    const looseShown = hasOverflow ? this.takeChats(loose, Math.max(0, CHAT_SIDEBAR_LIMIT - pinnedTotal)) : loose;
    this.plainSidebarIds = new Set([...pinnedShown, ...looseShown].flatMap(entry => this.entryChats(entry).map(c => c.id)));
    if (this.onCalendar && !query) order.push(this.calendarRow());
+   if (this.onArtifacts && !query) order.push(this.artifactsRow());
    if (this.onNewRoutine && (!query || routines.length)) order.push(this.routinesGroup(routines, !!query, seen));
    if (pinnedShown.length) order.push(this.pinnedHead, ...pinnedShown.map(chat => this.item(chat, seen)));
    if (hasOverflow) {
@@ -719,6 +722,7 @@ class ChatList {
    if (this.onSkills && !query) order.push(this.skillsRow());
    if (this.onMcp && !query) order.push(this.mcpRow());
    if (this.onCalendar && !query) order.push(this.calendarRow());
+   if (this.onArtifacts && !query) order.push(this.artifactsRow());
    if (this.onNewRoutine && (!query || routines.length)) order.push(this.routinesGroup(routines, !!query, seen));
    if (pinned.length) order.push(this.pinnedHead, ...pinned.map(chat => this.item(chat, seen)));
    if (!query || loose.length || I18n.t('chats.home').toLowerCase().includes(query)) order.push(this.home(loose, !!query, seen, draft === HOME));
@@ -821,6 +825,28 @@ class ChatList {
   return this.calendarGroup.section;
  }
 
+ // The Artifacts row: of the same kind, and its page stands in the chat's place too (artifacts-page.js).
+ artifactsRow() {
+  if (!this.artifactsGroup) {
+   const group = this.artifactsGroup = this.group({ path: null, name: I18n.t('art.title') }, true, true);
+   group.section.classList.add('is-skills', 'is-artifacts');
+   group.artifacts = true;
+   group.head.querySelector('.chats-folder-icon').innerHTML = Glyphs.sheets;
+   group.head.removeAttribute('aria-expanded');
+   group.head.setAttribute('aria-pressed', 'false');
+   group.add.remove();
+  }
+  return this.artifactsGroup.section;
+ }
+
+ artifacts(open) {
+  this.artifactsOpen = open;
+  const group = this.artifactsGroup;
+  if (group) { group.section.classList.toggle('is-open', open); group.head.setAttribute('aria-pressed', String(open)); }
+  this.root.classList.toggle('is-artifacts-open', open);
+  for (const item of this.rows.values()) item.row.classList.toggle('is-active', !open && !this.calendarOpen && item.row.dataset.id === this.chat.activeId);
+ }
+
  // The calendar's page opened or put away: its row is the active one, and no chat's row is. `beside`: it is only the
  // calendar in small (calendar-peek.js), and the chat stays the active one.
  calendar(open, beside = false) {
@@ -828,7 +854,7 @@ class ChatList {
   const group = this.calendarGroup;
   if (group) { group.section.classList.toggle('is-open', !!open); group.head.setAttribute('aria-pressed', String(!!open)); }
   this.root.classList.toggle('is-calendar-open', this.calendarOpen);
-  for (const item of this.rows.values()) item.row.classList.toggle('is-active', !this.calendarOpen && item.row.dataset.id === this.chat.activeId);
+  for (const item of this.rows.values()) item.row.classList.toggle('is-active', !this.calendarOpen && !this.artifactsOpen && item.row.dataset.id === this.chat.activeId);
  }
 
  calendarDue(on) {
@@ -838,6 +864,11 @@ class ChatList {
 
  calendarIcon() { return this.calendarGroup?.head.querySelector('.chats-folder-icon') || null; }
 
+ foldRoutines(shut) {
+  this.routinesFolded = shut;
+  try { localStorage.setItem(FOLD, shut ? '1' : '0'); } catch {}
+ }
+
  // The routines' group stays even when empty: its plus sets the first one up, and a line says what routines are.
  routinesGroup(chats, searching, seen) {
   if (!this.routinesGroupEl) {
@@ -846,6 +877,9 @@ class ChatList {
    this.routinesGroupEl.routines = true;
   }
   const group = this.routinesGroupEl;
+  // A routine just set up is seen: its group opens for it.
+  if (this.routinesFolded && group.known && chats.some(chat => !group.known.has(chat.id) && Date.now() - chat.created < NEW_ROUTINE)) this.foldRoutines(false);
+  if (!searching) group.known = new Set(chats.map(chat => chat.id));
   this.collapse(group, !searching && this.routinesFolded);
   const kids = this.trim(group, chats, searching).map(chat => chat === group.moreRow ? chat : this.item(chat, seen));
   place(group.inner, kids.length ? kids : [group.empty ||= element('div', 'chats-empty is-routines-hint', I18n.t('routine.empty'))]);
@@ -1071,7 +1105,7 @@ class ChatList {
  // Whether a group of the list is a place this chat can go to: another folder than its own, or the chats without one.
  takesChat(group, id) {
   const chat = this.library.chat(id);
-  if (!chat || group.routines || group.skills || group.mcp || group.calendar) return false;
+  if (!chat || group.routines || group.skills || group.mcp || group.calendar || group.artifacts) return false;
   if (group.home) return group === this.homeGroup && !this.library.isHome(chat);
   return !this.library.within(chat, group.path) && this.library.folders.some(folder => key(folder.path) === key(group.path));
  }
@@ -1109,9 +1143,9 @@ class ChatList {
   if (group.skills) { this.onSkills?.(); return; }
   if (group.mcp) { this.onMcp?.(); return; }
   if (group.calendar) { this.onCalendar?.(); return; }
+  if (group.artifacts) { this.onArtifacts?.(); return; }
   if (!group.routines) { this.library.toggleFolder(group.path); return; }
-  this.routinesFolded = !this.routinesFolded;
-  try { localStorage.setItem(FOLD, this.routinesFolded ? '1' : '0'); } catch {}
+  this.foldRoutines(!this.routinesFolded);
   this.render();
  }
 
@@ -1277,6 +1311,8 @@ class ChatList {
   style.transform = `translateY(${g.y[0].toFixed(2)}px)`;
   style.height = `${Math.max(0, g.h[0]).toFixed(2)}px`;
   style.opacity = Math.min(1, Math.max(0, g.o[0])).toFixed(3);
+  // Gone out, it takes no room: left where a row was that is there no more, it would let the list be scrolled past its end.
+  style.display = target || g.o[0] > 0.004 ? '' : 'none';
   if (moving || now < this.until) this.raf = requestAnimationFrame(this.tick);
  }
 }

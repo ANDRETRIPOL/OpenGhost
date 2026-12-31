@@ -7,7 +7,7 @@ let count = 0;
 const check = (name, ok, detail = '') => { assert.ok(ok, `${name}${detail ? `: ${detail}` : ''}`); count++; console.log(`ok  ${name}`); };
 
 // ---- the page: chat.js and economy.js as in economy.cjs, providers.js on its own
-const c = { window: { ChatStore: { read: async () => null, write: async () => {}, onChange() {} }, openghost: { llm: { steps: async () => ({ at: Date.now(), models: { 'anthropic/small': { steps: [100000] } } }) } } }, console, AbortController, DOMException, setTimeout, clearTimeout, I18n: { t: k => k, lang: 'en' }, Skills: { blocks: () => [] }, UserContext: { pictures: () => [] }, Providers: {}, Predictions: { used() {} }, FileKinds: { formatSize: n => `${n} B` }, AgentTools: { schemas: [] } };
+const c = { window: { ChatStore: { read: async () => null, write: async () => {}, onChange() {} }, openghost: { llm: { steps: async () => ({ at: Date.now(), models: { 'anthropic/small': { steps: [100000] } } }) } } }, console, AbortController, DOMException, setTimeout, clearTimeout, I18n: { t: k => k, lang: 'en' }, Skills: { blocks: () => [] }, UserContext: { pictures: () => [] }, Providers: {}, Predictions: { used() {} }, FileKinds: { word: info => info?.name || '', formatSize: n => `${n} B` }, AgentTools: { schemas: [] } };
 vm.createContext(c);
 vm.runInContext(read('economy.js'), c);
 c.Economy = c.window.Economy;

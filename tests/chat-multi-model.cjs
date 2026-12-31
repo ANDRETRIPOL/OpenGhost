@@ -230,7 +230,7 @@ function makeSandbox() {
    cancel() {},
    needsApproval: () => false,
   },
-  FileKinds: { describe: () => ({}), formatSize: n => `${n}B` },
+  FileKinds: { word: info => info?.name || '', describe: () => ({}), formatSize: n => `${n}B` },
   Predictions: { due: () => false, left() {}, used() {} },
   Providers: {
    NEED: 107000,

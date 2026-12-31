@@ -106,7 +106,7 @@ if (missing.length) throw Error(`Missing: ${missing.join(', ')}`);
  try {
   const { newest } = await import('./worker.mjs');
   const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'OpenGhost-site', ...(process.env.GH_TOKEN ? { Authorization: `Bearer ${process.env.GH_TOKEN}` } : {}) };
-  const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=20`, { headers, signal: AbortSignal.timeout(15000) });
+  const res = await fetch('https://api.github.com/repositories/1387462962/releases?per_page=20', { headers, signal: AbortSignal.timeout(15000) });
   if (res.ok) release = newest(await res.json()) || {};
  } catch (error) { console.warn(`No release data: ${error.message}`); }
  fs.writeFileSync(path.join(out, 'release.json'), JSON.stringify(release));

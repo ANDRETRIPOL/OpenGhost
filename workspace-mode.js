@@ -368,6 +368,8 @@ class WorkspaceMode {
    } else if (fitsSingleRow(value, lineH)) {
     next = false;
    }
+   // Spoken into, the field has its words over the row of the dust (voice-scene.js).
+   if (composer.classList.contains('is-dictating')) next = true;
    const info = fromInput ? { wasEmpty: !prev, inserted: Math.max(0, value.length - prev.length) } : { wasEmpty: !prev, inserted: 0 };
    applyState(next, animate, info);
   };

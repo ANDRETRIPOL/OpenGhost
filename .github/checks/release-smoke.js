@@ -10,6 +10,8 @@ const output = process.env.OUT || fs.mkdtempSync(path.join(os.tmpdir(), 'og-rele
 fs.mkdirSync(output, { recursive: true });
 const profile = fs.mkdtempSync(path.join(output, 'profile-'));
 const workspace = fs.mkdtempSync(path.join(output, 'workspace-'));
+// A check is nobody's use of the app: it is not counted.
+fs.writeFileSync(path.join(profile, 'telemetry.json'), JSON.stringify({ version: 1, on: false }));
 const report = { platform: process.platform, executable, output, profile, workspace, checks: [], errors: [], screenshots: [] };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const check = (name, value) => { assert.ok(value, name); report.checks.push(name); console.log('PASS ' + name); };
@@ -18,7 +20,11 @@ async function main() {
   const port = await new Promise(resolve => { const server = net.createServer(); server.listen(0, '127.0.0.1', () => { const port = server.address().port; server.close(() => resolve(port)); }); });
   logs = fs.openSync(path.join(output, 'app.log'), 'w');
   const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE; delete env.OPENGHOST_UPDATE_AS;
-  child = spawn(executable, [`--user-data-dir=${profile}`, '--remote-debugging-address=127.0.0.1', `--remote-debugging-port=${port}`, '--disable-backgrounding-occluded-windows', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])], { cwd: workspace, env, stdio: ['ignore', logs, logs], windowsHide: true });
+  child = spawn(executable, [`--user-data-dir=${profile}`, '--remote-debugging-address=127.0.0.1', `--remote-debugging-port=${port}`, '--disable-backgrounding-occluded-windows', ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
+    // The microphone plays the recording once, from the moment it is opened.
+    // On a Mac the sound has a sandbox of its own, which would not let it read the recording: silence would come.
+    ...(process.env.VOICE_WAV && process.platform === 'darwin' ? ['--disable-features=AudioServiceSandbox'] : []),
+    ...(process.env.VOICE_WAV ? ['--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${path.resolve(process.env.VOICE_WAV)}%noloop`] : [])], { cwd: workspace, env, stdio: ['ignore', logs, logs], windowsHide: true });
   child.on('error', error => { report.spawnError = String(error); });
   let run, send;
   for (let attempt = 0; attempt < 100 && !run; attempt++) {
@@ -96,9 +102,58 @@ async function main() {
   await sleep(900); await shot('two-minis-light');
   await run("Theme.set('dark').then(()=>null)"); await sleep(900); await shot('two-minis-dark');
   check('Dark theme is rendered', await run("getComputedStyle(document.documentElement).colorScheme.includes('dark') || document.documentElement.dataset.theme==='dark'"));
+  // The files of the chats: one written where a person keeps things, told of as the tools tell it.
+  await run('releaseMiniA.close?.();releaseMiniB.close?.();splitView.close();void 0'); await sleep(700);
+  const pageFile = path.join(workspace, 'Release page.html'), tableFile = path.join(workspace, 'Release table.csv');
+  fs.writeFileSync(pageFile, '<!doctype html><meta charset=utf8><body style="margin:0;background:#46574f"><h1 style="margin:80px;font:70px sans-serif;color:#efe5d6">Release page</h1>');
+  fs.writeFileSync(tableFile, 'Name;Count\nOne;1\nTwo;2\n');
+  const told = [pageFile, tableFile].flatMap((file, k) => [
+    { role: 'assistant', content: '', tool_calls: [{ id: 'c' + k, type: 'function', function: { name: 'write_file', arguments: '{}' } }] },
+    { role: 'tool', tool_call_id: 'c' + k, content: 'Created ' + file + ' (3 lines)' },
+  ]);
+  await run(`(async()=>{const c=library.create({text:'Release files',attachments:[]});await library.saveMessages(c.id,[{role:'user',text:'Go',content:'Go',attachments:[],at:Date.now()-2000},{role:'assistant',content:'Done.',steps:${JSON.stringify(told)},at:Date.now()-1000,finalAt:Date.now()-1000,turn:'t'}],0);library.update(c.id,{title:'Release files',updated:Date.now()});return null})()`);
+  await run('artifactsPage.open();void 0');
+  await until("document.querySelectorAll('.art').length>=2 && [...document.querySelectorAll('.art')].every(card=>card.querySelector('.art-frame')?.classList.contains('has-look'))");
+  report.artifacts = await run("[...document.querySelectorAll('.art')].map(card=>card.__file.name)");
+  check('Artifacts show the files, each as it looks', report.artifacts.includes('Release page.html') && report.artifacts.includes('Release table.csv'));
+  await sleep(700); await shot('artifacts-dark');
+  await run('artifactsPage.close?.();void 0');
+  // Speech: the model that comes with the app hears a recording (VOICE_WAV, 16-bit mono at 16 kHz, its words in VOICE_SAYS).
+  const voice = await run('openghost.voice.state()');
+  check('The speech model is packed whole', voice.ready && voice.langs.length === 9);
+  if (process.env.VOICE_WAV) {
+    const wav = fs.readFileSync(process.env.VOICE_WAV), form = wav.indexOf('fmt ') + 8, at = wav.indexOf('data') + 8;
+    check('The recording is what the model takes', wav.readUInt16LE(form + 2) === 1 && wav.readUInt32LE(form + 4) === 16000 && wav.readUInt16LE(form + 14) === 16);
+    await run(`(async()=>{const raw=atob(${JSON.stringify(wav.subarray(at, at + Math.floor((wav.length - at) / 2) * 2).toString('base64'))}),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0)),ints=new Int16Array(bytes.buffer),sound=new Float32Array(ints.length+16000);for(let k=0;k<ints.length;k++)sound[k+4000]=ints[k]/32768;
+      window.heardWords=[];window.heardEnd=null;window.heardTrouble='';openghost.voice.heard(data=>{if(data.kind==='words')heardWords.push(...(data.settled||[]).map(word=>Array.isArray(word)?word[0]:word.text||word));if(data.kind==='end')heardEnd=data;if(data.kind==='trouble')heardTrouble=data.text||'trouble'});
+      const id=await openghost.voice.begin({own:'en'});window.heardId=id;for(let k=0;k<sound.length;k+=2560)openghost.voice.sound(id,sound.slice(k,k+2560));openghost.voice.end(id);return null})()`);
+    const started = Date.now();
+    await until("!!heardEnd || !!heardTrouble");
+    report.voice = await run('({id:heardId,words:heardWords.join(" "),end:heardEnd,trouble:heardTrouble})'); report.voice.took = Date.now() - started;
+    console.log('Heard: ' + JSON.stringify(report.voice).slice(0, 400));
+    const said = String(process.env.VOICE_SAYS || '').toLowerCase().match(/[a-z]+/g) || [], heard = new Set(JSON.stringify([report.voice.words, report.voice.end]).toLowerCase().match(/[a-z]+/g));
+    const caught = said.filter(word => heard.has(word)).length;
+    check(`It hears what is said: ${caught} words of ${said.length}`, !report.voice.trouble && caught >= said.length * 0.6);
+    // The same as a person does it: the microphone is pressed, the words come up, and with Enter they are in the field.
+    // A Mac asks its person first; where nobody is there to answer, this is left out and said so.
+    report.microphone = await run("Promise.race([openghost.voice.allowed(),new Promise(resolve=>setTimeout(()=>resolve('asked'),6000))])");
+    console.log('The system about the microphone: ' + report.microphone);
+    if (report.microphone === true) {
+      await run("openghost.voice.set({lang:'en'}).then(()=>Voice.read()).then(()=>null)");
+      await run("chat.newChat();composerText.place('');syncAll();void 0"); await sleep(900);
+      await click("document.querySelector('.main .composer-voice')");
+      await until(`document.querySelectorAll('.voice-word').length>=${Math.floor(said.length * 0.6)}`);
+      await sleep(2500); await shot('voice-dark');
+      for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+      await until("!document.querySelector('.composer').classList.contains('is-hearing') && composerInput.value.length>10");
+      report.typed = await run('composerInput.value');
+      const typed = new Set(report.typed.toLowerCase().match(/[a-z]+/g)), landed = said.filter(word => typed.has(word)).length;
+      check(`Spoken into the field: ${landed} words of ${said.length}`, landed >= said.length * 0.6);
+    }
+  }
   check('No uncaught renderer exceptions', report.errors.length === 0);
 }
-const watchdog = setTimeout(() => { report.error = 'Smoke test timeout'; finish(1); }, 180000);
+const watchdog = setTimeout(() => { report.error = 'Smoke test timeout'; finish(1); }, 240000);
 let finished = false;
 function finish(code) {
   if (finished) return; finished = true; clearTimeout(watchdog);

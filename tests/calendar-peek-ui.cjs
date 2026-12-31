@@ -37,7 +37,7 @@ app.whenReady().then(async()=>{
  await js("CalendarStore.remove(CalendarStore.items.find(i=>i.title.toLowerCase()==='test').id,{undoable:false})");await wait(300);
  const m=await js('calendarPeek.month.m'),g=await at("'.calp-grid'");wc.sendInputEvent({type:'mouseWheel',...g,deltaX:0,deltaY:-120,canScroll:true});await wait(500);check('the wheel turns the month',await js('calendarPeek.month.m'),m%12+1);
  await key('Home');await wait(300);check('Home is today',await js('calendarPeek.month.m'),m);
- await key('Right');check('an arrow goes a day on',await js("calendarPeek.anchor.d-CalendarUI.todayWall().d"),1);await key('Home');
+ await key('Right');check('an arrow goes a day on',await js("(()=>{const day=({y,m,d})=>Date.UTC(y,m-1,d)/864e5;return day(calendarPeek.anchor)-day(CalendarUI.todayWall())})()"),1);await key('Home');
  await click("[...document.querySelectorAll('.calp-tool')].at(-1)");await wait(900);check('the big one opens',await js('[calendarPeek.opened,calendarPage.opened,calendarPeek.hand.page===calendarPage]'),[false,true,true]);
  await click('calendarPage.shrinkButton');await wait(900);check('and goes back into the small',await js('[calendarPeek.opened,calendarPage.opened,calendarPeek.hand.page===calendarPeek]'),[true,false,true]);
  const p={x:1100,y:700};for(const type of ['mouseDown','mouseUp'])wc.sendInputEvent({type,...p,button:'left',clickCount:1});await wait(400);check('a press outside puts it away',await open(),false);

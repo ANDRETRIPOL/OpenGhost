@@ -246,6 +246,7 @@ class QuickChat {
   const scrollbar = new Scrollbar(thread, $('.thread-scrollbar'), { autoHide: true });
   ThreadWindow.watch(thread);
   this.text = new ComposerText(this.input, $('.composer-mirror'));
+  this.voice = new VoiceInput({ composer: $('.composer'), input: this.input, text: this.text });
   LinkChip.watch($('.composer-mirror'));
   LinkChip.watch(thread);
   ComposerSpace.watch(this.main, this.composer);

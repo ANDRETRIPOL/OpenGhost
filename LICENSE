@@ -1,4 +1,133 @@
-MIT License
+# OpenGhost License
+
+Copyright (c) 2026 Andrew
+
+This license covers OpenGhost 2.0.0 and everything after it. Versions up to 1.6.5 were published under the MIT License and stay under it.
+
+In short, and the parts below are what counts:
+
+- You may use the app for anything, your paid work included.
+- You may read the code, change it, and take parts of it, for noncommercial purposes only. Nobody may sell OpenGhost, or a product made of it.
+- The design, the name and the logo are not free to take. Whatever you publish must have a design, a name and a logo of its own.
+- A copy you change for yourself and give to nobody may keep our design.
+
+For anything else, write to openghostagent@gmail.com.
+
+## Part 1. The app
+
+Anyone may install and run OpenGhost, as we publish it, free of charge and for any purpose, at work too. What you make with it is yours.
+
+This does not allow selling OpenGhost, renting it, charging for access to it, or offering it as a part of a paid product or service.
+
+## Part 2. The code
+
+The source code of OpenGhost, without what Part 3 names, is licensed under the PolyForm Noncommercial License 1.0.0. Its full text stands at the end of this file, and in it "the software" means this source code.
+
+Required Notice: Copyright (c) 2026 Andrew, OpenGhost (https://github.com/ANDRETRIPOL/OpenGhost)
+
+## Part 3. The design, the name and the logo
+
+These are not licensed under Part 2, and all rights to them are reserved:
+
+- the visual design of the app and of its website: the look and layout of the interface, its styles, colors, glass, icons and drawings, its animations and effects, its sounds;
+- the name OpenGhost, the ghost, and the logo;
+- the pictures, videos and texts of the website, of the README and of the releases.
+
+**You may keep them in a copy for yourself.** You may change OpenGhost and use your copy with our design, name and logo, as long as you do not publish it, hand it on, host it for others or earn money with it.
+
+**You may not publish them.** Anything based on OpenGhost that you publish, share or host for others must have a design, a name and a logo of its own, and must not look like OpenGhost or be taken for it. A new name and a new logo on our design are not enough.
+
+A fork on GitHub made to send a change to OpenGhost counts as a copy for yourself.
+
+You may name OpenGhost to say what your project works with or is based on, and show its screenshots in articles, reviews and lessons about it.
+
+If you break this part, you lose the permissions of Part 2 too, on the terms of its section "Violations".
+
+## Part 4. Work of others
+
+Parts of OpenGhost were sent by other people while it was under the MIT License. Those parts, as their authors sent them, remain available under it; its text is below. Libraries, fonts, models and the logos of other companies that come with OpenGhost belong to their owners and keep their own licenses.
+
+By sending a change to OpenGhost you confirm that it is yours to send, and you allow Andrew to use it, change it and publish it as a part of OpenGhost under any terms. You keep your rights to it.
+
+---
+
+# PolyForm Noncommercial License 1.0.0
+
+<https://polyformproject.org/licenses/noncommercial/1.0.0>
+
+## Acceptance
+
+In order to get any license under these terms, you must agree to them as both strict obligations and conditions to all your licenses.
+
+## Copyright License
+
+The licensor grants you a copyright license for the software to do everything you might do with the software that would otherwise infringe the licensor's copyright in it for any permitted purpose.  However, you may only distribute the software according to [Distribution License](#distribution-license) and make changes or new works based on the software according to [Changes and New Works License](#changes-and-new-works-license).
+
+## Distribution License
+
+The licensor grants you an additional copyright license to distribute copies of the software.  Your license to distribute covers distributing the software with changes and new works permitted by [Changes and New Works License](#changes-and-new-works-license).
+
+## Notices
+
+You must ensure that anyone who gets a copy of any part of the software from you also gets a copy of these terms or the URL for them above, as well as copies of any plain-text lines beginning with `Required Notice:` that the licensor provided with the software.  For example:
+
+> Required Notice: Copyright Yoyodyne, Inc. (http://example.com)
+
+## Changes and New Works License
+
+The licensor grants you an additional copyright license to make changes and new works based on the software for any permitted purpose.
+
+## Patent License
+
+The licensor grants you a patent license for the software that covers patent claims the licensor can license, or becomes able to license, that you would infringe by using the software.
+
+## Noncommercial Purposes
+
+Any noncommercial purpose is a permitted purpose.
+
+## Personal Uses
+
+Personal use for research, experiment, and testing for the benefit of public knowledge, personal study, private entertainment, hobby projects, amateur pursuits, or religious observance, without any anticipated commercial application, is use for a permitted purpose.
+
+## Noncommercial Organizations
+
+Use by any charitable organization, educational institution, public research organization, public safety or health organization, environmental protection organization, or government institution is use for a permitted purpose regardless of the source of funding or obligations resulting from the funding.
+
+## Fair Use
+
+You may have "fair use" rights for the software under the law. These terms do not limit them.
+
+## No Other Rights
+
+These terms do not allow you to sublicense or transfer any of your licenses to anyone else, or prevent the licensor from granting licenses to anyone else.  These terms do not imply any other licenses.
+
+## Patent Defense
+
+If you make any written claim that the software infringes or contributes to infringement of any patent, your patent license for the software granted under these terms ends immediately. If your company makes such a claim, your patent license ends immediately for work on behalf of your company.
+
+## Violations
+
+The first time you are notified in writing that you have violated any of these terms, or done anything with the software not covered by your licenses, your licenses can nonetheless continue if you come into full compliance with these terms, and take practical steps to correct past violations, within 32 days of receiving notice.  Otherwise, all your licenses end immediately.
+
+## No Liability
+
+***As far as the law allows, the software comes as is, without any warranty or condition, and the licensor will not be liable to you for any damages arising out of these terms or the use or nature of the software, under any kind of legal claim.***
+
+## Definitions
+
+The **licensor** is the individual or entity offering these terms, and the **software** is the software the licensor makes available under these terms.
+
+**You** refers to the individual or entity agreeing to these terms.
+
+**Your company** is any legal entity, sole proprietorship, or other kind of organization that you work for, plus all organizations that have control over, are under the control of, or are under common control with that organization.  **Control** means ownership of substantially all the assets of an entity, or the power to direct its management and policies by vote, contract, or otherwise.  Control can be direct or indirect.
+
+**Your licenses** are all the licenses granted to you for the software under these terms.
+
+**Use** means anything you do with the software requiring one of your licenses.
+
+---
+
+# MIT License, for the parts named in Part 4
 
 Copyright (c) 2026 Andrew
 

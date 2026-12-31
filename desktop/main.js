@@ -9,6 +9,7 @@ const LLM = require('./llm');
 const Keys = require('./keys');
 const Pdf = require('./pdf');
 const Proof = require('./proof');
+const Artifacts = require('./artifacts');
 const Size = require('./size');
 const Quick = require('./quick');
 const Lang = require('./lang');
@@ -27,6 +28,7 @@ const Plugins = require('./plugins');
 const Identity = require('./identity');
 const Telemetry = require('./telemetry');
 const Search = require('./search');
+const Voice = require('./voice');
 
 const APP_ID = 'com.openghost.app';
 const ROOT = path.join(__dirname, '..');
@@ -240,8 +242,8 @@ ipcMain.handle('folder:release', (event, folder) => fromApp(event) && Tools.rele
 ipcMain.handle('store:read', (event, key) => readStore(key));
 // With the quick chat there are two windows over one store: each is told what the other has written.
 const told = (event, key) => { for (const other of BrowserWindow.getAllWindows()) if (other.webContents !== event.sender && !other.isDestroyed()) other.webContents.send('store:changed', key); };
-ipcMain.handle('store:write', (event, key, value) => writeStore(key, value).then(() => { told(event, key); Search.written(key); }));
-ipcMain.handle('store:remove', (event, key) => removeStore(key).then(() => { told(event, key); Search.written(key); }));
+ipcMain.handle('store:write', (event, key, value) => writeStore(key, value).then(() => { told(event, key); Search.written(key); Artifacts.written(key, value); }));
+ipcMain.handle('store:remove', (event, key) => removeStore(key).then(() => { told(event, key); Search.written(key); Artifacts.written(key, null); }));
 // The page sends its background once it opens and whenever the theme changes: the title bar buttons sit on it,
 // and the window shows it wherever the page has not painted yet, as while resizing.
 ipcMain.on('window:titlebar', (event, color, symbols) => {
@@ -366,6 +368,8 @@ ipcMain.handle('tool:changed', (event, token) => fromApp(event) ? Tools.changed(
 ipcMain.handle('tool:ports', event => fromApp(event) ? Tools.ports() : []);
 ipcMain.handle('tool:changes', (event, token) => fromApp(event) ? Tools.changes(token) : { touched: [], added: [], removed: [] });
 // What the app looks at itself before a step of the agent's plan is closed (desktop/proof.js).
+// The files the agents made, for their page and for a chat's own list (desktop/artifacts.js).
+Artifacts.setup({ fromApp });
 ipcMain.handle('proof:facts', (event, file) => fromApp(event) ? Proof.facts(file) : { exists: false });
 ipcMain.handle('proof:project', (event, cwd) => fromApp(event) ? Proof.project(cwd) : { checks: [], tests: false });
 ipcMain.handle('proof:glimpse', (event, request) => fromApp(event) ? Proof.glimpse(request) : { ok: false, error: 'not allowed' });
@@ -458,7 +462,7 @@ if (process.argv.includes('--create-shortcut')) {
     LLM.cancelAll();
     GenMedia.cancelAll();
     Pdf.cancelAll();
-    Proof.cancelAll();
+    Proof.cancelAll(); Artifacts.cancelAll();
     MCP.stopAll();
     app.quit();
    });
@@ -527,6 +531,8 @@ if (process.argv.includes('--create-shortcut')) {
   Telemetry.setup({ fromApp });
   // The search in the chats, by words and by meaning (desktop/search.js).
   Search.register(fromApp);
+  // Speech into text for the message field (desktop/voice.js).
+  Voice.register(fromApp);
   // A new version of the app (desktop/update.js), put in only while no agent works, here or in the quick chat.
   Update.setup({ fromApp, window: () => win, busy: () => working || Quick.working });
   if (!Quick.startHidden) showMain();
@@ -534,7 +540,7 @@ if (process.argv.includes('--create-shortcut')) {
  app.on('window-all-closed', () => { if (!Quick.on && !Routines.alive && !Calendar.alive) app.quit(); });
  app.on('before-quit', event => {
   Tools.cancelAll();
-  Proof.cancelAll();
+  Proof.cancelAll(); Artifacts.cancelAll();
   MCP.stopAll();
   if (!writes.size) return;
   event.preventDefault();

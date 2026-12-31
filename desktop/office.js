@@ -705,7 +705,7 @@ function sanitizeSheetName(name, fallback, used) {
 function buildXlsx(spec, locale) {
  const rawSheets = Array.isArray(spec.sheets) && spec.sheets.length
   ? spec.sheets
-  : [{ name: spec.title || 'Sheet1', columns: spec.columns, rows: spec.rows || [] }];
+  : [{ name: spec.title || 'Sheet1', headers: spec.headers, columns: spec.columns, rows: spec.rows || [] }];
 
  const sharedStrings = [];
  const sharedMap = new Map();
@@ -728,7 +728,8 @@ function buildXlsx(spec, locale) {
  rawSheets.forEach((sheet, idx) => {
   const sheetId = idx + 1;
   const sName = sanitizeSheetName(sheet?.name, `Sheet${sheetId}`, usedNames);
-  const cols = Array.isArray(sheet?.columns) ? sheet.columns : null;
+  // The tool speaks of `headers` (agent-tools.js, write_office); `columns` is the older name.
+  const cols = Array.isArray(sheet?.headers) && sheet.headers.length ? sheet.headers : Array.isArray(sheet?.columns) ? sheet.columns : null;
   const dataRows = Array.isArray(sheet?.rows) ? sheet.rows : [];
   const allRows = [];
   if (cols && cols.length) {

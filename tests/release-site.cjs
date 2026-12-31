@@ -38,19 +38,19 @@ const release = (version, extra = {}) => ({
   body: '- **Living wallpaper.** A slow cloth of colour under the sidebar.\n- **Notes on a photo.** Circle a place and write what to do.',
   ...extra,
 });
-const old = release('1.6.1'), beta = release('1.6.5');
-check('Package, lock and site fallback agree', () => assert.deepEqual([pkg.version, lock.version, lock.packages[''].version, api.fallback], ['1.6.5', '1.6.5', '1.6.5', '1.6.5']));
-check('Draft is never selected', () => assert.equal(api.pickRelease([release('9.0.0', { draft: true }), beta]).version, '1.6.5'));
-check('A beta is selected after a stable release', () => assert.equal(api.pickRelease([old, beta]).version, '1.6.5'));
-check('Version order is numeric, not lexical', () => assert.equal(api.pickRelease([release('1.6.5'), release('1.6.6')]).version, '1.6.6'));
+const old = release('1.6.1'), beta = release('2.0.0');
+check('Package, lock and site fallback agree', () => assert.deepEqual([pkg.version, lock.version, lock.packages[''].version, api.fallback], ['2.0.0', '2.0.0', '2.0.0', '2.0.0']));
+check('Draft is never selected', () => assert.equal(api.pickRelease([release('9.0.0', { draft: true }), beta]).version, '2.0.0'));
+check('A beta is selected after a stable release', () => assert.equal(api.pickRelease([old, beta]).version, '2.0.0'));
+check('Version order is numeric, not lexical', () => assert.equal(api.pickRelease([release('2.0.0'), release('2.0.1')]).version, '2.0.1'));
 check('Major and minor version order is numeric', () => assert.equal(api.pickRelease([release('1.99.0'), release('2.0.0'), release('1.100.0')]).version, '2.0.0'));
-check('An object from release.json is accepted', () => assert.equal(api.pickRelease(beta).version, '1.6.5'));
-check('Malformed versions are ignored', () => assert.equal(api.pickRelease([release('1.6.9junk'), release('1.5'), release('nightly'), beta]).version, '1.6.5'));
+check('An object from release.json is accepted', () => assert.equal(api.pickRelease(beta).version, '2.0.0'));
+check('Malformed versions are ignored', () => assert.equal(api.pickRelease([release('1.6.9junk'), release('1.5'), release('nightly'), beta]).version, '2.0.0'));
 check('Null and empty data are safe', () => assert.equal([null, {}, [], { message: 'rate limit' }, [null, {}]].every(value => api.pickRelease(value) === null), true));
-check('A release with missing platform files is skipped', () => assert.equal(api.pickRelease([release('1.6.6', { assets: beta.assets.slice(0, 2) }), beta]).version, '1.6.5'));
-check('A file still uploading is not offered', () => assert.equal(api.pickRelease([release('1.6.6', { assets: release('1.6.6').assets.map((a, i) => i ? a : { ...a, state: 'starter' }) }), beta]).version, '1.6.5'));
+check('A release with missing platform files is skipped', () => assert.equal(api.pickRelease([release('2.0.1', { assets: beta.assets.slice(0, 2) }), beta]).version, '2.0.0'));
+check('A file still uploading is not offered', () => assert.equal(api.pickRelease([release('2.0.1', { assets: release('2.0.1').assets.map((a, i) => i ? a : { ...a, state: 'starter' }) }), beta]).version, '2.0.0'));
 for (const [kind, suffix] of [['win', 'Setup.exe'], ['mac', 'mac.dmg'], ['linux', 'linux.tar.gz']]) {
-  check(`${kind} uses its exact release asset`, () => assert.equal(api.readRelease(beta).assets[kind].url, `${base}/download/v1.6.5/OpenGhost-1.6.5-${suffix}`));
+  check(`${kind} uses its exact release asset`, () => assert.equal(api.readRelease(beta).assets[kind].url, `${base}/download/v2.0.0/OpenGhost-2.0.0-${suffix}`));
 }
 check('The three languages say the same things', () => {
   const words = vm.createContext({ window: {} });
@@ -81,9 +81,17 @@ check('Every question of the strip and of the tour has one answer, in three lang
 check('README has the three versioned downloads, what is new and what is counted', () => {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   for (const asset of beta.assets) assert.ok(readme.includes(asset.browser_download_url));
-  assert.match(readme, /Search inside your chats[\s\S]*What OpenGhost counts/);
+  assert.match(readme, /Speak instead of typing[\s\S]*What OpenGhost counts[\s\S]*## License/);
 });
-check('The release the site is told of can be a beta', () => {
+check('Nobody is told of a beta or of the MIT License any more', () => {
+  const words = fs.readFileSync(path.join(root, 'site/words.js'), 'utf8'), page = fs.readFileSync(path.join(root, 'site/index.html'), 'utf8'), readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+  for (const text of [words, page]) assert.doesNotMatch(text, /\bbeta\b|бета|\bMIT\b|open[- ]source|открытым кодом/i);
+  assert.doesNotMatch(readme, /in beta|v[\d.]+ beta|open[- ]source/i);
+  const license = fs.readFileSync(path.join(root, 'LICENSE'), 'utf8');
+  assert.match(license, /^# OpenGhost License[\s\S]*PolyForm Noncommercial License 1\.0\.0[\s\S]*MIT License, for the parts named in Part 4/);
+  assert.equal(pkg.license, 'SEE LICENSE IN LICENSE');
+});
+check('The release the site is told of can be a preview', () => {
   const worker = fs.readFileSync(path.join(root, 'site/worker.mjs'), 'utf8');
   assert.ok(worker.includes('/releases?per_page=20'));
   assert.ok(!worker.includes('/releases/latest'));
@@ -94,7 +102,7 @@ check('The old address leads to the new one', () => {
   assert.ok(workflow.includes('url=https://openghost.tech/') && workflow.includes('node site/build.cjs'));
 });
 async function main() {
-  const API = `https://api.github.com/repos/${api.repo}/releases?per_page=20`;
+  const API = 'https://api.github.com/repositories/1387462962/releases?per_page=20';
   requests = []; replies = [{ ok: true, json: async () => [old, beta] }];
   await api.loadRelease();
   check('release.json is read first, with no-store', () => {
@@ -102,14 +110,14 @@ async function main() {
     assert.equal(requests[0].init.cache, 'no-store');
     assert.equal(requests.length, 1);
   });
-  check('The newest beta is painted', () => assert.equal(api.current().version, '1.6.5'));
+  check('The newest beta is painted', () => assert.equal(api.current().version, '2.0.0'));
   requests = []; replies = [new Error('offline'), { ok: true, json: async () => beta }];
   await api.loadRelease();
   check('A missing release.json falls back to the releases list of the API', () => assert.equal(requests[1].url, API));
-  check('The API fallback keeps the beta version', () => assert.equal(api.current().version, '1.6.5'));
+  check('The API fallback keeps the beta version', () => assert.equal(api.current().version, '2.0.0'));
   requests = []; replies = [{ ok: false }, { ok: false }];
   await api.loadRelease();
-  check('Both failures leave the current version intact', () => assert.equal(api.current().version, '1.6.5'));
+  check('Both failures leave the current version intact', () => assert.equal(api.current().version, '2.0.0'));
   requests = []; replies = [{ ok: true, json: async () => ({}) }, { ok: true, json: async () => [old, beta] }];
   await api.loadRelease();
   check('An empty release.json also asks the API', () => assert.equal(requests[1].url, API));

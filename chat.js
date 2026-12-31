@@ -3055,7 +3055,7 @@ class Chat {
    conv.list.append(bubble);
    MessageFold.settle(bubble);
    turn.queue.push({ prompt, bubble });
-   QueuedRing.put(bubble, { now: () => this.sendNow(conv, bubble), remove: () => this.withdraw(conv, bubble, true) });
+   QueuedRing.put(bubble, this.queueActions(conv, bubble));
    return bubble;
   }
   if (turn.next) {
@@ -3067,8 +3067,7 @@ class Chat {
   conv.browserCard?.ensureBottom?.();
   MessageFold.settle(bubble);
   turn.queue.push({ prompt, bubble });
-  // Under it: send it now, or take it back into the field, words, quotes and files, to send later or put another way.
-  QueuedRing.put(bubble, { now: () => this.sendNow(conv, bubble), remove: () => this.withdraw(conv, bubble, true) });
+  QueuedRing.put(bubble, this.queueActions(conv, bubble));
   this.dismissGhost(turn.part.view);
   // The ghost waits under the message now, and still says what the agent does: the message is read once that is done.
   // So does the wait for a connection that was lost.
@@ -3080,6 +3079,12 @@ class Chat {
   conv.ask?.settle(ASK.message);
   turn.release?.('message');
   return bubble;
+ }
+
+ // What the buttons under a waiting message do: send it now; take it back into the field, words, quotes and files, to put
+ // it another way; or throw it away.
+ queueActions(conv, bubble) {
+  return { now: () => this.sendNow(conv, bubble), edit: () => this.withdraw(conv, bubble, true), remove: () => this.withdraw(conv, bubble) };
  }
 
  // A message still waiting has not been read by the agent, so the user can take it away, or take it back into the field
@@ -5444,6 +5449,7 @@ class Chat {
   }
   // A command that ended in the background while this turn was finishing is told of in a turn of its own.
   if (!aborted) Promise.resolve().then(() => this.wakeForJobs(conv));
+  Promise.resolve().then(() => this.noteMade(conv)).catch(() => {});
   if (!this.viewOf(conv)) this.scheduleTrim();
  }
 
@@ -6373,6 +6379,8 @@ class Chat {
    const peers = Desk.others(conv, cwd).length > 0, planned = this.planWatch(conv);
    const token = peers || planned ? await AgentTools.mark(cwd) : '';
    const before = shared.server ? new Set(await AgentTools.ports()) : null;
+   // What commands make is looked for once the work is over (noteMade).
+   if (name === AgentTools.shell) { conv.madeFrom ||= Date.now(); for (const place of window.ArtifactsCore?.placesIn(args.command) || []) (conv.madeNamed ||= new Set()).add(place); }
    const running = AgentTools.run(name, args, { id, cwd, apart });
    const done = await Promise.race([running, stopped]);
    if (done === TOOL_NOTES.cancelled) return done;
@@ -6388,6 +6396,24 @@ class Chat {
   }
  }
 
+
+ // The files the commands of the turns since the last look made, noted on the reply (`made`): no tool names them, and
+ // without this a document made by a script was in no list of the agent's files (artifacts-core.js). Not while a command
+ // still runs in the background: its end brings the agent back, and the look comes after that turn.
+ async noteMade(conv) {
+  if (!conv.madeFrom || !window.openghost?.artifacts || conv.turn || this.jobsRunning(conv)) return;
+  const since = conv.madeFrom, entry = conv.messages.findLast(message => message.role === 'assistant');
+  const named = [...conv.madeNamed || [], ...window.ArtifactsCore?.placesIn(entry?.content) || []];
+  conv.madeFrom = 0;
+  conv.madeNamed = null;
+  if (!entry) return;
+  const made = await window.openghost.artifacts.made({ cwd: this.cwd(conv), since, named }).catch(() => null);
+  if (!made?.length || !conv.messages.includes(entry) || !conv.record || !this.library.chat(conv.id)) return;
+  const known = new Set((entry.made || []).map(one => one.path));
+  entry.made = [...entry.made || [], ...made.filter(one => !known.has(one.path))];
+  this.library.saveMessages(conv.id, conv.messages, conv.tokens);
+  window.dispatchEvent(new CustomEvent('artifacts-made', { detail: conv.id }));
+ }
 
  // What the app saw a command do, once it has ended: the files it changed (for the plan's proofs, and against another
  // agent's files) and the ports it opened, added to what it printed.
@@ -7590,7 +7616,7 @@ class Chat {
   const meta = document.createElement('div');
   meta.className = 'file-card-meta';
   meta.textContent = item.pasted ? Attachments.pastedLabel(item.pasted, item.size)
-   : [item.info.name, Attachments.pagesLabel(item.payload?.pages || item.pdf?.pages || 0), item.duration ? FileKinds.formatDuration(item.duration) : '', FileKinds.formatSize(item.size)].filter(Boolean).join(' · ');
+   : [FileKinds.word(item.info), Attachments.pagesLabel(item.payload?.pages || item.pdf?.pages || 0), item.duration ? FileKinds.formatDuration(item.duration) : '', FileKinds.formatSize(item.size)].filter(Boolean).join(' · ');
   text.append(name, meta);
   if (item.note) {
    const note = document.createElement('div');

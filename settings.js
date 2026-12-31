@@ -204,7 +204,7 @@ function grokRow() {
  return `
   <div class="settings-row">
    <div class="settings-text">
-    <span class="settings-label">${t('label')} <span class="settings-beta">${t('beta')}</span></span>
+    <span class="settings-label">${t('label')}</span>
     <p class="settings-hint">${t('hint')}</p>
    </div>
    <div class="settings-control settings-account" data-account="grok">

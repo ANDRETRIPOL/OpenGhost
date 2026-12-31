@@ -155,7 +155,7 @@ async function main() {
    revokeObjectURL: url => events.push('revoke:' + url),
   },
   I18n: { t: (key, args = {}) => key + ':' + (args.name || '') },
-  FileKinds: { icon: () => '', formatSize: () => '', formatDuration: () => '' },
+  FileKinds: { word: info => info?.name || '', icon: () => '', formatSize: () => '', formatDuration: () => '' },
   document: { createElement: tag => new El(tag), documentElement: { classList: { remove() {} }, dataset: { theme: 'light' } }, removeEventListener() {} },
   setTimeout,
   clearTimeout,

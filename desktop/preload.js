@@ -208,6 +208,20 @@ contextBridge.exposeInMainWorld('openghost', {
   open: () => ipcRenderer.invoke('access:open'),
   restart: () => ipcRenderer.invoke('access:restart'),
  },
+ // Speech into text (desktop/voice.js), all of it on this computer. A take is begun and ended; its sound goes in pieces,
+ // 16,000 samples a second, and what is heard comes back as it is read.
+ voice: {
+  state: () => ipcRenderer.invoke('voice:state'),
+  set: changes => ipcRenderer.invoke('voice:set', changes),
+  allowed: () => ipcRenderer.invoke('voice:allowed'),
+  warm: () => ipcRenderer.send('voice:warm'),
+  begin: options => ipcRenderer.invoke('voice:begin', options),
+  sound: (id, sound) => ipcRenderer.send('voice:sound', id, sound),
+  end: id => ipcRenderer.send('voice:end', id),
+  cancel: id => ipcRenderer.send('voice:cancel', id),
+  system: () => ipcRenderer.send('voice:system'),
+  heard: callback => ipcRenderer.on('voice:heard', (event, data) => callback(data)),
+ },
  // The search in the chats (desktop/search.js), by words and, once switched on, by meaning; all on this computer.
  search: {
   state: () => ipcRenderer.invoke('search:state'),
@@ -255,6 +269,20 @@ contextBridge.exposeInMainWorld('openghost', {
   changed: token => ipcRenderer.invoke('tool:changed', token),
   changes: token => ipcRenderer.invoke('tool:changes', token),
   ports: () => ipcRenderer.invoke('tool:ports'),
+ },
+ // The files the agents made: all of them, what a turn's commands made, and how each looks.
+ artifacts: {
+  list: (chats, onPart) => {
+   const heard = (event, data) => onPart?.(data);
+   ipcRenderer.on('artifacts:part', heard);
+   return ipcRenderer.invoke('artifacts:list', chats).finally(() => ipcRenderer.off('artifacts:part', heard));
+  },
+  made: turn => ipcRenderer.invoke('artifacts:made', turn),
+  there: places => ipcRenderer.invoke('artifacts:there', places),
+  look: place => ipcRenderer.invoke('artifacts:look', place),
+  keep: (place, value) => ipcRenderer.invoke('artifacts:keep', place, value),
+  draw: place => ipcRenderer.invoke('artifacts:draw', place),
+  folder: place => ipcRenderer.invoke('artifacts:folder', place),
  },
  // What the app looks at itself before a step of the agent's plan is closed.
  proof: {

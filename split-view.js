@@ -14,7 +14,7 @@ class SplitPane {
   main.className = 'main is-empty is-split-secondary';
   main.removeAttribute('style');
   main.querySelector('.thread').replaceChildren(Object.assign(document.createElement('div'), { className: 'thread-list' }));
-  for (const el of main.querySelectorAll('.plan-island, .update-pill, .lock-screen, .thread-bones, .thread-wait, .composer-improve, .composer-improve-overlay')) el.remove();
+  for (const el of main.querySelectorAll('.plan-island, .update-pill, .lock-screen, .thread-bones, .thread-wait, .composer-improve, .composer-improve-overlay, .composer-voice, .voice-scene')) el.remove();
   // The empty pane greets like the main chat: its own welcome ghost, started below once the field is there.
   main.querySelector('.welcome').replaceChildren(Object.assign(document.createElement('div'), { className: 'welcome-flight' }));
   main.querySelector('.composer-input').value = '';
@@ -79,6 +79,8 @@ class SplitPane {
    zone: $('.drop-zone'), input: this.input, onChange: () => this.sync(), onText: (text, undo) => this.text.place(text, undo),
    isActive: event => owner.opened && !this.chat.active?.locked && !base.dialog.open && !!event && main.contains(event.target),
   });
+  this.files = window.openghost?.artifacts ? new ChatFiles({ chat: this.chat, main }) : null;
+  this.voice = new VoiceInput({ composer: this.composer, input: this.input, text: this.text, words: () => (this.chat.active?.record && owner.library.titleOf?.(this.chat.active.record)) || '' });
   this.improve = window.ComposerImprove ? new ComposerImprove({
    main, composer: this.composer, field: this.field, input: this.input, text: this.text, mirror: $('.composer-mirror'),
    chat: this.chat, settings, attachments: this.attachments, scrollbar: this.inputBar,
@@ -171,6 +173,7 @@ class SplitPane {
  sync() {
   this.connect?.sync();
   if (!this.chat || !this.attachments || !this.owner.opened) return;
+  this.files?.sync();
   const chat = this.chat, now = chat.active && !chat.active.locked ? chat.active : null;
   this.lock.sync();
   this.main.classList.toggle('is-empty', !chat.active?.locked && !chat.active?.list.childElementCount);

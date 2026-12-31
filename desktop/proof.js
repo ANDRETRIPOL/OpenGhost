@@ -6,7 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
-const { fileURLToPath } = require('node:url');
+const { fileURLToPath, pathToFileURL } = require('node:url');
 const { BrowserWindow } = require('electron');
 const Pdf = require('./pdf');
 
@@ -208,7 +208,8 @@ function allowed(url, cwd) {
  return inside && !inside.startsWith('..') && !path.isAbsolute(inside) && /\.html?$/i.test(file) && fs.existsSync(file) ? parsed.href : '';
 }
 
-async function glimpse({ url, cwd, shots = false } = {}) {
+// Opens the page out of sight, and `work` looks at it once it stands.
+async function visit({ url, cwd } = {}, work = null) {
  const address = allowed(url, cwd);
  if (!address) return { ok: false, error: 'not a page of the project' };
  const win = new BrowserWindow({
@@ -242,20 +243,7 @@ async function glimpse({ url, cwd, shots = false } = {}) {
   await sleep(LOOK.settle);
   out.ok = true;
   out.title = contents.getTitle();
-  if (shots) {
-   // Taken by the debugger only once a page is in the window: told a screen size before any page, the app went down.
-   contents.debugger.attach('1.3');
-   for (const size of LOOK.sizes) {
-    for (const dark of [false, true]) {
-     await cdp('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: 1, mobile: size.mobile });
-     await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }] });
-     await sleep(LOOK.turn);
-     const zoom = Math.min(1, LOOK.side / size.width);
-     const shot = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: LOOK.quality, clip: { x: 0, y: 0, width: size.width, height: size.height, scale: zoom } });
-     out.shots.push({ label: `${size.width} px wide, ${dark ? 'dark' : 'light'}`, url: `data:image/jpeg;base64,${shot.data}` });
-    }
-   }
-  }
+  await work?.({ contents, cdp, sleep, out });
   return out;
  } catch (error) {
   return { ...out, ok: false, error: `the page could not be looked at: ${error.message}` };
@@ -265,10 +253,43 @@ async function glimpse({ url, cwd, shots = false } = {}) {
  }
 }
 
+const metrics = (cdp, { width, height, mobile }) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+const scheme = (cdp, dark) => cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }] });
+
+const glimpse = ({ shots = false, ...page } = {}) => visit(page, shots && (async ({ contents, cdp, sleep, out }) => {
+ // Taken by the debugger only once a page is in the window: told a screen size before any page, the app went down.
+ contents.debugger.attach('1.3');
+ for (const size of LOOK.sizes) {
+  for (const dark of [false, true]) {
+   await metrics(cdp, size);
+   await scheme(cdp, dark);
+   await sleep(LOOK.turn);
+   const zoom = Math.min(1, LOOK.side / size.width);
+   const shot = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: LOOK.quality, clip: { x: 0, y: 0, width: size.width, height: size.height, scale: zoom } });
+   out.shots.push({ label: `${size.width} px wide, ${dark ? 'dark' : 'light'}`, url: `data:image/jpeg;base64,${shot.data}` });
+  }
+ }
+}));
+
+// The top of a page on the disk as a small picture, for the list of the agent's files (artifacts.js), or '' when it does
+// not open.
+const PICTURE = { width: 1200, height: 780, mobile: false, scale: 0.6, quality: 80 };
+async function picture(file) {
+ const out = await visit({ url: pathToFileURL(file).href, cwd: path.dirname(file) }, async ({ contents, cdp, sleep, out }) => {
+  contents.debugger.attach('1.3');
+  await metrics(cdp, PICTURE);
+  await scheme(cdp, false);
+  await sleep(LOOK.turn);
+  const shot = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: PICTURE.quality, clip: { x: 0, y: 0, width: PICTURE.width, height: PICTURE.height, scale: PICTURE.scale } });
+  out.shots.push(`data:image/jpeg;base64,${shot.data}`);
+ });
+ return out.shots?.[0] || '';
+}
+
 // The app is closing: no window of these stays behind.
 function cancelAll() {
  for (const win of looking) if (!win.isDestroyed()) win.destroy();
  looking.clear();
 }
 
-module.exports = { facts, project, glimpse, cancelAll, allowed, zipParts, docx, pptx, xlsx, TEST };
+module.exports = { facts, project, glimpse, picture, cancelAll, allowed, zipParts, docx, pptx, xlsx, TEST };

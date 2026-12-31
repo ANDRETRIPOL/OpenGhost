@@ -18,10 +18,13 @@ class CompareInvite {
  }
 
  sync() {
-  const open = !document.documentElement.classList.contains('is-splash') && this.chat.workspaceMode === 'chat' && this.main.classList.contains('is-empty')
+  const due = this.chat.workspaceMode === 'chat' && this.main.classList.contains('is-empty')
    && !this.composer.classList.contains('is-unconnected') && (this.settings.models?.length || 0) >= 2 && !this.chat.busy && (this.chat.slotsOf?.() || []).length < 2;
+  // The sign beside the model's name gives way as soon as the invitation is due, not when it comes: under the splash the
+  // sign was seen for a moment and then was gone.
+  this.composer.classList.toggle('has-invite', due);
+  const open = due && !document.documentElement.classList.contains('is-splash');
   if (open === !!this.el) return;
-  this.composer.classList.toggle('has-invite', open);
   if (open) this.enter();
   else this.leave();
  }

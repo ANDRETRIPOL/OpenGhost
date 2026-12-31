@@ -6,28 +6,28 @@
 
 [![Discord](https://img.shields.io/badge/Discord-join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/FPfeqjEDNA) [![Website](https://img.shields.io/badge/Website-try%20it%20in%20your%20browser-171717)](https://openghost.tech/)
 
-**v1.6.5 beta**
+**v2.0.0**
 
-[Windows version 1.6.5](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.5/OpenGhost-1.6.5-Setup.exe)
+[Windows version 2.0.0](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v2.0.0/OpenGhost-2.0.0-Setup.exe)
 
-[Linux version 1.6.5](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.5/OpenGhost-1.6.5-linux.tar.gz)
+[Linux version 2.0.0](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v2.0.0/OpenGhost-2.0.0-linux.tar.gz)
 
-[macOS version 1.6.5](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v1.6.5/OpenGhost-1.6.5-mac.dmg)
+[macOS version 2.0.0](https://github.com/ANDRETRIPOL/OpenGhost/releases/download/v2.0.0/OpenGhost-2.0.0-mac.dmg)
 
 What's new:
-- **Search inside your chats:** by the words said there or by what a chat was about, even if you put it differently. Everything is read on your own computer.
-- **Grok, by a plan or by a key:** sign in with SuperGrok, X Plus or X Premium (in beta), or add an xAI API key.
-- **A chat goes where you carry it:** take it by its row and drop it into another folder. Only the chat moves, the files stay.
-- **Usage at a glance:** the button under the list of chats shows your service, its nearest limit and when it starts over.
-- **The agent's work in plain words,** favorite models, video for the models that watch it, and fewer tokens paid for twice in long chats.
+- **Speak instead of typing:** press the microphone and talk. Nine languages, no internet needed, and your voice stays on your computer.
+- **Artifacts:** every page, document, table and picture the agent has made, from all your chats, in one place.
+- **The files of a chat:** a button at the top shows what the agent made there and what you sent.
+- **An agent that writes to the point:** what it found and what it decided, not every step it takes.
+- **Out of beta, with a new license:** free for any use, while the code is for noncommercial purposes only.
 
-The whole list is in the [release notes](https://github.com/ANDRETRIPOL/OpenGhost/releases/tag/v1.6.5).
+The whole list is in the [release notes](https://github.com/ANDRETRIPOL/OpenGhost/releases/tag/v2.0.0).
 
 Older versions are on the [Releases](https://github.com/ANDRETRIPOL/OpenGhost/releases) page.
 
 Try the app in your browser, with no install, on [the website](https://openghost.tech/).
 
-OpenGhost is an open desktop agent for Windows, macOS and Linux. It runs commands, edits files, keeps git and works on the web in a browser of its own. And it shows what it explains: charts, schemes, photos and videos stand next to the text.
+OpenGhost is a desktop agent for Windows, macOS and Linux. It runs commands, edits files, keeps git and works on the web in a browser of its own. And it shows what it explains: charts, schemes, photos and videos stand next to the text.
 
 ## An agent built for visualization
 
@@ -43,7 +43,7 @@ Nothing in OpenGhost is assembled from ready parts. There is no UI framework ins
 - **The text.** The Markdown renderer that draws a reply while it is still being written, the code highlighter and the math.
 - **The interface.** Every control, its motion and its glass, in plain JavaScript and CSS.
 
-The app stands on three things only: Electron, which gives it a window, Anthropic's official SDK, which talks to Claude, and ONNX Runtime with a tokenizer from Hugging Face, which run the small model that finds your chats by their meaning.
+The app stands on three things only: Electron, which gives it a window, Anthropic's official SDK, which talks to Claude, and ONNX Runtime with a tokenizer from Hugging Face, which run the small model that finds your chats by their meaning. The speech model that comes with the app is [TinyASR](https://github.com/dkaraush/tinyasr) by Telegram; the code that runs it is ours.
 
 ## It shows what it explains
 
@@ -133,6 +133,22 @@ Open Mini chat over the conversation and ask the second question you have in min
 
 The button under the list of chats shows the service your chat uses, how much of its limit is gone and when it starts over; press it for the other services and the last seven days. Chat stats, in the plus menu, show what a chat has spent: the tokens of every reply, the share of each model, how much of it came from the cache and how full the context is. Compact chat, next to it, frees the context of a long conversation, and the app does the same by itself before the model's window fills.
 
+## Speak instead of typing
+
+Press the microphone and talk. The message field steps aside, your words gather above a ribbon that moves with your voice, and when you are done they fly into the field. Pause to think, go on, or throw it away. While the agent works, you can speak right in the message field.
+
+The speech model comes with the app, so it works without the internet and nothing you say leaves your computer. It knows English, Russian, Ukrainian, French, German, Spanish, Italian, Portuguese and Chinese, and finds out the language by itself after you have named yours once.
+
+![Words gathering over the ribbon while you speak](images/readme-voice.webp)
+
+## Every file it made, in one place
+
+Artifacts, in the sidebar, gather what the agent has made in all your chats: pages, documents, tables, pictures, sound and video, with the code kept apart. Each card shows the file itself, not an icon. Find one by its name or by its chat, open it, show it in its folder, or go to the message where it was made.
+
+Every chat has its own list too: the button at the top shows what the agent made there and what you sent. A chat locked with a password keeps its files out of the common page.
+
+![The Artifacts page with the files from all chats](images/readme-artifacts.webp)
+
 ## Show it a photo, a video, a PDF
 
 Photos, videos and files attach from the plus menu or by a drop. A video comes in like a photo: a model that takes video gets the file itself, up to 20 MB, and with any other the agent watches it frame by frame. A PDF is read as text, and its pages with photos, charts, formulas or scans are looked at as pictures.
@@ -169,7 +185,7 @@ Choose from the models available through your connected providers. You can also 
 
 ## The key stays on this computer
 
-OpenGhost works with ChatGPT, OpenAI, Claude, Grok, DeepSeek and OpenRouter: sign in with your ChatGPT or Grok account, or connect OpenAI, Claude, xAI, DeepSeek and OpenRouter with an API key. The Grok sign-in is in beta, and xAI decides which plans work in other apps. Keys and sign-ins are stored only on your machine, encrypted by the operating system, and the list of models comes from each provider itself. Any chat can also be locked with a password: it is real encryption on your computer, not a lock screen.
+OpenGhost works with ChatGPT, OpenAI, Claude, Grok, DeepSeek and OpenRouter: sign in with your ChatGPT or Grok account, or connect OpenAI, Claude, xAI, DeepSeek and OpenRouter with an API key. xAI decides which plans work in other apps. Keys and sign-ins are stored only on your machine, encrypted by the operating system, and the list of models comes from each provider itself. Any chat can also be locked with a password: it is real encryption on your computer, not a lock screen.
 
 ## What OpenGhost counts
 
@@ -198,6 +214,16 @@ npm start
 
 No Mac or Linux machine at hand? A fork can build both on GitHub: turn on Actions, open Build and press Run workflow. The files appear on the page of that run.
 
+## License
+
+OpenGhost is free for any use, your work included, and what you make with it is yours. From 2.0.0 on, these are the rules for its code and its design:
+
+- **The code** may be read, changed and used in parts, for noncommercial purposes only. Nobody may sell OpenGhost or a product made of it.
+- **The design, the name and the logo** are not free to take. Anything based on OpenGhost that you publish needs a design, a name and a logo of its own; a new name on our design is not enough.
+- **A copy for yourself** may keep our design, as long as you do not publish it or hand it on.
+
+The whole text is in [LICENSE](LICENSE): the PolyForm Noncommercial License for the code, and our own terms for the app and the design. Versions up to 1.6.5 stay under the MIT License. If you need something the license does not allow, write to openghostagent@gmail.com.
+
 ## Support the project
 
 OpenGhost is free. Testing it on real models costs money for every release, and sponsorship pays for exactly that: API time and the work on new versions. If the app is useful to you, you can [sponsor it on GitHub](https://github.com/sponsors/ANDRETRIPOL).
@@ -210,4 +236,4 @@ Thanks also to everyone who sent a pull request, taken or not: [@mike13kohler](h
 
 ## Building on OpenGhost
 
-If you are working on a project that is related to OpenGhost and uses "openghost" as part of its name, for example "openghost-dashboard" or "openghost-mobile", please add a note to your README to clarify that it is not built by the OpenGhost author and is not affiliated with him in any way.
+If you are working on a project that works with OpenGhost and uses "openghost" as part of its name, for example "openghost-dashboard" or "openghost-mobile", please add a note to your README to clarify that it is not built by the OpenGhost author and is not affiliated with him in any way. A changed copy of OpenGhost itself needs a name and a design of its own, see [License](#license).

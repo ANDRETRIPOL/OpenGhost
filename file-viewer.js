@@ -184,7 +184,7 @@ class FileViewer {
   this.dialog.querySelector('.file-viewer-icon').innerHTML = FileKinds.icon(info);
   this.dialog.querySelector('.file-viewer-name').textContent = item.name || '';
   const pages = item.pages ? t(item.pages === 1 ? 'attach.page' : 'attach.pages', { n: item.pages }) : '';
-  this.dialog.querySelector('.file-viewer-meta').textContent = [info.name, pages, item.size ? FileKinds.formatSize(item.size) : ''].filter(Boolean).join(' · ');
+  this.dialog.querySelector('.file-viewer-meta').textContent = [FileKinds.word(info), pages, item.size ? FileKinds.formatSize(item.size) : ''].filter(Boolean).join(' · ');
   this.dialog.querySelector('.viewer-count').textContent = many ? `${this.index + 1} / ${this.items.length}` : '';
   this.prev?.classList.toggle('is-hidden', this.index === 0);
   this.next?.classList.toggle('is-hidden', this.index === this.items.length - 1);

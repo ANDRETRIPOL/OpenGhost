@@ -132,7 +132,6 @@
   --attachment-note-bg: rgb(60, 60, 60);
   --attachment-note-hover-bg: rgb(80, 80, 80);
   --media-bg: rgb(20, 20, 20);
-  --drop-icon-base: rgb(30, 30, 30);
   --on-danger: rgb(20, 20, 20);
   --stage-ring: rgba(10, 10, 10, 0.6);
   --paint-shade-rgb: 0, 0, 0;
@@ -242,7 +241,6 @@
   --attachment-note-bg: rgb(228, 228, 228);
   --attachment-note-hover-bg: rgb(212, 212, 212);
   --media-bg: rgb(238, 238, 238);
-  --drop-icon-base: rgb(255, 255, 255);
   --on-danger: rgb(255, 255, 255);
   --stage-ring: rgba(250, 250, 250, 0.7);
   --paint-shade-rgb: 255, 255, 255;
@@ -3632,8 +3630,8 @@ html:is([data-picture], [data-texture]):not(.is-quick) .main.is-veiled > .thread
   color: rgb(var(--bubble-fg-rgb));
 }
 
-/* While it waits the message is still the user's to send at once or to take back into the field: two small buttons
-   stand under it, where its Copy stands once it is read, and go the moment the agent takes it. Its own tools come back
+/* While it waits the message is still the user's to send at once, to take back into the field or to throw away: three
+   small buttons stand under it, where its Copy stands once it is read, and go the moment the agent takes it. Its own tools come back
    in the same place then, and the leaving buttons lie over them as they fade, so nothing under it moves. */
 .message.is-queued > .message-tools {
   display: none;
@@ -6542,6 +6540,9 @@ h6.md-h {
 
 .queued-tool-label {
   min-width: 0;
+  /* Out of sight the words still reach past the button and over the ones beside it: there they must not take the pointer,
+     or Send now would open under a pointer on the cross, and be pressed in its place. */
+  pointer-events: none;
   /* Cut by the width alone: the words are trimmed to their capitals, and their tails hang below. */
   overflow-x: clip;
   overflow-y: visible;
@@ -12173,6 +12174,54 @@ html[data-field="own"] .composer {
   transition: opacity 0.16s ease, transform 0.24s ease, filter 0.16s ease, visibility 0s 0.2s;
 }
 
+/* So does whatever before it the long button would cover (send-button.js, makeRoom): the plus, the shield, the capsule.
+   Only while they go or come back have they a motion of their own, or one flying home from its menu would land twice. */
+.composer-tools > .is-making-room {
+  transition: opacity 0.2s ease, transform 0.32s cubic-bezier(0.3, 0.7, 0.2, 1), filter 0.2s ease, visibility 0s;
+}
+
+.composer-tools > .is-yielding {
+  opacity: 0;
+  transform: translateX(10px) scale(0.88);
+  filter: blur(3px);
+  visibility: hidden;
+}
+
+.composer-tools > .is-yielding.is-making-room {
+  transition: opacity 0.16s ease, transform 0.24s ease, filter 0.16s ease, visibility 0s 0.2s;
+}
+
+/* The capsule closes round the shield: the arc draws in to nothing. */
+.composer-pair.is-making-room {
+  transition: opacity 0.2s ease, transform 0.32s cubic-bezier(0.3, 0.7, 0.2, 1), filter 0.2s ease, visibility 0s, gap 0.32s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.composer-pair.is-making-room > .composer-economy {
+  transition: width 0.32s cubic-bezier(0.3, 0.7, 0.2, 1), opacity 0.2s ease, visibility 0s;
+}
+
+.composer-pair.is-brief {
+  gap: 0;
+}
+
+.composer-pair.is-brief > .composer-economy {
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.composer-pair.is-brief.is-making-room > .composer-economy {
+  transition: width 0.32s cubic-bezier(0.3, 0.7, 0.2, 1), opacity 0.16s ease, visibility 0s 0.2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer-tools > .is-making-room,
+  .composer-pair.is-making-room > .composer-economy {
+    transition: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .composer-effort,
   .composer-model,
@@ -14727,23 +14776,6 @@ html[data-field="own"] .composer {
   display: none;
 }
 
-/* A sign-in that is still being tried: said beside its name, quietly. */
-.settings-label:has(> .settings-beta) {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-
-.settings-beta {
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: rgba(var(--fg-rgb), 0.08);
-  color: var(--fg-secondary);
-  font-size: 11px;
-  font-weight: 550;
-}
-
 /* The code the service's page shows too, for the user to compare. */
 .settings-code {
   max-width: 220px;
@@ -15814,9 +15846,8 @@ html[data-field="own"] .composer {
 
 /* Icons and picture thumbnails take the same 32px, so the names line up. */
 .general-file .file-icon {
-  width: 25px;
-  height: 31px;
-  margin: 0 3.5px;
+  width: 32px;
+  height: 32px;
 }
 
 .general-file-thumb {
@@ -16520,54 +16551,17 @@ html[data-field="own"] .composer {
   overflow: visible;
 }
 
-.file-icon-page {
-  fill: rgba(var(--ft), 0.15);
-  stroke: rgba(var(--ft), 0.42);
-  stroke-width: 1;
-}
-
-.file-icon-fold {
-  fill: rgba(var(--ft), 0.34);
-}
-
-.file-icon-glyph .stroke {
+.file-icon-rim {
   fill: none;
-  stroke: rgb(var(--ft));
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  stroke: #fff;
+  stroke-opacity: 0.13;
 }
 
-.file-icon-glyph .fill {
-  fill: rgb(var(--ft));
-}
-
-.file-icon-ext {
-  fill: rgb(var(--ft));
+.file-icon-letters {
+  fill: currentColor;
   font-family: var(--font);
-  font-weight: 800;
-  letter-spacing: 0.02em;
-}
-
-/* The file colors are bright for the dark theme; on white their lines and letters go deeper. */
-[data-theme="light"] .file-icon {
-  --ft-ink: color-mix(in oklab, rgb(var(--ft)) 70%, black);
-}
-
-[data-theme="light"] .file-icon-page {
-  stroke: color-mix(in srgb, var(--ft-ink) 45%, transparent);
-}
-
-[data-theme="light"] .file-icon-fold {
-  fill: color-mix(in srgb, var(--ft-ink) 36%, transparent);
-}
-
-[data-theme="light"] .file-icon-glyph .stroke {
-  stroke: var(--ft-ink);
-}
-
-[data-theme="light"] :is(.file-icon-glyph .fill, .file-icon-ext) {
-  fill: var(--ft-ink);
+  font-weight: 760;
+  letter-spacing: -0.02em;
 }
 
 .composer-attachments {
@@ -16720,8 +16714,8 @@ html[data-field="own"] .composer {
 
 .attachment .file-icon,
 .file-card .file-icon {
-  width: 30px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
 }
 
 .attachment-text,
@@ -16966,7 +16960,7 @@ button.attachment-text {
 }
 
 .note-thumb .file-icon {
-  width: 19px;
+  width: 24px;
   height: 24px;
 }
 
@@ -17090,13 +17084,12 @@ button.attachment-text {
 }
 
 .drop-art .file-icon {
-  --file-icon-base: var(--drop-icon-base);
   position: absolute;
   top: 10px;
   left: 50%;
-  width: 64px;
-  height: 80px;
-  margin-left: -32px;
+  width: 72px;
+  height: 72px;
+  margin-left: -36px;
   filter: drop-shadow(0 10px 18px rgba(0, 0, 0, calc(0.5 * var(--shadow))));
   transform: translateY(16px) scale(0.8);
   transition: transform 0.6s cubic-bezier(0.34, 1.5, 0.64, 1);
@@ -17121,10 +17114,6 @@ button.attachment-text {
 .mini-main.is-dropping .drop-art .file-icon:nth-child(3) {
   transform: translate(46px, 8px) rotate(14deg);
   transition-delay: 0.08s;
-}
-
-.file-icon-base {
-  fill: var(--file-icon-base, transparent);
 }
 
 .drop-title {
@@ -19363,17 +19352,6 @@ html.is-quick .viewer {
   font-variant-numeric: tabular-nums;
 }
 
-.about-beta {
-  padding: 0 7px;
-  border-radius: 9px;
-  background: rgba(var(--fg-rgb), 0.08);
-  color: rgba(var(--fg-rgb), 0.72);
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 18px;
-  letter-spacing: 0.02em;
-}
-
 .about-text {
   margin-bottom: 10px;
 }
@@ -19485,6 +19463,18 @@ html.is-quick .viewer {
   color: var(--fg-tertiary);
   font-size: 12.5px;
   line-height: 18px;
+}
+
+.about-licence a {
+  color: var(--fg-secondary);
+  text-decoration: underline;
+  text-decoration-color: rgba(var(--fg-rgb), 0.24);
+  text-underline-offset: 3px;
+  transition: color 160ms ease;
+}
+
+.about-licence a:hover {
+  color: var(--fg-primary);
 }
 
 .about-rights {
@@ -22839,12 +22829,12 @@ html:root[data-theme="light"] .routine-model-menu {
   line-height: 18px;
 }
 
-/* The routines' clock in the group's head moves its minute hand a quarter round as the group folds, and back as it opens. */
+/* The routines' clock in the group's head moves its minute hand a quarter round as the group opens, and back as it folds. */
 .chats-folder.is-routines .glyph-routine .routine-minute {
   transition: transform 0.6s var(--motion-easing);
 }
 
-.chats-folder.is-routines.is-collapsed .glyph-routine .routine-minute {
+.chats-folder.is-routines:not(.is-collapsed) .glyph-routine .routine-minute {
   transform: rotate(90deg);
 }
 

@@ -4,3 +4,6 @@ dist/
 _site/
 .wrangler/
 server/stats/.sample.sql
+
+# The speech model's packs of languages: npm run voice brings them.
+voice/*.gz

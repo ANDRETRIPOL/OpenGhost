@@ -145,6 +145,8 @@ chatList = new ChatList({
   onMcp: MAIN_WINDOW && window.MCP?.available ? () => { settings.open(); settings.page('mcp'); } : null,
   // The Calendar row under it opens the calendar in small beside the sidebar, and closes it (calendar-peek.js).
   onCalendar: MAIN_WINDOW && window.CalendarStore?.available ? () => calendarPeek?.toggle() : null,
+  // The Artifacts row under it opens the page of the files the agents made (artifacts-page.js), and closes it.
+  onArtifacts: MAIN_WINDOW && window.openghost?.artifacts ? () => artifactsPage?.toggle() : null,
   // A fork of the whole chat, from its row's menu (chat.js).
   onFork: MAIN_WINDOW ? id => chat.forkChat(id) : null,
   onSplit: MAIN_WINDOW ? id => splitView?.open(id) : null,
@@ -157,12 +159,31 @@ if (MAIN_WINDOW) {
   if (window.MCP?.available) MCP.load();
   if (window.Plugins?.available) Plugins.load();
 }
+// The files the agents made: a page of all of them in the chat's place, and each chat's own from a button at its top right.
+let artifactsPage = null, chatFiles = null;
+if (MAIN_WINDOW && window.openghost?.artifacts) {
+  artifactsPage = window.artifactsPage = new ArtifactsPage({
+    main, list: chatList, library,
+    onChat: async file => { workspaceMode?.followRecord(library.chat(file.chat)); await chat.open(file.chat); if (file.index >= 0) chat.showSaid({ m: file.index, text: file.name, marks: [] }); },
+  });
+  chatFiles = new ChatFiles({ chat, main });
+  for (const name of ['open', 'newChat']) {
+    const was = chat[name].bind(chat);
+    chat[name] = (...args) => { artifactsPage.close(); return was(...args); };
+  }
+}
 // The calendar: in small beside the sidebar (calendar-peek.js), and its page over the chat (calendar.js) one press
 // further. Opening a chat or starting a new one puts either away.
 let calendarPage = null, calendarPeek = null;
 if (MAIN_WINDOW && window.CalendarStore?.available) {
   calendarPage = new CalendarPage({ main, list: chatList });
   calendarPeek = window.calendarPeek = new CalendarPeek({ page: calendarPage, main, list: chatList });
+  // One page stands in the chat's place at a time.
+  if (artifactsPage) {
+    const page = calendarPage.open.bind(calendarPage), files = artifactsPage.open.bind(artifactsPage);
+    calendarPage.open = (...args) => { artifactsPage.close(); return page(...args); };
+    artifactsPage.open = (...args) => { calendarPage.close(); calendarPeek.close(); return files(...args); };
+  }
   for (const name of ['open', 'newChat']) {
     const was = chat[name].bind(chat);
     chat[name] = (...args) => { calendarPage.close(); calendarPeek.close(); return was(...args); };
@@ -289,6 +310,7 @@ if (MAIN_WINDOW) {
   settings.watch(() => scenarios.sync());
 }
 new ComposerSettings({ root: document.querySelector('#settings-composer'), predictions: Predictions, scenarios });
+new VoiceSettings(document.querySelector('#settings-composer'));
 effortSlider = new EffortSlider({
   button: document.querySelector('.composer-effort'),
   panel: document.querySelector('.effort-panel'),
@@ -346,6 +368,25 @@ async function createRoutine({ text, rule, model, effort }) {
 }
 
 document.querySelector('.sidebar-settings').addEventListener('settings-open', () => settings.open());
+
+// A closed dialog gives the keyboard back to the field it was opened from, but not the caret, once a field of the dialog
+// had it: the field looked ready and nothing typed arrived. The caret goes back where it stood. Its place is read
+// before the dialog closes: once the field has the keyboard again, it no longer knows it.
+const openedFrom = new WeakMap();
+document.addEventListener('beforetoggle', ({ target, newState }) => {
+  if (!(target instanceof HTMLDialogElement)) return;
+  if (newState === 'open') {
+    openedFrom.delete(target);
+    if (document.activeElement instanceof HTMLTextAreaElement) openedFrom.set(target, { field: document.activeElement });
+    return;
+  }
+  const from = openedFrom.get(target);
+  if (from) from.caret = [from.field.selectionStart, from.field.selectionEnd, from.field.selectionDirection];
+}, true);
+document.addEventListener('close', ({ target }) => {
+  const { field, caret } = openedFrom.get(target) || {};
+  if (caret && document.activeElement === field) field.setSelectionRange(...caret);
+}, true);
 
 document.querySelector('.sidebar-new-chat').addEventListener('add', () => {
   if (splitView) splitView.newChat();
@@ -407,6 +448,7 @@ const composerImprove = window.ComposerImprove ? new ComposerImprove({
   onDraft: () => { keepUnsent(); },
 }) : null;
 window.composerImprove = composerImprove;
+new VoiceInput({ composer, input: composerInput, text: composerText, words: () => (chat.active?.record && library.titleOf?.(chat.active.record)) || '' });
 
 if (MAIN_WINDOW && window.WorkspaceMode) {
   const switchEl = document.querySelector('.workspace-switch');
@@ -579,6 +621,7 @@ function syncAll() {
   effortSlider?.lock(chat.busy);
   notepad?.sync();
   routinePanel?.sync();
+  chatFiles?.sync();
   planIsland?.sync();
   helperIsland?.sync();
   sidePanels?.sync(focused.activeId);

@@ -1,7 +1,7 @@
 // The website is plain files (site/build.cjs); only release.json is made here, so the page always offers the newest
 // version without being put out again. GitHub is asked at most once in ten minutes; when it does not answer, the
 // file made with the site stands in.
-const RELEASES = 'https://api.github.com/repos/ANDRETRIPOL/OpenGhost/releases?per_page=20';
+const RELEASES = 'https://api.github.com/repositories/1387462962/releases?per_page=20';
 const KEEP = 600;
 
 // The highest version among the releases that are out, betas included: GitHub's own "latest" leaves those out.
@@ -13,7 +13,7 @@ export function newest(releases) {
 }
 
 // How many stars the repository has, asked as rarely as the release.
-const REPOSITORY = 'https://api.github.com/repos/ANDRETRIPOL/OpenGhost';
+const REPOSITORY = 'https://api.github.com/repositories/1387462962';
 
 export default {
  async fetch(request, env) {

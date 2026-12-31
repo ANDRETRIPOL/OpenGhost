@@ -1,0 +1,1010 @@
+/* The files the agents made: their page (artifacts-page.js), a chat's own list (artifacts-chat.js) and how each file looks
+   small (artifacts-look.js). */
+.arts {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--chat-bg);
+  color: var(--fg-primary);
+  container-type: inline-size;
+  --side: max(36px, (100% - 1180px) / 2);
+}
+
+.arts[hidden] {
+  display: none;
+}
+
+.main.is-artifacts > :is(.thread-view, .composer, .welcome, .notes-pill, .routines-pill, .plan-island, .helper-island, .browser-tools, .drop-zone) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.24s ease, scale 0.42s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 0.42s;
+}
+
+.main.is-artifacts > :is(.thread-view, .composer) {
+  scale: 0.985;
+}
+
+/* The row in the sidebar, open, is the active one. */
+.chats-folder.is-artifacts.is-open .chats-folder-head {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="light"] .chats-folder.is-artifacts.is-open .chats-folder-head {
+  background: rgba(255, 255, 255, 0.74);
+}
+
+.chats.is-artifacts-open .chats-list .chat-row.is-active {
+  background: none;
+  box-shadow: none;
+}
+
+.glyph-sheets .sheet-back {
+  transition: transform 0.4s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.chats-folder.is-artifacts .chats-folder-head:hover .sheet-back {
+  transform: translate(3px, 3px);
+}
+
+.arts-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 20px;
+  padding: 58px var(--side) 0;
+}
+
+.arts-head h1 {
+  margin: 0;
+  font-size: 25px;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  line-height: 32px;
+}
+
+.arts-find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(230px, 42cqw);
+  height: 34px;
+  margin-left: auto;
+  padding: 0 6px 0 13px;
+  border-radius: 17px;
+  background: rgba(var(--fg-rgb), 0.065);
+  color: rgba(var(--fg-rgb), 0.5);
+  cursor: text;
+  transition: background-color 0.2s ease;
+}
+
+.arts-find:focus-within {
+  background: rgba(var(--fg-rgb), 0.1);
+}
+
+.arts-find > svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+.arts-find input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--fg-primary);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.arts-find input::placeholder {
+  color: rgba(var(--fg-rgb), 0.5);
+}
+
+.arts-clear {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.arts-clear[hidden] {
+  display: none;
+}
+
+.arts-clear:hover {
+  background: rgba(var(--fg-rgb), 0.1);
+  color: var(--fg-primary);
+}
+
+.arts-clear svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* The shelf: a tile for each kind, with its sign and how many there are. The one picked is lit in its own colour. */
+.arts-shelf {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  padding: 20px var(--side) 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.arts-tile {
+  --tile: #8a8f9a;
+  position: relative;
+  flex: 1 0 104px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  height: 84px;
+  padding: 12px 13px 11px;
+  border: 0;
+  border-radius: 17px;
+  outline: none;
+  background: rgba(var(--fg-rgb), 0.045);
+  color: rgba(var(--fg-rgb), 0.66);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 540;
+  line-height: 18px;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.35s ease, box-shadow 0.35s ease, color 0.3s ease, transform 0.4s cubic-bezier(0.3, 1.4, 0.4, 1);
+}
+
+.arts-tile .file-icon {
+  width: 30px;
+  height: 30px;
+  transition: transform 0.45s cubic-bezier(0.3, 1.5, 0.4, 1);
+}
+
+.arts-tile:hover {
+  background: rgba(var(--fg-rgb), 0.075);
+  transform: translateY(-2px);
+}
+
+.arts-tile:active {
+  transform: scale(0.98);
+}
+
+.arts-tile:hover .file-icon {
+  transform: scale(1.05);
+}
+
+.arts-tile-count {
+  position: absolute;
+  top: 11px;
+  right: 14px;
+  color: rgba(var(--fg-rgb), 0.32);
+  font-size: 23px;
+  font-weight: 620;
+  letter-spacing: -0.03em;
+  line-height: 30px;
+  font-variant-numeric: tabular-nums;
+  transition: color 0.3s ease;
+}
+
+.arts-tile.is-on {
+  background: color-mix(in srgb, var(--tile) 34%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tile) 62%, transparent);
+  color: var(--fg-primary);
+}
+
+.arts-tile.is-on .arts-tile-count {
+  color: rgba(var(--fg-rgb), 0.94);
+}
+
+.arts-tile.is-none:not(.is-on) .file-icon {
+  opacity: 0.45;
+}
+
+.arts-tile:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.arts-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--side) 40px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  outline: none;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.arts-room {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.arts-room > .scrollbar {
+  right: 3px;
+}
+
+.arts-day {
+  margin: 12px 0 10px;
+  color: rgba(var(--fg-rgb), 0.5);
+  font-size: 13px;
+  font-weight: 560;
+  line-height: 18px;
+}
+
+.arts-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px 16px;
+  margin-bottom: 20px;
+}
+
+@container (width < 960px) {
+  .arts-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container (width < 680px) {
+  .arts-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (width < 400px) {
+  .arts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.arts-none {
+  margin: 0;
+  padding: 12vh 20px 0;
+  color: rgba(var(--fg-rgb), 0.5);
+  font-size: 15px;
+  text-align: center;
+}
+
+.arts-end {
+  height: 1px;
+}
+
+.art {
+  min-width: 0;
+  outline: none;
+  cursor: pointer;
+}
+
+.art-look {
+  position: relative;
+  aspect-ratio: 16 / 10.4;
+  border-radius: 14px;
+  background: rgba(var(--fg-rgb), 0.045);
+  transition: box-shadow 0.3s ease, transform 0.45s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+
+.art-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.art-look::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.08);
+  pointer-events: none;
+}
+
+.art:hover .art-look,
+.art:focus-visible .art-look {
+  box-shadow: 0 14px 30px rgba(0, 0, 0, calc(0.34 * var(--shadow)));
+  transform: translateY(-3px);
+}
+
+.art:focus-visible .art-look::after {
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+
+.art-acts {
+  position: absolute;
+  z-index: 1;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 13px;
+  background: rgba(26, 26, 29, 0.82);
+  color: #fff;
+  opacity: 0;
+  transform: translateY(7px) scale(0.94);
+  transition: opacity 0.18s ease, transform 0.32s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+.art:hover .art-acts,
+.art:focus-within .art-acts {
+  opacity: 1;
+  transform: none;
+}
+
+.art-act {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 27px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  outline: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.art-act:hover,
+.art-act:focus-visible {
+  background: rgba(255, 255, 255, 0.17);
+}
+
+.art-act svg {
+  width: 15px;
+  height: 15px;
+}
+
+.art-foot {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 10px;
+}
+
+.art-sign .file-icon {
+  width: 28px;
+  height: 28px;
+}
+
+.art-text {
+  min-width: 0;
+}
+
+.art-name {
+  display: flex;
+  font-size: 13.8px;
+  font-weight: 550;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.art-base {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.art-ext {
+  flex: none;
+  color: rgba(var(--fg-rgb), 0.44);
+  font-weight: 450;
+}
+
+.art-from {
+  overflow: hidden;
+  color: rgba(var(--fg-rgb), 0.48);
+  font-size: 12.4px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.art.is-gone :is(.art-frame, .art-sign, .art-name) {
+  opacity: 0.4;
+}
+
+.art.is-gone:hover .art-look {
+  box-shadow: none;
+  transform: none;
+}
+
+/* ---- How a file looks, small. A sheet of paper stays paper on the dark theme too. */
+.look-sign {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.look-sign .file-icon {
+  width: 44px;
+  height: 44px;
+  opacity: 0.5;
+}
+
+.look-shot {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.look-sheet {
+  position: absolute;
+  top: 11%;
+  left: 50%;
+  box-sizing: border-box;
+  width: 62%;
+  height: 120%;
+  padding: 6.5% 6.5% 0;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #fbfaf7;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+  color: #3a3833;
+  font-size: 6.4px;
+  line-height: 1.55;
+  translate: -50% 0;
+}
+
+.look-sheet :is(p, strong) {
+  display: block;
+  margin: 0 0 2px;
+  overflow-wrap: anywhere;
+}
+
+.look-sheet strong {
+  margin-bottom: 4px;
+  color: #26241f;
+  font-size: 9px;
+  font-weight: 680;
+  line-height: 1.25;
+}
+
+.look-sheet i {
+  display: block;
+  height: 4px;
+}
+
+.look-table {
+  position: absolute;
+  inset: 13px -1px -1px 13px;
+  display: grid;
+  grid-template-columns: 1.4fr repeat(calc(var(--columns) - 1), 1fr);
+  grid-auto-rows: 18px;
+  overflow: hidden;
+  border-radius: 7px 0 0;
+  background: #fbfbfa;
+  color: #33383a;
+  font-size: 8px;
+  line-height: 18px;
+}
+
+.look-table span {
+  padding: 0 6px;
+  overflow: hidden;
+  border-right: 1px solid #e3e6e4;
+  border-bottom: 1px solid #e3e6e4;
+  white-space: nowrap;
+}
+
+.look-table .is-head {
+  background: #dcebe2;
+  font-weight: 650;
+}
+
+.look-slide {
+  position: absolute;
+  inset: 13px;
+  padding: 8% 7%;
+  overflow: hidden;
+  border-radius: 7px;
+  background: #22313a;
+  color: #eef2f1;
+}
+
+.look-slide strong {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.look-slide p {
+  margin: 0 0 3px;
+  color: rgba(238, 242, 241, 0.7);
+  font-size: 7.6px;
+  line-height: 1.4;
+}
+
+.look-wave {
+  position: absolute;
+  inset: 0 12%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.look-wave i {
+  flex: 1;
+  max-width: 3px;
+  border-radius: 2px;
+  background: #b07aa3;
+}
+
+.look-code {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 12px 13px;
+  overflow: hidden;
+  color: rgba(var(--fg-rgb), 0.62);
+  font: 500 7.8px/1.62 var(--mono-font);
+  white-space: pre;
+}
+
+/* ---- A chat's own files. The button in the chat's top right capsule, and the panel that grows out of it. */
+/* The first in the capsule, whatever is put into it later. */
+.files-toggle {
+  order: -1;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--icon-button-size, 26px);
+  height: var(--icon-button-size, 26px);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  outline: none;
+  background: var(--icon-button-bg, transparent);
+  color: rgba(var(--fg-rgb), 0.78);
+  cursor: pointer;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.files-toggle[hidden] {
+  display: none;
+}
+
+.files-toggle:hover {
+  color: var(--fg-primary);
+}
+
+.files-toggle:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.files-toggle svg {
+  width: 18px;
+  height: 18px;
+  overflow: visible;
+}
+
+.files-back {
+  transition: transform 0.4s cubic-bezier(0.3, 1.5, 0.4, 1);
+}
+
+.files-toggle:hover .files-back {
+  transform: translate(1.6px, 1.6px);
+}
+
+.browser-tools:has(> :not([hidden]) ~ :not([hidden]) ~ :not([hidden])) {
+  width: 100px;
+}
+
+.main:has(> .browser-tools > :not([hidden]) ~ :not([hidden]) ~ :not([hidden])) > .routines-pill {
+  right: calc(var(--toggle-inset) + 4px + 100px + 8px);
+}
+
+/* The panel stands where the capsule was: it dissolves as the panel comes and is back as it goes. */
+.browser-tools {
+  transition: opacity 0.26s ease 0.08s;
+}
+
+.browser-tools.is-files {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease 0.06s;
+}
+
+.files {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--fg-primary);
+}
+
+.files-pane {
+  --glass-shade: 0 0 0 0 transparent;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  border-radius: 26px;
+}
+
+.files-shade {
+  position: absolute;
+  inset: 0;
+  border-radius: 26px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, calc(0.42 * var(--shadow))), 0 6px 18px rgba(0, 0, 0, calc(0.2 * var(--shadow)));
+  pointer-events: none;
+}
+
+html:root:not([data-theme="light"]) .files-pane.glass-lens {
+  --glass-fill: rgba(56, 56, 61, 0.72);
+  --glass-backdrop: blur(38px) saturate(1.8);
+  --glass-rim: rgba(255, 255, 255, 0.17);
+}
+
+html:root[data-theme="light"] .files-pane.glass-lens {
+  --glass-fill: rgba(255, 255, 255, 0.76);
+  --glass-backdrop: blur(38px) saturate(1.7);
+  --glass-rim: rgba(20, 30, 60, 0.12);
+}
+
+.files-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 52px;
+  padding: 0 14px 0 20px;
+}
+
+.files-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 630;
+  letter-spacing: -0.015em;
+}
+
+.files-close {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  outline: none;
+  background: rgba(var(--fg-rgb), 0.09);
+  color: rgba(var(--fg-rgb), 0.85);
+  cursor: pointer;
+}
+
+.files-close:hover {
+  background: rgba(var(--fg-rgb), 0.15);
+}
+
+.files-close:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.files-close svg {
+  width: 15px;
+  height: 15px;
+}
+
+.files-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 12px 13px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.files-hero {
+  position: relative;
+  height: 176px;
+  margin-bottom: 7px;
+  overflow: hidden;
+  border-radius: 17px;
+  background: rgba(var(--fg-rgb), 0.06);
+}
+
+.files-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.1);
+  pointer-events: none;
+}
+
+.files-look {
+  position: absolute;
+  inset: 0;
+}
+
+.files-hero .look-sign {
+  bottom: 54px;
+}
+
+.files-open {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  outline: none;
+  background: none;
+  cursor: pointer;
+}
+
+.files-open:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+
+.files-cap {
+  position: absolute;
+  inset: auto 7px 7px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 13px;
+  background: rgba(30, 27, 25, 0.66);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  color: #fff;
+  pointer-events: none;
+}
+
+.files-cap small {
+  color: rgba(255, 255, 255, 0.74);
+}
+
+.files-sign {
+  position: relative;
+  flex: none;
+  pointer-events: none;
+}
+
+.files-sign .file-icon {
+  width: 36px;
+  height: 36px;
+}
+
+.files-cap .files-sign .file-icon {
+  width: 34px;
+  height: 34px;
+}
+
+.files-text {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  pointer-events: none;
+}
+
+.files-text :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.files-text strong {
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 19px;
+}
+
+.files-text small {
+  font-size: 12.4px;
+  line-height: 16px;
+}
+
+.files-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 8px;
+  border-radius: 15px;
+  transition: background-color 0.2s ease;
+}
+
+.files-row:hover,
+.files-row:focus-within {
+  background: rgba(var(--fg-rgb), 0.085);
+}
+
+.files-row small {
+  color: rgba(var(--fg-rgb), 0.56);
+}
+
+.files-row.is-gone :is(.files-sign, strong) {
+  opacity: 0.45;
+}
+
+.files-row.is-gone .files-act:not([data-act="chat"]) {
+  display: none;
+}
+
+.files-acts {
+  position: relative;
+  display: none;
+  flex: none;
+  gap: 1px;
+  pointer-events: auto;
+}
+
+:is(.files-row, .files-hero):is(:hover, :focus-within) .files-acts {
+  display: flex;
+}
+
+.files-act {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  outline: none;
+  background: none;
+  color: inherit;
+  opacity: 0.82;
+  cursor: pointer;
+}
+
+.files-act:hover,
+.files-act:focus-visible {
+  background: rgba(var(--fg-rgb), 0.13);
+  opacity: 1;
+}
+
+.files-cap .files-act:hover,
+.files-cap .files-act:focus-visible {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.files-act svg {
+  width: 16px;
+  height: 16px;
+}
+
+.files-more {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px 0 9px;
+  border: 0;
+  border-radius: 12px;
+  outline: none;
+  background: none;
+  color: rgba(var(--fg-rgb), 0.6);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 540;
+  cursor: pointer;
+}
+
+.files-more:hover {
+  background: rgba(var(--fg-rgb), 0.07);
+  color: var(--fg-primary);
+}
+
+.files-more:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.files-more i,
+.files-label i {
+  margin-left: auto;
+  color: rgba(var(--fg-rgb), 0.44);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.files-chevron {
+  width: 11px;
+  height: 11px;
+  transition: rotate 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.files-more.is-open .files-chevron {
+  rotate: 90deg;
+}
+
+.files-label {
+  display: flex;
+  padding: 12px 10px 7px 9px;
+  color: rgba(var(--fg-rgb), 0.6);
+  font-size: 13px;
+  font-weight: 560;
+  line-height: 18px;
+}
+
+.files-given {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+  gap: 9px;
+  padding: 0 6px 3px;
+}
+
+.files-gift {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 15px;
+  outline: none;
+  background: rgba(var(--fg-rgb), 0.07);
+  cursor: pointer;
+  transition: transform 0.4s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.files-gift:hover {
+  transform: translateY(-3px);
+}
+
+.files-gift:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.files-gift img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.files-gift .file-icon {
+  width: 38px;
+  height: 38px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .main.is-artifacts > *,
+  .arts-tile,
+  .arts-tile .file-icon,
+  .art-look,
+  .art-acts,
+  .files-gift,
+  .files-back,
+  .browser-tools {
+    transition: none;
+  }
+}

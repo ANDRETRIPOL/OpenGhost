@@ -95,7 +95,7 @@ async function main() {
    const prompt = (await chat.system({ record: {} })).join('\n');
    check(`${provider}/${agent ? 'agent' : 'chat'} receives native-chart defaults and the explicit-artifact exception`, prompt.includes('The built-in drawing engine is the default') && prompt.includes('when the user explicitly asks for that artifact') && prompt.includes('not only the final answer'));
    check(`${provider}/${agent ? 'agent' : 'chat'} receives colored-heading and tool-boundary guidance`, prompt.includes('automatically gives these headings different highlight colors') && prompt.includes('Before a tool call, finish and close'));
-   if (agent) check(`${provider}: short tool introductions do not forbid rich progress messages`, prompt.includes('not a plain-text-only limit') && prompt.includes('do not invent progress percentages'));
+   if (agent) check(`${provider}: messages between steps may be rich, and tell what was found instead of announcing steps`, prompt.includes('not limited to plain text') && prompt.includes('talk to them about the work, not about the steps') && prompt.includes('never go silent through a long series of steps') && !prompt.includes('Before every tool call') && prompt.includes('do not invent progress percentages'));
    if (['openai', 'chatgpt'].includes(provider)) check(`${provider}/${agent ? 'agent' : 'chat'}: the final formatting reminder also covers progress and native output`, prompt.includes('Check every visible reply, including intermediate messages before tools') && prompt.includes('not HTML or a preview server'));
   }
  }

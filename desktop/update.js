@@ -19,11 +19,13 @@ const crypto = require('node:crypto');
 const { Readable, Transform } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 
-const REPO = 'ANDRETRIPOL/OpenGhost';
-// The newest few: the releases are all marked as previews, and GitHub's "latest" leaves previews out.
-const RELEASES = `https://api.github.com/repos/${REPO}/releases?per_page=5`;
-const DOWNLOADS = `https://github.com/${REPO}/releases/download/`;
-const PAGES = `https://github.com/${REPO}/releases/`;
+// The project by its number at GitHub, which stays its own whatever the project or its owner is called. By name, an
+// owner who takes another one leaves every app behind, and whoever takes the old name could offer them a file.
+const PROJECT = 1387462962;
+// The newest few: before 2.0.0 the releases were marked as previews, which GitHub's "latest" leaves out.
+const RELEASES = `https://api.github.com/repositories/${PROJECT}/releases?per_page=5`;
+// Where a release's page and its files stand; the owner and the project are named as they are called now.
+const PLACE = /^https:\/\/github\.com\/[\w-]+\/[\w.-]+\/releases\//;
 // first: the look after the start; every: the looks after it; wait: how often a button pressed while an agent works
 // asks again whether it has finished.
 const TIMES = { first: 30 * 1000, every: 3 * 60 * 60 * 1000, wait: 2000 };
@@ -48,9 +50,10 @@ function pick(releases, platform, current) {
   if (!release || release.draft || !/^\d+\.\d+\.\d+$/.test(version) || !newer(version, current) || (best && !newer(version, best.version))) continue;
   const page = String(release.html_url || '');
   const file = (Array.isArray(release.assets) ? release.assets : []).find(asset => FILES[platform]?.test(asset?.name) && asset.state === 'uploaded');
-  if (!page.startsWith(PAGES) || !file) continue;
+  const place = PLACE.exec(page)?.[0];
+  if (!place || !file) continue;
   const url = String(file.browser_download_url || ''), sum = SUM.exec(file.digest || '')?.[1].toLowerCase() || '';
-  if (platform !== 'linux' && (!sum || !url.startsWith(DOWNLOADS) || !/^[\w.-]+$/.test(file.name))) continue;
+  if (platform !== 'linux' && (!sum || !url.startsWith(`${place}download/`) || !/^[\w.-]+$/.test(file.name))) continue;
   best = { version, name: file.name, url, size: Number(file.size) || 0, sum, page };
  }
  return best;

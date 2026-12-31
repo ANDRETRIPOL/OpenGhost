@@ -117,6 +117,9 @@ async function main() {
   assert.equal(xlsxRead.office, 'xlsx');
   assert.equal(xlsxRead.sheets, 2);
   assert.ok(xlsxRead.text.includes('## Sheet: Расходы'));
+  // The headers stand over the rows: they were lost, as the tool names them otherwise than the builder did.
+  assert.ok(xlsxRead.text.includes('| Статья | Сумма | Оплачено |'));
+  assert.ok(xlsxRead.text.includes('| Показатель | Значение |'));
   assert.ok(xlsxRead.text.includes('| Аренда | 120000 | TRUE |'));
   assert.ok(xlsxRead.text.includes('=SUM(B2:B3)'));
   assert.ok(xlsxRead.text.includes('## Sheet: Сводка'));

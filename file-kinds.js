@@ -20,29 +20,41 @@ const TONES = {
  gray: '168, 170, 180',
 };
 
-const GLYPHS = {
- code: '<path class="stroke" d="M13.2 16.2 10.5 19l2.7 2.8M18.8 16.2l2.7 2.8-2.7 2.8M16.9 15l-1.8 8"/>',
- braces: '<path class="stroke" d="M13.6 14.6c-1.3 0-1.9.6-1.9 1.8v.9c0 .9-.4 1.5-1.2 1.7.8.2 1.2.8 1.2 1.7v.9c0 1.2.6 1.8 1.9 1.8M18.4 14.6c1.3 0 1.9.6 1.9 1.8v.9c0 .9.4 1.5 1.2 1.7-.8.2-1.2.8-1.2 1.7v.9c0 1.2-.6 1.8-1.9 1.8"/>',
- terminal: '<path class="stroke" d="M11.2 16l3 3-3 3M16.2 22.4h4.6"/>',
- text: '<path class="stroke" d="M11 15.4h10M11 18.6h10M11 21.8h6.4"/>',
- sheet: '<path class="stroke" d="M11 15h10v8H11zM11 19h10M15.4 15v8"/>',
- slides: '<path class="stroke" d="M10.6 14.8h10.8v6.8H10.6zM16 21.6v2.2M13.6 23.8h4.8"/>',
- pdf: '<path class="stroke" d="M11 15.4h10M11 18.6h10M11 21.8h10"/>',
- image: '<path class="fill" d="M10.6 23.2l3.4-4 2.4 2.5 1.9-1.9 3.1 3.4z"/><circle class="fill" cx="19" cy="15.9" r="1.5"/>',
- audio: '<path class="stroke" d="M14.6 22.2v-6.8l6-1.4v6.6"/><circle class="fill" cx="13.1" cy="22.2" r="1.6"/><circle class="fill" cx="19.1" cy="20.6" r="1.6"/>',
- video: '<path class="fill" d="M14 15.3c0-.6.7-1 1.2-.7l5.6 3.7c.5.3.5 1 0 1.4l-5.6 3.7c-.5.3-1.2 0-1.2-.7z"/>',
- archive: '<path class="stroke" d="M16 12.6v1.4M16 15.4v1.4M16 18.2v1.4"/><path class="stroke" d="M14.7 21h2.6v2.8h-2.6z"/>',
- font: '<path class="stroke" d="M11.6 23.4 15.1 14.6h1.8l3.5 8.8M12.9 20.4h6.2"/>',
- binary: '<path class="stroke" d="M16 14l4.6 2.5v5L16 24l-4.6-2.5v-5zM11.4 16.5 16 19l4.6-2.5M16 19v5"/>',
- book: '<path class="stroke" d="M10.8 15.4c1.9-.7 3.6-.5 5.2.7 1.6-1.2 3.3-1.4 5.2-.7v7.6c-1.9-.7-3.6-.5-5.2.7-1.6-1.2-3.3-1.4-5.2-.7zM16 16.1v7.6"/>',
+// The sign of a file: a matt tile in the colour of its kind, and on it a picture of what the file is. `ground` and `ink` are
+// the same on the dark theme and on the light one, so a file is known by its colour in both.
+const SIGNS = {
+ page: { ground: '#C4633F', ink: '#FFE9DD', art: '<rect x="7.2" y="8.6" width="17.6" height="14.8" rx="3" stroke="currentColor" stroke-width="1.9" fill="none"/><path d="M7.4 13.1h17.2" stroke="currentColor" stroke-width="1.9"/><circle cx="10.4" cy="10.9" r=".95" fill="currentColor"/><circle cx="13.3" cy="10.9" r=".95" fill="currentColor"/><path d="M11 17.2h5.4M11 20h3.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><rect x="18.6" y="16.2" width="3.4" height="4.6" rx="1" fill="currentColor"/>' },
+ doc: { ground: '#3F6B9E', ink: '#E2EEFB', art: '<path d="M9 9.8h8.4" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><path d="M9 14.7h14M9 18.6h14M9 22.5h8.6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" opacity=".82"/>' },
+ sheet: { ground: '#3E7D5C', ink: '#DDF3E6', art: '<rect x="7.4" y="8.4" width="17.2" height="15.2" rx="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor" stroke-width="1.9"/><path d="M7.4 13.3h17.2M7.4 18.4h17.2M13.4 13.3v10.3" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.3 9.3h15.4v3.2H8.3z" fill="currentColor"/>' },
+ slides: { ground: '#B98432', ink: '#FFF0D6', art: '<rect x="6.8" y="7.6" width="18.4" height="12.8" rx="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor" stroke-width="1.9"/><path d="M11.4 16.6v-2.2M16 16.6v-5M20.6 16.6v-3.4" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><path d="M16 20.4v2.4M12.6 24.4l3.4-1.6 3.4 1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor" stroke-width="1.9"/>' },
+ pdf: { ground: '#A8433F', ink: '#FFE3E0', art: '<path fill="currentColor" d="M6.1 12.1h3.5c1.9 0 3.1 1.1 3.1 2.8s-1.2 2.8-3.1 2.8H8.2v2.3H6.1zm2.1 1.7v2.2h1.2c.8 0 1.2-.4 1.2-1.1s-.4-1.1-1.2-1.1zM13.5 12.1h3.1c2.4 0 3.9 1.5 3.9 3.95S19 20 16.6 20h-3.1zm2.1 1.8v4.3h.9c1.3 0 1.9-.8 1.9-2.15s-.6-2.15-1.9-2.15zM21.5 12.1h5.1v1.8h-3v1.5h2.7v1.75h-2.7V20h-2.1z"/>' },
+ image: { ground: '#3B7E86', ink: '#DBF3F4', art: '<rect x="7" y="8" width="18" height="16" rx="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor" stroke-width="1.9"/><circle cx="12.3" cy="13.1" r="1.9" fill="currentColor"/><path d="M8.2 21.9l5-4.7 2.9 2.6 3.6-4.3 4.2 4.6v1.2a1.9 1.9 0 0 1-1.9 1.9H10.1a1.9 1.9 0 0 1-1.9-1.3z" fill="currentColor"/>' },
+ audio: { ground: '#8C5380', ink: '#FBE4F5', art: '<path d="M8 14.2v3.6M12 11v10M16 7.8v16.4M20 11.8v8.4M24 14.2v3.6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>' },
+ video: { ground: '#6A58A3', ink: '#EBE5FD', art: '<path d="M12.2 9.9v12.2c0 .9 1 1.5 1.8 1l9.6-6.1c.7-.5.7-1.5 0-2L14 8.9c-.8-.5-1.8.1-1.8 1z" fill="currentColor"/>' },
+ code: { ground: '#4A5260', ink: '#E6EAF1', art: '<path d="M12 11.2 7.2 16l4.8 4.8M20 11.2l4.8 4.8-4.8 4.8M17.7 9l-3.4 14" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor" stroke-width="2.2"/>' },
+ data: { ground: '#6B6250', ink: '#F2ECDD', art: '<path d="M13.4 8.4h-.9c-1.7 0-2.5.9-2.5 2.5v2.5c0 1.5-.7 2.3-2.2 2.6 1.5.3 2.2 1.1 2.2 2.6v2.5c0 1.6.8 2.5 2.5 2.5h.9M18.6 8.4h.9c1.7 0 2.5.9 2.5 2.5v2.5c0 1.5.7 2.3 2.2 2.6-1.5.3-2.2 1.1-2.2 2.6v2.5c0 1.6-.8 2.5-2.5 2.5h-.9" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor" stroke-width="2.1"/><circle cx="16" cy="16" r="1.4" fill="currentColor"/>' },
+ terminal: { ground: '#33383F', ink: '#DCE6DC', art: '<path d="M8.6 10.6 14 16l-5.4 5.4M16.4 21.6h7" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor" stroke-width="2.4"/>' },
+ text: { ground: '#6A6F78', ink: '#F0F1F3', art: '<path d="M8.4 11h15.2M8.4 16h15.2M8.4 21h9.4" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>' },
+ archive: { ground: '#7A6248', ink: '#F5E8D8', art: '<path d="M16 7v2.2M16 11.4v2.2M16 15.8v1.2" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect x="12.7" y="18" width="6.6" height="7" rx="2" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="21.5" r=".9" fill="currentColor"/>' },
+ font: { ground: '#565A66', ink: '#ECEDF2', art: '<path d="M7.6 22.4 13 9.6l5.4 12.8M9.5 18.2h7" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor" stroke-width="2.1"/><path d="M24.6 16.6v5.8M24.6 19.5a2.7 2.9 0 1 1-5.4 0 2.7 2.9 0 0 1 5.4 0z" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor" stroke-width="1.9"/>' },
+ book: { ground: '#7B5A8C', ink: '#F2E6F8', art: '<path d="M16 10.6c-2.3-1.7-5-2.1-8.4-1.7v12.8c3.4-.4 6.1 0 8.4 1.7 2.3-1.7 5-2.1 8.4-1.7V8.9c-3.4-.4-6.1 0-8.4 1.7zM16 10.6v12.8" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor" stroke-width="2"/>' },
+ design: { ground: '#A35A6E', ink: '#FCE5EA', art: '<path d="M8.6 23.4l1.3-4.9L19.6 8.8a1.9 1.9 0 0 1 2.7 0l.9.9a1.9 1.9 0 0 1 0 2.7l-9.7 9.7zM17.2 11.2l3.6 3.6" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor" stroke-width="2.1"/>' },
+ app: { ground: '#4C5B6B', ink: '#E3ECF4', art: '<path d="M16 7.4l7.4 4.2v8.8L16 24.6l-7.4-4.2v-8.8zM8.9 11.8 16 15.9l7.1-4.1M16 15.9v8.5" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor" stroke-width="2"/>' },
 };
 
-const PAGE = 'M7 1.5h13.2L29.5 10.8V34a4.5 4.5 0 0 1-4.5 4.5H7A4.5 4.5 0 0 1 2.5 34V6A4.5 4.5 0 0 1 7 1.5z';
-
-const KIND_NAMES = {
- code: 'Code', braces: 'Data', terminal: 'Script', text: 'Text', sheet: 'Spreadsheet', slides: 'Presentation',
- pdf: 'PDF', image: 'Image', audio: 'Audio', video: 'Video', archive: 'Archive', font: 'Font', binary: 'App', book: 'Book',
+// A language is known by its letters.
+const LETTERS = {
+ js: ['#C9A63A', '#2A2410', 'JS'], jsx: ['#C9A63A', '#2A2410', 'JSX'], ts: ['#3A6CA8', '#E4EEFA', 'TS'], tsx: ['#3A6CA8', '#E4EEFA', 'TSX'], py: ['#4A7A9C', '#FFE9A8', 'PY'],
+ css: ['#4C63A8', '#E5E9FB', 'CSS'], scss: ['#A05A7E', '#FBE5EF', 'SCSS'], go: ['#3E8FA3', '#E2F5F8', 'GO'], php: ['#5F6499', '#E9EAFA', 'PHP'], rb: ['#96433F', '#FFE4E1', 'RB'],
+ rs: ['#8A5A3C', '#FBEADD', 'RS'], java: ['#A5633A', '#FFECDD', 'JAVA'], kt: ['#7A5A9E', '#F0E6FB', 'KT'], swift: ['#B8623C', '#FFEBDF', 'SW'], c: ['#4F6A8C', '#E5EDF7', 'C'],
+ cpp: ['#4A6492', '#E4EBF9', 'C++'], cs: ['#5E7A4C', '#EAF5E2', 'C#'], dart: ['#3B7F93', '#E0F3F7', 'DART'], lua: ['#4A5590', '#E6E9FA', 'LUA'], sql: ['#447A78', '#E0F3F1', 'SQL'],
+ vue: ['#3F7D62', '#DFF4E9', 'VUE'], md: ['#5C6672', '#EEF2F6', 'MD'], ipynb: ['#A87038', '#FFF0DC', 'NB'],
 };
+const ALIKE = { mjs: 'js', cjs: 'js', mts: 'ts', cts: 'ts', pyw: 'py', pyi: 'py', sass: 'scss', less: 'css', markdown: 'md', mdx: 'md', h: 'c', hpp: 'cpp', cc: 'cpp', cxx: 'cpp', hh: 'cpp', kts: 'kt', psql: 'sql', erb: 'rb', rake: 'rb' };
+// What is on the tile where the kind alone does not say it.
+const SIGN_OF = { html: 'page', htm: 'page', xhtml: 'page', svg: 'design', psd: 'design', ai: 'design', sketch: 'design', fig: 'design', xd: 'design', doc: 'doc', docx: 'doc', docm: 'doc', odt: 'doc', pages: 'doc', rtf: 'doc' };
+const BY_GLYPH = { code: 'code', braces: 'data', terminal: 'terminal', text: 'text', sheet: 'sheet', slides: 'slides', pdf: 'pdf', image: 'image', audio: 'audio', video: 'video', archive: 'archive', font: 'font', binary: 'app', book: 'book' };
+const TILE = 'M16 1.2c11.3 0 14.8 3.5 14.8 14.8S27.3 30.8 16 30.8 1.2 27.3 1.2 16 4.7 1.2 16 1.2z';
 
 const TYPES = {};
 const define = (list, tone, glyph, name) => { for (const ext of list.split(' ')) TYPES[ext] = { tone, glyph, name }; };
@@ -126,6 +138,14 @@ define('dmg iso img', 'gray', 'archive', 'Disk image');
 define('ttf otf woff woff2', 'gray', 'font', 'Font');
 define('exe msi dll so dylib bin app apk ipa deb rpm wasm jar class o', 'gray', 'binary', 'App');
 
+// The names above are kept with a message and told to the agent, so they stay in English; on the screen `word` says them
+// in the app's language. A name of a language or a format is the same everywhere and is not here.
+const WORDS = {
+ Shader: 'shader', 'Build script': 'build', 'Shell script': 'shell', 'Batch file': 'batch', Stylesheet: 'style', Config: 'config', Lockfile: 'lock', Table: 'table', Text: 'text',
+ 'Rich Text': 'rich', Subtitles: 'subtitles', Document: 'document', Spreadsheet: 'table', Presentation: 'slides', Book: 'book', Image: 'image', Design: 'design', Audio: 'audio',
+ Video: 'video', Archive: 'archive', 'Disk image': 'disk', Font: 'font', App: 'app', File: 'file',
+};
+
 const NAMES = { dockerfile: 'dockerfile', makefile: 'makefile', gnumakefile: 'makefile', license: 'txt', readme: 'txt', changelog: 'txt', procfile: 'conf', gemfile: 'rb', rakefile: 'rb' };
 const LABELS = { dockerfile: 'DOCK', makefile: 'MAKE', gitignore: 'GIT', gitattributes: 'GIT', gitmodules: 'GIT', dockerignore: 'DOCK', editorconfig: 'CFG', npmrc: 'NPM', 'c++': 'C++', 'h++': 'H++' };
 const MIME = [[/^image\//, 'png'], [/^audio\//, 'mp3'], [/^video\//, 'mp4'], [/^text\//, 'txt'], [/json/, 'json'], [/pdf/, 'pdf'], [/zip|compressed/, 'zip']];
@@ -147,16 +167,31 @@ function describe(name, mime = '') {
   type = guess ? TYPES[guess[1]] : { tone: 'gray', glyph: 'text', name: '' };
  }
  label = label.toUpperCase().slice(0, 5) || (type.glyph === 'image' ? 'IMG' : 'FILE');
- return { ext, label, glyph: type.glyph, tone: TONES[type.tone], name: type.name || (ext ? `${ext.toUpperCase()} file` : KIND_NAMES[type.glyph] || 'File') };
+ return { ext, label, glyph: type.glyph, tone: TONES[type.tone], name: type.name || (ext ? `${ext.toUpperCase()} file` : 'File') };
 }
 
+function word(info) {
+ const name = String(info?.name || ''), own = /^(\S+) file$/.exec(name);
+ if (WORDS[name]) return I18n.t(`filekind.${WORDS[name]}`);
+ return own ? I18n.t('filekind.other', { ext: own[1] }) : name;
+}
+
+const lettersOf = ext => LETTERS[ALIKE[ext] || ext];
+
+// Which sign a file has: by its extension first, as `info` may have been kept with a message for long.
+function signOf(info) {
+ const ext = String(info?.ext || '').toLowerCase();
+ return lettersOf(ext) ? '' : SIGN_OF[ext] || BY_GLYPH[info?.glyph] || 'text';
+}
+
+const tile = (ground, ink, art) => `<svg class="file-icon" viewBox="0 0 32 32" style="color:${ink}" aria-hidden="true"><path d="${TILE}" fill="${ground}"/><path class="file-icon-rim" d="${TILE}"/>${art}</svg>`;
+const art = sign => tile(SIGNS[sign].ground, SIGNS[sign].ink, SIGNS[sign].art);
+
 function icon(info) {
- const size = info.label.length <= 3 ? 7.6 : info.label.length === 4 ? 6.6 : 5.6;
- return `<svg class="file-icon" viewBox="0 0 32 40" style="--ft:${info.tone}" aria-hidden="true">`
-  + `<path class="file-icon-base" d="${PAGE}"/><path class="file-icon-page" d="${PAGE}"/>`
-  + '<path class="file-icon-fold" d="M20.2 1.5v5.8a3.5 3.5 0 0 0 3.5 3.5h5.8z"/>'
-  + `<g class="file-icon-glyph">${GLYPHS[info.glyph] || GLYPHS.text}</g>`
-  + `<text class="file-icon-ext" x="16" y="33.6" text-anchor="middle" style="font-size:${size}px">${info.label.replace(/[&<>]/g, '')}</text></svg>`;
+ const letters = lettersOf(String(info?.ext || '').toLowerCase());
+ if (!letters) return art(signOf(info));
+ const [ground, ink, word] = letters, size = { 1: 14.4, 2: 13.6, 3: 10.8 }[word.length] || 8.6;
+ return tile(ground, ink, `<text class="file-icon-letters" x="16" y="${(16 + size * 0.36).toFixed(1)}" text-anchor="middle" style="font-size:${size}px">${word}</text>`);
 }
 
 function formatSize(bytes) {
@@ -174,5 +209,5 @@ function formatDuration(seconds) {
  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
 }
 
-window.FileKinds = { describe, icon, formatSize, formatDuration, tones: TONES };
+window.FileKinds = { describe, word, icon, art, ground: sign => SIGNS[sign]?.ground || '', formatSize, formatDuration, tones: TONES };
 })();

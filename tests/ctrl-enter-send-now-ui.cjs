@@ -92,8 +92,8 @@ app.whenReady().then(async () => {
   await key('Enter', 0);
   await wait(`!!document.querySelector('.message.is-queued')`);
   await check('Enter while the agent works leaves the message waiting, the agent still on the first step', `requests.length===2&&!requests[1].aborted&&!requests[1].resolved&&chat.active.turn.queue.length===1&&chat.active.turn.queue[0].prompt.text==='Просто в очередь'&&!chat.active.turn.urgent`);
-  await check('The waiting message carries its ring, Send now and Cancel', `(()=>{const q=document.querySelector('.message.is-queued');return !!q&&!!q.querySelector('.queued-tool.is-now')&&!!q.querySelector('.queued-tool.is-remove')})()`);
-  await js(`document.querySelector('.message.is-queued .queued-tool.is-remove').click();void 0`);
+  await check('The waiting message carries its ring, Send now, the pencil and the cross', `(()=>{const q=document.querySelector('.message.is-queued');return !!q&&!!q.querySelector('.queued-tool.is-now')&&!!q.querySelector('.queued-tool.is-edit')&&!!q.querySelector('.queued-tool.is-remove')})()`);
+  await js(`document.querySelector('.message.is-queued .queued-tool.is-edit').click();void 0`);
   await wait(`chat.active.turn.queue.length===0`);
   await check('A waiting message taken back returns to the field', `composerInput.value.includes('Просто в очередь')`);
   await wait(`!document.querySelector('.message.is-queued')`, 6000);

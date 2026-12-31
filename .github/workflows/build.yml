@@ -13,6 +13,8 @@ permissions:
 # The search engine's installer would fetch libraries for graphics cards of servers, which the app has no use for.
 env:
   ONNXRUNTIME_NODE_INSTALL: skip
+  # What the packed app has to hear, spoken by the system's own voice.
+  VOICE_SAYS: Tomorrow morning remind me to call the printer and send the new prices to the shop.
 
 jobs:
   mac:
@@ -32,7 +34,8 @@ jobs:
         run: |
           app=$(find dist -name 'OpenGhost.app' -type d | head -1)
           node .github/checks/verify-package.js "$app/Contents/Resources/app.asar"
-          APP_EXEC="$app/Contents/MacOS/OpenGhost" OUT="$RUNNER_TEMP/mac-smoke" node .github/checks/release-smoke.js
+          say -v Samantha -o "$RUNNER_TEMP/said.wav" --file-format=WAVE --data-format=LEI16@16000 "$VOICE_SAYS"
+          APP_EXEC="$app/Contents/MacOS/OpenGhost" OUT="$RUNNER_TEMP/mac-smoke" VOICE_WAV="$RUNNER_TEMP/said.wav" node .github/checks/release-smoke.js
       - uses: actions/upload-artifact@v4
         with:
           name: OpenGhost-mac
@@ -62,9 +65,10 @@ jobs:
         run: npm run dist:linux
       - name: Verify and test the packaged app
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libttspico-utils > /dev/null
+          pico2wave -l en-US -w "$RUNNER_TEMP/said.wav" "$VOICE_SAYS"
           node .github/checks/verify-package.js dist/linux-unpacked/resources/app.asar
-          APP_EXEC="$PWD/dist/linux-unpacked/openghost" OUT="$RUNNER_TEMP/linux-smoke" xvfb-run -a -s '-screen 0 1440x900x24' node .github/checks/release-smoke.js
+          APP_EXEC="$PWD/dist/linux-unpacked/openghost" OUT="$RUNNER_TEMP/linux-smoke" VOICE_WAV="$RUNNER_TEMP/said.wav" xvfb-run -a -s '-screen 0 1440x900x24' node .github/checks/release-smoke.js
       - uses: actions/upload-artifact@v4
         with:
           name: OpenGhost-linux

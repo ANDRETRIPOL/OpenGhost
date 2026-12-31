@@ -58,6 +58,7 @@ class ComposerText {
   this.plain = false;
   this.placed = null;
   this.placing = false;
+  this.said = null;
   this.tick = this.tick.bind(this);
   this.selection = () => this.onSelection();
   input.addEventListener('keydown', e => this.onKeyDown(e));
@@ -73,6 +74,7 @@ class ComposerText {
  }
 
  refresh() {
+  this.leave();
   this.value = this.input.value;
   this.seg = null;
   this.placed = null;
@@ -81,7 +83,9 @@ class ComposerText {
   if (!this.syncPlain() && !this.plain) this.renderAll(performance.now());
  }
 
- text(from = 0, to = this.value.length) {
+ text(from = 0, to) {
+  this.settle();
+  to ??= this.value.length;
   let out = '', at = from;
   for (const link of this.links) {
    if (link.to <= at || link.from >= to) continue;
@@ -271,6 +275,7 @@ class ComposerText {
  // A message taken back to be rewritten goes in as it was written, its quotes and links as chips again, ahead of whatever
  // the field holds by now, and the caret stands at the end of it.
  restore(text, quotes = []) {
+  this.leave();
   const input = this.input;
   input.focus({ preventScroll: true });
   const whole = [...quotes.map(quote => quote.split('\n').map(line => `> ${line}`.trimEnd()).join('\n')), text].filter(Boolean).join('\n\n');
@@ -374,8 +379,12 @@ class ComposerText {
 
  // Puts `text` in place of from…to and lets the field catch up as with any edit, knowing exactly what changed.
  apply(text, from, to) {
-  const input = this.input;
-  this.pending = { type: text ? 'insertText' : 'deleteContent', collapsed: false, start: from, end: to };
+  this.put(text, from, to, text ? 'insertText' : 'deleteContent');
+ }
+
+ put(text, from, to, type) {
+  const { input } = this;
+  this.pending = { type, collapsed: false, start: from, end: to };
   this.placing = true;
   input.setRangeText(text, from, to, 'end');
   input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -484,6 +493,7 @@ class ComposerText {
  onInput() {
   const pending = this.pending;
   this.pending = null;
+  if (this.said && pending?.type !== 'insertSpeech') this.said = null;
   if (!this.placing) this.placed = null;
   const now = performance.now(), old = this.value, next = this.input.value;
   if (old === next) return;
@@ -638,6 +648,92 @@ class ComposerText {
   if (ha < hb) html += `<span class="composer-hidden">${escapeHtml(this.value.slice(ha, hb))}</span>`;
   plain(Math.max(start, w.end), end);
   return html;
+ }
+
+ // ---- What is said aloud (voice-input.js)
+ //
+ // The words of a take stand from the caret on, in place of what was selected, and are put in anew as they change. The
+ // field is out of sight meanwhile (voice-scene.js shows them), so here they are plain text.
+
+ hear() {
+  const { input } = this, from = input.selectionStart, to = input.selectionEnd;
+  this.said = { from, to, before: this.value.slice(from, to) };
+ }
+
+ // `words`: [text, tight (no space before it)]. The field is out of sight, and all that listens to it (the drafts, the
+ // buttons, its height) would run for every word heard: it takes them when there is time, or as soon as it is asked for
+ // its text.
+ // What stands in the field before the words and after them, with the space they will have there.
+ around() {
+  const { from, to } = this.said, ahead = this.value.slice(0, from), behind = this.value.slice(to);
+  return { ahead: ahead && !/[\s([{«"“]$/.test(ahead) ? `${ahead} ` : ahead, behind: behind && !/^[\s.,!?;:)\]}»"”…]/.test(behind) ? ` ${behind}` : behind };
+ }
+
+ say(words) {
+  if (!this.said) return;
+  this.said.next = words;
+  // A long text takes long to put in, and is then put in the more seldom.
+  this.due ||= setTimeout(() => { this.idle = requestIdleCallback(() => this.settle(), { timeout: 700 }); }, Math.min(5000, (this.said.cost || 0) * 80));
+ }
+
+ settle() {
+  clearTimeout(this.due);
+  if (this.idle) cancelIdleCallback(this.idle);
+  this.due = this.idle = 0;
+  const { said } = this, words = said?.next, began = performance.now();
+  if (!words) return;
+  said.next = null;
+  const { from, to } = said, ahead = this.value[from - 1], behind = this.value[to];
+  let text = words.length && ahead && !/[\s([{«"“]/.test(ahead) ? ' ' : '';
+  said.words = words.map(([word, tight], k) => { text += k && !tight && !text.endsWith('\n') && !word.startsWith('\n') ? ' ' : ''; const at = from + text.length; text += word; return { at, text: word }; });
+  if (text && behind && !/[\s.,!?;:)\]}»"”…]/.test(behind)) text += ' ';
+  said.to = from + text.length;
+  if (this.value.slice(from, to) !== text) this.put(text, from, to, 'insertSpeech');
+  said.cost = performance.now() - began;
+ }
+
+ // Where the words of the take stand in the field, those that can be seen: [left, top, height] from the corner of the
+ // mirror as it is laid out, and in what letters.
+ where(most = 220) {
+  this.settle();
+  const { said, mirror } = this;
+  if (!said?.words?.length || this.plain) return null;
+  const box = mirror.getBoundingClientRect(), scale = box.width / (mirror.offsetWidth || 1) || 1, range = document.createRange(), words = [];
+  const first = Math.max(0, said.words.length - most);
+  said.words.slice(first).forEach(({ at, text }, n) => {
+   const k = first + n;
+   const head = text.trim() && this.charNode(at), last = head && this.charNode(at + text.length - 1);
+   if (!last) return;
+   range.setStart(head.node, head.offset);
+   range.setEnd(last.node, last.offset + 1);
+   const boxes = range.getClientRects(), one = boxes[0];
+   if (boxes.length === 1 && one.top > box.top - 4 && one.bottom < box.bottom + 4) words.push({ at: k, text, left: (one.left - box.left) / scale, top: (one.top - box.top) / scale, height: one.height / scale });
+  });
+  return { words, anchor: mirror, type: this.type() };
+ }
+
+ // The field's own letters.
+ type() {
+  const style = getComputedStyle(this.mirror);
+  return { font: `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`, tracking: style.letterSpacing === 'normal' ? '0px' : style.letterSpacing };
+ }
+
+ // The take is over. Ctrl+Z takes its words out at one go. `keep` false: they go, and what was selected comes back.
+ heard(keep = true) {
+  if (keep) this.settle();
+  const { said } = this;
+  this.said = null;
+  if (!said) return;
+  if (!keep) { if (said.to > said.from || said.before) this.apply(said.before, said.from, said.to); return; }
+  if (said.to > said.from) this.placed = { from: said.from, to: said.to, before: said.before, value: this.value, undo: null };
+ }
+
+ // The field is about to be filled with something else, another chat's draft: whoever speaks into it lets go of it first,
+ // as it takes no words while it listens.
+ leave() {
+  if (!this.said) return;
+  this.said = null;
+  this.onLeave?.();
  }
 
  renderAll(now) {

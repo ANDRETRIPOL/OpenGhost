@@ -3,8 +3,8 @@
 
 // A message sent while the agent is busy waits for it to finish its step. Until the agent takes the message, its bubble is
 // an outline of dashes walking round it; once taken, the bubble's colour runs across it and it is a message like any other.
-// While it waits the agent has not read it, so it is still the user's to send at once or to take back into the field:
-// two small buttons stand under it for that, and go the moment the agent takes it.
+// While it waits the agent has not read it, so it is still the user's to send at once, to take back into the field or to
+// throw away: three small buttons stand under it for that, and go the moment the agent takes it.
 const DASH = { step: 13, share: 0.42, width: 2 };
 const FILL = { duration: 460, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' };
 const FADE = { duration: 260, easing: 'ease', fill: 'forwards' };
@@ -19,6 +19,7 @@ const SVG = 'http://www.w3.org/2000/svg';
 const ICON = body => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 const TOOLS = [
  ['now', 'queued.now', ICON('<path d="M8 12.75V3.25M3.9 7.35L8 3.25l4.1 4.1"/>')],
+ ['edit', 'queued.edit', ICON('<path d="M3.1 12.9l.75-3 6.7-6.7a1.6 1.6 0 0 1 2.25 0 1.6 1.6 0 0 1 0 2.25l-6.7 6.7z"/><path d="M9.5 4.25l2.25 2.25"/>')],
  ['remove', 'queued.remove', ICON('<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>')],
 ];
 
@@ -74,7 +75,7 @@ function tools(message, actions) {
   button.className = `queued-tool is-${name}`;
   button.innerHTML = icon;
   button.setAttribute('aria-label', name === 'now' ? `${I18n.t(label)} (${KEYS})` : I18n.t(label));
-  // Send now names itself under the pointer, beside its arrow; the cross has its tip.
+  // Send now names itself under the pointer, beside its arrow; the others have their tips.
   if (name === 'now') button.insertAdjacentHTML('beforeend', `<span class="queued-tool-label" aria-hidden="true"><span>${I18n.t('queued.nowLabel')} <kbd>${KEYS}</kbd></span></span>`);
   else button.title = I18n.t(label);
   button.addEventListener('click', () => {
@@ -88,7 +89,7 @@ function tools(message, actions) {
  return row;
 }
 
-// actions: { now, remove }, what the buttons before a waiting message do; without them it has none.
+// actions: { now, edit, remove }, what the buttons before a waiting message do; without them it has none.
 function put(message, actions = null) {
  const box = message.querySelector('.message-bubble');
  message.classList.add('is-queued');

@@ -338,7 +338,7 @@ class Attachments {
   } else if (item.pasted) {
    line.textContent = pastedLabel(item.pasted, item.size);
   } else {
-   meta.textContent = [item.info.name, pagesLabel(item.payload?.pages || 0), duration(item), FileKinds.formatSize(item.size)].filter(Boolean).join(' · ');
+   meta.textContent = [FileKinds.word(item.info), pagesLabel(item.payload?.pages || 0), duration(item), FileKinds.formatSize(item.size)].filter(Boolean).join(' · ');
    if (blind(item.payload)) meta.append(element('span', 'attachment-flag', ` · ${I18n.t('attach.nameOnly')}`));
   }
   if (!item.pasted) return;

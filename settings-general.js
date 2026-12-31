@@ -361,7 +361,7 @@ class GeneralSettings {
 
  meta(file) {
   const info = FileKinds.describe(file.name);
-  const parts = [info.name, FileKinds.formatSize(file.size)];
+  const parts = [FileKinds.word(info), FileKinds.formatSize(file.size)];
   if (file.kind === 'text') parts.push(I18n.t('settings.files.tokens', { count: tokens(file.chars) }));
   else if (file.kind === 'image' && file.width) parts.push(`${file.width}×${file.height}`);
   else if (file.kind === 'none') parts.push(I18n.t('settings.files.path'));

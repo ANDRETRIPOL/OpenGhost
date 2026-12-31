@@ -133,6 +133,7 @@ class MiniChat {
   const scrollbar = new Scrollbar(thread, $('.thread-scrollbar'), { autoHide: true });
   ThreadWindow.watch(thread);
   this.text = new ComposerText(this.input, $('.composer-mirror'));
+  this.voice = new VoiceInput({ composer: $('.composer'), input: this.input, text: this.text });
   this.unwatch = [LinkChip.watch($('.composer-mirror')), LinkChip.watch(thread)];
   this.space = ComposerSpace.watch(this.main, this.composer);
   const origin = this.origin = source.active;
@@ -550,6 +551,7 @@ class MiniChat {
   });
   clearTimeout(this.closeTimer);
   clearTimeout(this.disarmTimer);
+  this.voice.destroy();
   this.text.destroy();
   this.addMenu.destroy();
   this.attachments.destroy();
